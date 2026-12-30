@@ -11,9 +11,12 @@ import { looksLikeHtml, htmlParts } from './readText';
 import { tableRuleFor, type ContentRules } from './rules';
 import { fileName, INSIDE, kindOfFile, type RowPart, type SourceFile, type SourcePart, type TextPart } from './source';
 
-export type CountKind = 'text' | 'picture' | 'recording' | 'video' | 'note' | 'key_word' | 'file';
-export const COUNT_KINDS: readonly CountKind[] = ['text', 'picture', 'recording', 'note', 'key_word', 'video', 'file'];
-/** `left_out`: an admin said so, or it is a page's header or number: neither missing nor in the app. */
+export type CountKind = 'verse' | 'bible_note' | 'bible_heading' | 'text' | 'picture' | 'recording' | 'video' | 'note' | 'key_word' | 'file';
+export const COUNT_KINDS: readonly CountKind[] = ['verse', 'bible_note', 'bible_heading', 'text', 'picture', 'recording', 'note', 'key_word', 'video', 'file'];
+/**
+ * `left_out`: an admin said so, or it is there for a printed page or a program (a page's number, a Bible's
+ * footnotes and headings, a file Paratext keeps for itself): neither missing nor in the app.
+ */
 export type CountStatus = 'in' | 'changed' | 'out' | 'left_out';
 
 export interface CountedPart {
@@ -28,6 +31,8 @@ export interface CountedPart {
   /** The columns not shown. */
   detail?: string;
 }
+
+const ASIDE: ReadonlySet<OutReason> = new Set(['left_out', 'page_edge', 'verses_only', 'blank_book', 'helper']);
 
 export interface Count {
   parts: CountedPart[];
@@ -47,6 +52,7 @@ class Shown {
   constructor(docs: ContentDocs, fileOf: (ref: { url?: string; hash?: string } | undefined) => string | undefined) {
     const add = (key: string, texts: string[]) => this.words.set(key, ` ${texts.map((t) => sameWords(readAs(t))).join(' ')} `);
     const file = (ref: { url?: string; hash?: string } | undefined) => { const f = fileOf(ref); if (f) this.files.add(f); };
+    for (const b of docs.bible) for (const c of b.doc.chapters) for (const [verse, , text] of c.verses ?? []) this.words.set(`bible/${b.doc.book} ${c.chapter}:${verse}`, text.replace(/\s+/g, ' '));
     for (const g of docs.guides) {
       add(`guide/${g.ref}`, shownIn(g.doc));
       for (const s of g.doc.steps) file(s.audio);
@@ -59,6 +65,8 @@ class Shown {
     for (const b of [...docs.notes, ...docs.questions]) for (const r of b.rows) add(`note/${b.book}/${r.id}`, shownIn(r));
     for (const w of docs.words) { add(`word/${w.id}`, shownIn(w)); file(w.audio); for (const m of w.media ?? []) file(m); }
   }
+  /** Scripture is looked up letter by letter: its marks and signs are the text too. */
+  hasVerse(key: string, words: string): boolean { return !!this.words.get(key)?.includes(words.replace(/\s+/g, ' ')); }
   has(key: string, words: string): boolean { const w = sameWords(words); return !w || !!this.words.get(key)?.includes(` ${w} `); }
 }
 
@@ -70,7 +78,7 @@ export function countContent(files: readonly SourceFile[], rules: ContentRules, 
   const parts: CountedPart[] = [];
   const add = (c: CountedPart) => { parts.push(c); };
   const outOf = (t: Extract<Trace, { out: OutReason }>): Pick<CountedPart, 'status' | 'reason'> =>
-    (t.out === 'left_out' || t.out === 'page_edge' ? { status: 'left_out', reason: t.out } : t.out === 'copy' ? { status: 'in' } : { status: 'out', reason: t.out });
+    (ASIDE.has(t.out) ? { status: 'left_out', reason: t.out } : t.out === 'copy' ? { status: 'in' } : { status: 'out', reason: t.out });
   const textPart = (file: string, p: TextPart) => {
     const t = built.trace.get(p.id);
     const base = { id: p.id, file, kind: 'text' as const, label: short(p.text) };
@@ -121,8 +129,34 @@ export function countContent(files: readonly SourceFile[], rules: ContentRules, 
     add({ ...base, status: pictures ? 'changed' : 'in', ...(pictures ? { reason: 'picture_in_text' as const } : {}) });
   };
 
+  /** A Bible's book: each verse, and what stands beside the verses. */
+  const book = (f: SourceFile) => {
+    const { code, pieces } = f.bible!;
+    const t = built.trace.get(f.path);
+    const out = t && 'out' in t ? t.out : null;
+    // A book of front matter or a word list has no verse: it is one thing the app does not show.
+    if (out && !f.bible!.chapters.length) { add({ id: f.path, file: f.path, kind: 'file', label: fileName(f.path), ...outOf({ out }) }); return; }
+    const verses = new Map<string, { label: string; status: CountStatus; reason?: OutReason }>();
+    pieces.forEach((p, i) => {
+      const at = `${p.chapter}:${p.verse}`, id = `${f.path}#${at}`;
+      if (p.kind === 'verse') {
+        const had = verses.get(at);
+        const shownHere = !out && shown.hasVerse(`bible/${code} ${at}`, p.text);
+        if (had) { if (!shownHere && !out) verses.set(at, { ...had, status: 'out', reason: 'not_shown' }); return; }
+        verses.set(at, { label: short(`${code} ${at} ${p.text}`), ...(out ? outOf({ out }) as { status: CountStatus; reason?: OutReason } : shownHere ? { status: 'in' } : { status: 'out', reason: 'not_shown' }) });
+        return;
+      }
+      const why: OutReason = out ?? (p.kind === 'loose' ? (left.has(`${id}~${i}`) ? 'left_out' : 'outside_verse') : 'verses_only');
+      add({ id: `${id}~${i}`, file: f.path, kind: p.kind === 'loose' ? 'verse' : p.kind === 'footnote' || p.kind === 'reference' ? 'bible_note' : 'bible_heading', label: short(`${code} ${at} ${p.text}`), ...outOf({ out: why }) });
+    });
+    for (const [at, v] of verses) add({ id: `${f.path}#${at}`, file: f.path, kind: 'verse', ...v });
+  };
+
+  const left = new Set(rules.leaveOut);
   const known = new Set(files.map((f) => f.path));
   for (const f of files) {
+    if (f.helper) { add({ id: f.path, file: f.path, kind: 'file', label: fileName(f.path), ...outOf({ out: 'helper' }) }); continue; }
+    if (f.bible && !f.problem) { book(f); continue; }
     if (f.problem) { add({ id: f.path, file: f.path, kind: 'file', label: fileName(f.path), ...outOf(built.trace.get(f.path) as Extract<Trace, { out: OutReason }> ?? { out: f.problem }) }); continue; }
     if (f.kind === 'picture' || f.kind === 'recording' || f.kind === 'video') { add({ id: f.path, file: f.inside ?? f.path, kind: f.kind, label: fileName(f.path), ...mediaStatus(f.path) }); continue; }
     for (const p of f.parts) {

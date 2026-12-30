@@ -2,15 +2,15 @@
 
 Kind: reference
 
-An organization brings in the guides, notes, pictures, recordings and key
-words it already has, by itself: Reference material → Bring in our own
+An organization brings in the Bible, guides, notes, pictures, recordings and
+key words it already has, by itself: Reference material → Bring in our own
 content (`own_content`). It is for the web on a computer; the phone app shows
 the row, and the page there says to use a computer
 (`docs/decisions/2026-12-28-an-organization-brings-in-its-own-content.md`).
 
 ## What happens
 
-1. **Files.** Word (`.docx`), Excel (`.xlsx`), CSV and TSV, HTML, Markdown,
+1. **Files.** USFM (a Bible, or a whole Paratext project), Word (`.docx`), Excel (`.xlsx`), CSV and TSV, HTML, Markdown,
    plain text and JSON, pictures, recordings and videos, one by one, as a
    folder or in a ZIP, 50 MB each. PDF and the old `.doc` and `.xls` are not
    read, and the page says what to upload instead.
@@ -42,6 +42,39 @@ default keeps what this upload does not have.
 
 "Save the rules as a file" keeps the rules on the computer; given with the
 files another time, that file is used in place of rules read off them.
+
+## A Bible
+
+A USFM file is a book of a Bible, whatever its name ends with: the reader knows
+it by its first line (`\id LUK`). All the books of an upload become one Bible,
+which is the organization's own, as one from eBible is LangQuest's
+(`docs/decisions/2026-12-30-an-organization-brings-in-its-own-bible.md`).
+
+- **Reading** (`packages/own-content/src/usfm`). What a marker is comes from the
+  list in Aquilla, Frontier R&D's translation app (MIT, `LICENSE-aquilla.txt`).
+  Every run of words goes to one place: a verse, or beside it (a heading, an
+  introduction, a footnote, a cross reference, a caption), or in no verse. So
+  each word of the file can be counted.
+- **What the app shows** is the words of the verses. A Bible in the app has no
+  place for headings and notes, so they are gray on "Is all our content in the
+  app?", with that reason. Scripture that stands in no verse is red.
+- **Check** (`check.ts`): chapters and verses that are there twice, missing, out
+  of order, empty or without a number; markers that are unknown, or have no end
+  or no start; letters lost in a wrong encoding. It is Aquilla's check of a
+  file's structure, with three more. It is a list to look at and stops nothing:
+  a translation may leave a verse out on purpose, and a correction is made in
+  the organization's own file.
+- **Verse numbers.** A Bible names its numbering (`library/versifications`), so
+  that the same verse of each Bible stands beside it. It is the one in the
+  Paratext project's settings when the verses fit it, else the one the text fits
+  (`numbering.ts`, as for the library's Bibles). When none fits, the page asks.
+- **Paratext.** The settings give the Bible's name, short name and copyright line,
+  and `BookNames.xml` the books' names. What Paratext keeps for itself beside the
+  books is no content and is not counted as missing.
+- **Again.** New files with the same rules publish a new version of the same
+  Bible, and by default keep the books this upload does not have.
+
+USX files are not read; the page says to upload the USFM files.
 
 ## From a website, app or API
 
@@ -152,6 +185,7 @@ service that answers in the same form.
 
 | In the files | In the app |
 | --- | --- |
+| A USFM file | A book of the organization's Bible (`sourceBook@1`, all in one `source@1`) |
 | A document about a passage | A study guide (`study@2`) in a set of guides (`collection@1`) |
 | A table with a passage and a note or question | Notes or questions (`helps@1`, one `helpBook@1` a book) |
 | A table with a word and its meaning | Key words (`material@1`, kind `key_terms`) |

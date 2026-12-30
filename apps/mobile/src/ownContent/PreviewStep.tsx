@@ -19,6 +19,7 @@ import { C, radius, space, TINT } from '../ui/theme';
 import { GuideShown, PartNumber } from './GuideShown';
 import { besideFiles, blockOfSection, fileParts, guideAt, pathOfUrl, stepParts, type FilePart, type PreviewPlace, type PreviewTab as Tab } from './ownContentModel';
 import { AssistantPanel } from './AssistantPanel';
+import { BibleCompare } from './BiblePreview';
 import { DocumentRules, TableRules } from './RulesPanel';
 import type { Assistant } from './useAssistant';
 import { useHereUrls, useShownGuide } from './useHereUrls';
@@ -31,7 +32,7 @@ export function PreviewStep(props: { ctx: Ctx; own: OwnContent; assistant: Assis
   const { own, at, onAt } = props;
   const made = own.made!;
   const counts: [Tab, number, string][] = [
-    ['guides', made.docs.guides.length, t('ownContent.tabs.guides')], ['notes', made.built.notes.length, t('ownContent.tabs.notes')],
+    ['bible', made.built.bible.length, t('ownContent.tabs.bible')], ['guides', made.docs.guides.length, t('ownContent.tabs.guides')], ['notes', made.built.notes.length, t('ownContent.tabs.notes')],
     ['questions', made.built.questions.length, t('ownContent.tabs.questions')], ['words', made.built.words.length, t('ownContent.tabs.words')]
   ];
   const some = counts.filter(([, n]) => n > 0);
@@ -59,6 +60,7 @@ export function PreviewStep(props: { ctx: Ctx; own: OwnContent; assistant: Assis
           {props.assistant.use ? <View style={styles.panel}><AssistantPanel own={own} assistant={props.assistant} /></View> : null}
         </View>
       )
+        : tab === 'bible' ? <BibleCompare own={own} at={at} onAt={onAt} />
         : tab === 'guides' ? <GuideCompare key={guides[i]!.ref} ctx={props.ctx} own={own} assistant={props.assistant} index={i} step={at.step} onStep={(step) => onAt({ ...at, step })} onAsk={() => onAt({ ...at, guide: i, ref: guides[i]!.ref })} />
           : <RowsCompare key={tab} own={own} assistant={props.assistant} tab={tab} />}
     </View>
@@ -178,7 +180,7 @@ function MediaThumb(props: { uri: string | undefined; name: string }) {
 const PAGE = 20;
 
 /** Notes, questions or key words: each row of the table beside the card the app shows. */
-function RowsCompare(props: { own: OwnContent; assistant: Assistant; tab: Exclude<Tab, 'guides'> }) {
+function RowsCompare(props: { own: OwnContent; assistant: Assistant; tab: Exclude<Tab, 'guides' | 'bible'> }) {
   const { own, tab } = props;
   const made = own.made!;
   const [n, setN] = useState(PAGE);

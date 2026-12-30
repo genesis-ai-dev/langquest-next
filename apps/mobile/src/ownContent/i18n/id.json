@@ -7,7 +7,7 @@
     "choose": {
       "ask": "Bagaimana Anda ingin memberikan konten Anda?",
       "files": "Unggah file",
-      "filesSub": "File Word, lembar kerja, halaman web, gambar, rekaman, dan video",
+      "filesSub": "File Alkitab (USFM atau proyek Paratext), file Word, lembar kerja, halaman web, gambar, rekaman, dan video",
       "again": "Unggah file dengan aturan yang sama",
       "againHelp": "Mengunggah file baru dengan pilihan Anda yang terakhir, sehingga hampir tidak perlu dikerjakan lagi.",
       "published": "Diterbitkan {{day}}",
@@ -28,6 +28,7 @@
       "previewHelp": "Membaca file Anda dan menunjukkan tampilannya di aplikasi. Tidak ada yang diterbitkan."
     },
     "kinds": {
+      "books_other": "{{count, number}} kitab Alkitab",
       "documents_other": "{{count, number}} dokumen",
       "tables_other": "{{count, number}} lembar kerja",
       "pictures_other": "{{count, number}} gambar",
@@ -42,6 +43,7 @@
       "stopHelp": "Berhenti membaca dan kembali ke file Anda."
     },
     "tabs": {
+      "bible": "Alkitab",
       "guides": "Panduan studi",
       "notes": "Catatan",
       "questions": "Pertanyaan",
@@ -145,12 +147,12 @@
       "in": "Di aplikasi",
       "changed": "Disesuaikan",
       "out": "Tidak disertakan",
-      "leftOut": "Anda tinggalkan",
+      "leftOut": "Ditinggalkan",
       "colorHelp": "Menampilkan bagian dengan warna ini.",
       "inParts_other": "{{count, number}} bagian ada di aplikasi",
       "changedParts_other": "{{count, number}} bagian disesuaikan",
       "outParts_other": "{{count, number}} bagian tidak disertakan",
-      "leftOutParts_other": "{{count, number}} bagian Anda tinggalkan",
+      "leftOutParts_other": "{{count, number}} bagian ditinggalkan",
       "allIn": "Semua disertakan",
       "missing_other": "{{count, number}} tidak disertakan",
       "again": "Klik satu warna untuk melihat bagiannya. Aplikasi menghitung ulang semua bagian setelah setiap perubahan.",
@@ -158,6 +160,9 @@
       "nextHelp": "Membuka halaman terakhir, tempat Anda memberi nama dan menerbitkan konten."
     },
     "counted": {
+      "verse": "Ayat",
+      "bibleNote": "Catatan Alkitab",
+      "bibleHeading": "Judul",
       "text": "Paragraf",
       "picture": "Gambar",
       "recording": "Rekaman",
@@ -204,7 +209,14 @@
       "link_address": "Tautan menampilkan kata-katanya, tanpa alamatnya.",
       "columns": "Aplikasi tidak menampilkan kolom ini: {{columns}}.",
       "first_step": "Kata-kata sebelum langkah pertama tampil di awal langkah 1.",
-      "picture_in_text": "Gambar di dalam teks tampil di bawah paragrafnya."
+      "picture_in_text": "Gambar di dalam teks tampil di bawah paragrafnya.",
+      "no_book": "Kami tidak tahu ini kitab yang mana. Baris pertama file harus menyebutkannya, seperti ini: \\id LUK",
+      "same_book": "File lain berisi kitab yang sama. Aplikasi menampilkan salah satunya.",
+      "blank_book": "Kitab-kitab ini belum memiliki ayat.",
+      "verses_only": "Aplikasi menampilkan ayat-ayat Alkitab. Aplikasi tidak menampilkan judul, catatan kaki, rujukan silang, pengantar, dan daftar kata.",
+      "outside_verse": "Kata-kata ini tidak ada di dalam ayat. Letakkan setelah nomor ayat di file Anda, lalu unggah lagi.",
+      "helper": "Paratext memakai file ini. Ini bukan isi.",
+      "usx": "Aplikasi tidak bisa membaca file USX. Unggah file USFM dari Alkitab yang sama."
     },
     "publish": {
       "ask": "Belum ada apa pun di perpustakaan Anda. Periksa hasilnya. Lalu terbitkan.",
@@ -226,7 +238,12 @@
       "shareHelp": "Memungkinkan organisasi lain menemukannya dan menawarkannya kepada tim mereka.",
       "after": "Setelah menerbitkan, Anda masih bisa mengubahnya. Organisasi yang mengikutinya tetap memakai versi yang mereka miliki.",
       "button_other": "Terbitkan {{count, number}} item",
-      "buttonHelp": "Menempatkannya di perpustakaan organisasi Anda, dan di depan tim Anda jika Anda menawarkannya."
+      "buttonHelp": "Menempatkannya di perpustakaan organisasi Anda, dan di depan tim Anda jika Anda menawarkannya.",
+      "short": "Nama singkat",
+      "shortHelp": "Beberapa huruf untuk Alkitab ini pada tombol kecil, seperti TB.",
+      "copyright": "Pemilik teks",
+      "copyrightHelp": "Pembaca melihat baris ini bersama teks Alkitab.",
+      "copyrightExample": "© 2026 Hope Bible Network. CC BY-SA 4.0"
     },
     "done": {
       "title": "Konten Anda ada di aplikasi",
@@ -376,6 +393,49 @@
       "askOut": "Tanyakan bagian ini kepada asisten",
       "askOutHelp": "Membuka asisten di samping pratinjau, dengan pertanyaan Anda sudah tertulis.",
       "askOutWords": "Sebagian konten kami tidak ada di aplikasi. Tolong masukkan di tempat yang cocok."
+    },
+    "bible": {
+      "books": "Kitab",
+      "bookHelp": "Menampilkan kitab ini. Angkanya menunjukkan berapa tempat yang perlu dilihat.",
+      "before": "Pasal sebelumnya",
+      "beforeHelp": "Menampilkan pasal sebelum pasal ini.",
+      "next": "Pasal berikutnya",
+      "nextHelp": "Menampilkan pasal setelah pasal ini.",
+      "chapter": "{{book}} {{n, number}}",
+      "look": "Lihat ini dulu",
+      "lookHelp": "Menampilkan pasal tempat hal ini berada.",
+      "wrong": "Salah",
+      "fine": "Kami tidak menemukan kesalahan di kitab ini.",
+      "fix": "Perbaiki ini di file Anda. Lalu unggah file itu lagi.",
+      "lettersLost": "Beberapa huruf hilang. Simpan file sebagai Unicode (UTF-8).",
+      "outsideVerse": "Kata-kata ini tidak ada di dalam ayat: {{words}}",
+      "chapterTwice": "Pasal {{n, number}} ada dua kali di file.",
+      "chapterMissing": "Pasal {{n, number}} tidak ada di file.",
+      "chapterOrder": "Pasal {{n, number}} ada di tempat yang salah.",
+      "chapterNumber": "Ada pasal tanpa nomor.",
+      "chapterEmpty": "Pasal {{n, number}} tidak memiliki kata-kata.",
+      "verseTwice": "Ayat {{n, number}} ada dua kali di pasal ini.",
+      "verseMissing": "Ayat {{n, number}} tidak ada di file.",
+      "verseOrder": "Ayat {{n, number}} ada di tempat yang salah.",
+      "verseNumber": "Ayat setelah ayat {{n, number}} tidak memiliki nomor.",
+      "verseBeforeChapter": "Ayat {{n, number}} ada sebelum nomor pasal pertama.",
+      "verseEmpty": "Ayat {{n, number}} tidak memiliki kata-kata.",
+      "markerUnknown": "Kami tidak mengenal penanda {{marker}}.",
+      "markerNotClosed": "Penanda {{marker}} tidak memiliki akhir.",
+      "markerNotOpened": "Penanda akhir {{marker}} tidak memiliki awal."
+    },
+    "numbering": {
+      "title": "Nomor ayat",
+      "eng": "Inggris",
+      "org": "Ibrani dan Yunani",
+      "vul": "Latin",
+      "rsc": "Rusia Protestan",
+      "rso": "Rusia Ortodoks",
+      "lxx": "Yunani kuno",
+      "why": "Tidak semua Alkitab memberi nomor ayat dengan cara yang sama. Kami menemukannya dari teks Anda.",
+      "unknown": "Kami tidak bisa melihat cara ayat Anda diberi nomor. Pilih Alkitab yang diikuti oleh Alkitab Anda.",
+      "change": "Ubah",
+      "help": "Aplikasi memakainya untuk menampilkan ayat yang sama dari setiap Alkitab."
     }
   }
 }

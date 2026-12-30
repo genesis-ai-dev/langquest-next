@@ -2888,3 +2888,29 @@ Expected:
 - Step 4: the limit is reached. The page says when the assistant starts again,
   offers the LangQuest team, and has no button to send.
 - Step 5: the rules can still be changed by hand.
+
+### SETUP-100 A Paratext project becomes a Bible: the page shows each verse, what to look at, and what the app does not show
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, A Bible).
+
+Preconditions (in addition to the global ones):
+- A Paratext project of two books, Mark and Luke. In Luke, verse 1 stands right
+  after a heading and there is no verse 3. In Mark, words stand before verse 1.
+
+Steps:
+1. "Bring in our own content" → "Upload files". Choose the files. See the
+   preview.
+2. Click "Luke". Then "Next chapter".
+3. "Is all our content in the app?".
+4. Publish. Open the Bible from Reference material.
+
+Expected:
+- Step 1: "2 Bible books". The chapter as the file has it is beside the verses
+  of the app, and "Look at these first" names the words in no verse.
+- Step 2: verse 1 is in the app, and "Verse 3 is not in the file." is in the
+  list.
+- Step 3: the words in no verse are red. Headings and footnotes are gray: the
+  app shows the verses only.
+- Step 4: the name, the short name and the copyright line are the Paratext
+  project's own. The Bible is in the library with that short name.

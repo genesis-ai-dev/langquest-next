@@ -4,8 +4,8 @@
 // packages/own-content's.
 import { validateDoc } from '@langquest-next/core';
 import {
-  documentRuleFor, fileName, fits, kindOfFile, tableRuleFor, type Built, type BuiltGuide, type ContentDocs, type ContentRules, type CountGroup, type CountKind, type DocumentRule, type FileKind, type GivenFile,
-  type Place, type Shown, type SourceFile, type SourcePart, type TableField, type TableRule, type TextPart
+  documentRuleFor, fileName, fits, kindOfFile, tableRuleFor, type BibleBook, type BiblePiece, type BibleProblem, type BibleRule, type Built, type BuiltGuide, type ContentDocs, type ContentRules, type CountGroup, type CountKind, type DocumentRule, type FileKind, type GivenFile,
+  type ParatextProject, type Place, type Shown, type SourceFile, type SourcePart, type TableField, type TableRule, type TextPart
 } from '@langquest-next/own-content';
 import { studySections } from '../study/text';
 
@@ -18,7 +18,7 @@ export function addGiven(was: readonly GivenFile[], more: readonly GivenFile[]):
 
 /** The files by kind, for the list before the preview. */
 export function givenGroups(given: readonly GivenFile[]): { kind: FileKind; files: GivenFile[] }[] {
-  const order: FileKind[] = ['document', 'table', 'picture', 'recording', 'video', 'other'];
+  const order: FileKind[] = ['bible', 'document', 'table', 'picture', 'recording', 'video', 'other'];
   return order.map((kind) => ({ kind, files: given.filter((g) => kindOfFile(g.path) === kind) })).filter((g) => g.files.length > 0);
 }
 export const givenBytes = (given: readonly GivenFile[]): number => given.reduce((n, g) => n + g.bytes, 0);
@@ -138,6 +138,10 @@ export function setPlace(rules: ContentRules, id: string, place: Place | null): 
   return { ...rules, places, leaveOut: rules.leaveOut.filter((x) => x !== id) };
 }
 
+/** What leaving out a group names: a Bible's book by its file, when that is why none of it is in the app, else each part. */
+export const idsToLeaveOut = (g: Pick<CountGroup, 'reason' | 'parts'>): string[] =>
+  [...new Set(g.parts.map((p) => (g.reason === 'no_book' || g.reason === 'same_book' ? p.file : p.id)))];
+
 export const leaveOut = (rules: ContentRules, ids: readonly string[]): ContentRules => ({ ...rules, leaveOut: [...new Set([...rules.leaveOut, ...ids])] });
 export function bringBack(rules: ContentRules, ids: readonly string[]): ContentRules {
   const back = new Set(ids);
@@ -177,7 +181,7 @@ export function toPlace(g: CountGroup): { id: string; label: string }[] {
   return g.parts.map((p) => ({ id: p.id, label: p.label }));
 }
 
-export const COUNTED: readonly CountKind[] = ['text', 'picture', 'recording', 'note', 'key_word', 'video', 'file'];
+export const COUNTED: readonly CountKind[] = ['verse', 'bible_note', 'bible_heading', 'text', 'picture', 'recording', 'note', 'key_word', 'video', 'file'];
 
 /** Widths of the bar's colors, each wide enough to click however few its parts are. */
 export function barShares(by: { in: number; changed: number; out: number; left_out: number }): { status: 'in' | 'changed' | 'out' | 'left_out'; count: number; share: number }[] {
@@ -189,11 +193,51 @@ export function barShares(by: { in: number; changed: number; out: number; left_o
 
 // ---- where the preview is ------------------------------------------------------------------------------
 
-export type PreviewTab = 'guides' | 'notes' | 'questions' | 'words';
+export type PreviewTab = 'bible' | 'guides' | 'notes' | 'questions' | 'words';
 /** `ref`: the guide's passage, so it stays in front when a change adds a guide before it. */
-export interface PreviewPlace { tab: PreviewTab; guide: number; ref?: string; step: number }
-export const PREVIEW_START: PreviewPlace = { tab: 'guides', guide: 0, step: 0 };
+export interface PreviewPlace { tab: PreviewTab; guide: number; ref?: string; step: number; /** The Bible's book and chapter in front. */ book?: string; chapter?: number; /** The verse to bring into view. */ verse?: number }
+export const PREVIEW_START: PreviewPlace = { tab: 'bible', guide: 0, step: 0 };
 export function guideAt(at: PreviewPlace, guides: readonly { ref: string }[]): number {
   const i = at.ref ? guides.findIndex((g) => g.ref === at.ref) : -1;
   return i >= 0 ? i : Math.max(0, Math.min(at.guide, guides.length - 1));
 }
+
+// ---- a Bible ---------------------------------------------------------------------------------------------
+
+/** A chapter as the file has it, in lines: a new one at each paragraph and each verse, a note after the line it stands in. */
+export interface FileLine { marker: string; pieces: BiblePiece[] }
+export function chapterLines(book: BibleBook, chapter: number): FileLine[] {
+  const out: FileLine[] = [];
+  let verse = -1;
+  for (const p of book.pieces) {
+    if (p.chapter !== chapter) continue;
+    const last = out.at(-1);
+    const beside = p.kind === 'footnote' || p.kind === 'reference' || p.kind === 'caption';
+    // The words of a line go on after a note in it.
+    if (last && (beside || (last.marker === p.marker && p.kind === 'verse' && p.verse === verse && !p.starts))) last.pieces.push(p);
+    else out.push({ marker: p.marker, pieces: [p] });
+    if (!beside) verse = p.verse;
+  }
+  return out;
+}
+
+/** The chapters of a book to go through: those with a verse, and any other the file has words in. */
+export const chaptersIn = (book: BibleBook): number[] => [...new Set([...book.chapters.map((c) => c.chapter), ...book.pieces.flatMap((p) => (p.chapter ? [p.chapter] : []))])].sort((a, b) => a - b);
+
+/** What to look at in a book, what is surely wrong first. */
+export const problemsOf = (book: BibleBook): BibleProblem[] => [...book.problems].sort((a, b) => Number(a.severity === 'look') - Number(b.severity === 'look'));
+
+/** The project's own words for the publish page: the first Paratext project given. */
+export const projectOf = (files: readonly SourceFile[]): ParatextProject | undefined => files.find((f) => f.project)?.project;
+
+/** A short name from a longer one: "Hope Bible Network" is HBN. */
+export function shortName(name: string): string {
+  const words = name.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  return (words.length > 1 ? words.map((w) => [...w][0]!).join('') : [...(words[0] ?? '')].slice(0, 4).join('')).toUpperCase().slice(0, 8);
+}
+
+export const setBible = (rules: ContentRules, change: BibleRule): ContentRules => {
+  const bible = Object.fromEntries(Object.entries({ ...rules.bible, ...change }).filter(([, v]) => v)) as BibleRule;
+  const { bible: _was, ...rest } = rules;
+  return Object.keys(bible).length ? { ...rest, bible } : rest;
+};

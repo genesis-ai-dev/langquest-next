@@ -8,22 +8,23 @@
  * Pictures, recordings and videos are named by their file's path here;
  * docs.ts puts the stored file in.
  */
-import { formatRef, parseRef, type VerseRange } from '@langquest-next/core';
+import { bookOrder, formatRef, parseRef, type SourceBookDoc, type VerseRange } from '@langquest-next/core';
 import { plainWords, sameWords } from './inline';
 import { overlaps, type BookNames } from './passages';
+import { APP_BOOKS } from './usfm/bible';
 import { htmlParts, looksLikeHtml, markdownParts } from './readText';
 import { documentRuleFor, neededFields, tableRuleFor, type ContentRules, type ParagraphRule, type Shown, type StepRule, type TableRule } from './rules';
 import { fileName, kindOfFile, namedByWords, stemOf, type MediaPart, type RowPart, type SourceFile, type SourcePart, type TextPart } from './source';
 
 /** Why a part is not in the app. */
 export type OutReason =
-  | 'left_out' | 'no_rule' | 'page_edge' | 'no_passage' | 'same_passage' | 'no_place' | 'missing_file' | 'missing_words' | 'not_shown' | 'copy'
+  | 'left_out' | 'no_rule' | 'no_book' | 'same_book' | 'blank_book' | 'verses_only' | 'outside_verse' | 'helper' | 'page_edge' | 'no_passage' | 'same_passage' | 'no_place' | 'missing_file' | 'missing_words' | 'not_shown' | 'copy'
   | NonNullable<SourceFile['problem']>;
 /** What changed so that a part could be in the app. */
 export type ChangeReason = 'table_to_list' | 'drawing_text' | 'footnote' | 'link_address' | 'columns' | 'first_step' | 'picture_in_text';
 
 export type Trace =
-  | { to: 'guide' | 'note' | 'word'; key: string; step?: number; block?: number; changed?: ChangeReason; /** Words the app says in its own way instead ("Question:"). */ dropped?: string }
+  | { to: 'guide' | 'note' | 'word' | 'bible'; key: string; step?: number; block?: number; changed?: ChangeReason; /** Words the app says in its own way instead ("Question:"). */ dropped?: string }
   | { out: OutReason };
 
 export interface Block { md: string; parts: string[] }
@@ -33,7 +34,11 @@ export interface BuiltGuide { key: string; ref: string; title: string; file: str
 export interface BuiltNote { id: string; book: string; ref: string; title?: string; quote?: string; text: string; answer?: string; part: string; file: string }
 export interface BuiltWord { id: string; term: string; gloss: string; body?: string; match: string[]; refs: string[]; media: { file: string; title: string }[]; recording?: string; part: string; file: string }
 
+/** A book of the organization's Bible, as the app shows it. */
+export interface BuiltBook { book: string; name: string; file: string; chapters: SourceBookDoc['chapters'] }
+
 export interface Built {
+  bible: BuiltBook[];
   guides: BuiltGuide[];
   notes: BuiltNote[];
   questions: BuiltNote[];
@@ -82,7 +87,7 @@ const startsStep = (rule: StepRule, p: TextPart): boolean => {
 };
 
 class Builder {
-  readonly out: Built = { guides: [], notes: [], questions: [], words: [], trace: new Map(), rowParts: new Map() };
+  readonly out: Built = { bible: [], guides: [], notes: [], questions: [], words: [], trace: new Map(), rowParts: new Map() };
   /** Pictures, recordings and videos by their name in small letters, for a text or a cell that names one. */
   private readonly byName = new Map<string, string>();
   private readonly byPath = new Map<string, SourceFile>();
@@ -101,7 +106,10 @@ class Builder {
   run(): Built {
     const { trace } = this.out;
     for (const f of this.files) if (f.problem) trace.set(f.path, { out: this.left.has(f.path) ? 'left_out' : f.problem });
-    const read = this.files.filter((f) => !f.problem);
+    for (const f of this.files) if (f.helper) trace.set(f.path, { out: 'helper' });
+    const read = this.files.filter((f) => !f.problem && !f.helper);
+    for (const f of read) if (f.bible) this.bible(f);
+    this.out.bible.sort((a, b) => bookOrder(a.book) - bookOrder(b.book));
     // Key words first: a guide's marked words open them.
     const tables = read.filter((f) => f.kind === 'table');
     for (const f of tables) if (tableRuleFor(this.rules, f)?.makes === 'key_words') this.keyWords(f, tableRuleFor(this.rules, f)!);
@@ -118,6 +126,24 @@ class Builder {
   }
 
   private isLeft(path: string, part?: string) { return this.left.has(path) || (!!part && this.left.has(part)); }
+
+  // ---- a Bible -----------------------------------------------------------------------------
+
+  private bible(f: SourceFile): void {
+    const { trace } = this.out;
+    const { code, names, chapters } = f.bible!;
+    const refuse = (out: OutReason) => { trace.set(f.path, { out }); };
+    if (this.isLeft(f.path)) return refuse('left_out');
+    // Front matter and a word list are books to Paratext.
+    if (!APP_BOOKS.has(code)) return refuse(chapters.length ? 'no_book' : 'verses_only');
+    // Paratext makes a file for each book of a project before anybody has written in it.
+    if (!chapters.length) return refuse('blank_book');
+    if (this.out.bible.some((b) => b.book === code)) return refuse('same_book');
+    const dir = f.path.slice(0, f.path.length - fileName(f.path).length);
+    const given = this.files.find((x) => x.bookNames && x.path.slice(0, x.path.length - fileName(x.path).length) === dir)?.bookNames;
+    this.out.bible.push({ book: code, name: given?.[code] ?? names.h ?? names.toc2 ?? names.toc1 ?? names.mt ?? this.names.name(code), file: f.path, chapters });
+    trace.set(f.path, { to: 'bible', key: code });
+  }
 
   // ---- guides ------------------------------------------------------------------------------
 

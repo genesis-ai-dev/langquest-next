@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Ta yaya kuke so ku ba mu abubuwanku?",
       "files": "Loda fayiloli",
-      "filesSub": "Fayilolin Word, falle-fallen lissafi, shafukan yanar gizo, hotuna, naɗe-naɗe da bidiyo",
+      "filesSub": "Fayilolin Baibul (USFM ko aikin Paratext), fayilolin Word, falle-fallen lissafi, shafukan yanar gizo, hotuna, naɗe-naɗe da bidiyo",
       "again": "Loda fayiloli da dokokin da aka yi amfani da su",
       "againHelp": "Yana loda sababbin fayiloli da zaɓin da kuka yi a baya, don haka aikin kaɗan ne ko babu.",
       "published": "An wallafa {{day}}",
@@ -30,6 +30,8 @@
       "previewHelp": "Yana karanta fayilolinku ya nuna yadda suke a cikin manhajar. Ba a wallafa komai."
     },
     "kinds": {
+      "books_one": "Littafin Baibul {{count, number}}",
+      "books_other": "Littattafan Baibul {{count, number}}",
       "documents_one": "Takarda {{count, number}}",
       "documents_other": "Takardu {{count, number}}",
       "tables_one": "Fallen lissafi {{count, number}}",
@@ -50,6 +52,7 @@
       "stopHelp": "Yana dakatar da karatu ya koma fayilolinku."
     },
     "tabs": {
+      "bible": "Baibul",
       "guides": "Jagororin nazari",
       "notes": "Bayanai",
       "questions": "Tambayoyi",
@@ -154,7 +157,7 @@
       "in": "A cikin manhajar",
       "changed": "An canza don ya dace",
       "out": "Ba a haɗa ba",
-      "leftOut": "Kun bar a waje",
+      "leftOut": "An bar a waje",
       "colorHelp": "Yana nuna ɓangarorin wannan launi.",
       "inParts_one": "Ɓangare {{count, number}} yana cikin manhajar",
       "inParts_other": "Ɓangarori {{count, number}} suna cikin manhajar",
@@ -172,6 +175,9 @@
       "nextHelp": "Yana buɗe shafi na ƙarshe, inda kuke sa wa abubuwanku suna ku wallafa su."
     },
     "counted": {
+      "verse": "Ayoyi",
+      "bibleNote": "Bayanan Baibul",
+      "bibleHeading": "Kanun sassa",
       "text": "Sakin layi",
       "picture": "Hotuna",
       "recording": "Naɗe-naɗe",
@@ -218,7 +224,14 @@
       "link_address": "Mahaɗi yana nuna kalmominsa, ba tare da adireshin ba.",
       "columns": "Manhajar ba ta nuna waɗannan ginshiƙan: {{columns}}.",
       "first_step": "Kalmomin da ke kafin mataki na farko suna bayyana a farkon mataki na 1.",
-      "picture_in_text": "Hoton da ke cikin rubutu yana bayyana a ƙasan sakin layinsa."
+      "picture_in_text": "Hoton da ke cikin rubutu yana bayyana a ƙasan sakin layinsa.",
+      "no_book": "Ba mu san wane littafin Baibul ba ne waɗannan. Layin farko na fayil ya kamata ya faɗi sunansa, haka: \\id LUK",
+      "same_book": "Wani fayil yana da littafin nan. Manhajar tana nuna ɗaya daga cikinsu.",
+      "blank_book": "Waɗannan littattafai ba su da ayoyi tukuna.",
+      "verses_only": "Manhajar tana nuna ayoyin Baibul. Ba ta nuna kanun sassa, bayanan ƙasan shafi, nassoshin haɗi, gabatarwa da jerin kalmomi.",
+      "outside_verse": "Waɗannan kalmomi ba sa cikin aya. Saka su bayan lambar aya a fayil ɗinka, sannan ka sake loda shi.",
+      "helper": "Paratext ne yake amfani da waɗannan fayiloli. Ba abun ciki ba ne.",
+      "usx": "Manhajar ba za ta iya karanta fayilolin USX ba. Loda fayilolin USFM na wannan Baibul."
     },
     "publish": {
       "ask": "Babu komai a ɗakin karatunku tukuna. Duba abin da aka yi. Sannan ku wallafa shi.",
@@ -241,7 +254,12 @@
       "after": "Bayan kun wallafa, za ku iya canza shi har yanzu. Ƙungiyoyin da ke bin sa suna riƙe sigar da suke da ita.",
       "button_one": "Wallafa abu {{count, number}}",
       "button_other": "Wallafa abubuwa {{count, number}}",
-      "buttonHelp": "Yana saka su a ɗakin karatun ƙungiyarku, da gaban ƙungiyoyin aikinku idan kun miƙa musu."
+      "buttonHelp": "Yana saka su a ɗakin karatun ƙungiyarku, da gaban ƙungiyoyin aikinku idan kun miƙa musu.",
+      "short": "Gajeren suna",
+      "shortHelp": "Haruffa kaɗan na wannan Baibul a kan ƙaramin maɓalli, kamar NIV.",
+      "copyright": "Mai rubutun",
+      "copyrightHelp": "Masu karatu suna ganin wannan layi tare da rubutun Baibul.",
+      "copyrightExample": "© 2026 Hope Bible Network. CC BY-SA 4.0"
     },
     "done": {
       "title": "Abubuwanku suna cikin manhajar",
@@ -393,6 +411,49 @@
       "askOut": "Tambayi mataimaki game da waɗannan",
       "askOutHelp": "Yana buɗe mataimaki a gefen samfoti, da tambayarku a rubuce.",
       "askOutWords": "Wani ɓangare na abun cikinmu ba ya cikin manhajar. Don Allah a sa shi inda ya dace."
+    },
+    "bible": {
+      "books": "Littattafai",
+      "bookHelp": "Yana nuna wannan littafi. Lambar tana faɗin wurare nawa za a duba.",
+      "before": "Sura ta baya",
+      "beforeHelp": "Yana nuna surar da take kafin wannan.",
+      "next": "Sura ta gaba",
+      "nextHelp": "Yana nuna surar da take bayan wannan.",
+      "chapter": "{{book}} {{n, number}}",
+      "look": "Fara duba waɗannan",
+      "lookHelp": "Yana nuna surar da wannan yake ciki.",
+      "wrong": "Kuskure",
+      "fine": "Ba mu sami kuskure a wannan littafi ba.",
+      "fix": "Gyara waɗannan a fayil ɗinka. Sannan ka sake loda fayil ɗin.",
+      "lettersLost": "Wasu haruffa sun ɓace. Ajiye fayil ɗin a matsayin Unicode (UTF-8).",
+      "outsideVerse": "Waɗannan kalmomi ba sa cikin aya: {{words}}",
+      "chapterTwice": "Sura ta {{n, number}} tana cikin fayil sau biyu.",
+      "chapterMissing": "Sura ta {{n, number}} ba ta cikin fayil.",
+      "chapterOrder": "Sura ta {{n, number}} ba ta wurin da ya dace.",
+      "chapterNumber": "Akwai sura da ba ta da lamba.",
+      "chapterEmpty": "Sura ta {{n, number}} ba ta da kalmomi.",
+      "verseTwice": "Aya ta {{n, number}} tana cikin surar sau biyu.",
+      "verseMissing": "Aya ta {{n, number}} ba ta cikin fayil.",
+      "verseOrder": "Aya ta {{n, number}} ba ta wurin da ya dace.",
+      "verseNumber": "Ayar da take bayan aya ta {{n, number}} ba ta da lamba.",
+      "verseBeforeChapter": "Aya ta {{n, number}} tana kafin lambar sura ta farko.",
+      "verseEmpty": "Aya ta {{n, number}} ba ta da kalmomi.",
+      "markerUnknown": "Ba mu san alamar {{marker}} ba.",
+      "markerNotClosed": "Alamar {{marker}} ba ta da ƙarshe.",
+      "markerNotOpened": "Alamar ƙarshe {{marker}} ba ta da farko."
+    },
+    "numbering": {
+      "title": "Lambobin ayoyi",
+      "eng": "Turanci",
+      "org": "Ibrananci da Girkanci",
+      "vul": "Latin",
+      "rsc": "Rashanci na Furotesta",
+      "rso": "Rashanci na Otodoks",
+      "lxx": "Tsohon Girkanci",
+      "why": "Ba duk Baibul ne yake ƙidaya ayoyi iri ɗaya ba. Mun gano wannan daga rubutunka.",
+      "unknown": "Ba mu ga yadda aka ƙidaya ayoyinka ba. Zaɓi Baibul ɗin da naka yake bi.",
+      "change": "Canja",
+      "help": "Manhajar tana amfani da wannan don nuna aya ɗaya ta kowane Baibul."
     }
   }
 }

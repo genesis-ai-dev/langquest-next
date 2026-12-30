@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Como você quer nos dar o seu conteúdo?",
       "files": "Enviar arquivos",
-      "filesSub": "Arquivos do Word, planilhas, páginas da web, imagens, gravações e vídeos",
+      "filesSub": "Arquivos da Bíblia (USFM ou um projeto do Paratext), arquivos do Word, planilhas, páginas da web, imagens, gravações e vídeos",
       "again": "Enviar arquivos com as mesmas regras",
       "againHelp": "Envia arquivos novos com o que você escolheu da última vez, então eles precisam de pouco ou nenhum trabalho.",
       "published": "Publicado em {{day}}",
@@ -31,6 +31,9 @@
       "previewHelp": "Lê seus arquivos e mostra como eles ficam no app. Nada é publicado."
     },
     "kinds": {
+      "books_one": "{{count, number}} livro da Bíblia",
+      "books_many": "{{count, number}} de livros da Bíblia",
+      "books_other": "{{count, number}} livros da Bíblia",
       "documents_one": "{{count, number}} documento",
       "documents_many": "{{count, number}} de documentos",
       "documents_other": "{{count, number}} documentos",
@@ -57,6 +60,7 @@
       "stopHelp": "Para de ler e volta aos seus arquivos."
     },
     "tabs": {
+      "bible": "Bíblia",
       "guides": "Guias de estudo",
       "notes": "Notas",
       "questions": "Perguntas",
@@ -162,7 +166,7 @@
       "in": "No app",
       "changed": "Mudado para caber",
       "out": "Não incluído",
-      "leftOut": "Você deixou de fora",
+      "leftOut": "Deixado de fora",
       "colorHelp": "Mostra as partes desta cor.",
       "inParts_one": "{{count, number}} parte está no app",
       "inParts_many": "{{count, number}} de partes estão no app",
@@ -185,6 +189,9 @@
       "nextHelp": "Abre a última página, onde você dá nome ao seu conteúdo e o publica."
     },
     "counted": {
+      "verse": "Versículos",
+      "bibleNote": "Notas da Bíblia",
+      "bibleHeading": "Títulos",
       "text": "Parágrafos",
       "picture": "Imagens",
       "recording": "Gravações",
@@ -231,7 +238,14 @@
       "link_address": "Um link mostra suas palavras, sem o endereço.",
       "columns": "O app não mostra estas colunas: {{columns}}.",
       "first_step": "As palavras antes da primeira etapa aparecem no começo da etapa 1.",
-      "picture_in_text": "Uma imagem dentro do texto aparece abaixo do seu parágrafo."
+      "picture_in_text": "Uma imagem dentro do texto aparece abaixo do seu parágrafo.",
+      "no_book": "Não sabemos de que livro da Bíblia eles são. A primeira linha do arquivo deve dizer o livro, assim: \\id LUK",
+      "same_book": "Outro arquivo tem o mesmo livro. O app mostra um deles.",
+      "blank_book": "Estes livros ainda não têm versículos.",
+      "verses_only": "O app mostra os versículos de uma Bíblia. Ele não mostra títulos, notas de rodapé, referências cruzadas, introduções e listas de palavras.",
+      "outside_verse": "Estas palavras não estão em um versículo. Coloque-as depois de um número de versículo no seu arquivo e envie-o de novo.",
+      "helper": "O Paratext usa estes arquivos. Eles não são conteúdo.",
+      "usx": "O app não consegue ler arquivos USX. Envie os arquivos USFM da mesma Bíblia."
     },
     "publish": {
       "ask": "Ainda não há nada na sua biblioteca. Verifique o que foi feito. Depois publique.",
@@ -255,7 +269,12 @@
       "button_one": "Publicar {{count, number}} item",
       "button_many": "Publicar {{count, number}} de itens",
       "button_other": "Publicar {{count, number}} itens",
-      "buttonHelp": "Coloca estes itens na biblioteca da sua organização e diante das suas equipes, se você os oferecer."
+      "buttonHelp": "Coloca estes itens na biblioteca da sua organização e diante das suas equipes, se você os oferecer.",
+      "short": "Nome curto",
+      "shortHelp": "Algumas letras que representam esta Bíblia em um botão pequeno, como NVI.",
+      "copyright": "De quem é o texto",
+      "copyrightHelp": "Os leitores veem esta linha com o texto da Bíblia.",
+      "copyrightExample": "© 2026 Hope Bible Network. CC BY-SA 4.0"
     },
     "done": {
       "title": "Seu conteúdo está no app",
@@ -410,6 +429,49 @@
       "askOut": "Perguntar ao assistente sobre estas partes",
       "askOutHelp": "Abre o assistente ao lado da prévia, com sua pergunta já escrita.",
       "askOutWords": "Parte do nosso conteúdo não está no app. Por favor, coloque onde couber."
+    },
+    "bible": {
+      "books": "Livros",
+      "bookHelp": "Mostra este livro. O número diz quantos lugares há para olhar.",
+      "before": "Capítulo anterior",
+      "beforeHelp": "Mostra o capítulo antes deste.",
+      "next": "Próximo capítulo",
+      "nextHelp": "Mostra o capítulo depois deste.",
+      "chapter": "{{book}} {{n, number}}",
+      "look": "Olhe estes primeiro",
+      "lookHelp": "Mostra o capítulo onde isto está.",
+      "wrong": "Errado",
+      "fine": "Não encontramos nada errado neste livro.",
+      "fix": "Corrija isto no seu arquivo. Depois envie o arquivo de novo.",
+      "lettersLost": "Algumas letras se perderam. Salve o arquivo como Unicode (UTF-8).",
+      "outsideVerse": "Estas palavras não estão em um versículo: {{words}}",
+      "chapterTwice": "O capítulo {{n, number}} está duas vezes no arquivo.",
+      "chapterMissing": "O capítulo {{n, number}} não está no arquivo.",
+      "chapterOrder": "O capítulo {{n, number}} está no lugar errado.",
+      "chapterNumber": "Um capítulo não tem número.",
+      "chapterEmpty": "O capítulo {{n, number}} não tem palavras.",
+      "verseTwice": "O versículo {{n, number}} está duas vezes no capítulo.",
+      "verseMissing": "O versículo {{n, number}} não está no arquivo.",
+      "verseOrder": "O versículo {{n, number}} está no lugar errado.",
+      "verseNumber": "Um versículo depois do versículo {{n, number}} não tem número.",
+      "verseBeforeChapter": "O versículo {{n, number}} está antes do primeiro número de capítulo.",
+      "verseEmpty": "O versículo {{n, number}} não tem palavras.",
+      "markerUnknown": "Não conhecemos o marcador {{marker}}.",
+      "markerNotClosed": "O marcador {{marker}} não tem fim.",
+      "markerNotOpened": "O marcador de fim {{marker}} não tem começo."
+    },
+    "numbering": {
+      "title": "Números dos versículos",
+      "eng": "Inglesa",
+      "org": "Hebraica e grega",
+      "vul": "Latina",
+      "rsc": "Russa protestante",
+      "rso": "Russa ortodoxa",
+      "lxx": "Grega antiga",
+      "why": "Nem todas as Bíblias numeram os versículos do mesmo jeito. Descobrimos isto pelo seu texto.",
+      "unknown": "Não conseguimos ver como seus versículos são numerados. Escolha a Bíblia que a sua segue.",
+      "change": "Mudar",
+      "help": "O app usa isto para mostrar o mesmo versículo de cada Bíblia."
     }
   }
 }

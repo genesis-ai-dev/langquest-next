@@ -1,6 +1,6 @@
 # packages/own-content
 
-An organization's own files, read and made into the app's guides, notes,
+An organization's own files, read and made into the app's Bible, guides, notes,
 questions and key words by rules it can save, and counted, so that an admin
 sees what is in the app and what is not (`docs/own-content.md`).
 
@@ -29,6 +29,13 @@ sees what is in the app and what is not (`docs/own-content.md`).
 - `countContent` looks for the words in the documents that were made, not in
   what the build says it did: a fault in the build shows as red. Do not make it
   trust the trace.
+- `usfm/` reads a Bible's book. Its marker list and its check of a file come from
+  Aquilla (MIT, `usfm/LICENSE-aquilla.txt`: keep the notice). A word of the file
+  is always in some piece, never dropped: `bible.test.ts` holds that for made-up
+  files.
+- `numbering.ts` (also `@langquest-next/own-content/numbering`) says which standard
+  numbering a Bible fits. The server's Bible imports use it too, so it may import
+  only types of `packages/core`.
 - `rules.ts` is a stored shape (`contentRules@1`, `content_rules.rules`): add
   to it, never change what a field means.
 - Step ids come from the step's title and stay the same on each upload, because

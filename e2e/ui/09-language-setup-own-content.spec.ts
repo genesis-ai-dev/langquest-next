@@ -271,3 +271,33 @@ test('SETUP-099 The assistant: it helps with the first try, changes the content 
   await text(page, 'By hand').click();
   await expectOnScreen(page, 'How this file becomes a guide');
 });
+
+test('SETUP-100 A Paratext project becomes a Bible: the page shows each verse, what to look at, and what the app does not show @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPage(page);
+  await text(page, 'Upload files').click();
+  await choose(page, [
+    given('43LUKHBN.SFM', '\\id LUK\n\\h Luke\n\\c 1\n\\s The start\n\\v 1 Many people\\f + \\ft Or: some\\f* have tried\n\\p\n\\v 2 to tell the story.\n\\v 4 So that you know.\n\\c 2\n\\p\n\\v 1 In those days'),
+    given('42MRKHBN.SFM', '\\id MRK\n\\h Mark\n\\c 1\n\\p Loose words\n\\v 1 The good news'),
+    given('Settings.xml', '<ScriptureText><Name>HBN</Name><FullName>Hope Bible</FullName><Versification>4</Versification><Copyright>Hope Bible Network</Copyright></ScriptureText>')
+  ]);
+  await expectOnScreen(page, '2 Bible books');
+  await primary(page).click();
+  await expectOnScreen(page, 'Not published', 'Bible · 2', 'Your file · 42MRKHBN.SFM', 'Mark 1', 'These words are not in a verse: Loose words');
+  await page.getByRole('button', { name: /^Luke/ }).click();
+  // The verse right after a heading is there, and the one the file does not have is named.
+  await expectOnScreen(page, 'Luke 1', 'Many people have tried', 'Verse 3 is not in the file.', 'English');
+  await page.getByRole('button', { name: 'Next chapter' }).click();
+  await expectOnScreen(page, 'Luke 2');
+
+  await text(page, 'Is all our content in the app?').click();
+  await expectOnScreen(page, 'In the app · 5', '1 part is not included', 'Left out · 3', 'These words are not in a verse. Put them after a verse number in your file, and upload it again.');
+  await primary(page).click();
+  await expect(page.getByTestId('own-content-short')).toHaveValue('HBN');
+  await expect(page.getByTestId('own-content-copyright')).toHaveValue('Hope Bible Network');
+  await text(page, 'Publish 1 item').click();
+  await expect(text(page, 'Your content is in the app')).toBeVisible({ timeout: 60_000 });
+  await primary(page).click();
+  await text(page, 'Hope Bible').first().click();
+  await expectOnScreen(page, 'Version 1', 'Bible · English · HBN');
+});

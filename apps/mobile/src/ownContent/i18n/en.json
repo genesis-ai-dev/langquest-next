@@ -8,7 +8,7 @@
     "choose": {
       "ask": "How do you want to give us your content?",
       "files": "Upload files",
-      "filesSub": "Word files, spreadsheets, web pages, pictures, recordings and videos",
+      "filesSub": "Bible files (USFM or a Paratext project), Word files, spreadsheets, web pages, pictures, recordings and videos",
       "again": "Upload files with the same rules",
       "againHelp": "Uploads new files with the choices you made last time, so they need little or no work.",
       "published": "Published {{day}}",
@@ -30,6 +30,8 @@
       "previewHelp": "Reads your files and shows how they look in the app. Nothing is published."
     },
     "kinds": {
+      "books_one": "{{count, number}} Bible book",
+      "books_other": "{{count, number}} Bible books",
       "documents_one": "{{count, number}} document",
       "documents_other": "{{count, number}} documents",
       "tables_one": "{{count, number}} spreadsheet",
@@ -50,6 +52,7 @@
       "stopHelp": "Stops reading and goes back to your files."
     },
     "tabs": {
+      "bible": "Bible",
       "guides": "Study guides",
       "notes": "Notes",
       "questions": "Questions",
@@ -154,7 +157,7 @@
       "in": "In the app",
       "changed": "Changed to fit",
       "out": "Not included",
-      "leftOut": "You left out",
+      "leftOut": "Left out",
       "colorHelp": "Shows the parts of this color.",
       "inParts_one": "{{count, number}} part is in the app",
       "inParts_other": "{{count, number}} parts are in the app",
@@ -172,6 +175,9 @@
       "nextHelp": "Opens the last page, where you name your content and publish it."
     },
     "counted": {
+      "verse": "Verses",
+      "bibleNote": "Notes of the Bible",
+      "bibleHeading": "Headings",
       "text": "Paragraphs",
       "picture": "Pictures",
       "recording": "Recordings",
@@ -218,7 +224,14 @@
       "link_address": "A link shows its words, without the address.",
       "columns": "The app doesn't show these columns: {{columns}}.",
       "first_step": "The words before the first step show at the start of step 1.",
-      "picture_in_text": "A picture inside the text shows below its paragraph."
+      "picture_in_text": "A picture inside the text shows below its paragraph.",
+      "no_book": "We don't know which book of the Bible these are. The first line of the file must name it, like this: \\id LUK",
+      "same_book": "Another file has the same book. The app shows one of them.",
+      "blank_book": "These books have no verses yet.",
+      "verses_only": "The app shows the verses of a Bible. It does not show headings, footnotes, cross references, introductions and word lists.",
+      "outside_verse": "These words are not in a verse. Put them after a verse number in your file, and upload it again.",
+      "helper": "Paratext uses these files. They are not content.",
+      "usx": "The app can't read USX files. Upload the USFM files of the same Bible."
     },
     "publish": {
       "ask": "Nothing is in your library yet. Check what was made. Then publish it.",
@@ -241,7 +254,12 @@
       "after": "After you publish, you can still change it. Organizations that follow it keep the version that they have.",
       "button_one": "Publish {{count, number}} item",
       "button_other": "Publish {{count, number}} items",
-      "buttonHelp": "Puts these in your organization's library, and in front of your teams if you offer them."
+      "buttonHelp": "Puts these in your organization's library, and in front of your teams if you offer them.",
+      "short": "Short name",
+      "shortHelp": "A few letters that stand for this Bible on a small button, like NIV.",
+      "copyright": "Who owns the text",
+      "copyrightHelp": "Readers see this line with the text of the Bible.",
+      "copyrightExample": "© 2026 Hope Bible Network. CC BY-SA 4.0"
     },
     "done": {
       "title": "Your content is in the app",
@@ -393,6 +411,49 @@
       "askOut": "Ask the assistant about these",
       "askOutHelp": "Opens the assistant beside the preview, with your question written.",
       "askOutWords": "Some of our content is not in the app. Please put it in, where it fits."
+    },
+    "bible": {
+      "books": "Books",
+      "bookHelp": "Shows this book. The number says how many places to look at.",
+      "before": "Previous chapter",
+      "beforeHelp": "Shows the chapter before this one.",
+      "next": "Next chapter",
+      "nextHelp": "Shows the chapter after this one.",
+      "chapter": "{{book}} {{n, number}}",
+      "look": "Look at these first",
+      "lookHelp": "Shows the chapter where this is.",
+      "wrong": "Wrong",
+      "fine": "We found nothing wrong in this book.",
+      "fix": "Correct these in your file. Then upload the file again.",
+      "lettersLost": "Some letters are lost. Save the file as Unicode (UTF-8).",
+      "outsideVerse": "These words are not in a verse: {{words}}",
+      "chapterTwice": "Chapter {{n, number}} is in the file twice.",
+      "chapterMissing": "Chapter {{n, number}} is not in the file.",
+      "chapterOrder": "Chapter {{n, number}} is in the wrong place.",
+      "chapterNumber": "A chapter has no number.",
+      "chapterEmpty": "Chapter {{n, number}} has no words.",
+      "verseTwice": "Verse {{n, number}} is in the chapter twice.",
+      "verseMissing": "Verse {{n, number}} is not in the file.",
+      "verseOrder": "Verse {{n, number}} is in the wrong place.",
+      "verseNumber": "A verse after verse {{n, number}} has no number.",
+      "verseBeforeChapter": "Verse {{n, number}} is before the first chapter number.",
+      "verseEmpty": "Verse {{n, number}} has no words.",
+      "markerUnknown": "We don't know the marker {{marker}}.",
+      "markerNotClosed": "The marker {{marker}} has no end.",
+      "markerNotOpened": "The end marker {{marker}} has no start."
+    },
+    "numbering": {
+      "title": "Verse numbers",
+      "eng": "English",
+      "org": "Hebrew and Greek",
+      "vul": "Latin",
+      "rsc": "Russian Protestant",
+      "rso": "Russian Orthodox",
+      "lxx": "Old Greek",
+      "why": "Bibles do not all number the verses in the same way. We found this from your text.",
+      "unknown": "We can't see how your verses are numbered. Choose the Bible that yours follows.",
+      "change": "Change",
+      "help": "The app uses this to show the same verse of each Bible."
     }
   }
 }

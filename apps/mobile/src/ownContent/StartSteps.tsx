@@ -116,6 +116,7 @@ function SourceList(props: { own: OwnContent; online: Sources; toast: (message: 
 
 const groupName = (kind: FileKind, count: number): string => {
   switch (kind) {
+    case 'bible': return t('ownContent.kinds.books', { count });
     case 'document': return t('ownContent.kinds.documents', { count });
     case 'table': return t('ownContent.kinds.tables', { count });
     case 'picture': return t('ownContent.kinds.pictures', { count });

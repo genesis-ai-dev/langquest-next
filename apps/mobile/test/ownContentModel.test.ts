@@ -1,9 +1,9 @@
 import {
-  bookNames, buildContent, contentDocs, countContent, countGroups, guessRules, readGiven, type ContentRules, type SourceFile
+  bookNames, buildContent, contentDocs, countContent, countGroups, emptyRules, guessRules, readGiven, readUsfm, type ContentRules, type SourceFile
 } from '@langquest-next/own-content';
 import {
-  addGiven, barShares, blockOfSection, bringBack, fileParts, fixFor, givenBytes, guideAt, givenGroups, hereUrl, leaveOut, levelsIn, looksOf, pathOfUrl, setColumn, setLook, setPlace,
-  setSteps, setTable, startOf, stepParts, stepRuleOf, takenGuides, toPlace
+  addGiven, barShares, blockOfSection, bringBack, chapterLines, chaptersIn, fileParts, fixFor, givenBytes, guideAt, givenGroups, hereUrl, idsToLeaveOut, leaveOut, levelsIn, looksOf, pathOfUrl, problemsOf, setBible, setColumn, setLook, setPlace,
+  setSteps, setTable, shortName, startOf, stepParts, stepRuleOf, takenGuides, toPlace
 } from '../src/ownContent/ownContentModel';
 import { given, p, picture, word } from '../../../packages/own-content/test/files';
 
@@ -134,4 +134,27 @@ it('the guide in front stays in front when a change adds one before it, and the 
   expect(guideAt(at, [{ ref: 'LUK 1:1-4' }, { ref: 'LUK 10:25-37' }])).toBe(1);
   expect(guideAt({ ...at, guide: 3 }, [{ ref: 'LUK 1:1-4' }])).toBe(0);
   expect(guideAt(at, [])).toBe(0);
+});
+
+describe('a Bible', () => {
+  const book = readUsfm('\\id LUK\n\\c 1\n\\s1 Start\n\\v 1 Many\\f + \\ft Or: some\\f* people\n\\q1 tried\n\\v 3 to tell\n\\v 3 it\n\\c 2\n\\p\n\\v 1 In those');
+  it('shows a chapter in the lines of its file, a note in the line it stands in', () => {
+    expect(chapterLines(book, 1).map((l) => [l.marker, ...l.pieces.map((x) => x.text)])).toEqual([['s1', 'Start'], ['p', 'Many', 'Or: some', 'people'], ['q1', 'tried'], ['q1', 'to tell'], ['q1', 'it']]);
+    expect(chaptersIn(book)).toEqual([1, 2]);
+  });
+  it('lists what is surely wrong first', () => {
+    expect(problemsOf(book).map((x) => x.code)).toEqual(['verse_twice', 'verse_missing']);
+  });
+  it('has a short name from the organization\'s, and keeps in the rules only what was said', () => {
+    expect(shortName('Hope Bible Network')).toBe('HBN');
+    expect(shortName('Hope')).toBe('HOPE');
+    const rules = emptyRules('eng');
+    expect(setBible(rules, { numbering: 'org' }).bible).toEqual({ numbering: 'org' });
+    expect(setBible(setBible(rules, { short: 'HBN' }), { short: '' })).not.toHaveProperty('bible');
+  });
+  it('leaves out the file of a book that is there twice, not each of its verses', () => {
+    const parts = [{ id: 'a.sfm#1:1', file: 'a.sfm' }, { id: 'a.sfm#1:2', file: 'a.sfm' }] as never;
+    expect(idsToLeaveOut({ reason: 'same_book', parts })).toEqual(['a.sfm']);
+    expect(idsToLeaveOut({ reason: 'outside_verse', parts })).toEqual(['a.sfm#1:1', 'a.sfm#1:2']);
+  });
 });

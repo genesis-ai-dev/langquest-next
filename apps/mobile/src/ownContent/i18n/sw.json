@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Unataka kutupa maudhui yako kwa njia gani?",
       "files": "Pakia faili",
-      "filesSub": "Faili za Word, lahajedwali, kurasa za wavuti, picha, rekodi na video",
+      "filesSub": "Faili za Biblia (USFM au mradi wa Paratext), faili za Word, lahajedwali, kurasa za wavuti, picha, rekodi na video",
       "again": "Pakia faili kwa kanuni zilezile",
       "againHelp": "Hupakia faili mpya kwa chaguo zako za mara ya mwisho, hivyo zinahitaji kazi kidogo au hakuna kazi.",
       "published": "Ilichapishwa {{day}}",
@@ -30,6 +30,8 @@
       "previewHelp": "Husoma faili zako na kuonyesha zinavyoonekana kwenye programu. Hakuna kinachochapishwa."
     },
     "kinds": {
+      "books_one": "Kitabu {{count, number}} cha Biblia",
+      "books_other": "Vitabu {{count, number}} vya Biblia",
       "documents_one": "Hati {{count, number}}",
       "documents_other": "Hati {{count, number}}",
       "tables_one": "Lahajedwali {{count, number}}",
@@ -50,6 +52,7 @@
       "stopHelp": "Huacha kusoma na kurudi kwenye faili zako."
     },
     "tabs": {
+      "bible": "Biblia",
       "guides": "Miongozo ya kujifunza",
       "notes": "Madokezo",
       "questions": "Maswali",
@@ -154,7 +157,7 @@
       "in": "Kwenye programu",
       "changed": "Imebadilishwa ili itoshee",
       "out": "Haijajumuishwa",
-      "leftOut": "Uliacha nje",
+      "leftOut": "Imeachwa nje",
       "colorHelp": "Huonyesha sehemu za rangi hii.",
       "inParts_one": "Sehemu {{count, number}} iko kwenye programu",
       "inParts_other": "Sehemu {{count, number}} ziko kwenye programu",
@@ -172,6 +175,9 @@
       "nextHelp": "Hufungua ukurasa wa mwisho, ambapo unaipa maudhui yako jina na kuyachapisha."
     },
     "counted": {
+      "verse": "Mistari",
+      "bibleNote": "Maelezo ya Biblia",
+      "bibleHeading": "Vichwa",
       "text": "Aya",
       "picture": "Picha",
       "recording": "Rekodi",
@@ -218,7 +224,14 @@
       "link_address": "Kiungo huonyesha maneno yake, bila anwani.",
       "columns": "Programu haionyeshi safu wima hizi: {{columns}}.",
       "first_step": "Maneno kabla ya hatua ya kwanza huonekana mwanzoni mwa hatua ya 1.",
-      "picture_in_text": "Picha ndani ya maandishi huonekana chini ya aya yake."
+      "picture_in_text": "Picha ndani ya maandishi huonekana chini ya aya yake.",
+      "no_book": "Hatujui hiki ni kitabu kipi cha Biblia. Mstari wa kwanza wa faili lazima ukitaje, hivi: \\id LUK",
+      "same_book": "Faili nyingine ina kitabu hicho hicho. Programu inaonyesha kimoja.",
+      "blank_book": "Vitabu hivi bado havina mistari.",
+      "verses_only": "Programu inaonyesha mistari ya Biblia. Haionyeshi vichwa, maelezo ya chini, marejeo, utangulizi na orodha za maneno.",
+      "outside_verse": "Maneno haya hayako kwenye mstari. Yaweke baada ya nambari ya mstari kwenye faili yako, kisha uipakie tena.",
+      "helper": "Paratext hutumia faili hizi. Si maudhui.",
+      "usx": "Programu haiwezi kusoma faili za USX. Pakia faili za USFM za Biblia hiyo hiyo."
     },
     "publish": {
       "ask": "Bado hakuna kitu kwenye maktaba yako. Kagua kilichotengenezwa. Kisha ukichapishe.",
@@ -241,7 +254,12 @@
       "after": "Baada ya kuchapisha, bado unaweza kuyabadilisha. Mashirika yanayoyafuata yanabaki na toleo yaliyo nalo.",
       "button_one": "Chapisha kitu {{count, number}}",
       "button_other": "Chapisha vitu {{count, number}}",
-      "buttonHelp": "Huviweka kwenye maktaba ya shirika lako, na mbele ya timu zako ukizipa."
+      "buttonHelp": "Huviweka kwenye maktaba ya shirika lako, na mbele ya timu zako ukizipa.",
+      "short": "Jina fupi",
+      "shortHelp": "Herufi chache za Biblia hii kwenye kitufe kidogo, kama SUV.",
+      "copyright": "Mwenye maandishi",
+      "copyrightHelp": "Wasomaji wanaona mstari huu pamoja na maandishi ya Biblia.",
+      "copyrightExample": "© 2026 Hope Bible Network. CC BY-SA 4.0"
     },
     "done": {
       "title": "Maudhui yako yako kwenye programu",
@@ -393,6 +411,49 @@
       "askOut": "Muulize msaidizi kuhusu sehemu hizi",
       "askOutHelp": "Hufungua msaidizi kando ya hakikisho, swali lako likiwa limeandikwa.",
       "askOutWords": "Baadhi ya maudhui yetu hayapo kwenye programu. Tafadhali yaweke panapofaa."
+    },
+    "bible": {
+      "books": "Vitabu",
+      "bookHelp": "Huonyesha kitabu hiki. Nambari inaonyesha sehemu ngapi za kuangalia.",
+      "before": "Sura iliyotangulia",
+      "beforeHelp": "Huonyesha sura iliyo kabla ya hii.",
+      "next": "Sura inayofuata",
+      "nextHelp": "Huonyesha sura iliyo baada ya hii.",
+      "chapter": "{{book}} {{n, number}}",
+      "look": "Angalia hizi kwanza",
+      "lookHelp": "Huonyesha sura ambayo jambo hili lipo.",
+      "wrong": "Kosa",
+      "fine": "Hatukupata kosa kwenye kitabu hiki.",
+      "fix": "Sahihisha haya kwenye faili yako. Kisha pakia faili tena.",
+      "lettersLost": "Baadhi ya herufi zimepotea. Hifadhi faili kama Unicode (UTF-8).",
+      "outsideVerse": "Maneno haya hayako kwenye mstari: {{words}}",
+      "chapterTwice": "Sura ya {{n, number}} ipo mara mbili kwenye faili.",
+      "chapterMissing": "Sura ya {{n, number}} haipo kwenye faili.",
+      "chapterOrder": "Sura ya {{n, number}} ipo mahali pasipo sahihi.",
+      "chapterNumber": "Kuna sura isiyo na nambari.",
+      "chapterEmpty": "Sura ya {{n, number}} haina maneno.",
+      "verseTwice": "Mstari wa {{n, number}} upo mara mbili kwenye sura.",
+      "verseMissing": "Mstari wa {{n, number}} haupo kwenye faili.",
+      "verseOrder": "Mstari wa {{n, number}} upo mahali pasipo sahihi.",
+      "verseNumber": "Mstari ulio baada ya mstari wa {{n, number}} hauna nambari.",
+      "verseBeforeChapter": "Mstari wa {{n, number}} upo kabla ya nambari ya kwanza ya sura.",
+      "verseEmpty": "Mstari wa {{n, number}} hauna maneno.",
+      "markerUnknown": "Hatuijui alama {{marker}}.",
+      "markerNotClosed": "Alama {{marker}} haina mwisho.",
+      "markerNotOpened": "Alama ya mwisho {{marker}} haina mwanzo."
+    },
+    "numbering": {
+      "title": "Nambari za mistari",
+      "eng": "Kiingereza",
+      "org": "Kiebrania na Kigiriki",
+      "vul": "Kilatini",
+      "rsc": "Kirusi cha Kiprotestanti",
+      "rso": "Kirusi cha Kiorthodoksi",
+      "lxx": "Kigiriki cha kale",
+      "why": "Biblia zote hazihesabu mistari kwa njia moja. Tuliipata kutoka kwenye maandishi yako.",
+      "unknown": "Hatuoni jinsi mistari yako inavyohesabiwa. Chagua Biblia ambayo yako inaifuata.",
+      "change": "Badilisha",
+      "help": "Programu hutumia hii kuonyesha mstari ule ule wa kila Biblia."
     }
   }
 }
