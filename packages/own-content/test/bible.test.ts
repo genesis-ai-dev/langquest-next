@@ -28,6 +28,7 @@ describe('the verses of a USFM file', () => {
   it('a letter\'s name between verses of Psalm 119 is a heading; a last line and a title with a verse number are Scripture', () => {
     expect(verses('\\id PSA\n\\c 119\n\\d ALEPH\n\\q1\n\\v 8 Do not leave me.\n\\d BETH\n\\q1\n\\v 9 How can')).toEqual({ '119:8': 'Do not leave me.', '119:9': 'How can' });
     expect(verses('\\id HAB\n\\c 3\n\\q1\n\\v 19 He is my strength.\n\\d For the choir director')).toEqual({ '3:19': 'He is my strength. For the choir director' });
+    expect(verses('\\id HAB\n\\c 3\n\\q1\n\\v 19 He is my strength.\n\\d For the choir director\n\\p\n\\v 20 ')).toEqual({ '3:19': 'He is my strength. For the choir director' });
     expect(verses('\\id PSA\n\\c 3\n\\d\n\\v 1 A psalm of David.\n\\q1\n\\v 2 Lord')).toEqual({ '3:1': 'A psalm of David.', '3:2': 'Lord' });
   });
   it('joined verses are one row, a verse in parts is one verse, in any script and direction', () => {
@@ -43,6 +44,12 @@ describe('the verses of a USFM file', () => {
     expect(verses(usfm)).toEqual({ '1:1': 'The good news of Jesus.', '1:2': 'As it', '1:3': 'A voice' });
     expect(kinds(usfm)).toEqual(expect.arrayContaining(['footnote 1:1 1:1 Some have less.', 'reference 1:1 1:1 Mt 1:1', 'caption 1:1 A river', 'footnote 1:2 open is written']));
     expect(codes(usfm)).toEqual(['marker_not_closed 1:2']);
+  });
+  it('a note opened as an endnote and closed as a footnote ends there', () => {
+    expect(verses('\\id REV\n\\c 2\n\\p\n\\v 7 \\wj Who has \\wj*\\fe + \\fr 2:7 \\ft Or an ear.\\f*\\wj ears, listen.\\wj*\n\\v 8 And')).toEqual({ '2:7': 'Who has ears, listen.', '2:8': 'And' });
+  });
+  it('the space that ends a marker is not the text\'s, and a tilde is a no-break space', () => {
+    expect(verses('\\id MAT\n\\c 20\n\\p\n\\v 3 “\\wj Nine\\wj* (\\+nd Lord\\+nd*) l\'\\add abîme\\add*, 5~000 a\\ts\\* b')).toEqual({ '20:3': '“Nine (Lord) l\'abîme, 5\u00a0000 a b' });
   });
   it('an introduction, a sidebar and words in no verse are not verses', () => {
     const usfm = '\\id MRK\n\\ip Mark wrote this.\n\\c 1\n\\p Loose words\n\\v 1 The start\n\\esb\n\\ms A river\n\\p It is long.\n\\esbe\n\\p\n\\v 2 As it is';

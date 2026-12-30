@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./zip": "./src/zip.ts",
     "./numbering": "./src/numbering.ts",
+    "./usfm": "./src/usfm/bible.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {
