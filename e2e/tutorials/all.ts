@@ -6,7 +6,6 @@ import { addALanguage } from './add-a-language';
 import { backTranslateAPassage } from './back-translate-a-passage';
 import { chooseTheAppLanguage } from './choose-the-app-language';
 import { consultantCheck } from './consultant-check';
-import { createAnAccount } from './create-an-account';
 import { answerFeedback } from './answer-feedback';
 import { doACheck } from './do-a-check';
 import { editAFinishedVersion } from './edit-a-finished-version';
@@ -27,7 +26,6 @@ import { groupLanguagesIntoACluster } from './group-languages-into-a-cluster';
 import { getTheBlueCheck } from './get-the-blue-check';
 import { shareTemplatesAndFlows } from './share-templates-and-flows';
 import { removeFromTheRecord } from './remove-from-the-record';
-import { joinYourTeam } from './join-your-team';
 import { keyWords } from './key-words';
 import { readBiblesBesideAPassage } from './read-bibles-beside-a-passage';
 import { recordAPassage } from './record-a-passage';
@@ -82,7 +80,7 @@ const withoutInternet: Tutorial = RELEASED.nearby && RELEASED.backup ? { ...work
 export const GROUPS: { who: Who; videos: Tutorial[] }[] = [
   {
     who: 'everyone',
-    videos: [howLangQuestWorks, thePathOfAPassage, createYourAccountAndLookAround, joinYourTeam, createAnAccount, findYourWayAround, useTheHelp, withoutInternet,
+    videos: [howLangQuestWorks, thePathOfAPassage, createYourAccountAndLookAround, findYourWayAround, useTheHelp, withoutInternet,
       ...when('nearby', shareWorkNearby), ...when('backup', keepYourWorkSafe, getYourWorkBack), chooseTheAppLanguage, yourAccount, reportOrBlockSomeone]
   },
   {

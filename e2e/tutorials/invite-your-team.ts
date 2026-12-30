@@ -1,6 +1,6 @@
 // "Invite your team", for admins: Samuel invites Lumari's translators with a
 // group code that they scan, which shows as soon as the page opens (LAN-195),
-// and shows the other ways: a link, by email, one person by name. The other side is "Join your team with an invite".
+// and shows the other ways: a link, by email, one person by name. The other side is "Create your account or join your team".
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
