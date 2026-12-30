@@ -24,13 +24,17 @@ export const doACheck: Tutorial = {
     },
     {
       screen: 'review_capture',
+      say: 'Reviewers do not need the app. If someone sends you a link, you can listen and answer in your web browser.'
+    },
+    {
+      screen: 'review_capture',
       part: (page) => [button(page, 'Listen, step 1 of 2'), button(page, 'Decide, step 2 of 2')],
       say: 'A check has two steps. First you listen, then you decide.'
     },
     {
       screen: 'review_capture',
       part: (page) => page.getByRole('button', { name: /^Play/ }).locator('visible=true').first(),
-      say: 'Listen to all of it first. Tap play.',
+      say: 'Listen to the whole recording first. To start, tap play.',
       tap: true,
       stay: 6
     },
@@ -109,7 +113,7 @@ export const doACheck: Tutorial = {
     {
       screen: 'review_capture',
       part: (page) => id(page, 'primary-action'),
-      say: 'Then tap Send feedback.',
+      say: 'Then tap Send feedback. Grace sees your answer and your notes, and can record that part again.',
       tap: true,
       until: (page) => id(page, 'toast').waitFor({ timeout: 30_000 }),
       stay: 2

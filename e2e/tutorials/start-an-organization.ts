@@ -20,7 +20,7 @@ export const startAnOrganization: Tutorial = {
     {
       screen: 'intent_chooser',
       part: (page) => page.getByText('Start a new one', { exact: true }).locator('visible=true').first(),
-      say: "Here's how to start an organization for your team. If nobody has invited you, tap Start a new one.",
+      say: "Here's how to start an organization. Your organization holds your team, your languages and your work. To start one, tap Start a new one.",
       tap: true,
       until: (page) => page.getByText('Start your organization', { exact: true }).locator('visible=true').first().waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -43,12 +43,12 @@ export const startAnOrganization: Tutorial = {
     {
       screen: 'create_org',
       part: (page) => [page.getByRole('radio').locator('visible=true').first(), page.getByRole('radio').locator('visible=true').last()],
-      say: 'All rights reserved keeps your work inside your organization. The others let people outside hear it and share it. You can open it up later, but never close it again.'
+      say: 'Only your organization means that nobody outside can use your work. The other choices let people outside hear it and share it. You can open it up later, but you can never close it again.'
     },
     {
       screen: 'create_org',
       part: (page) => button(page, 'Use this license'),
-      say: 'Tap Use this license.',
+      say: 'To keep your choice, tap Use this license.',
       tap: true,
       until: (page) => licence(page).waitFor({ timeout: 10_000 }),
       stay: 0.6
@@ -56,7 +56,7 @@ export const startAnOrganization: Tutorial = {
     {
       screen: 'create_org',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Create Organization.',
+      say: 'To finish, tap Create Organization.',
       tap: true,
       until: (page) => id(page, 'toast').waitFor({ timeout: 60_000 }),
       stay: 1.5

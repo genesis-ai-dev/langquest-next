@@ -19,7 +19,7 @@ export const inviteYourTeam: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to invite your team. Tap Manage.",
+      say: "Here's how to invite your team. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: until(recordAPassage.names.org!, 30_000),
       stay: 0.8
@@ -27,7 +27,7 @@ export const inviteYourTeam: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => words(page, 'Invite people'),
-      say: 'Tap Invite people.',
+      say: 'To make an invite, tap Invite people.',
       tap: true,
       until: until('In which language?'),
       stay: 0.8
@@ -43,7 +43,7 @@ export const inviteYourTeam: Tutorial = {
     {
       screen: 'invite_member',
       part: (page) => [card(page, 'Translators'), card(page, 'Team leads')],
-      say: 'Then who you are inviting. Translators are picked already, and their code is right below.',
+      say: 'Then choose what they will do: translate, check, back-translate, or lead the team. Translators are chosen already.',
       until: until('Ask them to scan this', 30_000)
     },
     {
@@ -77,13 +77,34 @@ export const inviteYourTeam: Tutorial = {
     {
       screen: 'invite_member',
       part: (page) => words(page, 'Share as a link'),
-      say: 'If they are far away, share it as a link instead.'
+      say: 'If they are far away, send them a link by WhatsApp, or any other messaging app.'
     },
     {
       screen: 'invite_member',
-      // The other ways together, each named: in some languages the box round two of them leaves the third dark.
-      part: (page) => [words(page, 'Share as a link'), words(page, 'By email'), words(page, 'By name: a person or a group')],
-      say: 'So there are three ways: a link, an email, or one person by name.'
+      part: (page) => words(page, 'By email'),
+      say: 'You can also invite by email.',
+      tap: true,
+      until: until('Invite by email'),
+      stay: 1.6
+    },
+    {
+      screen: 'invite_member',
+      part: (page) => page.getByTestId('sheet').locator('visible=true').last().getByRole('button', { name: 'Close', exact: true }).first(),
+      tap: true,
+      until: (page) => words(page, 'Invite by email').waitFor({ state: 'hidden', timeout: 10_000 }),
+      stay: 0.4
+    },
+    {
+      screen: 'invite_member',
+      part: (page) => words(page, 'By name: a person or a group'),
+      say: 'Or tap By name, to make a code with a name on it, for one person or a group.',
+      tap: true,
+      until: until('One person'),
+      stay: 2.5,
+      // Back out of it, a step at a time, to the code.
+      offCamera: async (page) => {
+        while (!(await words(page, 'Ask them to scan this').isVisible())) { await button(page, 'Back').click(); await page.waitForTimeout(600); }
+      }
     },
     {
       screen: 'invite_member',
