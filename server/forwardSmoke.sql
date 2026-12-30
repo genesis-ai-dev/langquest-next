@@ -184,6 +184,17 @@ begin
   update ops.forward_copies set first_at = now() - interval '25 hours' where kind = 'roadmap';
   v := public.ops_forward_claim(10, '', array['roadmap'])->'items'->0;
   assert v->>'body' = 'Dark mode' and v->>'email' = 'ana@example.org', 'a suggestion with its words and address';
+  assert v->'about' = 'null'::jsonb, 'a suggestion is on no item';
+
+  -- A note on an item goes with the item's title; an answer without words does not, nor a suggestion an admin answered.
+  delete from ops.roadmap_notes; delete from ops.forward_copies;
+  insert into ops.roadmap_items (id, state, title, created_by, updated_by) values (req, 'planned', 'Smoke item', person, person);
+  insert into ops.roadmap_notes (item, importance, words, email, language) values (req, 2, 'We need it offline', null, 'en');
+  insert into ops.roadmap_notes (item, importance, words, email, language) values (req, 3, null, 'ana@example.org', 'en');
+  insert into ops.roadmap_notes (item, importance, words, language, suggestion, state) values (req, 1, 'Joined', 'en', true, 'added'), (null, 1, 'Hidden', 'en', true, 'hidden');
+  items := public.ops_forward_claim(10, '', array['roadmap'])->'items';
+  assert jsonb_array_length(items) = 1 and items->0->>'body' = 'We need it offline' and items->0->>'about' = 'Smoke item', 'only the note with words: ' || items::text;
+  assert ops.forward_title('roadmap', items->0->>'id') = 'Smoke item: We need it offline', 'the history names the item';
   begin perform public.ops_forward_done('[{"kind":"other","id":"1","sent":1}]'); raise exception 'took a kind that is none';
   exception when invalid_parameter_value then null; end;
 end $$;
