@@ -3,7 +3,7 @@
 -- what each gets, a kind nobody wants is never claimed, each other kind of thing goes once with its words, a
 -- claim hands each copy to one run only, with the list, a copy that missed every address goes back for another try
 -- and stops after 3, a test account's report and an email from the sending address never go, and nobody signed in
--- reads the list. Run by `npm run db:test`. Every write rolls back.
+-- reads the list. The history has each email to each address (20261230174500_team_email_history.sql). Run by `npm run db:test`. Every write rolls back.
 \set ON_ERROR_STOP on
 begin;
 
@@ -69,6 +69,30 @@ begin
   assert v->'to'->0->>'email' = 'staff@example.org' and jsonb_array_length(v->'to'->0->'kinds') = 8, 'the page shows the list, a new address with every kind';
   assert (v->>'sent')::int >= 1, 'and the copies that went';
   assert exists (select 1 from jsonb_array_elements(v->'failed') f where f->>'kind' = 'email' and f->>'error' = 'E_RATE_LIMIT_EXCEEDED'), 'and the one that failed';
+
+  -- Each address the Worker tried is in the history, with why an email did not go; a later try takes its place. A Worker
+  -- that names no address (above) writes none.
+  assert not exists (select 1 from ops.forward_sends s where s.ref in (fb::text, mail::text)), 'no address named, none kept';
+  perform public.ops_forward_done(jsonb_build_array(jsonb_build_object('kind', 'email', 'id', mail::text, 'sent', 0, 'error', 'E_X',
+    'to', '[{"email":"Staff@example.org","error":"E_X"}]'::jsonb)));
+  v := diag.ops_forward_history('staff@example.org', null);
+  assert v->>'total' = '1' and v->'sends'->0->>'error' = 'E_X' and v->'sends'->0->>'title' = 'Hi', 'an email that did not go, with its subject: ' || v::text;
+  perform public.ops_forward_done(jsonb_build_array(
+    jsonb_build_object('kind', 'email', 'id', mail::text, 'sent', 1, 'error', null, 'to', '[{"email":"staff@example.org","error":null},{"email":"two@example.org","error":null}]'::jsonb),
+    jsonb_build_object('kind', 'feedback', 'id', fb, 'sent', 1, 'error', null, 'to', '[{"email":"staff@example.org","error":null}]'::jsonb)));
+  v := diag.ops_forward_history('Staff@example.org', null);
+  assert v->>'total' = '2' and not v->'sends' @? '$[*] ? (@.error != null)', 'then it went: ' || v::text;
+  assert v->'sends' @> '[{"kind":"feedback","title":"It broke","to":"staff@example.org"}]', 'and the report, with its first words';
+  v := diag.ops_forward_history(null, 'email');
+  assert v->>'total' = '2' and v->'sends' @> '[{"to":"two@example.org"}]', 'one kind, to every address, one off the list too';
+  assert diag.ops_forward_history(null, null)->>'total' = '0', 'nothing asked, nothing told';
+  update diag.feedback set body = '', voice = '\x00'::bytea, voice_format = 'm4a', voice_ms = 1000 where id = fb;
+  assert diag.ops_forward_history(null, 'feedback')->'sends'->0->>'title' = '', 'a voice note alone has no words';
+  delete from ops.contact_emails where id = mail;
+  assert diag.ops_forward_history(null, 'email')->'sends'->0->'title' = 'null'::jsonb, 'a deleted email leaves no words here';
+  update ops.forward_sends set at = now() - interval '366 days' where email = 'two@example.org';
+  perform public.ops_forward_done('[]');
+  assert not exists (select 1 from ops.forward_sends where email = 'two@example.org'), 'a year, then gone';
 end $$;
 
 -- Each address gets the kinds with a checkmark, and every other kind of thing goes once, with what its email needs.
@@ -141,6 +165,9 @@ begin
   assert public.ops_forward_claim(10, '', all_kinds)->'items' = '[]'::jsonb, 'claimed once';
   n := public.ops_forward_done((select jsonb_agg(jsonb_build_object('kind', x->>'kind', 'id', x->>'id', 'sent', 1, 'error', null)) from jsonb_array_elements(items) x));
   assert n = 6, 'all six went';
+  assert not exists (select 1 from jsonb_array_elements(items) x where coalesce(ops.forward_title(x->>'kind', x->>'id'), '-') = '-' ), 'the history can say what each was about';
+  assert ops.forward_title('language', (select x->>'id' from jsonb_array_elements(items) x where x->>'kind' = 'language')) = 'Smoke Tamang', 'by its name';
+  assert (select ops.forward_title('comment', i.id::text) not like '%Secret%' from ops.tutorial_inputs i where i.kind = 'comment'), 'a comment without its words';
   update ops.forward_copies set claim = null;
   assert public.ops_forward_claim(10, '', all_kinds)->'items' = '[]'::jsonb, 'and never again';
 
@@ -177,10 +204,14 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   begin perform 1 from ops.forward_copies; raise exception 'authenticated read the copies';
   exception when insufficient_privilege then null; end;
+  begin perform 1 from ops.forward_sends; raise exception 'authenticated read the history';
+  exception when insufficient_privilege then null; end;
+  begin perform diag.ops_forward_history(null, 'email'); raise exception 'authenticated asked for the history';
+  exception when insufficient_privilege then null; end;
 end $$;
 rollback to savepoint walls;
 set local role diag_reader;
-select diag.ops_forwarding() is not null as reads_the_page;
+select diag.ops_forwarding() is not null and diag.ops_forward_history(null, 'email') is not null as reads_the_page;
 reset role;
 
 rollback;

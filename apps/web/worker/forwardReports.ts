@@ -53,7 +53,8 @@ export interface ForwardMailRpc { send(message: ForwardMessage): Promise<{ ok: t
 
 export interface ForwardDeps {
   claim(limit: number, from: string, kinds: readonly EmailKind[]): Promise<ForwardClaim>;
-  done(rows: { kind: ForwardItem['kind']; id: string; sent: number; error: string | null }[]): Promise<void>;
+  /** `to` is each address tried, for the dashboard's history: error null when the email went, else why not. */
+  done(rows: { kind: ForwardItem['kind']; id: string; sent: number; error: string | null; to: { email: string; error: string | null }[] }[]): Promise<void>;
   send(message: ForwardMessage): Promise<{ ok: true } | { ok: false; code: string }>;
 }
 
@@ -188,15 +189,16 @@ export async function forwardReports(deps: ForwardDeps): Promise<{ items: number
   const rows: Parameters<ForwardDeps['done']>[0] = [];
   for (const item of claim.items) {
     const words = forwardMessage(item);
-    let sent = 0;
-    const codes = new Set<string>();
+    const tried: { email: string; error: string | null }[] = [];
     for (const to of item.to) {
       const r = await deps.send({ ...words, to }).catch((e: unknown): { ok: false; code: string } => ({ ok: false, code: e instanceof Error ? e.constructor.name : 'unknown' }));
-      if (r.ok) sent += 1; else codes.add(r.code);
+      tried.push({ email: to, error: r.ok ? null : r.code });
     }
-    const missed = item.to.length - sent;
+    const codes = new Set(tried.flatMap((t) => t.error ?? []));
+    const missed = tried.filter((t) => t.error !== null).length;
+    const sent = tried.length - missed;
     if (missed) out.failed += 1; else out.sent += 1;
-    rows.push({ kind: item.kind, id: item.id, sent, error: missed ? `${missed} of ${item.to.length} not sent: ${[...codes].join(', ')}`.slice(0, 200) : null });
+    rows.push({ kind: item.kind, id: item.id, sent, error: missed ? `${missed} of ${item.to.length} not sent: ${[...codes].join(', ')}`.slice(0, 200) : null, to: tried });
   }
   await deps.done(rows);
   return out;

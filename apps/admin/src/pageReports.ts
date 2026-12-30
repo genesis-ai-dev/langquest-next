@@ -35,20 +35,6 @@ export const REPORT_CSS = String.raw`
 .rpmarks button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
 .rpmarks .rpwho { font-size: 13px; color: var(--muted); }
 .cmtabs { margin: 0 0 10px; }
-/* The addresses that get emails to the team, each with its checkmarks (pageOpsRender.ts forwarding). */
-.fwdlist { margin: 0 0 10px; padding: 0; list-style: none; }
-.fwdlist > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
-.fwdwho { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
-.fwdwho button { margin-inline-start: auto; }
-.fwdkinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 0 12px; margin: 6px 0 0; padding: 0; border: 0; min-width: 0; }
-.fwdkinds label { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0; cursor: pointer; }
-.fwdkinds input { width: 20px; height: 20px; margin: 0; flex: none; }
-.fwdkinds input:disabled { cursor: progress; }
-.fwdsaid { margin: 0 0 14px; }
-.fwdsaid dt { font-weight: 600; margin-top: 8px; }
-.fwdsaid dd { margin: 0; color: var(--muted); }
-.fwdadd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
-.fwdadd input { flex: 1 1 220px; min-width: 0; min-height: 40px; padding: 6px 10px; }
 `;
 
 /** Pure: apps/admin/test/reports.test.ts runs these with new Function. */
