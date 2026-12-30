@@ -15,8 +15,13 @@ no taps ("How LangQuest works", "The path of a passage"). Only those have a
 tune under the voice
 (`docs/decisions/2026-11-18-tune-on-introductory-videos.md`). Some videos walk
 through one whole task from its start to its end, and take in what several
-short videos each show ("Create your account and look around": the account,
-the invite, the look around). They have no tune.
+short videos each show ("Create your account or join your team": the account,
+the organization, the invite). They have no tune.
+
+Where the viewers of a video do different things, the video has a part for
+each person, each with its own title (`chapter` on the part's first step),
+and each part is that person's whole way through
+(`docs/decisions/2026-12-30-a-video-with-a-part-for-each-person.md`).
 
 Each language chooses its own checks, their order and who does each one. So
 no video says that passages all take the same path or the same checks. A
@@ -32,7 +37,7 @@ the videos that its line names (`videos: ['start-an-organization']`), and the
 video's description on YouTube links each one
 (`docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md`). A line
 that names more than two videos counts them ("Four videos show each part")
-and the description lists them. A video names only videos that exist:
+or says what they show, and the description lists them. A video names only videos that exist:
 `look.test.ts` holds all of this, in every language's lines too.
 
 ## Making them
