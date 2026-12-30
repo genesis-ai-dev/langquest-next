@@ -129,22 +129,24 @@ function fakes(to: string[], items: (ForwardItem & { to?: string[] })[], refuse:
 describe('a run', () => {
   it('sends each copy to each address, one email each, and says how each went', async () => {
     const f = fakes(['a@example.org', 'b@example.org'], [report, email]);
+    const both = [{ email: 'a@example.org', error: null }, { email: 'b@example.org', error: null }];
     expect(await forwardReports(f.deps)).toEqual({ items: 2, sent: 2, failed: 0 });
     expect(f.claims).toEqual([[3, FORWARD_FROM, EMAIL_KIND_IDS]]);
     expect(f.sent.map((m) => m.to)).toEqual(['a@example.org', 'b@example.org', 'a@example.org', 'b@example.org']);
     expect(f.done).toEqual([[
-      { kind: 'feedback', id: report.id, sent: 2, error: null },
-      { kind: 'email', id: '7', sent: 2, error: null }
+      { kind: 'feedback', id: report.id, sent: 2, error: null, to: both },
+      { kind: 'email', id: '7', sent: 2, error: null, to: both }
     ]]);
   });
 
-  it('keeps going past an address that is refused, and keeps the codes, never the address', async () => {
+  it('keeps going past an address that is refused, and says which address it was', async () => {
     const f = fakes(['a@example.org', 'b@example.org'], [report], (m) => (m.to === 'b@example.org' ? 'E_RECIPIENT_SUPPRESSED' : null));
     expect(await forwardReports(f.deps)).toEqual({ items: 1, sent: 0, failed: 1 });
-    expect(f.done[0]).toEqual([{ kind: 'feedback', id: report.id, sent: 1, error: '1 of 2 not sent: E_RECIPIENT_SUPPRESSED' }]);
+    expect(f.done[0]).toEqual([{ kind: 'feedback', id: report.id, sent: 1, error: '1 of 2 not sent: E_RECIPIENT_SUPPRESSED',
+      to: [{ email: 'a@example.org', error: null }, { email: 'b@example.org', error: 'E_RECIPIENT_SUPPRESSED' }] }]);
     const g = fakes(['a@example.org'], [email], () => 'throw');
     expect(await forwardReports(g.deps)).toEqual({ items: 1, sent: 0, failed: 1 });
-    expect(g.done[0]).toEqual([{ kind: 'email', id: '7', sent: 0, error: '1 of 1 not sent: TypeError' }]);
+    expect(g.done[0]).toEqual([{ kind: 'email', id: '7', sent: 0, error: '1 of 1 not sent: TypeError', to: [{ email: 'a@example.org', error: 'TypeError' }] }]);
   });
 
   it('sends each thing only to the addresses that want its kind', async () => {

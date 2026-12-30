@@ -23,6 +23,7 @@ import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
 import { RESOLVE_CSS, RESOLVE_LOGIC, RESOLVE_SCRIPT } from './pageResolve';
 import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
 import { REPORT_CSS, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from './pageReports';
+import { TEAM_EMAILS_CSS, TEAM_EMAILS_LOGIC, TEAM_EMAILS_SCRIPT } from './pageTeamEmails';
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { IX_CSS, IX_LOGIC, IX_SCRIPT } from './pageIssueList';
@@ -64,7 +65,7 @@ import { GLANCE, METRICS } from './sources/history';
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, DAY_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, DAY_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, TEAM_EMAILS_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, GROWTH_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, SCORE_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, WORK_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
@@ -110,6 +111,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT,
   heading('the cards of the User issues page and of a tutorial video\'s questions (pageIssues.ts)'),
   ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT,
+  heading('the grid of the page Emails to the team, and a history in a window (pageTeamEmails.ts)'),
+  TEAM_EMAILS_LOGIC, TEAM_EMAILS_SCRIPT,
   heading('the User issues page\'s timeline, and an issue\'s card over it (pageIssueLine.ts)'),
   IL_LOGIC, IL_SCRIPT,
   heading('the agents\' lanes on a user issue\'s card, with each step\'s tokens (pageFlow.ts)'),
