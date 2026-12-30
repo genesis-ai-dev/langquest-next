@@ -56,7 +56,7 @@ export const useTheHelp: Tutorial = {
       // Only on a screen that a video in the app's language shows (decision 2026-11-17-help-page-tutorial-video-links).
       screen: 'my_work',
       part: (page) => id(page, 'help-video'),
-      say: 'If there is a round play button at the bottom, tap it to find videos about the screen.'
+      say: 'If there is a round play button at the bottom, tap it to watch how this screen is used.'
     },
     {
       screen: 'my_work',
