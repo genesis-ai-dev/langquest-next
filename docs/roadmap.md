@@ -31,7 +31,7 @@ the language list; `apps/web/worker/i18n/*.json`, area `roadmap`).
   consideration. Each item is a card: an optional picture, the title and
   the first lines of the text.
 - **Done tab**: the 50 newest finished items, with the date each one was
-  done.
+  done and its picture, if it has one.
 - **A card opens** the item: its picture, the whole text, then How
   important is this to you? with four answers (Not important, Nice to have,
   Important, Critical), a box for what the reader needs, an optional email,
