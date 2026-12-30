@@ -19,7 +19,7 @@ export const yourAccount: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Me' }).locator('visible=true').first(),
-      say: "Here's how to look after your account. Tap Me.",
+      say: "Here's how to see and change your account. To open it, tap Me.",
       tap: true,
       until: (page) => heading(page, 'Me').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -48,7 +48,7 @@ export const yourAccount: Tutorial = {
     {
       screen: 'profile_edit',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Save.',
+      say: 'To keep your changes, tap Save.',
       tap: true,
       until: (page) => heading(page, 'Me').waitFor({ timeout: 10_000 }),
       stay: 1

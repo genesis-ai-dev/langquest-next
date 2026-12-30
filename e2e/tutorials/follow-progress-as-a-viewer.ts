@@ -36,7 +36,7 @@ export const followProgressAsAViewer: Tutorial = {
     {
       screen: 'status_home',
       part: lumariCard,
-      say: 'Each language has a bar. The further a passage has come through its checks, the darker its part of the bar.'
+      say: 'Each language has a bar. The more checks a passage has passed, the darker its part of the bar. Green means done.'
     },
     {
       screen: 'status_home',
@@ -51,7 +51,7 @@ export const followProgressAsAViewer: Tutorial = {
       part: (page) => button(page, /^Luke\. /),
       say: 'Each book shows how many of its passages are recorded.'
     },
-    { ...find!, say: 'To find a passage, type where it is.' },
+    { ...find!, say: 'To find a passage, type its book and chapter.' },
     // The row's name first, where the finger taps.
     { ...open!, part: (page) => [open!.part!(page) as Locator, wholeRow(page)], say: 'Tap it.' },
     {

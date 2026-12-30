@@ -173,7 +173,7 @@ export const createYourAccountAndLookAround: Tutorial = {
     },
     {
       screen: 'my_work',
-      say: "The videos 'Add a language' and 'Invite your team' show how. Both videos are linked in the description below.",
+      say: 'To see how to add a language and invite your team, see the videos linked in the description below.',
       videos: ['add-a-language', 'invite-your-team'],
       offCamera: startAgain
     },
@@ -260,7 +260,7 @@ export const createYourAccountAndLookAround: Tutorial = {
     },
     {
       screen: 'my_work',
-      say: "The video 'Record a passage' shows how to translate. The video 'Do a check' shows how to check. Both videos are linked in the description below.",
+      say: 'To see how to record a translation, or how to check one, see the videos linked in the description below.',
       videos: ['record-a-passage', 'do-a-check'],
       offCamera: (page) => joinWith(page, links.leader, 'Esther')
     },
@@ -315,7 +315,7 @@ export const createYourAccountAndLookAround: Tutorial = {
     },
     {
       screen: 'request_access',
-      say: "Now you are ready to start. The video 'Find your way around' shows the rest of the app. That video is linked in the description below.",
+      say: 'Now you are ready to start. To see the rest of the app, see the video linked in the description below.',
       videos: ['find-your-way-around'],
       stay: 2
     }

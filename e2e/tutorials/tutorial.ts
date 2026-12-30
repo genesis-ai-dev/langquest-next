@@ -23,9 +23,9 @@ export interface Step {
    */
   chapter?: string;
   /**
-   * The other videos that the words name, by their ids. The words say that each is linked in the description below, and
-   * the video's description on YouTube links each (playlists.ts `youtubeText`). A line never sends the viewer to
-   * "another video" with no name and no link (docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md).
+   * The other videos that the words speak of, by their ids. The words say what each shows, not its title, and that it is
+   * linked in the description below; the video's description on YouTube has each title and link (playlists.ts
+   * `youtubeText`). A line never sends the viewer to "another video" with no link (docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md).
    */
   videos?: string[];
   /** Wait until the speaker's last recording has played this many seconds (a step said while they speak), or to its end. */

@@ -37,8 +37,36 @@ export const removeFromTheRecord: Tutorial = {
     },
     {
       screen: 'inbox_home',
-      part: (page) => [button(page, 'Open the passage'), button(page, 'Remove from the record'), button(page, 'Keep it')],
-      say: 'Open the passage to look at it. If it is fine, keep it. If it breaks the terms of use, remove it from the record.'
+      part: (page) => button(page, 'Open the passage'),
+      say: 'Look at it before you decide. Tap Open the passage.',
+      tap: true,
+      until: (page) => button(page, 'Versions and history').waitFor({ timeout: 30_000 }),
+      stay: 2
+    },
+    {
+      screen: 'passage_record',
+      part: (page) => button(page, 'Back'),
+      tap: true,
+      until: (page) => report(page).waitFor({ timeout: 30_000 }),
+      stay: 0.4
+    },
+    {
+      screen: 'inbox_home',
+      part: report,
+      tap: true,
+      until: (page) => button(page, 'Remove from the record').waitFor({ timeout: 30_000 }),
+      stay: 0.6
+    },
+    {
+      screen: 'inbox_home',
+      part: (page) => button(page, 'Keep it'),
+      say: 'If there is no problem, tap Keep it.'
+    },
+    {
+      screen: 'inbox_home',
+      part: (page) => button(page, 'Remove from the record'),
+      say: 'If it breaks the terms of use, tap Remove from the record. You decide.',
+      stay: 0.4
     },
     {
       screen: 'inbox_home',

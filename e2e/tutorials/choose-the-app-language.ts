@@ -30,7 +30,7 @@ export const chooseTheAppLanguage: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => tab(page, 'Me'),
-      say: "Here's how to choose the language LangQuest speaks to you in. Tap Me.",
+      say: "Here's how to change the language of the app. To open your settings, tap Me.",
       tap: true,
       until: (page) => languageRow(page).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -38,7 +38,7 @@ export const chooseTheAppLanguage: Tutorial = {
     {
       screen: 'settings_home',
       part: (page) => languageRow(page),
-      say: 'Tap Language.',
+      say: 'To see the languages, tap Language.',
       tap: true,
       until: (page) => radio(page, own).waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -52,7 +52,7 @@ export const chooseTheAppLanguage: Tutorial = {
     {
       screen: 'settings_home',
       part: (page) => radio(page, /^العربية/),
-      say: 'Tap one. Here, Arabic. LangQuest starts again in it, and your work waits safely while it does.',
+      say: 'Tap the language that you want. In this example, we choose Arabic. The app starts again, and your work is safe.',
       tap: true,
       // Back on Me, in Arabic: the tab bar shows while the app still loads, its Language row only once it is on Me.
       // The sync row counts the passages after that ("0 of 12" for a moment), so also wait for the full count.

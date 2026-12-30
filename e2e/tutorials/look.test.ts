@@ -165,7 +165,7 @@ describe('a video on YouTube', () => {
     expect(Object.keys(NAMED_VIDEOS).sort()).toEqual(Object.keys(PLAYLISTS).sort());
   });
 
-  it('never sends the viewer to "another video": a line that speaks of a video names it, says where its link is, and the script links it', () => {
+  it('never sends the viewer to "another video": a line that speaks of a video says what it shows and where its link is, and the script links it', () => {
     // Why: Caleb, 2026-11-19: "Our videos need to say more than just look at how to do this in another video [...] the video
     // should say, "This video is linked in the description below," and then the video creation pipeline should actually put
     // a link to that video in the description for that video."
@@ -181,8 +181,8 @@ describe('a video on YouTube', () => {
         }
         if (!step.videos) continue;
         expect(step.say, where).toMatch(/linked in the description below\.$/);
-        // One or two videos are named by their titles. More are counted, or the line says what they show: the description lists them.
-        if (step.videos.length <= 2) for (const id of step.videos) expect(step.say, where).toContain(`'${out[id]?.title}'`);
+        // It says what they show, never a title, which tells a new viewer nothing: the description has the titles (Caleb, 2026-12-30).
+        for (const id of step.videos) expect(step.say, where).not.toContain(`'${out[id]?.title}'`);
         for (const id of step.videos) {
           const named = out[id];
           // It is a video on YouTube, another one, made in every language this one is made in.
@@ -191,16 +191,6 @@ describe('a video on YouTube', () => {
           expect(named!.staff, `${where} names ${id}`).toBeUndefined();
           expect((named!.notIn ?? []).filter((l) => !tutorial.notIn?.includes(l)), `${where} names ${id}`).toEqual([]);
         }
-      }
-    }
-    // In each language the line says the named video's title as that language's title has it (translate-lines.ts tells Gemini the titles).
-    for (const { code } of UI_LANGUAGES) {
-      const file = `e2e/tutorials/lines/${code}.json`;
-      if (code === 'en' || !existsSync(file)) continue;
-      const lines = JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>;
-      for (const step of Object.values(SCRIPTS).flatMap((t) => t.steps)) {
-        if (!step.videos || step.videos.length > 2 || !lines[step.say!]) continue;
-        for (const id of step.videos) if (lines[SCRIPTS[id]!.title]) expect(lines[step.say!], `${code}: "${step.say}"`).toContain(lines[SCRIPTS[id]!.title]);
       }
     }
     expect(videosNamed(TUTORIALS['the-path-of-a-passage']!)).toEqual(['record-a-passage', 'finish-and-ask-for-a-check', 'do-a-check', 'answer-feedback']);

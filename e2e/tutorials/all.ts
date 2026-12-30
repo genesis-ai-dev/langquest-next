@@ -69,7 +69,7 @@ function when(feature: WaitedFor, ...videos: Tutorial[]): Tutorial[] {
 /** For days with no internet, two videos show what more a person can do: named once people have both features. */
 const FOR_LONGER: Step = {
   screen: 'workspace',
-  say: "Without internet for many days? The videos 'Share work with teammates without internet' and 'Keep your work safe with a backup' show what else you can do. They are linked in the description below.",
+  say: 'Without internet for many days? To see how to share work with teammates and how to save a backup, see the videos linked in the description below.',
   videos: ['share-work-nearby', 'keep-your-work-safe'],
   stay: 1.5
 };
