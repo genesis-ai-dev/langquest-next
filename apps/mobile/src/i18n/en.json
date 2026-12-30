@@ -4613,7 +4613,7 @@
     "license": {
       "subChoose": "Who may use the work that your team submits or publishes. Drafts, reviews and voice notes are not included. You can open it up later, but never close it again.",
       "subOpen": "Opening up is permanent: anyone who copies your work keeps these terms.",
-      "subView": "The terms your organization shares its recordings and writing under.",
+      "subView": "The license for the work that your organization submits or publishes. Drafts, reviews and voice notes are not included.",
       "use": "Use this license",
       "opening": "Opening…",
       "yesOpenTo": "Yes, open up: {{terms}}",
