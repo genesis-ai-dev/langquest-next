@@ -133,14 +133,14 @@ export function NumberingCard(props: { own: OwnContent }) {
           <Text style={[txt.xsStrong, { flex: 1 }]}>{t('ownContent.numbering.title')}</Text>
           <Badge label={numberingName(code)} tone={known ? 'green' : 'amber'} />
         </View>
-        <Text style={txt.smMuted}>{known ? t('ownContent.numbering.why') : t('ownContent.numbering.unknown')}</Text>
+        {known ? null : <Text style={txt.smMuted}>{t('ownContent.numbering.unknown')}</Text>}
         {open || !known ? (
           <ChipWrap>
             {NUMBERINGS.map((x) => (
               <HelpRow key={x} of="ownContent.numbering"><Chip label={numberingName(x)} on={known && x === code} help={t('ownContent.numbering.help')} onPress={() => { own.setRules(setBible(own.rules, { numbering: x })); setOpen(false); }} /></HelpRow>
             ))}
           </ChipWrap>
-        ) : <SmallBtn label={t('ownContent.numbering.change')} help={t('ownContent.numbering.help')} onPress={() => setOpen(true)} />}
+        ) : <SmallBtn label={t('ownContent.numbering.change')} help={t('ownContent.numbering.why')} onPress={() => setOpen(true)} />}
       </View>
     </Card>
   );
