@@ -7,7 +7,7 @@
     "choose": {
       "ask": "你想怎样把内容交给我们？",
       "files": "上传文件",
-      "filesSub": "Word 文件、电子表格、网页、图片、录音和视频",
+      "filesSub": "圣经文件(USFM 或 Paratext 项目)、Word 文件、电子表格、网页、图片、录音和视频",
       "again": "用相同的规则上传文件",
       "againHelp": "按你上次的选择上传新文件，几乎不需要再做什么。",
       "published": "发布于 {{day}}",
@@ -28,6 +28,7 @@
       "previewHelp": "读取你的文件，显示它们在应用中的样子。不会发布任何内容。"
     },
     "kinds": {
+      "books_other": "{{count, number}} 卷圣经书卷",
       "documents_other": "{{count, number}} 个文档",
       "tables_other": "{{count, number}} 个电子表格",
       "pictures_other": "{{count, number}} 张图片",
@@ -42,6 +43,7 @@
       "stopHelp": "停止读取，回到你的文件。"
     },
     "tabs": {
+      "bible": "圣经",
       "guides": "学习指南",
       "notes": "备注",
       "questions": "问题",
@@ -158,6 +160,9 @@
       "nextHelp": "打开最后一页，在那里为内容命名并发布。"
     },
     "counted": {
+      "verse": "经节",
+      "bibleNote": "圣经注释",
+      "bibleHeading": "标题",
       "text": "段落",
       "picture": "图片",
       "recording": "录音",
@@ -204,7 +209,14 @@
       "link_address": "链接只显示文字，不显示网址。",
       "columns": "应用不显示这些列：{{columns}}。",
       "first_step": "第一个步骤之前的文字显示在步骤 1 的开头。",
-      "picture_in_text": "文字中的图片显示在所在段落的下方。"
+      "picture_in_text": "文字中的图片显示在所在段落的下方。",
+      "no_book": "我们不知道这些是圣经的哪一卷书。文件的第一行必须写明,例如:\\id LUK",
+      "same_book": "另一个文件有同一卷书。应用只显示其中一个。",
+      "blank_book": "这些书卷还没有经节。",
+      "verses_only": "应用显示圣经的经节,不显示标题、脚注、串珠、引言和词表。",
+      "outside_verse": "这些文字不在任何经节里。请在文件中把它们放在节号后面,然后重新上传。",
+      "helper": "这些是 Paratext 使用的文件,不是内容。",
+      "usx": "应用无法读取 USX 文件。请上传同一本圣经的 USFM 文件。"
     },
     "publish": {
       "ask": "你的资料库里还没有任何内容。请检查生成的内容，然后发布。",
@@ -226,7 +238,12 @@
       "shareHelp": "让其他机构找到它，并提供给他们自己的团队。",
       "after": "发布后你仍可更改。关注它的机构会保留他们已有的版本。",
       "button_other": "发布 {{count, number}} 项",
-      "buttonHelp": "把这些放进你机构的资料库；如果你选择提供，你的团队也会看到。"
+      "buttonHelp": "把这些放进你机构的资料库；如果你选择提供，你的团队也会看到。",
+      "short": "简称",
+      "shortHelp": "在小按钮上代表这本圣经的几个字母,例如 CUV。",
+      "copyright": "文本归谁所有",
+      "copyrightHelp": "读者会在圣经文本旁看到这一行。",
+      "copyrightExample": "© 2026 Hope Bible Network. CC BY-SA 4.0"
     },
     "done": {
       "title": "你的内容已在应用中",
@@ -376,6 +393,49 @@
       "askOut": "就这些部分问助手",
       "askOutHelp": "在预览旁边打开助手，你的问题已经写好。",
       "askOutWords": "我们有些内容不在应用中。请把它放到合适的地方。"
+    },
+    "bible": {
+      "books": "书卷",
+      "bookHelp": "显示这卷书。数字表示有多少处需要查看。",
+      "before": "上一章",
+      "beforeHelp": "显示这一章的前一章。",
+      "next": "下一章",
+      "nextHelp": "显示这一章的后一章。",
+      "chapter": "{{book}} {{n, number}}",
+      "look": "先看这些",
+      "lookHelp": "显示它所在的那一章。",
+      "wrong": "有错",
+      "fine": "我们在这卷书里没有发现错误。",
+      "fix": "请在您的文件中改正这些,然后重新上传文件。",
+      "lettersLost": "有些字母丢失了。请把文件保存为 Unicode (UTF-8)。",
+      "outsideVerse": "这些文字不在任何经节里:{{words}}",
+      "chapterTwice": "第 {{n, number}} 章在文件中出现了两次。",
+      "chapterMissing": "文件中没有第 {{n, number}} 章。",
+      "chapterOrder": "第 {{n, number}} 章的位置不对。",
+      "chapterNumber": "有一章没有章号。",
+      "chapterEmpty": "第 {{n, number}} 章没有文字。",
+      "verseTwice": "第 {{n, number}} 节在本章中出现了两次。",
+      "verseMissing": "文件中没有第 {{n, number}} 节。",
+      "verseOrder": "第 {{n, number}} 节的位置不对。",
+      "verseNumber": "第 {{n, number}} 节后面有一节没有节号。",
+      "verseBeforeChapter": "第 {{n, number}} 节在第一个章号之前。",
+      "verseEmpty": "第 {{n, number}} 节没有文字。",
+      "markerUnknown": "我们不认识标记 {{marker}}。",
+      "markerNotClosed": "标记 {{marker}} 没有结尾。",
+      "markerNotOpened": "结尾标记 {{marker}} 没有开头。"
+    },
+    "numbering": {
+      "title": "节号",
+      "eng": "英文",
+      "org": "希伯来文和希腊文",
+      "vul": "拉丁文",
+      "rsc": "俄文新教",
+      "rso": "俄文东正教",
+      "lxx": "古希腊文",
+      "why": "各种圣经的节号编法不完全相同。这是我们从您的文本中得出的。",
+      "unknown": "我们看不出您的经节是怎样编号的。请选择您的圣经所依照的圣经。",
+      "change": "更改",
+      "help": "应用用它来显示每本圣经的同一节。"
     }
   }
 }

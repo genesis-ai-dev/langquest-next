@@ -18,8 +18,8 @@
 import { withDeps, type SourceBookDoc, type SourceDoc } from '@langquest-next/core';
 import { BOOKS } from './fiaAquifer';
 import { SKIP_CHAR, TEXT_PARA, verseRange } from './dblBibles';
-import { NEAR_VERSES, NUMBERINGS, type Numbering } from './aquiferBibles';
-import type { LastVerses } from './bibleNumberings';
+
+export { numberingByOverruns } from './bibleNumberings';
 
 const EBIBLE = 'https://ebible.org';
 /** eBible's list of Bibles. */
@@ -339,36 +339,3 @@ export function ebibleSource(
   return { itemId: ebibleItemId(b), name, description: `${doc.description} ${licence.label}.`, doc };
 }
 
-/**
- * A Bible's numbering when the library's own test (`numberingOf`) finds
- * none: the library numbering whose chapters its verses never run past by
- * more than NEAR_VERSES, in no more chapters than one in a hundred (at least
- * two), and that has every chapter of each of its books. A chapter that
- * stops early is not a difference: many translations leave out a verse
- * (John 7:53) or give a few verses only a note, as eBible's New Testaments
- * often do. Fewest chapters run past first, then the library's order. Null
- * when none fits so; the Bible is left out.
- */
-export function numberingByOverruns(books: readonly SourceBookDoc[], systems: Record<Numbering, LastVerses>): Numbering | null {
-  const chapters = books.reduce((n, b) => n + b.chapters.length, 0);
-  const allowed = Math.max(2, Math.floor(chapters / 100));
-  let best: { n: Numbering; over: number } | null = null;
-  for (const n of NUMBERINGS) {
-    const system = systems[n];
-    if (!system || !Object.keys(system).length) continue;
-    let over = 0, fits = true;
-    for (const b of books) {
-      const last = system[b.book];
-      if (!last) { fits = false; break; }
-      for (const c of b.chapters) {
-        const end = last[c.chapter - 1];
-        const seen = Math.max(0, ...(c.verses ?? []).map((v) => v[1]));
-        if (end === undefined || seen - end > NEAR_VERSES) { fits = false; break; }
-        if (seen > end) over++;
-      }
-      if (!fits) break;
-    }
-    if (fits && over <= allowed && (!best || over < best.over)) best = { n, over };
-  }
-  return best?.n ?? null;
-}

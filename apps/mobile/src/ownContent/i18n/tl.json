@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Paano mo gustong ibigay sa amin ang nilalaman mo?",
       "files": "Mag-upload ng mga file",
-      "filesSub": "Mga Word file, spreadsheet, web page, larawan, rekording at video",
+      "filesSub": "Mga file ng Bibliya (USFM o proyekto ng Paratext), Word file, spreadsheet, web page, larawan, rekording at video",
       "again": "Mag-upload ng mga file gamit ang parehong mga tuntunin",
       "againHelp": "Nag-a-upload ng mga bagong file gamit ang mga pinili mo noong huli, kaya kaunti o wala nang gagawin.",
       "published": "Inilathala noong {{day}}",
@@ -30,6 +30,8 @@
       "previewHelp": "Binabasa ang mga file mo at ipinapakita ang itsura ng mga ito sa app. Walang inilalathala."
     },
     "kinds": {
+      "books_one": "{{count, number}} aklat ng Bibliya",
+      "books_other": "{{count, number}} aklat ng Bibliya",
       "documents_one": "{{count, number}} dokumento",
       "documents_other": "{{count, number}} na dokumento",
       "tables_one": "{{count, number}} spreadsheet",
@@ -50,6 +52,7 @@
       "stopHelp": "Inihihinto ang pagbasa at bumabalik sa mga file mo."
     },
     "tabs": {
+      "bible": "Bibliya",
       "guides": "Mga gabay sa pag-aaral",
       "notes": "Mga tala",
       "questions": "Mga tanong",
@@ -172,6 +175,9 @@
       "nextHelp": "Binubuksan ang huling pahina, kung saan mo pinapangalanan at inilalathala ang nilalaman mo."
     },
     "counted": {
+      "verse": "Mga talata ng Bibliya",
+      "bibleNote": "Mga tala ng Bibliya",
+      "bibleHeading": "Mga pamagat",
       "text": "Mga talata",
       "picture": "Mga larawan",
       "recording": "Mga rekording",
@@ -218,7 +224,14 @@
       "link_address": "Ipinapakita ng link ang mga salita nito, nang walang address.",
       "columns": "Hindi ipinapakita ng app ang mga kolum na ito: {{columns}}.",
       "first_step": "Lumalabas sa simula ng hakbang 1 ang mga salita bago ang unang hakbang.",
-      "picture_in_text": "Lumalabas sa ibaba ng talata nito ang larawang nasa loob ng teksto."
+      "picture_in_text": "Lumalabas sa ibaba ng talata nito ang larawang nasa loob ng teksto.",
+      "no_book": "Hindi namin alam kung aling aklat ng Bibliya ang mga ito. Dapat itong banggitin sa unang linya ng file, nang ganito: \\id LUK",
+      "same_book": "May ibang file na may parehong aklat. Isa lang sa mga ito ang ipinapakita ng app.",
+      "blank_book": "Wala pang talata ang mga aklat na ito.",
+      "verses_only": "Ipinapakita ng app ang mga talata ng Bibliya. Hindi nito ipinapakita ang mga pamagat, talababa, cross reference, pambungad at listahan ng mga salita.",
+      "outside_verse": "Wala sa talata ang mga salitang ito. Ilagay ang mga ito pagkatapos ng numero ng talata sa file mo, at i-upload itong muli.",
+      "helper": "Ginagamit ng Paratext ang mga file na ito. Hindi ito nilalaman.",
+      "usx": "Hindi mabasa ng app ang mga USX file. I-upload ang mga USFM file ng parehong Bibliya."
     },
     "publish": {
       "ask": "Wala pang laman ang aklatan mo. Tingnan ang nagawa. Pagkatapos ay ilathala ito.",
@@ -241,7 +254,12 @@
       "after": "Pagkatapos mong ilathala, mababago mo pa rin ito. Pananatilihin ng mga organisasyong sumusunod dito ang bersiyong mayroon sila.",
       "button_one": "Ilathala ang {{count, number}} aytem",
       "button_other": "Ilathala ang {{count, number}} na aytem",
-      "buttonHelp": "Inilalagay ang mga ito sa aklatan ng organisasyon mo, at sa harap ng mga pangkat mo kung iaalok mo."
+      "buttonHelp": "Inilalagay ang mga ito sa aklatan ng organisasyon mo, at sa harap ng mga pangkat mo kung iaalok mo.",
+      "short": "Maikling pangalan",
+      "shortHelp": "Ilang letra para sa Bibliyang ito sa maliit na button, tulad ng MBB.",
+      "copyright": "May-ari ng teksto",
+      "copyrightHelp": "Nakikita ng mga mambabasa ang linyang ito kasama ng teksto ng Bibliya.",
+      "copyrightExample": "© 2026 Hope Bible Network. CC BY-SA 4.0"
     },
     "done": {
       "title": "Nasa app na ang nilalaman mo",
@@ -393,6 +411,49 @@
       "askOut": "Itanong sa assistant ang tungkol sa mga ito",
       "askOutHelp": "Binubuksan ang assistant sa tabi ng preview, na nakasulat na ang tanong mo.",
       "askOutWords": "Wala sa app ang ilan sa aming nilalaman. Pakilagay ito kung saan bagay."
+    },
+    "bible": {
+      "books": "Mga aklat",
+      "bookHelp": "Ipinapakita ang aklat na ito. Sinasabi ng numero kung ilang lugar ang dapat tingnan.",
+      "before": "Nakaraang kabanata",
+      "beforeHelp": "Ipinapakita ang kabanata bago nito.",
+      "next": "Susunod na kabanata",
+      "nextHelp": "Ipinapakita ang kabanata pagkatapos nito.",
+      "chapter": "{{book}} {{n, number}}",
+      "look": "Tingnan muna ang mga ito",
+      "lookHelp": "Ipinapakita ang kabanata kung nasaan ito.",
+      "wrong": "Mali",
+      "fine": "Wala kaming nakitang mali sa aklat na ito.",
+      "fix": "Itama ang mga ito sa file mo. Pagkatapos, i-upload muli ang file.",
+      "lettersLost": "May mga letrang nawala. I-save ang file bilang Unicode (UTF-8).",
+      "outsideVerse": "Wala sa talata ang mga salitang ito: {{words}}",
+      "chapterTwice": "Dalawang beses nasa file ang kabanata {{n, number}}.",
+      "chapterMissing": "Wala sa file ang kabanata {{n, number}}.",
+      "chapterOrder": "Nasa maling lugar ang kabanata {{n, number}}.",
+      "chapterNumber": "May kabanatang walang numero.",
+      "chapterEmpty": "Walang salita ang kabanata {{n, number}}.",
+      "verseTwice": "Dalawang beses nasa kabanata ang talata {{n, number}}.",
+      "verseMissing": "Wala sa file ang talata {{n, number}}.",
+      "verseOrder": "Nasa maling lugar ang talata {{n, number}}.",
+      "verseNumber": "Walang numero ang isang talata pagkatapos ng talata {{n, number}}.",
+      "verseBeforeChapter": "Nasa bago ng unang numero ng kabanata ang talata {{n, number}}.",
+      "verseEmpty": "Walang salita ang talata {{n, number}}.",
+      "markerUnknown": "Hindi namin kilala ang marker na {{marker}}.",
+      "markerNotClosed": "Walang dulo ang marker na {{marker}}.",
+      "markerNotOpened": "Walang simula ang pandulong marker na {{marker}}."
+    },
+    "numbering": {
+      "title": "Mga numero ng talata",
+      "eng": "Ingles",
+      "org": "Hebreo at Griyego",
+      "vul": "Latin",
+      "rsc": "Rusong Protestante",
+      "rso": "Rusong Ortodokso",
+      "lxx": "Lumang Griyego",
+      "why": "Hindi pare-pareho ang pagnunumero ng talata sa mga Bibliya. Nakita namin ito mula sa teksto mo.",
+      "unknown": "Hindi namin makita kung paano nakanumero ang mga talata mo. Piliin ang Bibliyang sinusundan ng sa iyo.",
+      "change": "Baguhin",
+      "help": "Ginagamit ito ng app para ipakita ang parehong talata ng bawat Bibliya."
     }
   }
 }

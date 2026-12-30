@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Comment voulez-vous nous donner votre contenu ?",
       "files": "Envoyer des fichiers",
-      "filesSub": "Fichiers Word, feuilles de calcul, pages web, images, enregistrements et vidéos",
+      "filesSub": "Fichiers de la Bible (USFM ou un projet Paratext), fichiers Word, feuilles de calcul, pages web, images, enregistrements et vidéos",
       "again": "Envoyer des fichiers avec les mêmes règles",
       "againHelp": "Envoie de nouveaux fichiers avec vos choix de la dernière fois : il reste peu ou pas de travail.",
       "published": "Publié le {{day}}",
@@ -31,6 +31,9 @@
       "previewHelp": "Lit vos fichiers et montre à quoi ils ressemblent dans l’application. Rien n’est publié."
     },
     "kinds": {
+      "books_one": "{{count, number}} livre de la Bible",
+      "books_many": "{{count, number}} de livres de la Bible",
+      "books_other": "{{count, number}} livres de la Bible",
       "documents_one": "{{count, number}} document",
       "documents_many": "{{count, number}} de documents",
       "documents_other": "{{count, number}} documents",
@@ -57,6 +60,7 @@
       "stopHelp": "Arrête la lecture et revient à vos fichiers."
     },
     "tabs": {
+      "bible": "Bible",
       "guides": "Guides d’étude",
       "notes": "Notes",
       "questions": "Questions",
@@ -185,6 +189,9 @@
       "nextHelp": "Ouvre la dernière page, où vous donnez un nom à votre contenu et le publiez."
     },
     "counted": {
+      "verse": "Versets",
+      "bibleNote": "Notes de la Bible",
+      "bibleHeading": "Titres",
       "text": "Paragraphes",
       "picture": "Images",
       "recording": "Enregistrements",
@@ -231,7 +238,14 @@
       "link_address": "Un lien montre ses mots, sans l’adresse.",
       "columns": "L’application ne montre pas ces colonnes : {{columns}}.",
       "first_step": "Les mots avant la première étape s’affichent au début de l’étape 1.",
-      "picture_in_text": "Une image dans le texte s’affiche sous son paragraphe."
+      "picture_in_text": "Une image dans le texte s’affiche sous son paragraphe.",
+      "no_book": "Nous ne savons pas de quel livre de la Bible il s’agit. La première ligne du fichier doit le nommer, comme ceci : \\id LUK",
+      "same_book": "Un autre fichier contient le même livre. L’application en montre un seul.",
+      "blank_book": "Ces livres n’ont pas encore de versets.",
+      "verses_only": "L’application montre les versets d’une Bible. Elle ne montre pas les titres, les notes de bas de page, les références croisées, les introductions et les listes de mots.",
+      "outside_verse": "Ces mots ne sont pas dans un verset. Mettez-les après un numéro de verset dans votre fichier, puis envoyez-le à nouveau.",
+      "helper": "Paratext utilise ces fichiers. Ce n’est pas du contenu.",
+      "usx": "L’application ne peut pas lire les fichiers USX. Envoyez les fichiers USFM de la même Bible."
     },
     "publish": {
       "ask": "Il n’y a encore rien dans votre bibliothèque. Vérifiez ce qui a été fait. Publiez-le ensuite.",
@@ -255,7 +269,12 @@
       "button_one": "Publier {{count, number}} élément",
       "button_many": "Publier {{count, number}} de éléments",
       "button_other": "Publier {{count, number}} éléments",
-      "buttonHelp": "Les met dans la bibliothèque de votre organisation, et devant vos équipes si vous les proposez."
+      "buttonHelp": "Les met dans la bibliothèque de votre organisation, et devant vos équipes si vous les proposez.",
+      "short": "Nom court",
+      "shortHelp": "Quelques lettres qui désignent cette Bible sur un petit bouton, comme LSG.",
+      "copyright": "À qui appartient le texte",
+      "copyrightHelp": "Les lecteurs voient cette ligne avec le texte de la Bible.",
+      "copyrightExample": "© 2026 Hope Bible Network. CC BY-SA 4.0"
     },
     "done": {
       "title": "Votre contenu est dans l’application",
@@ -410,6 +429,49 @@
       "askOut": "Demander à l'assistant pour ces parties",
       "askOutHelp": "Ouvre l'assistant à côté de l'aperçu, avec votre demande déjà écrite.",
       "askOutWords": "Une partie de notre contenu n'est pas dans l'application. Merci de la mettre là où elle convient."
+    },
+    "bible": {
+      "books": "Livres",
+      "bookHelp": "Montre ce livre. Le nombre indique combien d’endroits sont à regarder.",
+      "before": "Chapitre précédent",
+      "beforeHelp": "Montre le chapitre avant celui-ci.",
+      "next": "Chapitre suivant",
+      "nextHelp": "Montre le chapitre après celui-ci.",
+      "chapter": "{{book}} {{n, number}}",
+      "look": "À regarder en premier",
+      "lookHelp": "Montre le chapitre où cela se trouve.",
+      "wrong": "Faux",
+      "fine": "Nous n’avons rien trouvé de faux dans ce livre.",
+      "fix": "Corrigez cela dans votre fichier. Puis envoyez à nouveau le fichier.",
+      "lettersLost": "Certaines lettres sont perdues. Enregistrez le fichier en Unicode (UTF-8).",
+      "outsideVerse": "Ces mots ne sont pas dans un verset : {{words}}",
+      "chapterTwice": "Le chapitre {{n, number}} est deux fois dans le fichier.",
+      "chapterMissing": "Le chapitre {{n, number}} n’est pas dans le fichier.",
+      "chapterOrder": "Le chapitre {{n, number}} est au mauvais endroit.",
+      "chapterNumber": "Un chapitre n’a pas de numéro.",
+      "chapterEmpty": "Le chapitre {{n, number}} n’a pas de mots.",
+      "verseTwice": "Le verset {{n, number}} est deux fois dans le chapitre.",
+      "verseMissing": "Le verset {{n, number}} n’est pas dans le fichier.",
+      "verseOrder": "Le verset {{n, number}} est au mauvais endroit.",
+      "verseNumber": "Un verset après le verset {{n, number}} n’a pas de numéro.",
+      "verseBeforeChapter": "Le verset {{n, number}} est avant le premier numéro de chapitre.",
+      "verseEmpty": "Le verset {{n, number}} n’a pas de mots.",
+      "markerUnknown": "Nous ne connaissons pas le marqueur {{marker}}.",
+      "markerNotClosed": "Le marqueur {{marker}} n’a pas de fin.",
+      "markerNotOpened": "Le marqueur de fin {{marker}} n’a pas de début."
+    },
+    "numbering": {
+      "title": "Numéros des versets",
+      "eng": "Anglaise",
+      "org": "Hébraïque et grecque",
+      "vul": "Latine",
+      "rsc": "Russe protestante",
+      "rso": "Russe orthodoxe",
+      "lxx": "Grecque ancienne",
+      "why": "Toutes les Bibles ne numérotent pas les versets de la même façon. Nous l’avons trouvé à partir de votre texte.",
+      "unknown": "Nous ne voyons pas comment vos versets sont numérotés. Choisissez la Bible que suit la vôtre.",
+      "change": "Changer",
+      "help": "L’application s’en sert pour montrer le même verset de chaque Bible."
     }
   }
 }

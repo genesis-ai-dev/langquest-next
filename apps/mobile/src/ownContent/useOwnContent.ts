@@ -4,7 +4,7 @@
 // publishes. Changing a rule makes and counts it all again.
 import { recommendReference } from '@langquest-next/core';
 import {
-  bookNames, buildContent, contentDocs, countContent, eachInOrder, emptyRules, gather, guessRules, readGiven, rulesFrom, tableRuleFor, unpack,
+  bookNames, buildContent, contentDocs, countContent, eachInOrder, emptyRules, gather, guessRules, readGiven, rulesFrom, settleParatext, tableRuleFor, unpack,
   type ContentRules, type GivenFile, type SourceFile
 } from '@langquest-next/own-content';
 import { randomUUID } from 'expo-crypto';
@@ -17,11 +17,12 @@ import { versificationHash } from '../reference/versificationHash';
 import { removeRules, savedRules, saveRules, sourcePublished, type SavedRules } from '../server/ownContent';
 import type { Ctx } from '../shell/ctx';
 import { useBookNameSets } from '../templates/useBookNames';
-import { addGiven, hereUrl, pathOfUrl, takenGuides } from './ownContentModel';
+import { addGiven, hereUrl, pathOfUrl, projectOf, setBible, takenGuides } from './ownContentModel';
 import { drawable } from './pickFiles';
 import { publishContent, type Holds } from './publishContent';
 import { sourceGet } from './sourceFiles';
 import type { Assistant } from './useAssistant';
+import { useBibleNumbering } from './useBibleNumbering';
 import type { ContentSource } from './sourceModel';
 
 export type Stage = 'choose' | 'online' | 'ask' | 'request' | 'files' | 'reading' | 'preview' | 'cover' | 'publish' | 'done';
@@ -94,7 +95,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
     const mine = ++reading.current;
     setStage('reading');
     setProgress({ done: 0, total: given.length });
-    const all: SourceFile[] = [];
+    const read: SourceFile[] = [];
     const bytes = new Map<string, GivenFile>();
     let done = 0;
     let sent: ContentRules | null = null;
@@ -109,11 +110,13 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
       return r;
     }, AT_ONCE);
     if (reading.current !== mine) return;
-    for (const r of parts) { if (!r) continue; all.push(...r.files); for (const [k, v] of r.media) bytes.set(k, v); }
+    for (const r of parts) { if (!r) continue; read.push(...r.files); for (const [k, v] of r.media) bytes.set(k, v); }
+    const all = settleParatext(read);
     let guess = guessRules(all, names, language);
     // Rules given as a file win over the ones chosen from the list.
     const kept = (sent as ContentRules | null) ?? from?.rules;
-    if (!kept && all.length) {
+    // A Bible's files say themselves what they are: there is nothing to suggest.
+    if (!kept && all.some((f) => f.parts.length)) {
       setAssisted(true);
       guess = await firstTry({ files: all, names, rules: guess, make }) ?? guess;
       setAssisted(false);
@@ -128,25 +131,29 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
 
   const stop = useCallback(() => { reading.current++; setGetting(false); setAssisted(false); setStage(request ? 'request' : source ? 'online' : 'files'); }, [request, source]);
 
-  const versifications = useSharedItems('versification', orgId, stage === 'publish');
-  const publish = useCallback(async (c: { titles: Partial<Record<Holds, string>>; keep: boolean; share: boolean; offer: boolean; onProgress: (done: number, total: number) => void }) => {
+  const bible = !!made?.built.bible.length;
+  const versifications = useSharedItems('versification', orgId, stage === 'publish' || bible);
+  const project = useMemo(() => projectOf(files), [files]);
+  const numbering = useBibleNumbering(orgId, versifications.rows, made?.built ?? null, project?.numbering, rules?.bible?.numbering);
+  const publish = useCallback(async (c: { titles: Partial<Record<Holds, string>>; keep: boolean; share: boolean; offer: boolean; bible: { short: string; copyright: string }; onProgress: (done: number, total: number) => void }) => {
     if (!rules || !made) return;
     const id = from?.id ?? randomUUID();
     const items = await publishContent(lib, {
       files, media, rules, names, titles: c.titles, items: from?.items ?? {}, keep: c.keep, share: c.share, onProgress: c.onProgress,
-      options: { ...options, pattern: `own-${id.slice(0, 8)}`, versification: await versificationHash(lib, 'eng', versifications.rows) }
+      options: { ...options, pattern: `own-${id.slice(0, 8)}`, versification: await versificationHash(lib, 'eng', versifications.rows) },
+      ...(c.titles.bible ? { bible: { ...c.bible, versification: await versificationHash(lib, numbering.code, versifications.rows) } } : {})
     });
     if (c.offer) for (const itemId of Object.values(items)) await appendOrgSpecs(ctx.org, recommendReference(ctx.org.state, itemId, true));
     const { by } = made.count;
     const { error } = await saveRules(orgId, {
-      id, name: Object.values(c.titles)[0] ?? orgName, rules, items, lastCount: { files: made.count.files, in: by.in, changed: by.changed, out: by.out, leftOut: by.left_out }
+      id, name: Object.values(c.titles)[0] ?? orgName, rules: c.titles.bible ? setBible(rules, c.bible) : rules, items, lastCount: { files: made.count.files, in: by.in, changed: by.changed, out: by.out, leftOut: by.left_out }
     }, true);
     // The content is published; only the rules for next time were not kept, and publishing again keeps them.
     if (error) throw new Error(error.message);
     if (source) { const { error: e } = await sourcePublished(orgId, source, id); if (e) noteExpected('content source published', e); }
     setStage('done');
     void load();
-  }, [rules, made, from, lib, files, media, names, options, versifications.rows, ctx.org, orgId, orgName, source, load]);
+  }, [rules, made, from, lib, files, media, names, options, versifications.rows, numbering.code, ctx.org, orgId, orgName, source, load]);
 
   /** What LangQuest made of a request: its files again, by its rules; one published before keeps its library items. */
   const open = useCallback((id: string, work: { rules: ContentRules; given: GivenFile[] }) => {
@@ -191,7 +198,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
   const forget = useCallback(async (s: SavedRules) => { const { error } = await removeRules(orgId, s.id); if (error) throw new Error(error.message); await load(); }, [orgId, load]);
 
   return {
-    lib, orgId, stage, setStage, given, add, drop, language, setLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, work, names, progress, assisted, read, stop, saved, from, start, open, bring, getting, source, request, forget, publish, offline,
+    lib, orgId, stage, setStage, given, add, drop, language, setLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, work, names, progress, assisted, read, stop, saved, from, start, open, bring, getting, source, request, forget, publish, offline, project, numbering,
     ready: stage !== 'publish' || versifications.loaded
   };
 }

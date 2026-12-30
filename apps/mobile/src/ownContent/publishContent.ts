@@ -4,10 +4,10 @@
 // organization's own events. All of it runs again safely: a file and a
 // document are named by what they hold, so what is there is not sent twice.
 import {
-  buildContent, collectionDoc, contentDocs, fileName, helpsDoc, joinedBook, kindOfFile, wordsDoc,
+  bibleDoc, buildContent, collectionDoc, contentDocs, fileName, helpsDoc, joinedBook, kindOfFile, wordsDoc,
   type BookNames, type ContentRules, type DocOptions, type GivenFile, type SourceFile
 } from '@langquest-next/own-content';
-import type { CollectionDoc, HelpBookDoc, HelpsDoc, LibraryDoc, MaterialDoc, MediaRef } from '@langquest-next/core';
+import type { CollectionDoc, HelpBookDoc, HelpsDoc, LibraryDoc, MaterialDoc, MediaRef, SourceDoc } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { keepPicked, uploadGuideFile, type PickKind } from '../guides/files';
 import { loadDocs, prepareDoc } from '../library/docStore';
@@ -18,7 +18,7 @@ import { isStoredFormat, type StoredFile } from '../storage/storedFile';
 import { getBlobStore } from '../sync/blobs';
 import { takenGuides } from './ownContentModel';
 
-export type Holds = 'guides' | 'notes' | 'questions' | 'words';
+export type Holds = 'bible' | 'guides' | 'notes' | 'questions' | 'words';
 
 export interface PublishAsk {
   files: readonly SourceFile[];
@@ -27,6 +27,8 @@ export interface PublishAsk {
   names: BookNames;
   /** Everything a document needs but its files. */
   options: Omit<DocOptions, 'media'>;
+  /** The Bible's short name, its copyright line, and the hash of its numbering. */
+  bible?: { short: string; copyright: string; versification: string };
   /** Each item's name, by what it holds: only these are published. */
   titles: Partial<Record<Holds, string>>;
   /** The items these rules published before. */
@@ -86,7 +88,7 @@ export async function publishContent(lib: ReturnType<typeof useLibrary>, a: Publ
   wanted(contentDocs(built, { ...a.options, media: (path) => { if (a.media.has(path)) named.add(path); return undefined; } }));
   const refs = new Map<string, MediaRef>();
   const plain = contentDocs(built, { ...a.options, media: () => undefined });
-  const total = named.size + (a.titles.guides ? plain.guides.length : 0) + 1;
+  const total = named.size + (a.titles.guides ? plain.guides.length : 0) + (a.titles.bible ? plain.bible.length : 0) + 1;
   let done = 0;
   const step = (n = 1) => { done += n; a.onProgress(done, total); };
   a.onProgress(0, total);
@@ -100,6 +102,10 @@ export async function publishContent(lib: ReturnType<typeof useLibrary>, a: Publ
     return hash ? ((await loadDocs(lib.orgId, [hash], { deps: false })).get(hash) as T | undefined) ?? null : null;
   };
   const made: { holds: Holds; doc: LibraryDoc }[] = [];
+  if (a.titles.bible && a.bible && docs.bible.length) {
+    const hashes = await sendDocs(lib.orgId, docs.bible.map((b) => b.doc), step);
+    made.push({ holds: 'bible', doc: bibleDoc({ ...a.bible, language: a.options.language, title: a.titles.bible }, docs.bible.map((b, i) => ({ book: b.doc.book, name: b.name, doc: hashes[i]! })), await before<SourceDoc>('bible')) });
+  }
   if (a.titles.guides && docs.guides.length) {
     const hashes = await sendDocs(lib.orgId, docs.guides.map((g) => g.doc), step);
     made.push({ holds: 'guides', doc: collectionDoc({ ...a.options, media: () => undefined, title: a.titles.guides }, docs.guides.map((g, i) => ({ ref: g.ref, title: g.title, doc: hashes[i]! })), await before<CollectionDoc>('guides')) });

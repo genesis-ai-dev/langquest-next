@@ -7,10 +7,14 @@
  * the reader finds and cannot use is still a part, so the count sees it.
  */
 
-export type FileKind = 'document' | 'table' | 'picture' | 'recording' | 'video' | 'other';
+import type { BibleBook } from './usfm/bible';
+import type { ParatextProject } from './usfm/paratext';
+
+/** `bible`: a book of a Bible in USFM. */
+export type FileKind = 'bible' | 'document' | 'table' | 'picture' | 'recording' | 'video' | 'other';
 
 /** Why a whole file could not be read. */
-export type FileProblem = 'pdf' | 'old_office' | 'unknown_type' | 'broken' | 'too_big' | 'empty';
+export type FileProblem = 'pdf' | 'old_office' | 'usx' | 'unknown_type' | 'broken' | 'too_big' | 'empty';
 
 /** Where in a document a paragraph stood, when that is not its running text. */
 export type PartPlace = 'page_edge' | 'drawing' | 'footnote' | 'table';
@@ -63,6 +67,13 @@ export interface SourceFile {
   /** A picture that stands inside this document. */
   inside?: string;
   problem?: FileProblem;
+  /** A USFM file's book. Its parts are the book's own (usfm/bible.ts), so `parts` is empty. */
+  bible?: BibleBook;
+  /** A Paratext project's settings, and what it calls the books. */
+  project?: ParatextProject;
+  bookNames?: Record<string, string>;
+  /** A file Paratext keeps for itself beside the books: not content. */
+  helper?: boolean;
 }
 
 /**
@@ -92,6 +103,7 @@ export const stemOf = (path: string): string => fileName(path).replace(/\.[A-Za-
 export const extOf = (path: string): string => (/\.([A-Za-z0-9]{1,5})$/.exec(fileName(path))?.[1] ?? '').toLowerCase().replace(/^jpeg$/, 'jpg').replace(/^htm$/, 'html');
 
 const KINDS: Record<string, FileKind> = {
+  usfm: 'bible', sfm: 'bible',
   docx: 'document', md: 'document', markdown: 'document', txt: 'document', html: 'document',
   xlsx: 'table', csv: 'table', tsv: 'table', json: 'table',
   jpg: 'picture', png: 'picture', webp: 'picture', gif: 'picture',
@@ -106,6 +118,7 @@ export const kindOfFile = (path: string): FileKind => KINDS[extOf(path)] ?? 'oth
 export function problemOfType(path: string): FileProblem {
   const ext = extOf(path);
   if (ext === 'pdf') return 'pdf';
+  if (ext === 'usx') return 'usx';
   return ['doc', 'xls', 'ppt', 'pptx', 'rtf', 'odt', 'ods', 'pages', 'numbers'].includes(ext) ? 'old_office' : 'unknown_type';
 }
 

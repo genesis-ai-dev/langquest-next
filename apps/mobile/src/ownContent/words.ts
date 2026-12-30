@@ -1,7 +1,7 @@
 // What the pages of Bring in our own content call things (docs/own-content.md):
 // what a paragraph shows as, what a table's row makes, what an item holds,
 // and why a part is not in the app or how it was changed to fit.
-import type { CountGroup, FileKind, Shown, TableField, TableRule } from '@langquest-next/own-content';
+import type { BibleProblem, CountGroup, FileKind, Numbering, Shown, TableField, TableRule } from '@langquest-next/own-content';
 import { t } from '../i18n';
 import { calloutLabel } from '../study/studyText';
 import type { IconName } from '../ui/kit';
@@ -11,6 +11,13 @@ export function reasonText(reason: CountGroup['reason'], detail?: string): strin
   switch (reason) {
     case 'left_out': return t('ownContent.why.left_out');
     case 'no_rule': return t('ownContent.why.no_rule');
+    case 'no_book': return t('ownContent.why.no_book');
+    case 'same_book': return t('ownContent.why.same_book');
+    case 'blank_book': return t('ownContent.why.blank_book');
+    case 'verses_only': return t('ownContent.why.verses_only');
+    case 'outside_verse': return t('ownContent.why.outside_verse');
+    case 'helper': return t('ownContent.why.helper');
+    case 'usx': return t('ownContent.why.usx');
     case 'page_edge': return t('ownContent.why.page_edge');
     case 'no_passage': return t('ownContent.why.no_passage');
     case 'same_passage': return t('ownContent.why.same_passage');
@@ -74,14 +81,48 @@ export function fieldName(f: TableField): string {
   }
 }
 
-export const FILE_ICON: Record<FileKind, IconName> = { document: 'file', table: 'list', picture: 'media', recording: 'listen', video: 'video', other: 'warning' };
+export const FILE_ICON: Record<FileKind, IconName> = { bible: 'book', document: 'file', table: 'list', picture: 'media', recording: 'listen', video: 'video', other: 'warning' };
 
-export const HOLDS_ICON: Record<Holds, IconName> = { guides: 'sparkle', notes: 'note', questions: 'chat', words: 'key' };
+export const HOLDS_ICON: Record<Holds, IconName> = { bible: 'book', guides: 'sparkle', notes: 'note', questions: 'chat', words: 'key' };
 export function holdsName(h: Holds): string {
   switch (h) {
+    case 'bible': return t('ownContent.tabs.bible');
     case 'guides': return t('ownContent.tabs.guides');
     case 'notes': return t('ownContent.tabs.notes');
     case 'questions': return t('ownContent.tabs.questions');
     case 'words': return t('ownContent.tabs.words');
+  }
+}
+
+/** What a check of a Bible's file found, in words. */
+export function problemText(p: BibleProblem): string {
+  switch (p.code) {
+    case 'letters_lost': return t('ownContent.bible.lettersLost');
+    case 'text_outside_verse': return t('ownContent.bible.outsideVerse', { words: p.detail });
+    case 'chapter_twice': return t('ownContent.bible.chapterTwice', { n: p.chapter });
+    case 'chapter_missing': return t('ownContent.bible.chapterMissing', { n: p.chapter });
+    case 'chapter_order': return t('ownContent.bible.chapterOrder', { n: p.chapter });
+    case 'chapter_number': return t('ownContent.bible.chapterNumber');
+    case 'chapter_empty': return t('ownContent.bible.chapterEmpty', { n: p.chapter });
+    case 'verse_twice': return t('ownContent.bible.verseTwice', { n: p.verse });
+    case 'verse_missing': return t('ownContent.bible.verseMissing', { n: p.verse });
+    case 'verse_order': return t('ownContent.bible.verseOrder', { n: p.verse });
+    case 'verse_number': return t('ownContent.bible.verseNumber', { n: p.verse });
+    case 'verse_before_chapter': return t('ownContent.bible.verseBeforeChapter', { n: p.verse });
+    case 'verse_empty': return t('ownContent.bible.verseEmpty', { n: p.verse });
+    case 'marker_unknown': return t('ownContent.bible.markerUnknown', { marker: p.detail });
+    case 'marker_not_closed': return t('ownContent.bible.markerNotClosed', { marker: p.detail });
+    case 'marker_not_opened': return t('ownContent.bible.markerNotOpened', { marker: p.detail });
+  }
+}
+
+export function numberingName(n: Numbering): string {
+  switch (n) {
+    case 'eng': return t('ownContent.numbering.eng');
+    case 'org': return t('ownContent.numbering.org');
+    case 'vul': return t('ownContent.numbering.vul');
+    case 'rsc': return t('ownContent.numbering.rsc');
+    case 'rso': return t('ownContent.numbering.rso');
+    case 'lxx': return t('ownContent.numbering.lxx');
   }
 }

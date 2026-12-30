@@ -3,7 +3,9 @@ import { readCsv, readExcel, readJson } from './readTable';
 import { htmlParts, markdownParts } from './readText';
 import { readWord } from './readWord';
 import { rulesError, type ContentRules } from './rules';
-import { extOf, isJunkFile, kindOfFile, namedByWords, problemOfType, type SourceFile } from './source';
+import { looksLikeUsfm, readUsfm } from './usfm/bible';
+import { paratextBookNames, paratextSettings } from './usfm/paratext';
+import { extOf, fileName, isJunkFile, kindOfFile, namedByWords, problemOfType, type SourceFile } from './source';
 import { zipEntries, zipFile } from './zip';
 
 export interface GivenFile { path: string; bytes: number; read(): Promise<Uint8Array<ArrayBuffer>> }
@@ -77,14 +79,49 @@ export async function rulesFrom(g: GivenFile): Promise<ContentRules | null> {
   } catch { return null; }
 }
 
+function bibleFile(base: SourceFile, text: string): SourceFile {
+  const bible = readUsfm(text);
+  return { ...base, kind: 'bible', bible, ...(bible.pieces.length || bible.code ? {} : { problem: 'empty' as const }) };
+}
+
+/** A file whose name does not say what it is: a project's settings, or a book under an ending Paratext was told to use. */
+async function readOther(g: GivenFile, base: SourceFile): Promise<SourceFile> {
+  const problem = problemOfType(g.path);
+  if (problem !== 'unknown_type' || g.bytes > MAX_GIVEN_BYTES) return { ...base, problem };
+  try {
+    const text = words(await g.read());
+    if (looksLikeUsfm(text)) return bibleFile(base, text);
+    const settings = /^(settings\.xml|.+\.ssf)$/i.test(fileName(g.path)) ? paratextSettings(text) : null;
+    if (settings) return { ...base, project: settings, helper: true };
+    const names = /^booknames\.xml$/i.test(fileName(g.path)) ? paratextBookNames(text) : null;
+    if (names) return { ...base, bookNames: names, helper: true };
+  } catch { return { ...base, problem: 'broken' }; }
+  return { ...base, problem };
+}
+
+/**
+ * The files of a Paratext project, told from content: what Paratext keeps
+ * beside the books (its settings, notes, word lists, print pages) is no part
+ * of an organization's Bible, so nobody is told that it is missing.
+ */
+export function settleParatext(files: readonly SourceFile[]): SourceFile[] {
+  const dirs = files.flatMap((f) => (f.project ? [f.path.slice(0, f.path.length - fileName(f.path).length)] : []));
+  if (!dirs.length) return [...files];
+  return files.map((f) => {
+    // A project given with no folder around it stands beside whatever else was given.
+    if (f.kind === 'bible' || f.helper || !dirs.some((d) => (d ? f.path.startsWith(d) : f.kind === 'other'))) return f;
+    return { path: f.path, kind: f.kind, bytes: f.bytes, parts: [], helper: true, ...(f.inside ? { inside: f.inside } : {}) };
+  });
+}
+
 async function readAny(g: GivenFile): Promise<ReadResult> {
   const kind = kindOfFile(g.path);
   const media = new Map<string, GivenFile>();
   const base: SourceFile = { path: g.path, kind, bytes: g.bytes, parts: [] };
-  if (kind === 'other') return { files: [{ ...base, problem: problemOfType(g.path) }], media };
+  if (kind === 'other') return { files: [await readOther(g, base)], media };
   if (g.bytes > MAX_GIVEN_BYTES) return { files: [{ ...base, problem: 'too_big' }], media };
   if (g.bytes === 0) return { files: [{ ...base, problem: 'empty' }], media };
-  if (kind !== 'document' && kind !== 'table') { media.set(g.path, g); return { files: [base], media }; }
+  if (kind !== 'document' && kind !== 'table' && kind !== 'bible') { media.set(g.path, g); return { files: [base], media }; }
   try {
     const bytes = await g.read();
     const ext = extOf(g.path);
@@ -95,6 +132,7 @@ async function readAny(g: GivenFile): Promise<ReadResult> {
     }
     if (ext === 'xlsx') return { files: await readExcel(g.path, bytes), media };
     const text = words(bytes);
+    if (kind === 'bible' || (ext === 'txt' && looksLikeUsfm(text))) return { files: [bibleFile(base, text)], media };
     if (ext === 'json') return { files: readJson(g.path, g.bytes, JSON.parse(text)), media };
     if (ext === 'csv' || ext === 'tsv') return { files: [readCsv(g.path, g.bytes, text)], media };
     const parts = ext === 'html' ? htmlParts(g.path, text) : markdownParts(g.path, text);

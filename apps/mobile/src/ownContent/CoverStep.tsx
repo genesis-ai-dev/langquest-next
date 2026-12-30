@@ -14,7 +14,7 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
 import { useLayout } from '../ui/useLayout';
-import { barShares, bringBack, COUNTED, fixFor, leaveOut, setPlace, toPlace } from './ownContentModel';
+import { barShares, bringBack, COUNTED, fixFor, idsToLeaveOut, leaveOut, setPlace, toPlace } from './ownContentModel';
 import { saveAsFile } from './pickFiles';
 import { limitState } from './assistantModel';
 import { PassageField, TableRules } from './RulesPanel';
@@ -43,6 +43,9 @@ function statusTitle(s: CountStatus, count: number): string {
 }
 function kindName(k: CountKind): string {
   switch (k) {
+    case 'verse': return t('ownContent.counted.verse');
+    case 'bible_note': return t('ownContent.counted.bibleNote');
+    case 'bible_heading': return t('ownContent.counted.bibleHeading');
     case 'text': return t('ownContent.counted.text');
     case 'picture': return t('ownContent.counted.picture');
     case 'recording': return t('ownContent.counted.recording');
@@ -170,7 +173,7 @@ function GroupCard(props: { own: OwnContent; group: CountGroup; status: CountSta
           {status === 'out' && fix ? <SmallBtn tone="primary" label={fix === 'passage' ? t('ownContent.fix.passage') : t('ownContent.fix.place')} help={fix === 'passage' ? t('ownContent.fix.passageHelp') : t('ownContent.fix.placeHelp')} onPress={() => setFixing(true)} /> : null}
           {status === 'out' && table ? <SmallBtn tone="primary" label={t('ownContent.table.columns')} help={t('ownContent.table.columnHelp')} onPress={() => setFixing(true)} /> : null}
           <SmallBtn label={open ? t('ownContent.fix.hide') : t('ownContent.fix.show')} help={t('ownContent.fix.showHelp')} onPress={() => setOpen(!open)} />
-          {status === 'out' || status === 'changed' ? <SmallBtn label={t('ownContent.leaveOut')} help={t('ownContent.fix.leaveOutHelp')} onPress={() => own.setRules(leaveOut(own.rules, g.parts.map((p) => p.id)))} /> : null}
+          {status === 'out' || status === 'changed' ? <SmallBtn label={t('ownContent.leaveOut')} help={t('ownContent.fix.leaveOutHelp')} onPress={() => own.setRules(leaveOut(own.rules, idsToLeaveOut(g)))} /> : null}
           {status === 'left_out' && g.reason === 'left_out' ? <SmallBtn label={t('ownContent.fix.bringBack')} help={t('ownContent.fix.bringBackHelp')} onPress={() => own.setRules(bringBack(own.rules, g.parts.flatMap((p) => [p.id, p.file])))} /> : null}
         </View>
         {open ? (

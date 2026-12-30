@@ -7,6 +7,7 @@
  * preview; the assistant, when it is there, writes them.
  */
 import { CALLOUT_KINDS, type CalloutKind } from '@langquest-next/core';
+import { SYSTEMS, type System } from './numbering';
 import type { SourceFile } from './source';
 
 /** What a paragraph shows as in the app. */
@@ -58,6 +59,15 @@ export interface Place {
   as?: Shown;
 }
 
+/** What an admin said about the Bible in the files, for the next upload too. */
+export interface BibleRule {
+  /** How its verses are numbered, when the text alone does not say. */
+  numbering?: System;
+  /** Its short name ("HBN"), and the line under its text that says whose it is. */
+  short?: string;
+  copyright?: string;
+}
+
 export interface ContentRules {
   format: 'contentRules@1';
   /** ISO 639-3 language of the words. */
@@ -66,6 +76,7 @@ export interface ContentRules {
   tables: TableRule[];
   /** Words with this mark right after them ("priest*") open the key word of that name. */
   wordMark?: string;
+  bible?: BibleRule;
   /** What an admin placed or left out by hand, by the file's path or the part's id. */
   places: Record<string, Place>;
   leaveOut: string[];
@@ -129,7 +140,7 @@ export const neededFields = (makes: TableRule['makes']): readonly TableField[] =
 /** Why a value is not saved rules, or null. */
 export function rulesError(v: unknown): string | null {
   if (!isObj(v) || v['format'] !== 'contentRules@1') return 'format must be contentRules@1';
-  const extra = only(v, ['format', 'language', 'documents', 'tables', 'wordMark', 'places', 'leaveOut']);
+  const extra = only(v, ['format', 'language', 'documents', 'tables', 'wordMark', 'bible', 'places', 'leaveOut']);
   if (extra) return `${extra} is not part of the rules`;
   if (typeof v['language'] !== 'string' || !/^[a-z0-9]{3,8}$/.test(v['language'])) return 'language must be an ISO 639-3 code';
   if (!Array.isArray(v['documents']) || v['documents'].length > 200) return 'documents must be a list of at most 200 rules';
@@ -150,6 +161,9 @@ export function rulesError(v: unknown): string | null {
     if (e) return e;
   }
   if (v['wordMark'] !== undefined && !text(v['wordMark'], 3)) return 'wordMark is a mark of at most 3 characters';
+  const b = v['bible'];
+  if (b !== undefined && (!isObj(b) || only(b, ['numbering', 'short', 'copyright']) || (b['numbering'] !== undefined && !(SYSTEMS as readonly unknown[]).includes(b['numbering']))
+    || (b['short'] !== undefined && !text(b['short'], 40)) || (b['copyright'] !== undefined && !text(b['copyright'], 2000)))) return 'bible says numbering, short and copyright';
   if (!isObj(v['places']) || !Object.values(v['places']).every((p) => isObj(p) && !only(p, ['ref', 'guide', 'step', 'word', 'as'])
     && ['ref', 'guide', 'word'].every((k) => p[k] === undefined || text(p[k])) && (p['step'] === undefined || Number.isInteger(p['step'])) && (p['as'] === undefined || (SHOWN as readonly unknown[]).includes(p['as'])))) {
     return 'places say ref, guide, step, word or as';

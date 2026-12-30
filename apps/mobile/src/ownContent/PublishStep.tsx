@@ -8,6 +8,7 @@ import { Badge, Card, Field, Group, Ico, PrimaryBtn, ProgressBar, SwitchRow } fr
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
+import { NumberingCard } from './BiblePreview';
 import type { OwnContent } from './useOwnContent';
 import type { PublishChoices } from './usePublishChoices';
 import { HOLDS_ICON, holdsName } from './words';
@@ -40,6 +41,14 @@ export function PublishStep(props: { own: OwnContent; choices: PublishChoices })
                 <Badge label={own.from?.items[h] ? t('ownContent.publish.newVersion') : t('ownContent.publish.new')} tone="green" />
               </View>
               {on ? <Field label={t('ownContent.publish.name')} help={t('help.stock.itsName')} value={c.nameOf(h)} onChangeText={(v) => c.setNames((was) => ({ ...was, [h]: v }))} /> : null}
+              {on && h === 'bible' ? (
+                <>
+                  <Field label={t('ownContent.publish.short')} help={t('ownContent.publish.shortHelp')} testID="own-content-short" value={c.short} onChangeText={(v) => c.setBible((was) => ({ ...was, short: v.slice(0, 12) }))} />
+                  <Field label={t('ownContent.publish.copyright')} help={t('ownContent.publish.copyrightHelp')} testID="own-content-copyright" placeholder={t('ownContent.publish.copyrightExample')} multiline value={c.copyright} onChangeText={(v) => c.setBible((was) => ({ ...was, copyright: v.slice(0, 1500) }))} />
+                  {/* The preview asks this too: here it is the last chance, for a Bible whose text does not say. */}
+                  {own.numbering.known ? null : <NumberingCard own={own} />}
+                </>
+              ) : null}
               <HelpRow of="ownContent.publishItem">
                 <SwitchRow label={t('ownContent.publish.include')} on={on} last help={t('ownContent.publish.includeHelp')} onToggle={() => c.setSkip(on ? [...c.skip, h] : c.skip.filter((x) => x !== h))} />
               </HelpRow>

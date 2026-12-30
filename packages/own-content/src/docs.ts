@@ -5,7 +5,7 @@
  * the count says so. The caller hashes and keeps the documents.
  */
 import {
-  bookOrder, parseRef, withDeps, type CollectionDoc, type HelpBookDoc, type HelpRow, type HelpsDoc, type KeyWordDoc, type KeyWordMedia, type LibraryDoc, type MaterialDoc,
+  bookOrder, parseRef, withDeps, type SourceBookDoc, type SourceDoc, type CollectionDoc, type HelpBookDoc, type HelpRow, type HelpsDoc, type KeyWordDoc, type KeyWordMedia, type LibraryDoc, type MaterialDoc,
   type MediaRef, type StudyDoc2
 } from '@langquest-next/core';
 import type { Built, BuiltGuide, BuiltNote } from './build';
@@ -25,6 +25,7 @@ export interface DocOptions {
 }
 
 export interface ContentDocs {
+  bible: { name: string; doc: SourceBookDoc }[];
   guides: { ref: string; title: string; doc: StudyDoc2 }[];
   notes: HelpBookDoc[];
   questions: HelpBookDoc[];
@@ -67,6 +68,7 @@ function helpBooks(rows: readonly BuiltNote[]): HelpBookDoc[] {
 
 export function contentDocs(built: Built, o: DocOptions): ContentDocs {
   return {
+    bible: built.bible.map((b) => ({ name: b.name, doc: { format: 'sourceBook@1', book: b.book, chapters: b.chapters, deps: [] } })),
     guides: [...built.guides].sort((a, b) => order(a.ref) - order(b.ref)).map((g) => ({ ref: g.ref, title: g.title, doc: guideDoc(g, built, o) })),
     notes: helpBooks(built.notes),
     questions: helpBooks(built.questions),
@@ -93,6 +95,18 @@ export function collectionDoc(o: DocOptions & { title: string }, entries: readon
   return withDeps<CollectionDoc>({
     format: 'collection@1', title: o.title, description: '', language: o.language, pattern: o.pattern, versification: o.versification,
     entries: [...(was?.versification === o.versification ? was.entries.filter((e) => !now.has(e.ref)) : []), ...entries].sort((a, b) => order(a.ref) - order(b.ref)), deps: []
+  });
+}
+
+/** The Bible itself: its books, with the ones published before that this upload does not have. */
+export function bibleDoc(
+  o: Pick<DocOptions, 'language' | 'versification'> & { title: string; short: string; copyright: string }, books: readonly { book: string; name: string; doc: string }[], was?: SourceDoc | null
+): SourceDoc {
+  const now = new Set(books.map((b) => b.book));
+  return withDeps<SourceDoc>({
+    format: 'source@1', name: o.title, abbreviation: o.short, language: o.language, versification: o.versification, provider: { kind: 'library' }, offline: 'allowed',
+    copyright: o.copyright ? { text: o.copyright } : {},
+    books: [...(was?.versification === o.versification ? was.books.filter((b) => !now.has(b.book)) : []), ...books].sort((a, b) => bookOrder(a.book) - bookOrder(b.book)), deps: []
   });
 }
 
