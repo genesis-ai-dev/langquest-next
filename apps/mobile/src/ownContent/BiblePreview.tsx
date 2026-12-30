@@ -2,11 +2,11 @@
 // it, with its headings, notes and markers, beside the verses the app shows,
 // and what a check of the file found, each a tap from its chapter.
 import { fileName, NUMBERINGS, type BibleBook, type BiblePiece, type BibleProblem } from '@langquest-next/own-content';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { Badge, Card, Chip, ChipWrap, Group, Row, SectionLabel, ShowMore, SmallBtn } from '../ui/kit';
+import { Badge, Card, Chip, ChipWrap, Group, IconBtn, Row, SectionLabel, ShowMore, SmallBtn } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
@@ -26,7 +26,7 @@ export function BibleCompare(props: { own: OwnContent; at: PreviewPlace; onAt: (
   const chapters = chaptersIn(read);
   const n = Math.max(0, chapters.indexOf(at.chapter ?? chapters[0]!));
   const chapter = chapters[n]!;
-  const go = (book: string, to?: number) => onAt({ ...at, tab: 'bible', book, chapter: to });
+  const go = (book: string, to?: number, verse?: number) => onAt({ ...at, tab: 'bible', book, chapter: to, verse });
   /** One chapter on or back, into the next book at a book's end. */
   const step = (by: 1 | -1) => {
     const to = chapters[n + by];
@@ -36,6 +36,13 @@ export function BibleCompare(props: { own: OwnContent; at: PreviewPlace; onAt: (
     go(next.book, by > 0 ? its[0] : its.at(-1));
   };
   const verses = built.chapters.find((c) => c.chapter === chapter)?.verses ?? [];
+  // The verse a problem is at comes into view on both sides, the one before it when it is missing.
+  const shown = `${built.book}/${chapter}/${at.verse ?? ''}`;
+  const filePaper = useRef<ScrollViewInstance>(null), appPaper = useRef<ScrollViewInstance>(null);
+  const reveal = (paper: typeof filePaper, e: LayoutChangeEvent) => { paper.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - space.xl), animated: false }); };
+  const lines = chapterLines(read, chapter);
+  const lineAt = at.verse ? lines.findLastIndex((l) => l.pieces.some((p) => p.starts && p.verse <= at.verse!)) : -1;
+  const verseAt = at.verse ? verses.findLast(([start]) => start <= at.verse!)?.[0] : undefined;
   return (
     <View style={styles.columns}>
       <ScrollView style={styles.books} contentContainerStyle={{ gap: space.xs, paddingBottom: space.xl }}>
@@ -48,21 +55,21 @@ export function BibleCompare(props: { own: OwnContent; at: PreviewPlace; onAt: (
       <View style={styles.column}>
         <View style={styles.bar}>
           <Text style={[txt.xsStrong, { flex: 1 }]} numberOfLines={1}>{t('ownContent.preview.yours', { file: fileName(built.file) })}</Text>
-          <SmallBtn icon="left" label={t('ownContent.bible.before')} disabled={n === 0 && i === 0} help={t('ownContent.bible.beforeHelp')} onPress={() => step(-1)} />
         </View>
-        <ScrollView key={`${built.book}${chapter}`} style={styles.paper} contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
-          {chapterLines(read, chapter).map((line, x) => <FileLineView key={x} marker={line.marker} pieces={line.pieces} />)}
+        <ScrollView key={shown} ref={filePaper} style={styles.paper} contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
+          {lines.map((line, x) => <FileLineView key={x} marker={line.marker} pieces={line.pieces} onLayout={x === lineAt ? (e) => reveal(filePaper, e) : undefined} />)}
         </ScrollView>
       </View>
       <View style={styles.column}>
         <View style={styles.bar}>
           <Text style={[txt.xsStrong, { flex: 1 }]} numberOfLines={1}>{t('ownContent.preview.app')}</Text>
-          <SmallBtn icon="right" label={t('ownContent.bible.next')} disabled={n === chapters.length - 1 && i === books.length - 1} help={t('ownContent.bible.nextHelp')} onPress={() => step(1)} />
+          <IconBtn name="left" label={t('ownContent.bible.before')} disabled={n === 0 && i === 0} help={t('ownContent.bible.beforeHelp')} onPress={() => step(-1)} />
+          <IconBtn name="right" label={t('ownContent.bible.next')} disabled={n === chapters.length - 1 && i === books.length - 1} help={t('ownContent.bible.nextHelp')} onPress={() => step(1)} />
         </View>
-        <ScrollView key={`${built.book}${chapter}`} style={styles.paper} contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
+        <ScrollView key={shown} ref={appPaper} style={styles.paper} contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
           <Text style={txt.h3}>{t('ownContent.bible.chapter', { book: built.name, n: chapter })}</Text>
           {verses.map(([start, end, words]) => (
-            <View key={start} style={styles.verse}>
+            <View key={start} style={styles.verse} onLayout={start === verseAt ? (e) => reveal(appPaper, e) : undefined}>
               <Text style={styles.number}>{end > start ? `${start}-${end}` : start}</Text>
               <Text style={styles.words}>{words}</Text>
             </View>
@@ -70,7 +77,7 @@ export function BibleCompare(props: { own: OwnContent; at: PreviewPlace; onAt: (
         </ScrollView>
       </View>
       <ScrollView style={styles.panel} contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}>
-        <Problems key={built.book} book={read} onOpen={(p) => go(built.book, p.chapter || chapters[0])} />
+        <Problems key={built.book} book={read} onOpen={(p) => go(built.book, p.chapter || chapters[0], p.verse || undefined)} />
         <NumberingCard own={own} />
       </ScrollView>
     </View>
@@ -78,14 +85,14 @@ export function BibleCompare(props: { own: OwnContent; at: PreviewPlace; onAt: (
 }
 
 /** One line of the file: its marker, small, and its words; what the app does not show is gray, what it cannot place red. */
-function FileLineView(props: { marker: string; pieces: readonly BiblePiece[] }) {
+function FileLineView(props: { marker: string; pieces: readonly BiblePiece[]; onLayout?: ((e: LayoutChangeEvent) => void) | undefined }) {
   const first = props.pieces[0]!;
   const heading = first.kind === 'heading' || first.kind === 'introduction';
   return (
-    <View style={[styles.line, first.kind === 'loose' && styles.loose]}>
+    <View onLayout={props.onLayout} style={[styles.line, first.kind === 'loose' && styles.loose]}>
       <Text style={styles.marker}>{`\\${props.marker}`}</Text>
       <Text style={[styles.fileWords, heading && styles.heading]}>
-        {first.kind === 'verse' ? <Text style={styles.inNumber}>{`${first.end ? `${first.verse}-${first.end}` : first.verse} `}</Text> : null}
+        {first.starts ? <Text style={styles.inNumber}>{`${first.end ? `${first.verse}-${first.end}` : first.verse} `}</Text> : null}
         {props.pieces.map((p, i) => (p.kind === 'verse' || i === 0 ? `${p.text} ` : <Text key={i} style={styles.note}>{`[${p.text}] `}</Text>))}
       </Text>
     </View>

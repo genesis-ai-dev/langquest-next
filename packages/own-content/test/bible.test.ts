@@ -107,18 +107,18 @@ describe('a Paratext project', () => {
   it('makes a Bible, counts all of it, and publishes it', async () => {
     const files = await upload();
     const names = bookNames(), rules: ContentRules = emptyRules('swh');
-    const built = buildContent(files, rules, { names });
+    const built = buildContent(files, rules, names);
     expect(built.bible.map((b) => [b.book, b.name, b.file])).toEqual([['MRK', 'Mark', 'hbn/42MRKHBN.usfm'], ['LUK', 'Luka', 'hbn/43LUKHBN.SFM']]);
-    const docs = contentDocs(built, files, { names, language: 'swh', pattern: 'own-test', versification: 'v1', title: 'Hope' } as never);
+    const docs = contentDocs(built, { language: 'swh', source: 'Hope', pattern: 'own-test', versification: 'v1', media: () => undefined });
     expect(docs.bible[1]!.doc).toMatchObject({ format: 'sourceBook@1', book: 'LUK', chapters: [{ chapter: 1, verses: [[1, 1, 'Many people have tried'], [2, 2, 'to tell.']] }] });
-    const count = countContent(files, rules, built, docs);
+    const count = countContent(files, rules, built, docs, () => undefined);
     expect(count.kinds.verse).toMatchObject({ in: 3, out: 2 });
     expect(count.parts.filter((p) => p.status === 'out').map((p) => p.reason).sort()).toEqual(['outside_verse', 'same_book', 'unknown_type', 'usx'].sort());
     expect(count.parts.filter((p) => p.reason === 'verses_only').map((p) => p.kind).sort()).toEqual(['bible_heading', 'bible_note', 'file']);
     expect(count.parts.filter((p) => p.reason === 'helper')).toHaveLength(3);
     // A verse the documents do not have is never counted as shown.
-    expect(countContent(files, rules, built, { ...docs, bible: [] }).kinds.verse.in).toBe(0);
-    const left = buildContent(files, { ...rules, leaveOut: ['hbn/43LUKHBN.SFM'] }, { names });
+    expect(countContent(files, rules, built, { ...docs, bible: [] }, () => undefined).kinds.verse.in).toBe(0);
+    const left = buildContent(files, { ...rules, leaveOut: ['hbn/43LUKHBN.SFM'] }, names);
     expect(left.bible.find((b) => b.book === 'LUK')!.file).toBe('hbn/again.p.sfm');
     const doc = bibleDoc({ title: 'Hope Bible', short: 'HBN', copyright: '© 2026', language: 'swh', versification: 'v1' }, [{ book: 'LUK', name: 'Luka', doc: 'b' }],
       { format: 'source@1', versification: 'v1', books: [{ book: 'LUK', name: 'Old', doc: 'x' }, { book: 'GEN', name: 'Mwanzo', doc: 'g' }], deps: [] } as never);

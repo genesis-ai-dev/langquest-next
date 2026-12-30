@@ -157,7 +157,7 @@
       "in": "एपमा छ",
       "changed": "मिल्ने गरी बदलिएको",
       "out": "समावेश छैन",
-      "leftOut": "तपाईंले छोडेको",
+      "leftOut": "छोडिएको",
       "colorHelp": "यो रङका भागहरू देखाउँछ।",
       "inParts_one": "{{count, number}} भाग एपमा छ",
       "inParts_other": "{{count, number}} भाग एपमा छन्",

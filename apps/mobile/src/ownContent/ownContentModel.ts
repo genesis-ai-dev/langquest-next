@@ -195,7 +195,7 @@ export function barShares(by: { in: number; changed: number; out: number; left_o
 
 export type PreviewTab = 'bible' | 'guides' | 'notes' | 'questions' | 'words';
 /** `ref`: the guide's passage, so it stays in front when a change adds a guide before it. */
-export interface PreviewPlace { tab: PreviewTab; guide: number; ref?: string; step: number; /** The Bible's book and chapter in front. */ book?: string; chapter?: number }
+export interface PreviewPlace { tab: PreviewTab; guide: number; ref?: string; step: number; /** The Bible's book and chapter in front. */ book?: string; chapter?: number; /** The verse to bring into view. */ verse?: number }
 export const PREVIEW_START: PreviewPlace = { tab: 'bible', guide: 0, step: 0 };
 export function guideAt(at: PreviewPlace, guides: readonly { ref: string }[]): number {
   const i = at.ref ? guides.findIndex((g) => g.ref === at.ref) : -1;
@@ -214,7 +214,7 @@ export function chapterLines(book: BibleBook, chapter: number): FileLine[] {
     const last = out.at(-1);
     const beside = p.kind === 'footnote' || p.kind === 'reference' || p.kind === 'caption';
     // The words of a line go on after a note in it.
-    if (last && (beside || (last.marker === p.marker && p.kind === 'verse' && p.verse === verse))) last.pieces.push(p);
+    if (last && (beside || (last.marker === p.marker && p.kind === 'verse' && p.verse === verse && !p.starts))) last.pieces.push(p);
     else out.push({ marker: p.marker, pieces: [p] });
     if (!beside) verse = p.verse;
   }

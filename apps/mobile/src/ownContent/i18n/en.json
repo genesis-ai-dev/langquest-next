@@ -157,7 +157,7 @@
       "in": "In the app",
       "changed": "Changed to fit",
       "out": "Not included",
-      "leftOut": "You left out",
+      "leftOut": "Left out",
       "colorHelp": "Shows the parts of this color.",
       "inParts_one": "{{count, number}} part is in the app",
       "inParts_other": "{{count, number}} parts are in the app",

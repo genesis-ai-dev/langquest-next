@@ -157,7 +157,7 @@
       "in": "ऐप में",
       "changed": "ढालकर बदला गया",
       "out": "शामिल नहीं",
-      "leftOut": "आपने छोड़ा",
+      "leftOut": "छोड़ा गया",
       "colorHelp": "इस रंग के हिस्से दिखाता है।",
       "inParts_one": "{{count, number}} हिस्सा ऐप में है",
       "inParts_other": "{{count, number}} हिस्से ऐप में हैं",

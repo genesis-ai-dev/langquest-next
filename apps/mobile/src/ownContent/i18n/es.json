@@ -166,7 +166,7 @@
       "in": "En la app",
       "changed": "Cambiado para que quepa",
       "out": "No incluido",
-      "leftOut": "Lo dejaste fuera",
+      "leftOut": "Se dejó fuera",
       "colorHelp": "Muestra las partes de este color.",
       "inParts_one": "{{count, number}} parte está en la app",
       "inParts_many": "{{count, number}} de partes están en la app",

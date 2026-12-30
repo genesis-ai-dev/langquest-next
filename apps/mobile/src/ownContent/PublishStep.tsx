@@ -3,6 +3,7 @@
 // library, or in front of a team, before this.
 import { View } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
+import { LanguageField } from '../reference/LanguageField';
 import { t } from '../i18n';
 import { Badge, Card, Field, Group, Ico, PrimaryBtn, ProgressBar, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
@@ -45,6 +46,7 @@ export function PublishStep(props: { own: OwnContent; choices: PublishChoices })
                 <>
                   <Field label={t('ownContent.publish.short')} help={t('ownContent.publish.shortHelp')} testID="own-content-short" value={c.short} onChangeText={(v) => c.setBible((was) => ({ ...was, short: v.slice(0, 12) }))} />
                   <Field label={t('ownContent.publish.copyright')} help={t('ownContent.publish.copyrightHelp')} testID="own-content-copyright" placeholder={t('ownContent.publish.copyrightExample')} multiline value={c.copyright} onChangeText={(v) => c.setBible((was) => ({ ...was, copyright: v.slice(0, 1500) }))} />
+                  <LanguageField label={t('ownContent.give.language')} value={own.language} onChange={own.setLanguage} />
                   {/* The preview asks this too: here it is the last chance, for a Bible whose text does not say. */}
                   {own.numbering.known ? null : <NumberingCard own={own} />}
                 </>

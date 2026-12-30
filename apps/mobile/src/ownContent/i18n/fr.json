@@ -166,7 +166,7 @@
       "in": "Dans l’application",
       "changed": "Adapté",
       "out": "Non inclus",
-      "leftOut": "Laissé de côté par vous",
+      "leftOut": "Laissé de côté",
       "colorHelp": "Montre les parties de cette couleur.",
       "inParts_one": "{{count, number}} partie est dans l’application",
       "inParts_many": "{{count, number}} de parties sont dans l’application",

@@ -27,6 +27,8 @@ export interface BiblePiece {
   /** The verse it is of or stands in, 0 before the first; `end` when the file joins verses ("4-5"). */
   verse: number;
   end?: number;
+  /** The first words after a verse's number, not the rest of the verse on a later line. */
+  starts?: true;
   /** The marker of its paragraph or note: "q1", "s1", "f". */
   marker: string;
   text: string;
@@ -84,13 +86,15 @@ export function readUsfm(usfm: string): BibleBook {
   let last: BiblePiece | null = null;
   // A space between two paragraphs, two cells or two parts of a verse, put before the next words.
   let gap = false;
+  let starts = false;
 
   const add = (kind: PieceKind, marker: string, text: string, fresh = false) => {
     if (!text) return;
     const at = { chapter, verse: verse?.start ?? 0 };
     if (!fresh && last && last.kind === kind && last.marker === marker && last.chapter === at.chapter && last.verse === at.verse) { last.text += text; return; }
     if (!text.trim() && kind !== 'verse') return;
-    last = { kind, ...at, ...(verse && verse.end > verse.start ? { end: verse.end } : {}), marker, text };
+    last = { kind, ...at, ...(verse && verse.end > verse.start ? { end: verse.end } : {}), ...(starts && kind === 'verse' && text.trim() ? { starts: true as const } : {}), marker, text };
+    if (last.starts) starts = false;
     pieces.push(last);
   };
   /** The names already read: a second title line is not more of the first. */
@@ -137,7 +141,7 @@ export function readUsfm(usfm: string): BibleBook {
         const next = tokens[i + 1];
         const n = next?.type === 'text' ? verseNumber(next.text) : null;
         // A number nobody can read: its words stay with the verse before it, and the check says so.
-        if (n && next?.type === 'text') { verse = { start: n.start, end: n.end }; tokens[i + 1] = { ...next, text: n.rest }; if (!chapter) chapter = 1; }
+        if (n && next?.type === 'text') { starts = true; verse = { start: n.start, end: n.end }; tokens[i + 1] = { ...next, text: n.rest }; if (!chapter) chapter = 1; }
         continue;
       }
       if (!note && spec && !t.nested && /^(f|fe|ef|x|ex)$/.test(t.name)) { note = { name: t.name, kind: spec.category === 'crossref' ? 'reference' : 'footnote', first: true }; continue; }

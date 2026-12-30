@@ -37,6 +37,9 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
   const [stage, setStage] = useState<Stage>(first);
   const [given, setGiven] = useState<GivenFile[]>([]);
   const [language, setLanguage] = useState(readerLanguage());
+  // An admin's own choice wins over what a Bible's settings say.
+  const picked = useRef(false);
+  const pickLanguage = useCallback((l: string) => { picked.current = true; setLanguage(l); }, []);
   const [files, setFiles] = useState<SourceFile[]>([]);
   const [media, setMedia] = useState<ReadonlyMap<string, GivenFile>>(new Map());
   const [rules, setRules] = useState<ContentRules | null>(null);
@@ -112,7 +115,10 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
     if (reading.current !== mine) return;
     for (const r of parts) { if (!r) continue; read.push(...r.files); for (const [k, v] of r.media) bytes.set(k, v); }
     const all = settleParatext(read);
-    let guess = guessRules(all, names, language);
+    const theirs = projectOf(all)?.language;
+    const inLanguage = theirs && !picked.current && !from ? theirs : language;
+    if (inLanguage !== language) setLanguage(inLanguage);
+    let guess = guessRules(all, names, inLanguage);
     // Rules given as a file win over the ones chosen from the list.
     const kept = (sent as ContentRules | null) ?? from?.rules;
     // A Bible's files say themselves what they are: there is nothing to suggest.
@@ -125,7 +131,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
     setFiles(all);
     setMedia(bytes);
     // Saved rules win; a table they do not know gets rules read off it.
-    setRules(kept ? { ...kept, language, tables: [...kept.tables, ...guess.tables.filter((t) => { const f = all.find((x) => x.path === t.files); return f && !tableRuleFor(kept, f); })] } : guess);
+    setRules(kept ? { ...kept, language: inLanguage, tables: [...kept.tables, ...guess.tables.filter((t) => { const f = all.find((x) => x.path === t.files); return f && !tableRuleFor(kept, f); })] } : guess);
     setStage('preview');
   }, [given, names, language, from, firstTry, make]);
 
@@ -146,14 +152,14 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
     if (c.offer) for (const itemId of Object.values(items)) await appendOrgSpecs(ctx.org, recommendReference(ctx.org.state, itemId, true));
     const { by } = made.count;
     const { error } = await saveRules(orgId, {
-      id, name: Object.values(c.titles)[0] ?? orgName, rules: c.titles.bible ? setBible(rules, c.bible) : rules, items, lastCount: { files: made.count.files, in: by.in, changed: by.changed, out: by.out, leftOut: by.left_out }
+      id, name: Object.values(c.titles)[0] ?? orgName, rules: { ...(c.titles.bible ? setBible(rules, c.bible) : rules), language }, items, lastCount: { files: made.count.files, in: by.in, changed: by.changed, out: by.out, leftOut: by.left_out }
     }, true);
     // The content is published; only the rules for next time were not kept, and publishing again keeps them.
     if (error) throw new Error(error.message);
     if (source) { const { error: e } = await sourcePublished(orgId, source, id); if (e) noteExpected('content source published', e); }
     setStage('done');
     void load();
-  }, [rules, made, from, lib, files, media, names, options, versifications.rows, numbering.code, ctx.org, orgId, orgName, source, load]);
+  }, [rules, made, from, lib, files, media, names, language, options, versifications.rows, numbering.code, ctx.org, orgId, orgName, source, load]);
 
   /** What LangQuest made of a request: its files again, by its rules; one published before keeps its library items. */
   const open = useCallback((id: string, work: { rules: ContentRules; given: GivenFile[] }) => {
@@ -198,7 +204,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
   const forget = useCallback(async (s: SavedRules) => { const { error } = await removeRules(orgId, s.id); if (error) throw new Error(error.message); await load(); }, [orgId, load]);
 
   return {
-    lib, orgId, stage, setStage, given, add, drop, language, setLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, work, names, progress, assisted, read, stop, saved, from, start, open, bring, getting, source, request, forget, publish, offline, project, numbering,
+    lib, orgId, stage, setStage, given, add, drop, language, setLanguage: pickLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, work, names, progress, assisted, read, stop, saved, from, start, open, bring, getting, source, request, forget, publish, offline, project, numbering,
     ready: stage !== 'publish' || versifications.loaded
   };
 }
