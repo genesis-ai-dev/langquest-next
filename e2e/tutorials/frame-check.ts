@@ -69,7 +69,7 @@ export function promptOf(title: string, code: string): string {
   const language = UI_LANGUAGES.find((l) => l.code === code)?.english ?? code;
   return [
     `These are stills from a LangQuest tutorial video, "${title}", with the app in ${language}, at the moments a viewer might pause it.`,
-    'Each shows the app on a phone (or in a browser window) on a pale page, with the title beside it at the start and the end; in between the camera is zoomed in, so the page, the title and the phone are cut off at the picture\'s edges on purpose.',
+    'Each shows the app on a phone (or in a browser window) on a pale page, with the title beside it at the start and the end (a video in parts has each part\'s own title beside the phone from where the part starts); in between the camera is zoomed in, so the page, the title and the phone are cut off at the picture\'s edges on purpose.',
     'While the voice talks about a part of the screen, the rest of the screen is dimmed on purpose and that part stays bright: the bright area is the part\'s own button or card, or a little round words or an icon. Words, a number or a bar that the voice names inside a card or a button light that whole card or button, also when the still before lit only a small part of another card. A white ring opening out is a finger\'s tap; a round white dot is a finger held down. The people, teams and languages have made-up names, and Bible text may be in English in every language, as may the names of books and passages taken from it.',
     // Nine holds from 2026-12-07 to 2026-12-11 said "nothing is lit". In each still looked at, a Start, Record, Add a
     // note, Review it now, play or pause button was: solid purple to its edge, with nothing white round it.

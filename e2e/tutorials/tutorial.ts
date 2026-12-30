@@ -16,6 +16,13 @@ export interface Step {
   /** The help line (catalog key in apps/mobile/src/i18n/en.json) that the words follow. */
   help?: string;
   /**
+   * A part of the video starts here: its title takes the video's place beside the phone until the next part's, and
+   * YouTube gets it as a chapter (playlists.ts `chapterLines`). For a video whose viewers do different things: each
+   * part is one person's whole way through, so nobody puts theirs together from pieces
+   * (docs/decisions/2026-12-30-a-video-with-a-part-for-each-person.md). The step lights nothing, so the title shows.
+   */
+  chapter?: string;
+  /**
    * The other videos that the words name, by their ids. The words say that each is linked in the description below, and
    * the video's description on YouTube links each (playlists.ts `youtubeText`). A line never sends the viewer to
    * "another video" with no name and no link (docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md).

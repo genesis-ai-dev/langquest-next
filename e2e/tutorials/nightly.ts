@@ -288,9 +288,10 @@ function filmOf(id: string): Film {
   const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp4], { encoding: 'utf8' }));
   const who = GROUPS.find((g) => g.videos.includes(tutorial))!.who;
   const opening = tutorial.steps.find((s) => s.say)?.say;
+  const { chapters } = JSON.parse(readFileSync(path.join(results, 'films', language!, id, 'film.json'), 'utf8')) as { chapters?: { t: number; title: string }[] };
   const text = youtubeText(
     say(tutorial.title), opening ? firstSentence(say(opening)) : '',
-    { language: language!, tutorial: id, ...(tutorial.notIn ? { notIn: tutorial.notIn } : {}), names: videosNamed(tutorial).map((v) => ({ tutorial: v, title: say(TUTORIALS[v]!.title) })) },
+    { language: language!, tutorial: id, ...(tutorial.notIn ? { notIn: tutorial.notIn } : {}), names: videosNamed(tutorial).map((v) => ({ tutorial: v, title: say(TUTORIALS[v]!.title) })), ...(chapters ? { chapters } : {}) },
     tutorial.tune ? TUNE.credit : undefined
   );
   return {

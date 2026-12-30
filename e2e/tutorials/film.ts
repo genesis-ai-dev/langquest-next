@@ -905,6 +905,8 @@ const said: { t: number; file: string; seconds: number; words: string; lit?: str
 /** Lines whose part was off the screen or behind something from start to end (litFault): the frame check holds the film for them. */
 const faults: { t: number; problem: string }[] = [];
 const spoken: { t: number; file: string }[] = [];
+/** Where each part of the video starts, and its title (a step's `chapter`). */
+const chapters: { t: number; title: string }[] = [];
 // What each step lit, when: the camera moves in on it (camera.ts); null, a step that lights nothing, shows the whole screen.
 const focus: Focus[] = [];
 
@@ -950,6 +952,7 @@ async function play(step: Step, index: number): Promise<void> {
     while (now() < last.t + at) await sleep(20);
   }
   if (step.first) await step.first(page);
+  if (step.chapter) chapters.push({ t: now(), title: inLanguage(step.chapter) });
   const parts = step.part?.(page);
   const target = parts ? (Array.isArray(parts) ? parts[0]! : parts) : null;
   const line = step.say ? lines.get(step.say)! : undefined;
@@ -1083,6 +1086,6 @@ const heard = played
   .filter((p) => p.at >= t0 && audio.has(p.id) && p.to > p.from)
   .map((p) => ({ t: clock(p.at), file: audio.get(p.id)!, from: p.from, to: p.to }));
 writeFileSync(path.join(out, 'film.json'), JSON.stringify({
-  tutorial: tutorial.id, title: inLanguage(tutorial.title), language: LANGUAGE, ...(tutorial.tune ? { tune: true } : {}), end, viewport, frames, said, spoken, heard, focus, ...(faults.length ? { faults } : {})
+  tutorial: tutorial.id, title: inLanguage(tutorial.title), language: LANGUAGE, ...(tutorial.tune ? { tune: true } : {}), end, viewport, frames, said, spoken, heard, focus, ...(chapters.length ? { chapters } : {}), ...(faults.length ? { faults } : {})
 }, null, 1));
 console.log(`${tutorial.title}: ${frames.length} frames, ${end.toFixed(1)} s, ${said.length} lines, ${heard.length} played → ${out}`);

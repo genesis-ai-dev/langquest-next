@@ -55,6 +55,10 @@ every moment, not only in the middle of a line.
   rows in English and on one wrong row in Burmese.
 - **Say what a line is about when nothing on the screen is it.** A line that
   explains, and names no part, lights nothing (leave out `part`).
+- **One person, one part.** When the viewers do different things (one starts an
+  organization, one has an invite), say first which part is for whom. Then give
+  each person their whole way in one part, with its own title (`chapter`). Never
+  put one person's steps between another's.
 - **Open with one sentence on what the video shows, then name the first part**
   ("Here's how to invite your team. Tap Manage."). The film lights the part at
   the second sentence.

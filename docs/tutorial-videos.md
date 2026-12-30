@@ -15,8 +15,13 @@ no taps ("How LangQuest works", "The path of a passage"). Only those have a
 tune under the voice
 (`docs/decisions/2026-11-18-tune-on-introductory-videos.md`). Some videos walk
 through one whole task from its start to its end, and take in what several
-short videos each show ("Create your account and look around": the account,
-the invite, the look around). They have no tune.
+short videos each show ("Create your account or join your team": the account,
+the organization, the invite). They have no tune.
+
+Where the viewers of a video do different things, the video has a part for
+each person, each with its own title (`chapter` on the part's first step),
+and each part is that person's whole way through
+(`docs/decisions/2026-12-30-a-video-with-a-part-for-each-person.md`).
 
 Each language chooses its own checks, their order and who does each one. So
 no video says that passages all take the same path or the same checks. A
