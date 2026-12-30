@@ -27,7 +27,7 @@ export const followALanguage: Tutorial = {
     {
       screen: 'status_home',
       part: lumari,
-      say: 'Each language has a bar. The further its passages have come through the checks, the darker the band.'
+      say: 'Each language has a bar. The more checks a passage has passed, the darker its part of the bar. Green means done.'
     },
     {
       screen: 'status_home',
@@ -61,7 +61,7 @@ export const followALanguage: Tutorial = {
         button(page, asIs(new RegExp(`^${escape(uiText('map.filters.done'))}`))),
         button(page, /^Not recorded/)
       ],
-      say: 'Feedback waiting, with reviewers, in review, done, or not recorded yet.'
+      say: 'You can see the passages that have feedback, that are with reviewers, in review, done, or not recorded yet.'
     },
     {
       screen: 'map_home',

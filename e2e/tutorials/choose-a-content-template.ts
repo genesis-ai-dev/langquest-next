@@ -19,7 +19,7 @@ export const chooseAContentTemplate: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to choose what a language records, and how it is divided into passages. Tap Manage.",
+      say: "Here's how to choose what a language records, and how it is divided into passages. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => button(page, /^Lumari /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -27,6 +27,7 @@ export const chooseAContentTemplate: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Lumari /),
+      say: 'To see the settings of this language, tap the language.',
       tap: true,
       until: (page) => button(page, /^Content template/).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -34,7 +35,7 @@ export const chooseAContentTemplate: Tutorial = {
     {
       screen: 'language_home',
       part: (page) => button(page, /^Content template/),
-      say: 'Open the language, then Content template.',
+      say: 'Then tap Content template.',
       tap: true,
       until: (page) => button(page, 'Which books').waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -48,7 +49,7 @@ export const chooseAContentTemplate: Tutorial = {
       screen: 'templates_home',
       // The one in use is the card above; every ready-made way below it is a radio.
       part: (page) => [radios(page).first(), radios(page).last()],
-      say: 'Below it are other ready-made ways to divide the Bible: by book, by chapter, or in sections. Tap one to use it instead.'
+      say: 'Below it are other ready-made ways to divide the Bible: by book, by chapter, or in sections. You decide which one your team uses. To use one, tap it.'
     },
     {
       screen: 'templates_home',
@@ -95,8 +96,17 @@ export const chooseAContentTemplate: Tutorial = {
     {
       screen: 'templates_home',
       part: (page) => button(page, 'All content templates'),
-      say: 'To make a template of your own, for Bible stories, lessons or songs, open All content templates and tap Template.',
-      stay: 2
+      say: 'You can also make your own template, for Bible stories, lessons or songs. Open All content templates,',
+      tap: true,
+      until: (page) => button(page, 'Template').waitFor({ timeout: 30_000 }),
+      stay: 0.6
+    },
+    {
+      screen: 'templates_home',
+      part: (page) => button(page, 'Template'),
+      say: 'and tap Template.',
+      tap: true,
+      stay: 3
     }
   ]
 };

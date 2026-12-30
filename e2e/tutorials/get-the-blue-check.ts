@@ -39,7 +39,7 @@ export const getTheBlueCheck: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to get your organization a blue check, so everyone can see it is the real one. Tap Manage.",
+      say: "Here's how to get your organization a blue check, so everyone can see it is the real one. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => seal(page, 'Ask for a blue check').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -56,7 +56,7 @@ export const getTheBlueCheck: Tutorial = {
       screen: 'org_home',
       // The words with the blue check beside them.
       part: (page) => page.getByText(/^A blue check means the LangQuest team has verified/).locator('visible=true').first().locator('xpath=..'),
-      say: 'A blue check means the LangQuest team has checked your organization is who it says.'
+      say: 'A blue check means that the LangQuest team has checked that your organization is who it says it is. It is not an approval of what your organization publishes.'
     },
     {
       screen: 'org_home',
@@ -68,14 +68,14 @@ export const getTheBlueCheck: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => field(page, 'Your email at that website'),
-      say: 'And your email address there.',
+      say: 'Then type your email address at that website.',
       type: `samuel@${DOMAIN}`,
       stay: 0.5
     },
     {
       screen: 'org_home',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Email me a code.',
+      say: 'To get a code by email, tap Email me a code.',
       tap: true,
       until: (page) => field(page, 'Code from the email').waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -90,7 +90,7 @@ export const getTheBlueCheck: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Confirm.',
+      say: 'To send your request, tap Confirm.',
       tap: true,
       until: (page) => words(page, 'Waiting for LangQuest').waitFor({ timeout: 30_000 }),
       stay: 1

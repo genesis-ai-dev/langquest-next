@@ -25,7 +25,7 @@ export const showALanguageToThePublic: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to let anyone see a language's progress, even without an account. Tap Manage.",
+      say: "Here's how to let anyone see a language's progress, even without an account. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => button(page, /^Lumari /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -33,7 +33,7 @@ export const showALanguageToThePublic: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Lumari /),
-      say: 'Open the language.',
+      say: 'To see the settings of this language, tap the language.',
       tap: true,
       until: (page) => listed(page).waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -46,7 +46,7 @@ export const showALanguageToThePublic: Tutorial = {
     {
       screen: 'language_home',
       part: listed,
-      say: 'Turn it on.',
+      say: 'To let everyone see Lumari, turn it on.',
       tap: true,
       stay: 1
     },

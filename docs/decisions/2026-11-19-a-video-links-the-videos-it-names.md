@@ -50,3 +50,11 @@ videos linked in the description below."). Caleb asked for this at the end of
 "How LangQuest works": the titles read aloud do not tell a new viewer what
 they get. The description still lists each video with its link, and the line
 still ends with where the links are.
+
+Amended (2026-12-30, Caleb Koster): no line says another video's title. Each
+says what the viewer finds there: "To see how to finish and ask for a check,
+see the video linked in the description below." A title read aloud between
+quotation marks does not tell a new viewer what they get, and Caleb approved
+the same words for every video. The rest stays: the script lists the videos,
+the line ends with where the links are, and the description has each title
+with its link.

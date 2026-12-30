@@ -31,7 +31,7 @@ export const chooseReferenceMaterial: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to choose the Bibles and guides your translators see beside each passage. Tap Manage.",
+      say: "Here's how to choose the Bibles and guides your translators see beside each passage. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => button(page, /^Lumari /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -39,6 +39,7 @@ export const chooseReferenceMaterial: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Lumari /),
+      say: 'To see the settings of this language, tap the language.',
       tap: true,
       until: (page) => button(page, /^Reference material/).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -46,7 +47,7 @@ export const chooseReferenceMaterial: Tutorial = {
     {
       screen: 'language_home',
       part: (page) => button(page, /^Reference material/),
-      say: 'Open the language, then Reference material.',
+      say: 'Then tap Reference material.',
       tap: true,
       until: (page) => button(page, 'Add more').waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -60,13 +61,13 @@ export const chooseReferenceMaterial: Tutorial = {
     {
       screen: 'reference_home',
       part: (page) => toggle(page, 'Berean Standard Bible, read by Frederick Surrey'),
-      say: 'Each switch that is on, they see. This Bible has audio and text.'
+      say: 'The translators see each item that has its switch on. This Bible has audio and text.'
     },
     openKind('guide', 'Example study guides'),
     {
       screen: 'reference_home',
       part: (page) => toggle(page, 'Example study guides'),
-      say: 'Turn on more study guides,',
+      say: 'Study guides help the team to understand a passage before they record it. To show more of them, turn on their switches.',
       tap: true,
       stay: 0.8,
       // The note that it is recommended covers the next switch: the wait for it to go is left out.
@@ -76,7 +77,7 @@ export const chooseReferenceMaterial: Tutorial = {
     {
       screen: 'reference_home',
       part: (page) => toggle(page, 'FIA key words'),
-      say: 'and key words, with what each one means.',
+      say: 'You can also turn on key words, with what each one means.',
       tap: true,
       until: (page) => button(page, 'Use English').waitFor({ timeout: 10_000 }),
       stay: 0.8,
@@ -101,8 +102,10 @@ export const chooseReferenceMaterial: Tutorial = {
     {
       screen: 'reference_home',
       part: (page) => button(page, 'Add more'),
-      say: 'For another Bible, a guide or a note of your own, tap Add more.',
-      stay: 2
+      say: 'Do you want to add another Bible, a guide, or a note of your own? Tap Add more, and choose.',
+      tap: true,
+      until: (page) => page.getByText('A Bible', { exact: true }).locator('visible=true').first().waitFor({ timeout: 10_000 }),
+      stay: 3
     }
   ]
 };

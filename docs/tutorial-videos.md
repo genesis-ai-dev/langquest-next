@@ -30,15 +30,14 @@ Lumari chose") and that another language has others, fewer or none
 (`look.test.ts` holds it).
 
 A video never sends the viewer to "another video" or "the next videos". A
-line that speaks of another video names it by its title, and says that the
-video is linked in the description below: "The video 'Start an organization'
-shows how. That video is linked in the description below." The step lists
-the videos that its line names (`videos: ['start-an-organization']`), and the
-video's description on YouTube links each one
-(`docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md`). A line
-that names more than two videos counts them ("Four videos show each part")
-or says what they show, and the description lists them. A video names only videos that exist:
-`look.test.ts` holds all of this, in every language's lines too.
+line that speaks of another video says what the viewer finds there, never its
+title, and says that the video is linked in the description below: "To see
+how to finish and ask for a check, see the video linked in the description
+below." The step lists the videos that its line speaks of
+(`videos: ['finish-and-ask-for-a-check']`), and the video's description on
+YouTube has each one's title and link
+(`docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md`). A video names only videos that exist:
+`look.test.ts` holds all of this.
 
 ## Making them
 

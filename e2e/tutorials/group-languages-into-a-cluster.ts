@@ -21,7 +21,7 @@ export const groupLanguagesIntoACluster: Tutorial = {
     {
       screen: 'my_work',
       part: manage,
-      say: "Here's how to group languages that belong together, like languages of one area. Tap Manage.",
+      say: 'If your organization has many languages, you can put them in groups. For example, all the languages of one area. A group is called a cluster. To start, tap Manage.',
       tap: true,
       until: (page) => button(page, /^Lumari /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -29,7 +29,7 @@ export const groupLanguagesIntoACluster: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Lumari /),
-      say: 'Open a language.',
+      say: 'To put a language in a cluster, tap the language.',
       tap: true,
       until: (page) => chip(page).waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -37,7 +37,7 @@ export const groupLanguagesIntoACluster: Tutorial = {
     {
       screen: 'language_home',
       part: chip,
-      say: 'Tap Cluster.',
+      say: 'Then tap Cluster.',
       tap: true,
       until: (page) => words(page, 'Which cluster is it in?').waitFor({ timeout: 10_000 }),
       stay: 0.8

@@ -41,7 +41,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how a publisher brings its own material into LangQuest, once LangQuest has turned on an importer for it. Tap Manage.",
+      say: "Here's how a publisher brings its own material into LangQuest, once LangQuest has turned on an importer for it. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => button(page, /^Setup\. /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -49,7 +49,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Setup\. /),
-      say: 'Open Setup,',
+      say: 'To see how your organization is set up, tap Setup.',
       tap: true,
       until: (page) => button(page, /^Reference material /).waitFor({ timeout: 10_000 }),
       stay: 0.4
@@ -57,7 +57,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Reference material /),
-      say: 'then Reference material.',
+      say: 'Then tap Reference material.',
       tap: true,
       until: (page) => id(page, 'import-fia').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -78,7 +78,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'reference_home',
       part: (page) => button(page, /^Import \d+ language/),
-      say: 'Tap Import.',
+      say: 'To start, tap Import.',
       tap: true,
       until: (page) => building(page).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -104,7 +104,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'reference_home',
       part: publish,
-      say: 'Tap Publish.',
+      say: 'To put the guides in your library, tap Publish.',
       tap: true,
       until: (page) => words(page, /^Published \d+ items?$/).waitFor({ timeout: 60_000 }),
       stay: 0.6

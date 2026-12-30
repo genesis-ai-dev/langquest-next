@@ -53,7 +53,7 @@ export const divideBooksIntoPassages: Tutorial = {
     {
       screen: 'status_home',
       part: (page) => button(page, /^Lumari: /),
-      say: 'Open the language.',
+      say: 'To see the books of this language, tap the language.',
       tap: true,
       until: (page) => words(page, 'Proverbs').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -69,7 +69,7 @@ export const divideBooksIntoPassages: Tutorial = {
     {
       screen: 'book_map',
       part: (page) => button(page, 'Divide Proverbs'),
-      say: 'Tap Divide Proverbs.',
+      say: 'To see the ways to divide it, tap Divide Proverbs.',
       tap: true,
       until: (page) => words(page, 'By chapter').waitFor({ timeout: 10_000 }),
       stay: 0.8

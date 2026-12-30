@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
-import { APP_LINK } from './playlists';
+import { linksAsTeamsSeeThem } from './review-link';
 import { recordAPassage } from './record-a-passage';
 import { button, id, shows, toastGone } from './workspace';
 import { uiPattern, uiText } from './ui';
@@ -50,15 +50,6 @@ async function guideAndKeyWord(world: UiWorld): Promise<void> {
     unitScope: [world.passages['P-Q4'].unitId]
   }) as never);
   await send(client as SyncClient<unknown>, 'the key word');
-}
-
-/** A review link reads as it does for a team (this machine's address otherwise), and the same in every film. */
-async function linksAsTeamsSeeThem(page: Page): Promise<void> {
-  await page.route('**/api/v1/session/review-links', async (route) => {
-    const response = await route.fetch();
-    const made = await response.text();
-    await route.fulfill({ response, body: made.replace(/https?:\/\/[^"/]+\/r\/[\w-]+/g, `${APP_LINK}/r/gR7mK2vXq9TzB4nLw8YcHd`) });
-  });
 }
 
 export const howLangQuestWorks: Tutorial = {
