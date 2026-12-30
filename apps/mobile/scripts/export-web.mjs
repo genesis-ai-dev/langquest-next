@@ -115,6 +115,12 @@ if (process.env.NO_SPEECH_MODEL !== '1') {
   }
 }
 
+// pdf.js, which reads the PDF files an organization brings in (src/ownContent/pdfReader.ts):
+// loaded when the first is read. The build for older browsers, as the libraries of the app are.
+const pdfjs = path.join(path.dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')), 'legacy/build');
+fs.mkdirSync(path.join(dist, 'pdfjs'), { recursive: true });
+for (const name of ['pdf.min.mjs', 'pdf.worker.min.mjs']) fs.copyFileSync(path.join(pdfjs, name), path.join(dist, 'pdfjs', name));
+
 fs.mkdirSync(path.join(dist, 'i18n'), { recursive: true });
 for (const [name, text] of wordFiles) fs.writeFileSync(path.join(dist, 'i18n', name), text);
 

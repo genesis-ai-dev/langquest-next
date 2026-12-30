@@ -61,6 +61,13 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
       return;
     }
   }
+  // pdf.js, which an export copies to the same place (src/ownContent/pdfReader.ts).
+  const pdf = /^\/pdfjs\/(pdf(?:\.worker)?\.min\.mjs)(\?|$)/.exec(req.url ?? '');
+  if (pdf) {
+    res.setHeader('Content-Type', 'text/javascript');
+    fs.createReadStream(path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'legacy/build', pdf[1])).pipe(res);
+    return;
+  }
   middleware(req, res, next);
 };
 

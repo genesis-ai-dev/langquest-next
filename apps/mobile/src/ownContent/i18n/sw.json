@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Unataka kutupa maudhui yako kwa njia gani?",
       "files": "Pakia faili",
-      "filesSub": "Faili za Biblia (USFM au mradi wa Paratext), faili za Word, lahajedwali, kurasa za wavuti, picha, rekodi na video",
+      "filesSub": "Faili za Biblia (USFM, USX au mradi wa Paratext), faili za Word na PDF, lahajedwali, kamusi (LIFT kutoka FLEx) na orodha za maneno za TBX, kurasa za wavuti, picha, rekodi na video",
       "again": "Pakia faili kwa kanuni zilezile",
       "againHelp": "Hupakia faili mpya kwa chaguo zako za mara ya mwisho, hivyo zinahitaji kazi kidogo au hakuna kazi.",
       "published": "Ilichapishwa {{day}}",
@@ -212,7 +212,11 @@
       "missing_words": "Safu mlalo hizi hazina maneno katika safu wima inayohitajika.",
       "copy": "Maneno hayohayo tayari yako kwenye programu.",
       "not_shown": "Programu haiwezi kuonyesha hizi.",
-      "pdf": "Programu haiwezi kusoma faili za PDF. Pakia faili ya Word ambayo PDF ilitengenezwa nayo.",
+      "pdf_scanned": "Kurasa za faili hizi za PDF ni picha, kwa hiyo programu haiwezi kusoma maneno yake. Pakia faili ya Word, au PDF ambayo maneno yake yanaweza kuchaguliwa.",
+      "pdf_locked": "Faili hizi za PDF zina nenosiri. Zihifadhi bila nenosiri na uzipakie tena.",
+      "pdf_slow": "Kusoma faili hizi za PDF kulichukua muda mrefu mno. Pakia faili ya Word, au gawanya PDF kuwa faili ndogo zaidi.",
+      "pdf_reader": "Sehemu ya programu inayosoma faili za PDF haikupakiwa. Kagua muunganisho wako wa intaneti na upakie faili tena.",
+      "pdf_pictures": "Hatukuweza kusoma picha za kurasa hizi. Pakia picha hizo kama faili.",
       "old_office": "Hizi ni faili za zamani za Word au Excel. Zihifadhi kama .docx au .xlsx na uzipakie tena.",
       "unknown_type": "Programu haiwezi kuonyesha aina hii ya faili.",
       "broken": "Hatukuweza kufungua faili hizi. Zikague kwenye kompyuta yako.",
@@ -230,8 +234,7 @@
       "blank_book": "Vitabu hivi bado havina mistari.",
       "verses_only": "Programu inaonyesha mistari ya Biblia. Haionyeshi vichwa, maelezo ya chini, marejeo, utangulizi na orodha za maneno.",
       "outside_verse": "Maneno haya hayako kwenye mstari. Yaweke baada ya nambari ya mstari kwenye faili yako, kisha uipakie tena.",
-      "helper": "Paratext hutumia faili hizi. Si maudhui.",
-      "usx": "Programu haiwezi kusoma faili za USX. Pakia faili za USFM za Biblia hiyo hiyo."
+      "helper": "Paratext hutumia faili hizi. Si maudhui."
     },
     "publish": {
       "ask": "Bado hakuna kitu kwenye maktaba yako. Kagua kilichotengenezwa. Kisha ukichapishe.",

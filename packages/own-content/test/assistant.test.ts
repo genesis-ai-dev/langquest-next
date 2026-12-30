@@ -11,7 +11,7 @@ function made(files: SourceFile[], rules: ContentRules) {
 const upload = () => readAll([
   word('Luke 10.docx', [p('The good neighbor (Luke 10:25-37)', 'Title'), p('Task: Listen'), p('A lawyer asked.'), p('Who asked?', 'Q'), p('Task: Act'), p('Say it again.')]),
   word('Intro.docx', [p('How to use this', 'Title'), p('Read it.')]),
-  given('words.csv', 'Term,Meaning\npriest,A man who serves\n'), given('film.mp4', 'v'), given('old.pdf', 'x')
+  given('words.csv', 'Term,Meaning\npriest,A man who serves\n'), given('film.mp4', 'v'), given('old.doc', 'x')
 ]);
 const change = (over: Partial<RulesChange>): RulesChange => ({ documents: [], tables: [], wordMark: '', places: [], leaveOut: [], bringBack: [], ...over });
 
@@ -25,7 +25,7 @@ describe('what the assistant reads', () => {
     expect(text).toContain('not in the app, no_passage: 2 text, as "How to use this"');
     expect(text).toContain('film.mp4 (NOT IN APP)');
     expect(text).toContain('columns ["Term","Meaning"]\nrow ["priest","A man who serves"]');
-    expect(text).toContain('old.pdf (pdf)');
+    expect(text).toContain('old.doc (old_office)');
   });
 
   it('shows the file in front of the admin first, with the ids of its parts', async () => {
@@ -49,7 +49,7 @@ describe('what the assistant changes', () => {
     const rules = guessRules(files, names, 'eng');
     const next = withChange(rules, change({
       documents: [{ files: '*', makes: 'guides', steps: { at: 'starts', words: 'Task' }, paragraphs: [] }], tables: rules.tables,
-      places: [{ id: 'Intro.docx', ref: 'Luke 1:1-4' }, { id: 'film.mp4', guide: 'Luke 10:25-37', step: 2 }], leaveOut: ['old.pdf']
+      places: [{ id: 'Intro.docx', ref: 'Luke 1:1-4' }, { id: 'film.mp4', guide: 'Luke 10:25-37', step: 2 }], leaveOut: ['old.doc']
     }), files, names);
     expect(rulesError(next)).toBeNull();
     const { built, count } = made(files, next);

@@ -10,6 +10,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Page } from '@playwright/test';
 import { emptyRules, type GivenFile } from '../../packages/own-content/src/index';
 import { excel, given, p, picture, table, word } from '../../packages/own-content/test/files';
+import { pdf } from '../../packages/own-content/test/pdfFiles';
 import { openBell } from './16-helpers';
 import { expectOnScreen, orgHome, setup } from './setup-helpers';
 
@@ -45,7 +46,7 @@ test('SETUP-094 Bring in our own content: files become guides, notes and key wor
     word('Lost and found.docx', [p('Lost and found', 'Title'), p('Listen', 'H1'), p('A shepherd looked for one sheep.')]),
     excel('notes.xlsx', { Notes: [['Reference', 'Phrase', 'Note'], ['Luke 10:30', 'robbers', 'Men who steal.']] }),
     given('words.csv', 'Term,Meaning\npriest,A man who serves in the temple\n'),
-    given('old.pdf', '%PDF')
+    given('old.doc', 'x')
   ]);
   await expectOnScreen(page, '2 documents', '2 spreadsheets', '1 file that the app can\'t show');
 
@@ -61,7 +62,7 @@ test('SETUP-094 Bring in our own content: files become guides, notes and key wor
   await expect(text(page, 'Who was the neighbor?')).toHaveCount(0);
 
   await text(page, 'Is all our content in the app?').click();
-  await expectOnScreen(page, 'We can\'t see which passage these are about.', 'The app can\'t read PDF files. Upload the Word file that the PDF was made from.');
+  await expectOnScreen(page, 'We can\'t see which passage these are about.', 'These are old Word or Excel files. Save them as .docx or .xlsx and upload them again.');
   await text(page, 'Choose a passage').click();
   await page.getByPlaceholder('Luke 10:25-37').fill('Luke 15:1-10');
   await text(page, 'Use Luke 15:1-10').click();
@@ -300,4 +301,29 @@ test('SETUP-100 A Paratext project becomes a Bible: the page shows each verse, w
   await primary(page).click();
   await text(page, 'Hope Bible').first().click();
   await expectOnScreen(page, 'Version 1', 'Bible · English · HBN');
+});
+
+test('SETUP-101 A PDF, a dictionary from FLEx and a Bible in USX: words, headings and pictures of the PDF become a study guide @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPage(page);
+  await text(page, 'Upload files').click();
+  const entry = (word: string, meaning: string) => `<entry id="${word}"><lexical-unit><form lang="pmy"><text>${word}</text></form></lexical-unit><sense><gloss lang="en"><text>${meaning}</text></gloss></sense></entry>`;
+  await choose(page, [
+    given('Luke 10.pdf', pdf([{ draw: [
+      { x: 50, y: 700, size: 24, text: 'The good neighbor (Luke 10:25-37)' }, { x: 50, y: 660, size: 16, text: 'Listen and picture it' },
+      { x: 50, y: 630, text: 'A lawyer asked Jesus a hard question.' }, { x: 50, y: 480, w: 200, h: 120, color: 'e08040' }, { x: 300, y: 480, w: 160, h: 120, photo: true },
+      { x: 60, y: 440, text: '1. Read it aloud.' }, { x: 60, y: 422, text: '2. Tell it to a friend.' }
+    ] }])),
+    given('scan.pdf', pdf([{ draw: [{ x: 0, y: 0, w: 600, h: 800, color: 'eeeeee' }] }])),
+    given('words.lift', `<?xml version="1.0"?><lift version="0.13">${entry('imam', 'priest')}${entry('minyak', 'oil')}</lift>`),
+    given('041MAT.usx', '<usx version="3.0"><book code="MAT" style="id"/><chapter number="1" style="c"/><para style="p"><verse number="1" style="v"/>The book of the family of Jesus.</para></usx>')
+  ]);
+  await expectOnScreen(page, '2 documents', '1 spreadsheet', '1 Bible book');
+  await primary(page).click();
+  await expectOnScreen(page, 'Bible · 1', 'Study guides · 1', 'Key words · 2');
+  await text(page, 'Study guides · 1').click();
+  await expectOnScreen(page, 'Your file · Luke 10.pdf', 'Listen and picture it', 'A lawyer asked Jesus a hard question.', 'Tell it to a friend.');
+  await text(page, 'Is all our content in the app?').click();
+  // The scan alone: both pictures of the guide are in the app.
+  await expectOnScreen(page, '1 part is not included', /The pages of these PDF files are pictures/);
 });

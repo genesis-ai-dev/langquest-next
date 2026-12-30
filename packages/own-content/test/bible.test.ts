@@ -6,6 +6,7 @@ import {
   bibleDoc, bibleNumbering, buildContent, bookNames, contentDocs, countContent, emptyRules, lastVersesOfDoc, looksLikeUsfm, NUMBERINGS, readGiven, readUsfm, rulesError, settleParatext,
   type ContentRules, type LastVerses, type Numbering, type SourceFile
 } from '../src/index';
+import { usxToUsfm } from '../src/usfm/usx';
 import { given } from './files';
 
 const verses = (usfm: string) => Object.fromEntries(readUsfm(usfm).chapters.flatMap((c) => (c.verses ?? []).map(([a, b, t]) => [`${c.chapter}:${a}${b > a ? `-${b}` : ''}`, t])));
@@ -71,6 +72,35 @@ describe('the verses of a USFM file', () => {
   });
 });
 
+describe('a book in USX', () => {
+  const usx = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<usx version="3.0">\n  <book code="LUK" style="id">- Hope</book>\n${body}\n</usx>`;
+  it('reads as its USFM does: verses, notes, tables, figures, and what stands beside them', () => {
+    const b = readUsfm(usxToUsfm(usx(`  <para style="h">Luke</para>
+  <para style="mt1">Luke</para>
+  <chapter number="1" style="c" sid="LUK 1"/>
+  <para style="s1">The start</para>
+  <para style="p">
+    <verse number="1" style="v" sid="LUK 1:1"/>“<char style="wj">Many</char> people<note caller="+" style="f"><char style="fr">1:1</char><char style="ft">Or: <char style="it">some</char> people</char></note> (the <char style="nd">Lord</char>)<verse eid="LUK 1:1"/>
+    <verse number="2-3" style="v" sid="LUK 1:2-3"/>have <char style="add">all <char style="nd">tried</char></char>.<optbreak/><figure style="fig" file="a.jpg" ref="1:2">A road</figure>
+  </para>
+  <para style="q1" vid="LUK 1:2-3">to tell<verse eid="LUK 1:2-3"/></para>
+  <chapter eid="LUK 1"/>
+  <chapter number="2" style="c" sid="LUK 2"/>
+  <table><row style="tr"><cell style="tc1"><verse number="1" style="v"/>Parosh</cell><cell style="tcr2">2,172</cell></row></table>`)));
+    expect(b).toMatchObject({ code: 'LUK', names: { h: 'Luke', mt: 'Luke' }, problems: [] });
+    expect(b.chapters).toEqual([{ chapter: 1, verses: [[1, 1, '“Many people (the Lord)'], [2, 3, 'have all tried. to tell']] }, { chapter: 2, verses: [[1, 1, 'Parosh 2,172']] }]);
+    expect(b.pieces.filter((p) => p.kind !== 'verse').map((p) => `${p.kind} ${p.text}`)).toEqual(['heading Luke', 'heading The start', 'footnote 1:1 Or: some people', 'caption A road']);
+  });
+  it('is known by its root, also under another ending, and one with no book is empty', async () => {
+    const book = usx('<chapter number="1" style="c"/><para style="p"><verse number="1" style="v"/>Many people</para>');
+    for (const path of ['042LUK.usx', 'luke.xml']) {
+      const [f] = (await readGiven(given(path, book))).files;
+      expect(f).toMatchObject({ kind: 'bible', bible: { code: 'LUK', chapters: [{ chapter: 1, verses: [[1, 1, 'Many people']] }] } });
+    }
+    expect((await readGiven(given('mark.usx', '<usx/>'))).files[0]).toMatchObject({ problem: 'empty' });
+  });
+});
+
 describe('what a check of the file finds', () => {
   const at = (body: string) => codes(`\\id LUK\n${body}`);
   it('chapters and verses twice, missing, out of order, or with no number', () => {
@@ -99,7 +129,7 @@ const upload = async () => {
     given('hbn/42MRKHBN.usfm', '\\id MRK\n\\h Mark\n\\c 1\n\\p Loose\n\\v 1 The good news'),
     given('hbn/02EXO.txt', '\\id EXO\n\\c 1\n\\p\n\\v 1'), given('hbn/A0FRT.SFM', '\\id FRT\n\\ip Welcome'), given('hbn/again.p.sfm', '\\id LUK\n\\c 1\n\\p\n\\v 1 Once more'),
     given('hbn/Settings.xml', settings), given('hbn/BookNames.xml', '<BookNames><book code="LUK" abbr="Lk" short="Luka" long="Injili ya Luka"/></BookNames>'), given('hbn/Notes_Ann.xml', '<CommentList/>'),
-    given('mark.usx', '<usx/>'), given('other.xml', '<a/>')
+    given('other.xml', '<a/>')
   ]) files.push(...(await readGiven(g)).files);
   return settleParatext(files);
 };
@@ -109,7 +139,7 @@ describe('a Paratext project', () => {
     const files = await upload();
     expect(files.find((f) => f.project)?.project).toEqual({ short: 'HBN', name: 'Hope & Life Bible', language: 'swh', numbering: 'vul', copyright: '© 2026 Hope Network' });
     expect(files.filter((f) => f.helper).map((f) => f.path)).toEqual(['hbn/Settings.xml', 'hbn/BookNames.xml', 'hbn/Notes_Ann.xml']);
-    expect(files.filter((f) => f.problem).map((f) => [f.path, f.problem])).toEqual([['mark.usx', 'usx'], ['other.xml', 'unknown_type']]);
+    expect(files.filter((f) => f.problem).map((f) => [f.path, f.problem])).toEqual([['other.xml', 'unknown_type']]);
   });
   it('makes a Bible, counts all of it, and publishes it', async () => {
     const files = await upload();
@@ -120,7 +150,7 @@ describe('a Paratext project', () => {
     expect(docs.bible[1]!.doc).toMatchObject({ format: 'sourceBook@1', book: 'LUK', chapters: [{ chapter: 1, verses: [[1, 1, 'Many people have tried'], [2, 2, 'to tell.']] }] });
     const count = countContent(files, rules, built, docs, () => undefined);
     expect(count.kinds.verse).toMatchObject({ in: 3, out: 2 });
-    expect(count.parts.filter((p) => p.status === 'out').map((p) => p.reason).sort()).toEqual(['outside_verse', 'same_book', 'unknown_type', 'usx'].sort());
+    expect(count.parts.filter((p) => p.status === 'out').map((p) => p.reason).sort()).toEqual(['outside_verse', 'same_book', 'unknown_type'].sort());
     expect(count.parts.filter((p) => p.reason === 'verses_only').map((p) => p.kind).sort()).toEqual(['bible_heading', 'bible_note', 'file']);
     expect(count.parts.filter((p) => p.reason === 'helper')).toHaveLength(3);
     // A verse the documents do not have is never counted as shown.

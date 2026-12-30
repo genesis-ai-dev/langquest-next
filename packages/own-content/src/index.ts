@@ -1,5 +1,7 @@
 export * from './source';
-export { readGiven, rulesFrom, settleParatext, unpack, MAX_GIVEN_BYTES, type GivenFile, type ReadResult } from './read';
+export { readGiven, rulesFrom, settleParatext, unpack, MAX_GIVEN_BYTES, type GivenFile, type ReadHost, type ReadResult } from './read';
+export { PdfRefused, type OpenPdf } from './readPdf';
+export type { OpenedPdf, PdfImage } from './pdf/pages';
 export { readJson } from './readTable';
 export { bookNames, overlaps, type BookNames } from './passages';
 export * from './rules';

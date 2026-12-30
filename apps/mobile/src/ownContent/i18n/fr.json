@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Comment voulez-vous nous donner votre contenu ?",
       "files": "Envoyer des fichiers",
-      "filesSub": "Fichiers de la Bible (USFM ou un projet Paratext), fichiers Word, feuilles de calcul, pages web, images, enregistrements et vidéos",
+      "filesSub": "Fichiers de la Bible (USFM, USX ou un projet Paratext), fichiers Word et PDF, feuilles de calcul, dictionnaires (LIFT de FLEx) et listes de mots TBX, pages web, images, enregistrements et vidéos",
       "again": "Envoyer des fichiers avec les mêmes règles",
       "againHelp": "Envoie de nouveaux fichiers avec vos choix de la dernière fois : il reste peu ou pas de travail.",
       "published": "Publié le {{day}}",
@@ -226,7 +226,11 @@
       "missing_words": "Il manque à ces lignes des mots dans une colonne nécessaire.",
       "copy": "Les mêmes mots sont déjà dans l’application.",
       "not_shown": "L’application ne peut pas montrer ces parties.",
-      "pdf": "L’application ne peut pas lire les fichiers PDF. Envoyez le fichier Word à partir duquel le PDF a été fait.",
+      "pdf_scanned": "Les pages de ces fichiers PDF sont des images : l’application ne peut pas lire leurs mots. Envoyez le fichier Word, ou un PDF dont on peut sélectionner les mots.",
+      "pdf_locked": "Ces fichiers PDF ont un mot de passe. Enregistrez-les sans mot de passe et envoyez-les de nouveau.",
+      "pdf_slow": "La lecture de ces fichiers PDF a pris trop de temps. Envoyez le fichier Word, ou divisez le PDF en fichiers plus petits.",
+      "pdf_reader": "La partie de l’application qui lit les fichiers PDF ne s’est pas chargée. Vérifiez votre connexion internet et envoyez de nouveau les fichiers.",
+      "pdf_pictures": "Nous n’avons pas pu lire les images de ces pages. Envoyez les images en fichiers.",
       "old_office": "Ce sont d’anciens fichiers Word ou Excel. Enregistrez-les en .docx ou .xlsx et envoyez-les de nouveau.",
       "unknown_type": "L’application ne peut pas montrer ce type de fichier.",
       "broken": "Nous n’avons pas pu ouvrir ces fichiers. Vérifiez-les sur votre ordinateur.",
@@ -244,8 +248,7 @@
       "blank_book": "Ces livres n’ont pas encore de versets.",
       "verses_only": "L’application montre les versets d’une Bible. Elle ne montre pas les titres, les notes de bas de page, les références croisées, les introductions et les listes de mots.",
       "outside_verse": "Ces mots ne sont pas dans un verset. Mettez-les après un numéro de verset dans votre fichier, puis envoyez-le à nouveau.",
-      "helper": "Paratext utilise ces fichiers. Ce n’est pas du contenu.",
-      "usx": "L’application ne peut pas lire les fichiers USX. Envoyez les fichiers USFM de la même Bible."
+      "helper": "Paratext utilise ces fichiers. Ce n’est pas du contenu."
     },
     "publish": {
       "ask": "Il n’y a encore rien dans votre bibliothèque. Vérifiez ce qui a été fait. Publiez-le ensuite.",

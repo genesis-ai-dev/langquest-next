@@ -18,6 +18,7 @@ import { removeRules, savedRules, saveRules, sourcePublished, type SavedRules } 
 import type { Ctx } from '../shell/ctx';
 import { useBookNameSets } from '../templates/useBookNames';
 import { addGiven, hereUrl, pathOfUrl, projectOf, setBible, takenGuides } from './ownContentModel';
+import { openPdf } from './pdfReader';
 import { drawable } from './pickFiles';
 import { publishContent, type Holds } from './publishContent';
 import { sourceGet } from './sourceFiles';
@@ -105,7 +106,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
     const parts = await eachInOrder(given, async (g) => {
       if (reading.current !== mine) return null;
       const saved = await rulesFrom(g);
-      const r = saved ? { files: [], media: new Map<string, GivenFile>() } : await readGiven(g, drawable);
+      const r = saved ? { files: [], media: new Map<string, GivenFile>() } : await readGiven(g, { opens: drawable, openPdf });
       if (saved) sent = saved;
       done++;
       // The page draws between files: a folder of a thousand never looks stuck.

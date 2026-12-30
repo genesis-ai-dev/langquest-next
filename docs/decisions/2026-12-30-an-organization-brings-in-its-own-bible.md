@@ -38,3 +38,7 @@ translators, or most of what they have is USX.
 
 Amended (2026-12-30, Caleb Koster): the eBible import uses this reader too
 (`2026-12-30-ebible-bibles-are-read-as-an-organizations-own.md`).
+
+Amended (2026-12-30, Caleb Koster): USX files are read too. Caleb asked for it with the other file types of
+Aquilla. A USX file is turned into USFM, and this reader reads that, so there is one place that says what a verse
+is. Compared on 43 books of 5 Bibles that another program wrote in both: all 18,810 verses are the same.

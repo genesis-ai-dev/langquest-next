@@ -77,8 +77,8 @@ describe('words in a file', () => {
 
 describe('what cannot be read', () => {
   it('is a file with the reason, never an error', async () => {
-    const all = await Promise.all([given('a.pdf', 'x'), given('a.doc', 'x'), given('a.xyz', 'x'), given('a.docx', 'not a zip'), given('a.md', ''), { path: 'b.mp4', bytes: 60e6, read: async () => new Uint8Array() }].map(read));
-    expect(all.flat().map((f) => f.problem)).toEqual(['pdf', 'old_office', 'unknown_type', 'broken', 'empty', 'too_big']);
+    const all = await Promise.all([given('a.doc', 'x'), given('a.xyz', 'x'), given('a.docx', 'not a zip'), given('a.md', ''), { path: 'b.mp4', bytes: 60e6, read: async () => new Uint8Array() }].map(read));
+    expect(all.flat().map((f) => f.problem)).toEqual(['old_office', 'unknown_type', 'broken', 'empty', 'too_big']);
   });
 
   it('of a zip archive is opened, and what a computer adds by itself is passed over', async () => {

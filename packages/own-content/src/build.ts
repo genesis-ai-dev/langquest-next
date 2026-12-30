@@ -322,6 +322,9 @@ class Builder {
     const c = rule.columns;
     for (const r of this.rowsOf(f, rule)) {
       const term = this.cellText(f.path, this.cell(f, r, c.term), true);
+      // A dictionary has a row for each meaning of a word, and each word of a meaning: the app has one key word.
+      const had = f.lexicon ? this.terms.get(sameWords(term)) : undefined;
+      if (had && had.file === f.path && sameWords(had.term) === sameWords(term)) { this.joinWord(f, r, rule, had); continue; }
       const body = this.cellText(f.path, this.cell(f, r, c.body));
       const refs: string[] = [];
       let book = '';
@@ -343,6 +346,22 @@ class Builder {
       for (const form of [w.term, ...w.match]) if (!this.terms.has(sameWords(form))) this.terms.set(sameWords(form), w);
       trace.set(r.id, { to: 'word', key: w.id });
     }
+  }
+
+  /** Another row of a dictionary with the same word: what it adds. */
+  private joinWord(f: SourceFile, r: RowPart, rule: TableRule, w: BuiltWord): void {
+    const c = rule.columns;
+    const add = (was: string, more: string, by: string) => (!more || was.split(by).includes(more) ? was : was ? `${was}${by}${more}` : more);
+    w.gloss = add(w.gloss, this.cellText(f.path, this.cell(f, r, c.gloss), true), '; ');
+    const body = add(w.body ?? '', this.cellText(f.path, this.cell(f, r, c.body)), '\n\n');
+    if (body) w.body = body;
+    const forms = this.cellText(f.path, this.cell(f, r, c.match), true).split(/[,;|]/).map((s) => s.trim()).filter(Boolean);
+    w.match = [...new Set([...w.match, ...forms])];
+    for (const form of forms) if (!this.terms.has(sameWords(form))) this.terms.set(sameWords(form), w);
+    const picture = this.mediaCell(this.cell(f, r, c.picture)), recording = this.mediaCell(this.cell(f, r, c.recording));
+    if (picture && !this.isLeft(picture) && !w.media.some((m) => m.file === picture)) { w.media.push({ file: picture, title: w.term }); this.out.trace.set(picture, { to: 'word', key: w.id }); }
+    if (recording && !this.isLeft(recording) && !w.recording) { w.recording = recording; this.out.trace.set(recording, { to: 'word', key: w.id }); }
+    this.out.trace.set(r.id, { to: 'word', key: w.id });
   }
 
   /** A picture, recording or video given here: the one at this path, else the one with this name. */

@@ -17,7 +17,6 @@ export function reasonText(reason: CountGroup['reason'], detail?: string): strin
     case 'verses_only': return t('ownContent.why.verses_only');
     case 'outside_verse': return t('ownContent.why.outside_verse');
     case 'helper': return t('ownContent.why.helper');
-    case 'usx': return t('ownContent.why.usx');
     case 'page_edge': return t('ownContent.why.page_edge');
     case 'no_passage': return t('ownContent.why.no_passage');
     case 'same_passage': return t('ownContent.why.same_passage');
@@ -26,7 +25,11 @@ export function reasonText(reason: CountGroup['reason'], detail?: string): strin
     case 'missing_words': return t('ownContent.why.missing_words');
     case 'copy': return t('ownContent.why.copy');
     case 'not_shown': return t('ownContent.why.not_shown');
-    case 'pdf': return t('ownContent.why.pdf');
+    case 'pdf_scanned': return t('ownContent.why.pdf_scanned');
+    case 'pdf_locked': return t('ownContent.why.pdf_locked');
+    case 'pdf_slow': return t('ownContent.why.pdf_slow');
+    case 'pdf_reader': return t('ownContent.why.pdf_reader');
+    case 'pdf_pictures': return t('ownContent.why.pdf_pictures');
     case 'old_office': return t('ownContent.why.old_office');
     case 'unknown_type': return t('ownContent.why.unknown_type');
     case 'broken': return t('ownContent.why.broken');

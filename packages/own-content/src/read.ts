@@ -1,16 +1,27 @@
 /** Any file an organization gives, read into parts (source.ts). */
+import { isLexiconHelper, looksLikeLift, looksLikeTbx, readLift, readTbx } from './readLexicon';
 import { readCsv, readExcel, readJson } from './readTable';
+import { PdfRefused, readPdf, type OpenPdf } from './readPdf';
 import { htmlParts, markdownParts } from './readText';
 import { readWord } from './readWord';
 import { rulesError, type ContentRules } from './rules';
 import { looksLikeUsfm, readUsfm } from './usfm/bible';
 import { paratextBookNames, paratextSettings } from './usfm/paratext';
+import { looksLikeUsx, usxToUsfm } from './usfm/usx';
 import { extOf, fileName, isJunkFile, kindOfFile, namedByWords, problemOfType, type SourceFile } from './source';
 import { zipEntries, zipFile } from './zip';
 
 export interface GivenFile { path: string; bytes: number; read(): Promise<Uint8Array<ArrayBuffer>> }
 /** A file as read, and where to get the bytes of each picture, recording and video. */
 export interface ReadResult { files: SourceFile[]; media: Map<string, GivenFile> }
+
+/** What the reader asks of the browser it runs in. */
+export interface ReadHost {
+  /** Can it draw this picture? One that it cannot is counted, not found when it is published. */
+  opens?: (bytes: Uint8Array<ArrayBuffer>) => Promise<boolean>;
+  /** Opens a PDF. It throws `PdfRefused` for one that cannot be read. */
+  openPdf?: OpenPdf;
+}
 
 /** The most one file may weigh (packages/core MAX_FILE_BYTES, the store's own limit). */
 export const MAX_GIVEN_BYTES = 50 * 1024 * 1024;
@@ -53,17 +64,16 @@ const sha256 = async (b: Uint8Array<ArrayBuffer>) => [...new Uint8Array(await cr
 
 /**
  * One file (not a zip archive), read. A file that cannot be read is a file
- * with a `problem`, never an error; `opens` says whether the host can draw a
- * picture, so one that it cannot is counted, not found when it is published.
+ * with a `problem`, never an error.
  */
-export async function readGiven(g: GivenFile, opens?: (bytes: Uint8Array<ArrayBuffer>) => Promise<boolean>): Promise<ReadResult> {
-  const r = await readAny(g);
+export async function readGiven(g: GivenFile, host: ReadHost = {}): Promise<ReadResult> {
+  const r = await readAny(g, host);
   const files: SourceFile[] = [];
   for (const f of r.files) {
     // The same picture in a document and beside it is one picture.
     const from = f.kind === 'picture' && !f.problem ? r.media.get(f.path) : undefined;
     const bytes = from ? await from.read() : undefined;
-    const broken = bytes && opens && !(await opens(bytes));
+    const broken = bytes && host.opens && !(await host.opens(bytes));
     if (broken) r.media.delete(f.path);
     files.push({ ...f, parts: namedByWords(f.path, f.parts), ...(broken ? { problem: 'broken' as const } : bytes ? { hash: await sha256(bytes) } : {}) });
   }
@@ -80,17 +90,24 @@ export async function rulesFrom(g: GivenFile): Promise<ContentRules | null> {
 }
 
 function bibleFile(base: SourceFile, text: string): SourceFile {
-  const bible = readUsfm(text);
+  const bible = readUsfm(looksLikeUsx(text) ? usxToUsfm(text) : text);
   return { ...base, kind: 'bible', bible, ...(bible.pieces.length || bible.code ? {} : { problem: 'empty' as const }) };
 }
 
+/** A dictionary or a word list in XML, whatever its name ends with; null for any other file. */
+const lexiconFile = (path: string, bytes: number, text: string): SourceFile | null =>
+  (looksLikeLift(text) ? readLift(path, bytes, text) : looksLikeTbx(text) ? readTbx(path, bytes, text) : null);
+
 /** A file whose name does not say what it is: a project's settings, or a book under an ending Paratext was told to use. */
 async function readOther(g: GivenFile, base: SourceFile): Promise<SourceFile> {
+  if (isLexiconHelper(g.path)) return { ...base, helper: true };
   const problem = problemOfType(g.path);
   if (problem !== 'unknown_type' || g.bytes > MAX_GIVEN_BYTES) return { ...base, problem };
   try {
     const text = words(await g.read());
-    if (looksLikeUsfm(text)) return bibleFile(base, text);
+    if (looksLikeUsfm(text) || looksLikeUsx(text)) return bibleFile(base, text);
+    const lexicon = lexiconFile(g.path, g.bytes, text);
+    if (lexicon) return lexicon;
     const settings = /^(settings\.xml|.+\.ssf)$/i.test(fileName(g.path)) ? paratextSettings(text) : null;
     if (settings) return { ...base, project: settings, helper: true };
     const names = /^booknames\.xml$/i.test(fileName(g.path)) ? paratextBookNames(text) : null;
@@ -114,7 +131,7 @@ export function settleParatext(files: readonly SourceFile[]): SourceFile[] {
   });
 }
 
-async function readAny(g: GivenFile): Promise<ReadResult> {
+async function readAny(g: GivenFile, host: ReadHost): Promise<ReadResult> {
   const kind = kindOfFile(g.path);
   const media = new Map<string, GivenFile>();
   const base: SourceFile = { path: g.path, kind, bytes: g.bytes, parts: [] };
@@ -125,19 +142,20 @@ async function readAny(g: GivenFile): Promise<ReadResult> {
   try {
     const bytes = await g.read();
     const ext = extOf(g.path);
-    if (ext === 'docx') {
-      const r = await readWord(g.path, bytes);
+    if (ext === 'docx' || ext === 'pdf') {
+      const r = ext === 'pdf' ? await readPdf(g.path, bytes, host.openPdf) : await readWord(g.path, bytes);
       for (const m of r.inside) if (!m.file.problem) media.set(m.file.path, { path: m.file.path, bytes: m.bytes.length, read: async () => new Uint8Array(m.bytes) });
       return { files: [r.file, ...r.inside.map((m) => m.file)], media };
     }
     if (ext === 'xlsx') return { files: await readExcel(g.path, bytes), media };
     const text = words(bytes);
     if (kind === 'bible' || (ext === 'txt' && looksLikeUsfm(text))) return { files: [bibleFile(base, text)], media };
+    if (ext === 'lift' || ext === 'tbx') return { files: [lexiconFile(g.path, g.bytes, text) ?? { ...base, problem: 'broken' }], media };
     if (ext === 'json') return { files: readJson(g.path, g.bytes, JSON.parse(text)), media };
     if (ext === 'csv' || ext === 'tsv') return { files: [readCsv(g.path, g.bytes, text)], media };
     const parts = ext === 'html' ? htmlParts(g.path, text) : markdownParts(g.path, text);
     return { files: [{ ...base, parts, ...(parts.length ? {} : { problem: 'empty' as const }) }], media };
-  } catch {
-    return { files: [{ ...base, problem: 'broken' }], media };
+  } catch (e) {
+    return { files: [{ ...base, problem: e instanceof PdfRefused ? e.problem : 'broken' }], media };
   }
 }

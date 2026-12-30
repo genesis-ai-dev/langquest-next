@@ -2914,3 +2914,26 @@ Expected:
   app shows the verses only.
 - Step 4: the name, the short name and the copyright line are the Paratext
   project's own. The Bible is in the library with that short name.
+
+### SETUP-101 A PDF, a dictionary from FLEx and a Bible in USX: words, headings and pictures of the PDF become a study guide
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, A PDF, and A dictionary or a word list).
+
+Preconditions (in addition to the global ones):
+- A PDF of one guide with a title, a heading, a numbered list and two pictures,
+  one of them a photo. A PDF that is a scan. A LIFT file with two words that
+  have English meanings. A USX file of Matthew.
+
+Steps:
+1. "Bring in our own content" → "Upload files". Choose the files. See the
+   preview.
+2. Click "Study guides · 1".
+3. "Is all our content in the app?".
+
+Expected:
+- Step 1: "2 documents", "1 spreadsheet" and "1 Bible book". The preview has a
+  Bible, a study guide and two key words.
+- Step 2: the PDF's own words are beside the guide, whose step is the heading.
+- Step 3: only the scan is not included, and the page says why. Both pictures
+  are in the app.

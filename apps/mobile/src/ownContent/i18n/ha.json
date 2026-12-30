@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Ta yaya kuke so ku ba mu abubuwanku?",
       "files": "Loda fayiloli",
-      "filesSub": "Fayilolin Baibul (USFM ko aikin Paratext), fayilolin Word, falle-fallen lissafi, shafukan yanar gizo, hotuna, naɗe-naɗe da bidiyo",
+      "filesSub": "Fayilolin Baibul (USFM, USX ko aikin Paratext), fayilolin Word da PDF, falle-fallen lissafi, ƙamus (LIFT daga FLEx) da jerin kalmomi na TBX, shafukan yanar gizo, hotuna, naɗe-naɗe da bidiyo",
       "again": "Loda fayiloli da dokokin da aka yi amfani da su",
       "againHelp": "Yana loda sababbin fayiloli da zaɓin da kuka yi a baya, don haka aikin kaɗan ne ko babu.",
       "published": "An wallafa {{day}}",
@@ -212,7 +212,11 @@
       "missing_words": "Waɗannan layukan ba su da kalmomi a ginshiƙin da suke buƙata.",
       "copy": "Kalmomin nan ɗaya suna cikin manhajar tuni.",
       "not_shown": "Manhajar ba za ta iya nuna waɗannan ba.",
-      "pdf": "Manhajar ba za ta iya karanta fayilolin PDF ba. Loda fayil ɗin Word da aka yi PDF ɗin da shi.",
+      "pdf_scanned": "Shafukan waɗannan fayilolin PDF hotuna ne, don haka manhajar ba za ta iya karanta kalmominsu ba. Loda fayil ɗin Word, ko PDF da ake iya zaɓar kalmominsa.",
+      "pdf_locked": "Waɗannan fayilolin PDF suna da kalmar sirri. Ajiye su ba tare da kalmar sirri ba sannan ku sake loda su.",
+      "pdf_slow": "Karanta waɗannan fayilolin PDF ya ɗauki lokaci mai tsawo. Loda fayil ɗin Word, ko raba PDF ɗin zuwa ƙananan fayiloli.",
+      "pdf_reader": "Ɓangaren manhajar da ke karanta fayilolin PDF bai buɗe ba. Duba haɗin intanet ɗinku sannan ku sake loda fayilolin.",
+      "pdf_pictures": "Ba mu iya karanta hotunan waɗannan shafuka ba. Loda hotunan a matsayin fayiloli.",
       "old_office": "Waɗannan tsofaffin fayilolin Word ko Excel ne. Ajiye su a matsayin .docx ko .xlsx sannan ku sake loda su.",
       "unknown_type": "Manhajar ba za ta iya nuna irin wannan fayil ba.",
       "broken": "Ba mu iya buɗe waɗannan fayilolin ba. Duba su a kwamfutarku.",
@@ -230,8 +234,7 @@
       "blank_book": "Waɗannan littattafai ba su da ayoyi tukuna.",
       "verses_only": "Manhajar tana nuna ayoyin Baibul. Ba ta nuna kanun sassa, bayanan ƙasan shafi, nassoshin haɗi, gabatarwa da jerin kalmomi.",
       "outside_verse": "Waɗannan kalmomi ba sa cikin aya. Saka su bayan lambar aya a fayil ɗinka, sannan ka sake loda shi.",
-      "helper": "Paratext ne yake amfani da waɗannan fayiloli. Ba abun ciki ba ne.",
-      "usx": "Manhajar ba za ta iya karanta fayilolin USX ba. Loda fayilolin USFM na wannan Baibul."
+      "helper": "Paratext ne yake amfani da waɗannan fayiloli. Ba abun ciki ba ne."
     },
     "publish": {
       "ask": "Babu komai a ɗakin karatunku tukuna. Duba abin da aka yi. Sannan ku wallafa shi.",
