@@ -4756,7 +4756,7 @@
     "license": {
       "subChoose": "Quién puede usar el trabajo que tu equipo entrega o publica. No se incluyen los borradores, las revisiones ni las notas de voz. Puedes abrir el trabajo más adelante, pero nunca volver a cerrarlo.",
       "subOpen": "Abrirlo es permanente: quien copie tu trabajo conserva estas condiciones.",
-      "subView": "Las condiciones bajo las que tu organización comparte sus grabaciones y escritos.",
+      "subView": "La licencia del trabajo que tu organización entrega o publica. No se incluyen los borradores, las revisiones ni las notas de voz.",
       "use": "Usar esta licencia",
       "opening": "Abriendo…",
       "yesOpenTo": "Sí, abrir: {{terms}}",

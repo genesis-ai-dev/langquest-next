@@ -4613,7 +4613,7 @@
     "license": {
       "subChoose": "Nani anaweza kutumia kazi ambayo timu yako inawasilisha au kuchapisha. Rasimu, kaguzi na ujumbe wa sauti hazijumuishwi. Unaweza kuifungua kazi zaidi baadaye, lakini huwezi kuifunga tena.",
       "subOpen": "Kufungua ni kwa kudumu: yeyote anayenakili kazi yako hubaki na masharti haya.",
-      "subView": "Masharti ambayo shirika lako hushiriki rekodi na maandishi yake chini yake.",
+      "subView": "Leseni ya kazi ambayo shirika lako linawasilisha au kuchapisha. Rasimu, kaguzi na ujumbe wa sauti hazijumuishwi.",
       "use": "Tumia leseni hii",
       "opening": "Inafungua…",
       "yesOpenTo": "Ndiyo, fungua: {{terms}}",
