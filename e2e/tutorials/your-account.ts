@@ -41,7 +41,7 @@ export const yourAccount: Tutorial = {
     },
     {
       screen: 'profile_edit',
-      part: (page) => [page.getByLabel('Email', { exact: true }).locator('visible=true').first(),
+      part: (page) => [words(page, 'Email'), page.getByLabel('Email', { exact: true }).locator('visible=true').first(),
         page.getByLabel('New password (optional)', { exact: true }).locator('visible=true').first()],
       say: 'Your email and password are here too.'
     },
