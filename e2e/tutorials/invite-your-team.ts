@@ -50,7 +50,16 @@ export const inviteYourTeam: Tutorial = {
       screen: 'invite_member',
       // Every check to choose from is lit while the voice says to tap the ones they will do, each named: where the
       // chips wrap, the box round the first and the last leaves one out. The finger taps the first, Peer check.
-      part: (page) => ['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval'].map((name) => words(page, name)),
+      // The choices are scrolled up first, in every language: where they end above the bar the film has no reason to
+      // scroll, and the app's round down arrow stays over the last one. Peer check goes to where the English film had it.
+      first: async (page) => {
+        const peer = words(page, 'Peer check');
+        await peer.hover();
+        const at = (await peer.boundingBox())!;
+        await page.mouse.wheel(0, at.y - 280);
+        await page.waitForTimeout(600);
+      },
+      part: (page) =>['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval'].map((name) => words(page, name)),
       say: "Translators check each other's work too. Tap the checks they will do.",
       tap: true,
       // A tap makes a new code, and the bottom bar has no Share as a link until it is made. Wait for the link: the next
