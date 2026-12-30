@@ -76,6 +76,10 @@ Migration `20261127233000_ops_roadmap.sql`.
   `hidden`.
 - Every note is deleted a year after it was sent (`ops.roadmap_expire()`,
   pg_cron `langquest-purge-roadmap`, 03:53 UTC).
+- A suggestion, and a note with words on an item, also go by email to the
+  team's addresses that chose Roadmap feedback, at most 50 a day
+  (`ops.forward_waiting()`, `docs/admin.md` Emails to the team). An answer
+  without words sends no email.
 - `claude_reader` never reads an email; `agent_reader` reads the words only
   through `masked.roadmap_notes` (`docs/production-reads.md`).
 

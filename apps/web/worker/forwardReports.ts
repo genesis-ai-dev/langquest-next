@@ -35,7 +35,7 @@ export interface CommentItem { kind: 'comment'; id: string; at: string; language
 export interface ContentItem { kind: 'content'; id: string; at: string; what: 'request' | 'message'; orgName: string | null; body: string; files: number; bytes: number; dueOn: string | null }
 export interface BlueCheckItem { kind: 'bluecheck'; id: string; at: string; orgName: string | null; domain: string }
 export interface LanguageItem { kind: 'language'; id: string; at: string; name: string; otherNames: string[]; place: string }
-export interface RoadmapItem { kind: 'roadmap'; id: string; at: string; body: string; email: string | null; importance: number }
+export interface RoadmapItem { kind: 'roadmap'; id: string; at: string; body: string; email: string | null; importance: number; /** The title of the item a note is on; null for a suggestion. */ about?: string | null }
 export interface UrgentItem { kind: 'urgent'; id: string; at: string; title: string; body: string; link: string | null }
 /** One thing that came in, as ops.forward_item() gives it. */
 export type ForwardItem = FeedbackItem | EmailItem | CommentItem | ContentItem | BlueCheckItem | LanguageItem | RoadmapItem | UrgentItem;
@@ -124,10 +124,10 @@ export function forwardMessage(item: ForwardItem): Words {
   }
   if (item.kind === 'roadmap') {
     const replyTo = address(item.email);
-    return note(`Roadmap idea: ${line(item.body, 80)}`, [
-      'A person sent a suggestion from the public roadmap.', '', item.body, '', `Importance: ${IMPORTANCE[item.importance] ?? 'not given'}`, `Sent: ${utc(item.at)}`, '',
+    return note(item.about ? `Roadmap note on "${line(item.about, 80)}": ${line(item.body, 80)}` : `Roadmap idea: ${line(item.body, 80)}`, [
+      ...(item.about ? ['A person wrote a note about an item on the public roadmap.', '', `Item: ${item.about}`] : ['A person sent a suggestion from the public roadmap.']), '', item.body, '', `Importance: ${IMPORTANCE[item.importance] ?? 'not given'}`, `Sent: ${utc(item.at)}`, '',
       replyTo ? `To answer, reply to this email. The answer goes to ${replyTo}.` : 'The person cannot get an answer by email: they did not give an address.',
-      `Add it to the roadmap or hide it: ${DASHBOARD}#g/roadmap`
+      `${item.about ? 'See the item and what people wrote about it' : 'Add it to the roadmap or hide it'}: ${DASHBOARD}#g/roadmap`
     ], replyTo);
   }
   if (item.kind === 'urgent') {
