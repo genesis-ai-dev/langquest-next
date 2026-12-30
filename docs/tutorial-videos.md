@@ -520,6 +520,17 @@ next day. A playlist YouTube will not take in the channel's language
 be set in YouTube Studio. Comments that may be inappropriate are held for review, and the ops
 dashboard counts them for each channel.
 
+### A video that is taken out
+
+To take a video out because another one has its steps, delete its script, take
+it out of `all.ts`, write `apps/web/worker/tutorialScreens.ts` again
+(`screen-videos.ts --write`), and add a row to `ops.tutorials_replaced` in a
+migration: the video, the one that has its steps, and since when. In each
+language, once a film with the steps is up on YouTube, the old video's links
+go to the other one, the videos page leaves it out, and the publish job
+unlists it with a line to the other one. The reason is in
+[the decision](decisions/2026-12-30-a-video-taken-out-gives-way-to-the-one-with-its-steps.md).
+
 ### The upload order
 
 YouTube takes about 65 films a day, and more wait. The order is a score,

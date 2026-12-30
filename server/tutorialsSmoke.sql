@@ -702,12 +702,12 @@ do $$ declare v jsonb; begin
   v := public.ops_tutorials_due(10);
   assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'find-your-way-around'), 'it goes up without a Publish: %', v;
   -- A tall film, listed by an intake before this one, waits; the next intake that finds it wide chooses it.
-  assert public.ops_tutorial_made('join-your-team', 'es', repeat('4', 64), 'Únete', 'Cómo unirte.', 'Todos', 2, 40, 4000000), 'new';
+  assert public.ops_tutorial_made('use-the-help', 'es', repeat('4', 64), 'Únete', 'Cómo unirte.', 'Todos', 2, 40, 4000000), 'new';
   v := public.ops_tutorials_due(10);
-  assert not exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'join-your-team'), 'a tall film waits for a person: %', v;
-  assert not public.ops_tutorial_made('join-your-team', 'es', repeat('4', 64), 'Únete', 'Cómo unirte.', 'Todos', 2, 40, 4000000, true), 'not new';
+  assert not exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'use-the-help'), 'a tall film waits for a person: %', v;
+  assert not public.ops_tutorial_made('use-the-help', 'es', repeat('4', 64), 'Únete', 'Cómo unirte.', 'Todos', 2, 40, 4000000, true), 'not new';
   v := public.ops_tutorials_due(10);
-  assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'join-your-team'), 'chosen when it comes in wide: %', v;
+  assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'use-the-help'), 'chosen when it comes in wide: %', v;
   perform public.ops_tutorial_published('find-your-way-around', 'es', repeat('3', 64), 'Ub1cat3_es0', null);
 end $$;
 reset role;
@@ -728,7 +728,7 @@ do $$ begin
   assert (select chosen_at is null from ops.tutorial_videos where sha256 = repeat('3', 64)), 'one up is not chosen again';
   begin
     set local role authenticated;
-    perform public.ops_tutorial_made('join-your-team', 'es', repeat('5', 64), 'Únete', 'x', 'Todos', 2, 40, 1, true);
+    perform public.ops_tutorial_made('use-the-help', 'es', repeat('5', 64), 'Únete', 'x', 'Todos', 2, 40, 1, true);
     raise exception 'a signed-in person listed a film';
   exception when insufficient_privilege then null;
   end;
@@ -783,6 +783,32 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 reset role;
+
+-- A video that was taken out (migration *_tutorials_replaced.sql) stays until the video with its steps is up in that
+-- language with a film that has them; from then it is one more older version of that video. It never waits for an upload.
+savepoint before_replaced;
+insert into ops.tutorial_videos (tutorial, language, sha256, title, description, playlist, position, seconds, bytes, made_at, chosen_at, youtube_id, published_at) values
+  ('join-your-team', 'fr', repeat('1', 64), 'Old', 'x', 'Start here', 3, 60, 1000, '2026-12-01', '2026-12-01', 'OldFrench01', now() - interval '9 days'),
+  ('join-your-team', 'fr', repeat('2', 64), 'Old', 'x', 'Start here', 3, 60, 1000, '2026-12-02', now(), null, null),
+  ('create-your-account-and-look-around', 'fr', repeat('3', 64), 'New', 'x', 'Start here', 2, 60, 1000, '2026-12-03', '2026-12-03', 'NewFrench01', now() - interval '8 days'),
+  ('create-your-account-and-look-around', 'fr', repeat('4', 64), 'New', 'x', 'Start here', 2, 60, 1000, '2026-12-30 10:00Z', now(), null, null);
+do $$ begin
+  assert not exists (select 1 from ops.tutorial_queue() q where q.tutorial = 'join-your-team'), 'a video taken out has no more uploads';
+  assert exists (select 1 from ops.tutorial_queue() q where q.tutorial = 'create-your-account-and-look-around' and q.language = 'fr'), 'the other one has';
+  assert not exists (select 1 from jsonb_array_elements(diag.ops_tutorials()->'waiting') w where w->>'tutorial' = 'join-your-team'), 'and it does not wait on the dashboard';
+  assert public.ops_tutorial_watch('join-your-team', 'fr') = 'OldFrench01', 'the film up has not the steps yet: the old video stays';
+  assert (select count(*) from jsonb_array_elements(public.ops_tutorial_list('fr')) e where e->>'tutorial' in ('join-your-team', 'create-your-account-and-look-around')) = 2, 'both are on the page';
+  assert (select e->'older' from jsonb_array_elements(public.ops_tutorials_up()) e where e->>'youtubeId' = 'NewFrench01') = '[]'::jsonb, 'nothing is unlisted yet';
+  update ops.tutorial_videos set youtube_id = 'NewFrench02', published_at = now() where language = 'fr' and sha256 = repeat('4', 64);
+  assert public.ops_tutorial_watch('join-your-team', 'fr') = 'NewFrench02', 'its link goes to the video with its steps';
+  assert public.ops_tutorial_download('join-your-team', 'fr') = repeat('4', 64), 'and its download';
+  assert (select array_agg(e->>'tutorial') from jsonb_array_elements(public.ops_tutorial_list('fr')) e where e->>'tutorial' in ('join-your-team', 'create-your-account-and-look-around'))
+    = array['create-your-account-and-look-around'], 'the page leaves it out';
+  assert not exists (select 1 from jsonb_array_elements(public.ops_tutorials_up()) e where e->>'tutorial' = 'join-your-team'), 'it is not up as a video of its own';
+  assert (select e->'older' from jsonb_array_elements(public.ops_tutorials_up()) e where e->>'youtubeId' = 'NewFrench02') = '["OldFrench01", "NewFrench01"]'::jsonb, 'the job unlists it with the older version';
+  assert ops.tutorial_instead('join-your-team', 'es') is null and ops.tutorial_instead('record-a-passage', 'fr') is null, 'no other language, no other video';
+end $$;
+rollback to savepoint before_replaced;
 
 -- The uploads of the last 24 hours, for the job to wait for room on a full channel (migration
 -- *_youtube_uploads_recent.sql, LAN-300): every version up in that time, also one a newer version replaced.
