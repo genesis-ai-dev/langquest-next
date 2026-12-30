@@ -87,6 +87,11 @@ describe('the words of the other emails', () => {
     expect(idea.replyTo).toBe('ana@example.org');
     expect(idea.text).toContain('Importance: Critical');
     expect(forwardMessage({ kind: 'roadmap', id: 'r', at, body: 'x', email: null, importance: 0 }).replyTo).toBeNull();
+    const onItem = forwardMessage({ kind: 'roadmap', id: 'r', at, body: 'We need it offline', email: null, importance: 2, about: 'Written translation' });
+    expect(onItem.subject).toBe('Roadmap note on "Written translation": We need it offline');
+    expect(onItem.text).toContain('Item: Written translation');
+    expect(onItem.text).not.toContain('suggestion');
+    expect(idea.text).toContain('A person sent a suggestion');
   });
 
   it('says what is wrong in an urgent fault, and where to choose the emails', () => {

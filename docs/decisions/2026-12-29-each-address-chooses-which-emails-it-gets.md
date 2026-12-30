@@ -36,3 +36,7 @@ their own rules (one language, one organization) and not a checkmark for each ki
 
 Amended (2026-12-30, Caleb Koster): the page is a grid, a row for each address and a column for each kind, and each has
 a history ([2026-12-30-each-email-to-the-team-is-kept-for-its-history](./2026-12-30-each-email-to-the-team-is-kept-for-its-history.md)).
+
+Amended (2026-12-30, Caleb Koster): the roadmap checkmark, now Roadmap feedback, also covers a note that a person writes
+about an item of the public roadmap, not only a suggestion of a new one. An answer that only says how important an item
+is sends nothing. The limit of 50 a day is for both together.

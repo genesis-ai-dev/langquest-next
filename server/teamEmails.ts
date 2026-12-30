@@ -11,7 +11,7 @@ export const EMAIL_KINDS = [
   { id: 'content', label: 'Content requests', said: 'An organization asks us to bring in its content, or writes about its request' },
   { id: 'bluecheck', label: 'Blue checks', said: 'An organization asks for the blue check' },
   { id: 'language', label: 'Missing languages', said: 'A person asks for a language that our list does not have' },
-  { id: 'roadmap', label: 'Roadmap ideas', said: 'A person suggests something on the public roadmap' },
+  { id: 'roadmap', label: 'Roadmap feedback', said: 'A person suggests a new item on the public roadmap, or writes a note about an item' },
   { id: 'urgent', label: 'Urgent faults', said: 'Work can be lost, or people cannot use LangQuest. For example, the backup is too old' }
 ] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number]['id'];
