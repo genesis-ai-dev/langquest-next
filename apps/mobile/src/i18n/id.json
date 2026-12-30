@@ -4470,7 +4470,7 @@
     "license": {
       "subChoose": "Siapa yang boleh memakai karya yang diserahkan atau diterbitkan tim Anda. Draf, pemeriksaan, dan catatan suara tidak termasuk. Nanti Anda bisa membuka karya itu lebih luas, tetapi tidak bisa menutupnya lagi.",
       "subOpen": "Membuka lebih luas berlaku selamanya: siapa pun yang menyalin karya Anda tetap memegang syarat ini.",
-      "subView": "Syarat yang dipakai organisasi Anda untuk membagikan rekaman dan tulisannya.",
+      "subView": "Lisensi untuk karya yang diserahkan atau diterbitkan organisasi Anda. Draf, pemeriksaan, dan catatan suara tidak termasuk.",
       "use": "Pakai lisensi ini",
       "opening": "Membuka…",
       "yesOpenTo": "Ya, buka: {{terms}}",
