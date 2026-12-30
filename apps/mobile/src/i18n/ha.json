@@ -3633,6 +3633,13 @@
       "waitFor_other": "Gwaje-gwaje sun yi yawa. Ku sake gwadawa bayan mintuna {{count, number}}."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Ku cike abin da ya rage a kowane harshe da hotuna da kalmomi masu hoto da tattaunawa. Sai kun nema ake kunna naɗe-naɗen.",
+    "help": "Yana kunna ko kashe Open Bible Media ga dukkan tawagogin wannan ƙungiya.",
+    "study": "Ku yi nazari da kayan bincike",
+    "studyHelp": "Ku buɗe hotuna da kalmomi da tattaunawar da ake da su don wannan nassi."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Ba a rubuta komai ba tukuna.",

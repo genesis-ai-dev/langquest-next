@@ -23,6 +23,7 @@ import { openLanguageName, orgName, versificationNameOf, withCount } from '../co
 import { Capped, Intro } from '../config/configParts';
 import { SharedItems } from '../library/SharedItems';
 import { ContentTypesRow } from './ContentTypesRow';
+import { OpenMediaRow } from './OpenMediaRow';
 import { orgLevelCan } from './model';
 
 export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
@@ -93,6 +94,7 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
       <Intro>{own ? t('config.reference.introLanguage', { language: own }) : t('config.reference.introOrg')}</Intro>
 
       <SectionLabel label={t('config.reference.offered')} />
+      {!languageView ? <OpenMediaRow ctx={ctx} /> : null}
       <OfferedRows ctx={ctx} languageId={own ? languageId : null} offered={offered} materials={materials} get={docs.get} />
 
       {/* Which types of it phones may download: the organization limits, a language narrows (docs/offline-content-plan.md section 4). */}

@@ -3633,6 +3633,13 @@
       "waitFor_other": "Majaribio mengi mno. Jaribu tena baada ya dakika {{count, number}}."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Jaza mapengo katika kila lugha kwa picha, maneno yaliyoelezwa kwa picha na majadiliano. Rekodi zinachezwa unapoomba tu.",
+    "help": "Huwasha au kuzima Open Bible Media kwa timu zote za shirika hili.",
+    "study": "Jifunze kwa kutumia nyenzo za marejeo",
+    "studyHelp": "Fungua picha, maneno na majadiliano yanayopatikana kwa kifungu hiki."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Bado hakuna kilichoandikwa.",

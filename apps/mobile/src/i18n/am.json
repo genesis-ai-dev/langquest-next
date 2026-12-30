@@ -3633,6 +3633,13 @@
       "waitFor_other": "በጣም ብዙ ሙከራዎች። ከ{{count, number}} ደቂቃዎች በኋላ እንደገና ይሞክሩ።"
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "በየቋንቋው የጎደለውን በሥዕሎች፣ በሥዕል በተብራሩ ቃላትና በውይይቶች ያሟሉ። ቀረጻዎቹን ሲፈልጉ ማዳመጥ ይችላሉ።",
+    "help": "በዚህ ድርጅት ውስጥ ላሉ ሁሉም ቡድኖች Open Bible Mediaን ያበራል ወይም ያጠፋል።",
+    "study": "በማጣቀሻ ጽሑፎች ያጥኑ",
+    "studyHelp": "ለዚህ ክፍል የሚገኙትን ሥዕሎች፣ ቃላትና ውይይቶች ይክፈቱ።"
+  },
   "study": {
     "listSeparator": "፣ ",
     "nothingWritten": "እስካሁን ምንም አልተጻፈም።",

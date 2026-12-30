@@ -3742,6 +3742,13 @@
       "waitFor_other": "Demasiados intentos. Vuelve a intentarlo en {{count, number}} minutos."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Completa lo que falta en cada idioma con imágenes, palabras ilustradas y conversaciones. Las grabaciones se reproducen cuando tú lo pides.",
+    "help": "Activa o desactiva Open Bible Media para todos los equipos de esta organización.",
+    "study": "Estudiar con material de referencia",
+    "studyHelp": "Abre las imágenes, las palabras y las conversaciones disponibles para este pasaje."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Todavía no hay nada escrito.",

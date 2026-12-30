@@ -313,8 +313,9 @@ Bible Brain's CDN or openbible.com by plain links, as a browser fetches a
 file. That is content coming in, not data going out, so it adds no data
 type and no sharing.
 
-Open Bible Media matches editions on the phone using the reader's and
-team's existing language choices. A language change reuses the same
+Open Bible Media starts on. The phone asks LangQuest for edition codes
+from existing language choices. The public media API receives no language
+choices. A language change reuses the same
 pictures. It adds no permission or data type to **Data safety**.
 
 UBS's pictures on verses
