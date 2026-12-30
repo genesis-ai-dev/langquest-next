@@ -57,7 +57,7 @@ function parentsOf(state: LanguageState, unitId: string) {
 }
 
 /** The team's choices plus placements by hand here or on a parent. */
-export function passageChoices(org: OrgState | null, state: LanguageState | null, unitId: string) {
+export function passageChoices(org: Pick<OrgState, 'recommendations'> | null, state: LanguageState | null, unitId: string) {
   const chosen = new Set(recommendedFor(org?.recommendations, state).keys());
   if (state) for (const id of [unitId, ...parentsOf(state, unitId)]) {
     for (const item of linkedTo(state, id)) chosen.add(item);
@@ -134,6 +134,32 @@ export function passageHelps(state: LanguageState, passage: LanguagePassages['pa
 }
 
 type Helps = ReturnType<typeof passageHelps>;
+
+/** A Bible, an empty book index or a hidden item cannot replace a guide.
+ * A study using references has no steps to finish or count on the Map. */
+export function referenceStudy(c: {
+  here: readonly Pick<Reach, 'itemId' | 'kind'>[];
+  notesOf: (id: string) => readonly PlacedRow[] | null | undefined;
+  articlesOf: (id: string) => readonly DictionaryWord[] | null | undefined;
+  hasWords: boolean; hasWritten: boolean;
+}) {
+  let available = c.hasWords || c.hasWritten;
+  const previews = new Map<string, PlacedRow>();
+  for (const r of c.here) {
+    if (r.kind === 'source' || r.kind === 'guide' || r.kind === 'words') continue;
+    if (r.kind === 'dictionary') {
+      if (c.articlesOf(r.itemId)?.length) available = true;
+      continue;
+    }
+    const notes = c.notesOf(r.itemId);
+    if (r.kind === 'other' || notes?.length || (r.kind === 'note' && notes === undefined)) available = true;
+    for (const n of notes ?? []) {
+      const hash = n.row.pictureFile?.hash;
+      if (hash && previews.size < 3 && !previews.has(hash)) previews.set(hash, n);
+    }
+  }
+  return { available, pictures: [...previews.values()] };
+}
 
 /** The materials written in the app for a passage that show beside the library's: not questions or key terms. */
 export const writtenHelps = (all: MaterialView[]): MaterialView[] => all.filter((m) => m.kind !== 'questions' && m.kind !== 'key_terms');
@@ -320,7 +346,7 @@ export function helpCards(c: {
 }): HelpRow[] {
   const studyFor = (itemId: string) => c.studies.get(c.guideFor.get(itemId));
   // A choice placed by hand always stands on its own. Fill gaps only
-  // from a set the team already follows and has chosen for this language.
+  // from verified official editions offered for this language.
   const media = new Map(c.helps.here.map(r => {
     const item = c.byId.get(r.itemId);
     return [r.itemId, followedMedia(item?.it.subscription, item?.doc)] as const;

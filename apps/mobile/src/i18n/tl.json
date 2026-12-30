@@ -3633,6 +3633,13 @@
       "waitFor_other": "Masyadong maraming subok. Subukang muli pagkalipas ng {{count, number}} minuto."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Punan ang kulang sa bawat wika gamit ang mga larawan, mga salitang may larawan at mga talakayan. Ikaw ang pipili kung kailan pakikinggan ang mga rekording.",
+    "help": "Ino-on o ino-off ang Open Bible Media para sa lahat ng pangkat sa organisasyong ito.",
+    "study": "Mag-aral gamit ang sanggunian",
+    "studyHelp": "Buksan ang mga larawan, salita at talakayan para sa siping ito."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Wala pang nakasulat.",

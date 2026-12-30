@@ -480,4 +480,46 @@ do $$ begin
   end if;
 end $$;
 
+-- A reader without admin rights gets only official, public editions.
+-- Neither the team's recommendations nor its subscriptions change.
+begin;
+do $$ declare h text; n int; r record; begin
+  h := public.library_seed_document('langquest',
+    '{"format":"material@1","kind":"key_terms","title":"Words","language":"eng","deps":[]}');
+  perform public.library_seed_events('langquest', jsonb_build_array(
+    pg_temp.ev('obm-def', 'langquest', 'server', 'v1.LibraryItemDefined',
+      '{"itemId":"open-media.words.eng","kind":"material","name":"Words","description":""}'),
+    pg_temp.ev('obm-pub', 'langquest', 'server', 'v1.LibraryVersionPublished',
+      jsonb_build_object('itemId','open-media.words.eng','kind','material','docHash',h))));
+  perform set_config('request.jwt.claim.sub', 'vic', true);
+  if exists (select from public.library_open_media('libB', array['eng'])) then
+    raise exception 'private material returned';
+  end if;
+  perform public.library_seed_events('langquest', jsonb_build_array(
+    pg_temp.ev('obm-shared', 'langquest', 'server', 'v1.LibrarySharingSet',
+      '{"itemId":"open-media.words.eng","kind":"material","shared":true,"subscribable":true}')));
+  begin
+    perform public.library_open_media('libC', array['eng']);
+    raise exception 'reader outside the organization';
+  exception when insufficient_privilege then null; end;
+  if exists (select from public.library_open_media('libB', array['fra'])) then
+    raise exception 'another edition returned';
+  end if;
+  select count(*) into n from public.events where org_id = 'libB';
+  for i in 1..2 loop
+    select * into strict r from public.library_open_media('libB', array['eng']);
+    if r.item_id <> 'open-media.words.eng' or r.doc_hash <> h
+      or not exists (select from public.library_document_access where org_id = 'libB' and hash = h)
+      or n <> (select count(*) from public.events where org_id = 'libB')
+    then raise exception 'default access wrong'; end if;
+  end loop;
+  perform set_config('request.jwt.claim.sub', 'bob', true);
+  perform pg_temp.push1(pg_temp.ev('obm-off', 'libB', 'bob', 'v1.OrgContentTypeOffered',
+    '{"type":"open-bible-media","offered":false}'));
+  if exists (select from public.library_open_media('libB', array['eng'])) then
+    raise exception 'admin disabled defaults';
+  end if;
+end $$;
+rollback;
+
 select 'library smoke ok' as result;

@@ -8,6 +8,7 @@ import { useCallback, useMemo } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { useKnownLanguages } from '../account/useKnownLanguages';
 import { teamLanguages } from '../reference/languages';
+import { mediaShelf, official } from '../reference/openMediaModel';
 import { useLibrary, useLibraryDocs } from '../library/useLibrary';
 import { chosenItemIds, listsReaching, type KeyWordList } from './listsModel';
 
@@ -23,10 +24,12 @@ export function useKeyWordLists(ctx: Ctx): {
   const state = ctx.language.state;
   const { chosen: preferred } = useKnownLanguages(ctx.session.actorId);
   const languages = [...preferred, ...teamLanguages(ctx.org.state, state, ctx.language.languageId)];
-  const recommendations = ctx.org.state?.recommendations;
+  const shelf = useMemo(() => mediaShelf(ctx.org.state, ctx.org.media), [ctx.org.state, ctx.org.media]);
+  const recommendations = shelf.recommendations;
   // Only what is chosen for this language is fetched: never another team's FIA language (decision 172).
   const chosen = chosenItemIds(recommendations, state);
-  const items = lib.items('material').filter((it) => it.current && !it.archived && chosen.has(it.itemId));
+  const items = shelf.items.filter((it) => it.current && !it.archived && chosen.has(it.itemId)
+    && (!official(it) || official(it)?.kind === 'words'));
   const docs = useLibraryDocs(lib.orgId, items.map((it) => it.current), { deps: false });
   const lists = useMemo(() => listsReaching({ languages, items: items.map((it) => ({ it, doc: docs.get(it.current) })), recommendations, state }),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- docs.get changes as documents arrive; items follows the org and the language

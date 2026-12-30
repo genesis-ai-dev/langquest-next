@@ -1,6 +1,6 @@
 # A team chooses small illustrated helps separately from recorded discussions
 
-Date: 2026-12-26 · By: Ryder Wishart · Status: accepted
+Date: 2026-12-26 · By: Ryder Wishart · Status: partly superseded by 2026-12-29-open-media-by-default
 
 Reason: Ryder wants pictures and discussions where teams need them, even
 when a nearby phone is their only connection. A team can carry every

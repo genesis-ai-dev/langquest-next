@@ -149,6 +149,29 @@ export async function offerGuide(world: UiWorld, passage: string, ref: string): 
   await send(org as SyncClient<unknown>, 'ADMIN offers a study guide');
 }
 
+/** Real documents for the browser-local public catalog in STUDY-015. */
+export async function studyDefault(world: UiWorld) {
+  const { sb } = await signIn(world, 'ADMIN');
+  const org = await clientAs(world, 'ADMIN', 'org') as SyncClient<OrgState>;
+  const hash = libraryItems(org.getState().library).find((i) => i.itemId === ITEM_GUIDES)?.current;
+  const { data, error } = await sb.rpc('library_get_documents', { p_org: world.orgId, p_hashes: [hash] });
+  if (error) throw error;
+  const { versification } = JSON.parse((data as Row[])[0]!.body) as CollectionDoc;
+  const put = async (doc: LibraryDoc) => {
+    const saved = await sb.rpc('library_put_document', { p_org: world.orgId, p_body: canonicalJson(withDeps(doc)) });
+    if (saved.error) throw saved.error;
+    return saved.data as string;
+  };
+  const doc = await put({ format: 'helpBook@1', book: 'LUK', deps: [], rows: [
+    { id: 'tree', ref: '13:6-9', text: 'The fig tree in the vineyard.' },
+    { id: 'sons', ref: '15:11-32', text: 'A father and his two sons.' }
+  ] });
+  const name = 'Open Bible Media transcripts';
+  const current = await put({ format: 'helps@1', kind: 'notes', title: name,
+    language: 'eng', source: 'Test', versification, deps: [], books: [{ book: 'LUK', doc, rows: 2 }] });
+  return { item_id: 'open-media.read.eng', name, doc_hash: current };
+}
+
 /** ADMIN publishes the study tests' guides again, with the words of Luke's first step changed, as the guide editor does. */
 export async function republishStudy(world: UiWorld, change: (text: string) => string): Promise<void> {
   const { sb } = await signIn(world, 'ADMIN');

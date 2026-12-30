@@ -1,5 +1,10 @@
 import { supabase } from './supabase';
 
+/** Public publisher's current versions, without following anything as an admin. */
+export function openMedia(orgId: string, languages: string[]) {
+  return supabase.rpc('library_open_media', { p_org: orgId, p_languages: languages });
+}
+
 /** Store a library document under its hash; the server answers the hash it computed. */
 export function putDocument(orgId: string, body: string) {
   return supabase.rpc('library_put_document', { p_org: orgId, p_body: body });

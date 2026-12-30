@@ -1,6 +1,6 @@
 # Open Bible Media fills gaps one item at a time across chosen editions
 
-Date: 2026-12-27 · By: Ryder Wishart · Status: accepted
+Date: 2026-12-27 · By: Ryder Wishart · Status: partly superseded by 2026-12-29-open-media-by-default
 
 Reason: Ryder wants partial translations to help immediately, even offline.
 Readers of one language should not pay to fetch every other language.

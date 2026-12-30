@@ -310,10 +310,13 @@ Preconditions:
 - A LANG-A passage outside the FIA guides' range, or a passage of LANG-B (which has no material).
 
 Steps:
-1. Reach its study (Versions and history → "Open the study" when offered).
+1. Open the passage. Repeat with a default discussion on its verses.
+2. Tap **Study** and **Read the note** when offered.
 
 Expected:
-- If no study is offered on the record, there is nothing to tap; the record shows no Study row.
+- With no material, the record shows no Study row.
+- With a discussion and no guide, Study opens the discussion card directly.
+  The card opens the note. No guide steps count toward progress.
 - If reached, the study shows "There's no study guide for this passage." and "Guides come with the reference material your organization uses, and cover more passages as it grows.", with ✕.
 
 ---

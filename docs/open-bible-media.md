@@ -172,13 +172,14 @@ edition covers 1,238 subjects. A name stands in for a missing caption.
 The ZIPs range from 47,906 to 64,162 bytes per edition. All reuse the
 same 6,336,479-byte cover ZIP. Discussions remain in English.
 
-The official publisher offers five independent choices for English readers.
-**New language** suggests the first three. An admin can change each choice
-and add any of them to an existing language.
+New and existing teams get five resources by default. An organization
+admin can turn **Open Bible Media** off or on for every language under
+**Manage → Setup → Reference material**. This leaves copies, other
+publishers and the team's settings intact. Phones learn the change on sync.
 
 | Resource | Contents | Offline behavior |
 | --- | --- | --- |
-| Pictures | 1,238 illustrated subjects, 11,822 placements | A kept chapter takes its covers. A passage previews up to three already on the phone. |
+| Pictures | 1,238 illustrated subjects, 11,822 placements | A kept chapter takes its covers. A passage previews up to three covers. It only requests previews of 16 KiB or less. |
 | Illustrated words | 2,297 views with captions | The list names the files directly. The same cover uses the same stored bytes. |
 | Transcripts | 66 book introductions and 2,609 passage discussions | A phone can read the chosen parts without the recordings. |
 | Recordings | Those introductions and discussions as mono AAC | An optional download takes the chosen chapters. Play can request a missing recording. |
@@ -190,17 +191,23 @@ scripts share a language, it suggests one and offers the others. It
 suggests caption-free pictures (`zxx`) if no selected edition covers all
 subjects. An existing team can change these choices in **Reference material**.
 
-Among active official subscriptions chosen for the team, a reader's
-**Languages I know** come first, followed by the team's main and additional
-reference languages. Each picture, word, discussion and article can fall
-back separately. Offline, an available recording takes priority. The
-app never adds an unchosen English subscription to fill a gap.
+A reader's **Languages I know** come first, followed by the team's main
+and additional reference languages, English and caption-free pictures.
+Each picture, word, discussion and article can fall back separately.
+Offline, an available recording takes priority. Default recordings and
+topics open on demand. Choose them explicitly to include them in downloads.
+
+A phone gets the edition names and document hashes from LangQuest on
+first connection. It keeps the last catalog offline and checks daily.
+The server grants access to the published documents and files without
+adding subscriptions. Existing pins and explicit hides still apply.
 
 A recorded discussion never replaces Scripture audio. **What helps here**
 keeps the team's other sources first within each kind. It skips duplicate
 pictures from the suggested set, using the file hash or original address.
 A passage link takes precedence. Admins keep their visibility controls.
-A missing study guide remains visible as missing. The illustrated list
+A guide keeps its steps. When a guide is missing, **Study** opens
+the available material without adding a required step. The illustrated list
 carries the 302 matched UBS word identifiers directly. It does not alter
 another publisher's lists or infer a word from shared verses or spelling.
 

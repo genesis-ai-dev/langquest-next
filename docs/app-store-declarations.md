@@ -25,7 +25,8 @@ Before release, review **App Information → Age Ratings** for weapons,
 violence and mature themes in the illustrations and discussions. Check
 **Content Rights** for the published illustrations, adapted links and
 localized ACAI names and descriptions under CC BY-SA 4.0. The phone
-selects a language from existing settings. It sends no language choices
+uses existing settings to request edition codes from LangQuest by default.
+It sends no language choices
 to the public media API.
 Check [regional requirements for religious and AI content](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information)
 if distributing in China mainland. The library offers fixed AI-assisted

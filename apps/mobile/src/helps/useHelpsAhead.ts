@@ -53,7 +53,7 @@ export function useHelpsAhead(language: LanguageHandle, org: OrgHandle, session:
   const { scope: scopeUnits, keptUnits } = language.blobs;
   const scope = useMemo(() => [...referenceUnits({ scope: scopeUnits, keptUnits })].sort().join(','), [scopeUnits, keptUnits]);
   const libraryKey = org.state ? Object.keys(org.state.recommendations ?? {}).length + ':' + Object.keys(org.state.library ?? {}).length : '';
-  useEffect(() => { later.current(); }, [scope, libraryKey, language.online, language.languageId]);
+  useEffect(() => { later.current(); }, [scope, libraryKey, org.media, language.online, language.languageId]);
   useEffect(() => onContentChoice(() => later.current()), []);
   // Notes a teammate's phone brought name pictures no pass has worked out yet.
   useEffect(() => onTeammateDocs(() => later.current()), []);

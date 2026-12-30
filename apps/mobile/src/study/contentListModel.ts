@@ -3,10 +3,11 @@
 // offered, under the five types, each with what is still to fetch. Pure: the
 // documents come through `get`, the sizes are given.
 import {
-  choiceIncludes, CONTENT_TYPES, dictionaryBookFor, entriesOnPassage, helpBooksFor, libraryItems, libraryItemView, partsOf, passageVerseRange,
+  choiceIncludes, CONTENT_TYPES, dictionaryBookFor, entriesOnPassage, helpBooksFor, libraryItemView, partsOf, passageVerseRange,
   recommendedFor, sizeByType, testamentOf, type ContentChoice, type ContentTypeId, type DictionaryDoc, type DocumentSize, type HelpsDoc,
   type LanguageState, type LibraryDoc, type OrgState, type SourceDoc, type TemplateDoc, type TypeSize, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
+import { mediaShelf, official, type MediaRow } from '../reference/openMediaModel';
 import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
 import { chaptersOf, unitCoordinates } from '../sources/model';
@@ -74,7 +75,8 @@ export interface ListedBible {
 export interface ChosenGuide { hash: string; item: string; name: string }
 
 export interface ListAsk {
-  org: Pick<OrgState, 'library' | 'recommendations'> | null | undefined;
+  org: Pick<OrgState, 'library' | 'recommendations' | 'contentTypes'> | null | undefined;
+  media?: readonly MediaRow[] | undefined;
   state: LanguageState;
   unitIds: readonly string[];
   bibles: readonly ListedBible[];
@@ -199,9 +201,15 @@ export function askedItems(o: ListAsk): { items: AskedItem[]; toRead: string[] }
 
   // Notes, questions, pictures, dictionaries and key-word lists the language is recommended. A key-word list's
   // recordings and a book's pictures count as a download takes them: those on the passages' chapters (heldSizeModel.ts `passageFiles`).
-  const offered = recommendedFor(o.org?.recommendations, o.state);
+  const shelf = mediaShelf(o.org, o.media);
+  const offered = recommendedFor(shelf.recommendations, o.state);
+  const chosen = recommendedFor(o.org?.recommendations, o.state);
   const passages = placesOf(o.unitIds);
-  for (const it of libraryItems(o.org?.library ?? {}, 'material')) {
+  for (const it of shelf.items) {
+    // Recorded discussions and topics include audio. They open on demand.
+    // An explicit subscription can still put them on the download list.
+    const kind = official(it)?.kind;
+    if ((kind === 'speech' || kind === 'topics') && !chosen.has(it.itemId)) continue;
     if (!it.current || it.archived || !offered.has(it.itemId)) continue;
     const doc = read(it.current);
     if (!doc) continue;
