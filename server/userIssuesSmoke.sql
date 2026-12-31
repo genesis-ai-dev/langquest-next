@@ -607,28 +607,18 @@ do $$ begin
   assert not exists (select 1 from ops.user_issues where key = 'transfer:down:source:failOther'), 'old fixed taken out';
 end $$;
 
--- What Claude may look at (migration *_user_issue_evidence.sql): a problem's screenshot and
--- picture, and its phone's build and records around it, never who sent it or which organization.
-update diag.feedback set picture = '\xffd8ffe0'::bytea where id = '0d000000-0000-4000-8000-0000000000f1';
-insert into diag.feedback (id, created_at, profile_id, kind, body, install_id, screenshot) values
-  ('0d000000-0000-4000-8000-0000000000f5', now() - interval '40 days', 'ui-p2', 'bug', 'Long ago', 'ui-b', '\xffd8ff'::bytea),
-  ('0d000000-0000-4000-8000-0000000000f6', now(), 'ui-p2', 'idea', 'A picture of an idea', 'ui-b', '\xffd8ff'::bytea);
+-- What Claude may look at (migration *_user_issue_evidence.sql): a problem's phone, its build and its records
+-- around the time, never who sent it or which organization. Not its pictures
+-- (docs/decisions/2026-12-31-claude-gets-no-personal-data.md).
 insert into diag.records (id, install_id, delivered_by, org_id, stream_id, kind, at, received_at, n, t) values
   ('ui-q1', 'ui-a', 'ui-p1', 'ui-org', 'ui-lang', 'transfer', now() - interval '10 minutes', now(), '{"count":4,"bytes":800000,"ms":48000,"maxMs":30000}', '{"dir":"down","src":"lang"}'),
   ('ui-q2', 'ui-a', 'ui-p1', 'ui-org', '_org', 'sync', now() - interval '20 minutes', now(), '{"ms":900}', '{"outcome":"ok","phase":"pull"}'),
   ('ui-q3', 'ui-a', 'ui-p1', null, null, 'audio', now() - interval '4 days', now(), '{"plays":1}', '{}');
--- Judged by the watch, so its screenshot stays readable after 30 days.
-update diag.feedback set created_at = now() - interval '40 days' where id = '0d000000-0000-4000-8000-0000000000f1';
 set local role service_role;
 do $$
 declare v jsonb; x jsonb;
 begin
-  v := public.ops_user_issue_media('0d000000-0000-4000-8000-0000000000f1');
-  assert decode(v->>'screenshot', 'base64') = '\xffd8ff'::bytea and decode(v->>'picture', 'base64') = '\xffd8ffe0'::bytea, 'the screenshot and the picture: %', v;
-  assert v::text not like '%Secret%' and v::text not like '%secret@%' and v::text not like '%ui-p1%', 'never who';
-  assert public.ops_user_issue_media('0d000000-0000-4000-8000-0000000000f5') is null, 'not a problem from long ago the watch never judged';
-  assert public.ops_user_issue_media('0d000000-0000-4000-8000-0000000000f6') is null, 'not an idea';
-  assert public.ops_user_issue_media('0d000000-0000-4000-8000-0000000000ff') is null, 'nothing for a problem that is not there';
+  assert to_regprocedure('public.ops_user_issue_media(uuid)') is null, 'no door hands out a picture';
 
   v := public.ops_user_issue_phone('ui-a', now());
   assert v->>'installId' = 'ui-a' and v->>'build' = 'android ?' and v->'phone' = '{"os":"android","appVersion":"2026.1030.1319","channel":"production"}'::jsonb,
@@ -651,13 +641,6 @@ do $$ begin
   set local role authenticated;
   perform public.ops_user_issue_watch();
   raise exception 'a signed-in person read the watch';
-exception when insufficient_privilege then null;
-end $$;
-reset role;
-do $$ begin
-  set local role authenticated;
-  perform public.ops_user_issue_media('0d000000-0000-4000-8000-0000000000f1');
-  raise exception 'a signed-in person read a screenshot';
 exception when insufficient_privilege then null;
 end $$;
 reset role;

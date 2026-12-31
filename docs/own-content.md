@@ -258,6 +258,9 @@ How an answer is made:
   rules, what they made, what is not in the app and why, and samples of each kind
   of file, 45,000 characters at most. It goes to
   `POST /api/orgs/:org/content-assistant` with the last 12 messages.
+- The Worker takes out email addresses, and phone numbers with a country or area code (`withoutContacts`):
+  the model is Claude, which gets no personal data (`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`). A
+  name in a file stays, and so does a bare row of digits, which looks the same as the name of a file.
 - The Worker (`apps/web/worker/contentAssistant.ts`; the words and the shape are in
   `contentAssistantPrompt.ts` and `recordingsAssistantPrompt.ts`) asks the model on OpenRouter and checks the rules
   (`rulesError`). Wrong ones go back to the model once.

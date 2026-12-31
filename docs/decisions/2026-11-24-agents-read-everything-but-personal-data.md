@@ -55,3 +55,10 @@ crash reports from people's iPhones. `scripts/app-store-analytics-request.mjs`
 makes the one ongoing analytics report request with his Admin key, on the
 Mac, the only write in this design; the log gate's `app-store-report` then
 reads the reports with the read key.
+
+Amended (2026-12-31, Caleb Koster): "A cloud thread still reads names, as
+before" is no longer true: personal data is the line for both logins. What a
+person typed comes through `masked.words_out`, which keeps only the words we
+know, not through `masked.personal`, which took out only addresses and
+numbers; and a review in a store comes without its words
+(`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`).

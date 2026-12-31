@@ -93,6 +93,11 @@ The door for the jobs on GitHub Actions (`apps/web/worker/issuesDoor.ts`, `POST 
 lets in a run from main of the workflows that file and change issues (`linear-sync.yml`,
 `user-issues.yml`, `guardrails.yml`, `card-questions.yml`, `phone-tests.yml`, `tutorials.yml`)
 with the OpenID Connect token GitHub gives the job, as at the other doors of GitHub Actions.
+Claude works in those jobs, so the door reads with `ops_claude_issue` and `ops_claude_issues`, which
+put `[hidden]` for each name, address and number and for each word of a person that we do not know
+(docs/production-reads.md, "What people write"), and changes an issue with `ops_claude_issue_update`:
+a job sends only the top of the text (`top`, what stands above "What the watch saw"), and the words
+below stay as they were written.
 Each write is by the workflow's name unless the job names someone. The jobs call it through
 `scripts/issues-door.mjs`. Until the switch no job calls it.
 

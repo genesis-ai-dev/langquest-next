@@ -46,7 +46,10 @@ const ALLOWED: { path: string; words: RegExp; why: string }[] = [
   { path: 'server/delete-account-smoke.sql', words: /^projects$/, why: "v2_import.arrivals' column of v2 projects" },
   { path: 'server/opsGrowthSmoke.sql', words: /^projects$/, why: "v2_import.arrivals' column of v2 projects" },
   { path: 'supabase/migrations/20261117230000_diag_v2_person.sql', words: /^projects?$/i, why: "one account's v2 projects, for support (LAN-250)" },
-  { path: 'server/diag-smoke.sql', words: /^projects$/, why: "v2_import.arrivals' column of v2 projects" }
+  { path: 'server/diag-smoke.sql', words: /^projects$/, why: "v2_import.arrivals' column of v2 projects" },
+  { path: 'supabase/migrations/20261231051500_known_words.sql', words: /^(partition|lane|project)s?$/i, why: 'the list of ordinary words Claude may read in what a person wrote' },
+  { path: 'scripts/known-words-lists.mjs', words: /^lane$/, why: 'a name that is also a word (Lane)' },
+  { path: 'supabase/migrations/20261231051700_claude_gets_no_personal_data.sql', words: /^projects$/, why: "v2_import.arrivals' column of v2 projects" }
 ];
 
 function files(path: string): string[] {

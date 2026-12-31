@@ -9,15 +9,20 @@ import type { GithubRun, OidcRule } from './githubOidc';
  * tests and the rest file, change, comment on and read issues here, as they did in Linear.
  *
  *   POST /api/issues   { op, ... }
- *     get      { issue }                                   one issue whole, or null
+ *     get      { issue }                                   one issue, or null
  *     list     { filter }                                  issues by number, state, label, title or change time
  *     new      { issue: { title, description?, state?, priority?, assignee?, labels?, parent? } }   → { issue, number }
- *     update   { issue, change: { state?, title?, description?, priority?, assignee?, labelsAdd?, labelsRemove?, parent? } }
+ *     update   { issue, change: { state?, title?, top?, priority?, assignee?, labelsAdd?, labelsRemove?, parent? } }
  *     comment  { issue, body }
  *     link     { issue, url, title? }
  *     relate   { from, to, type }
  *     file     { name, type, base64 }                      a picture for an issue's text, at most 6 MB → its path (issue-file:<path>)
  *   Each write may name who did it (`as`), or it is the workflow's.
+ *
+ * Claude works in these jobs, so what `get`, `list` and `update` answer holds no personal data: a name, an email
+ * address and a phone number are [hidden], and so is each word we do not know in what a person wrote
+ * (public.ops_claude_issue and the two beside it, migration 20261231051700_claude_gets_no_personal_data.sql). So a job
+ * cannot send a whole text back: it sends the `top` alone, what stands above "What the watch saw", and the rest stays.
  *
  * Only a run of one of ISSUE_WORKFLOWS from main gets in, with the OpenID Connect token GitHub gives the job
  * (githubOidc.ts), as at the other doors of GitHub Actions. GitHub holds no key to production. The store deploys on
@@ -65,9 +70,9 @@ export function opCall(body: unknown, by: string): { name: string; args: Record<
   const issue = issueOf(b['issue']);
   switch (b['op']) {
     case 'get':
-      return issue ? { name: 'ops_issue_get', args: { p_issue: issue } } : { refuse: 'get: issue, as LAN-123' };
+      return issue ? { name: 'ops_claude_issue', args: { p_issue: issue } } : { refuse: 'get: issue, as LAN-123' };
     case 'list':
-      return { name: 'ops_issue_list', args: { p: b['filter'] && typeof b['filter'] === 'object' ? b['filter'] : {} } };
+      return { name: 'ops_claude_issues', args: { p: b['filter'] && typeof b['filter'] === 'object' ? b['filter'] : {} } };
     case 'new': {
       const fields = b['issue'];
       if (!fields || typeof fields !== 'object') return { refuse: 'new: issue { title, ... }' };
@@ -75,7 +80,7 @@ export function opCall(body: unknown, by: string): { name: string; args: Record<
     }
     case 'update':
       if (!issue || !b['change'] || typeof b['change'] !== 'object') return { refuse: 'update: issue and change' };
-      return { name: 'ops_issue_update', args: { p_issue: issue, p: b['change'], p_actor: as } };
+      return { name: 'ops_claude_issue_update', args: { p_issue: issue, p: b['change'], p_actor: as } };
     case 'comment': {
       const words = text(b['body'], 200_000);
       return issue && words ? { name: 'ops_issue_comment_add', args: { p_issue: issue, p_author: as, p_body: words } } : { refuse: 'comment: issue and body' };

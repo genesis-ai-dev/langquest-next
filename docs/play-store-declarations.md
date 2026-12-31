@@ -142,7 +142,7 @@ account field, playback history or advertising identifier.
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
 Expo, Cloudflare, Backblaze for a second copy of the recordings and guide media, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
-which reads diagnostics and feedback, with its screenshots and pictures, to
+which reads diagnostics and the words of feedback, without who sent it, a screenshot, a picture or a voice note and with the words we do not know hidden, to
 find and suggest fixes for problems for us, which the team tracks in its own database (docs/issues-plan.md); decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
 license is the organization's own action. So is connecting another app or an
@@ -371,6 +371,14 @@ communications" must be added to Email address's purposes first.
 own window, needs no permission, reads no other app or file and sends nothing
 itself. On the web `html-to-image` draws the page instead, loaded only when
 feedback is sent. No Play Console answer changes.
+
+From 2026-12-31 Claude gets less of what people send: no name, email address,
+phone number, screenshot, picture or voice note, and in their words each word
+we do not know is hidden first
+(docs/decisions/2026-12-31-claude-gets-no-personal-data.md). The app collects
+and sends what it did, for the same purposes, and Anthropic stays a service
+provider, so no Play Console or App Store Connect answer changes. The privacy
+policy says it under What Claude gets.
 
 The number on the app icon
 (docs/decisions/2026-12-16-the-app-icon-shows-the-bells-number.md): an

@@ -15,7 +15,8 @@ import { textUpTo } from './requestBody';
  *                                           `about: 'recordings'` is for a team's own recordings, whose rules are others
  *
  * Both need a bearer token of someone with Manage Reference at the organization's level. There is an assistant only
- * while OPENROUTER_API_KEY is set. What each answer cost is kept for each organization and day; at the day's limit it
+ * while OPENROUTER_API_KEY is set. Email addresses and phone numbers are taken out before the model reads anything
+ * (`withoutContacts`). What each answer cost is kept for each organization and day; at the day's limit it
  * answers 429 and everything else of the page goes on.
  */
 export interface Use { used: number; limit: number; again: string }
@@ -58,13 +59,26 @@ function askedOf(v: unknown): Asked | null {
   return { outline: b.outline, said: b.said.slice(-MAX_SAID), language: b.language, recordings: b.about === 'recordings' };
 }
 
+/**
+ * An email address, and a phone number with its country's or its area's code in brackets. A bare row of digits stays:
+ * the rules are about names of files such as 040-001-001.mp3, which look the same as a number. Each part has a
+ * longest length, so a long text without spaces takes no longer than others.
+ */
+const EMAIL = /[^\s@<>()[\]`,;:"']{1,100}@[^\s@<>()[\]`,;:"'.]{1,100}(?:\.[^\s@<>()[\]`,;:"'.]{1,100}){1,8}/g;
+const PHONE = /(?<![\p{L}\p{N}])(?:\+\d(?:[ ().-]{0,3}\d){6,14}|\(\+?\d{2,5}\)(?:[ .-]{0,3}\d){6,10})(?!\d)/gu;
+/** A text without them: the assistant is Claude, which gets no personal data (docs/decisions/2026-12-31-claude-gets-no-personal-data.md). */
+export const withoutContacts = (text: string) => text.replace(EMAIL, '[hidden]').replace(PHONE, '[hidden]');
+const HIDDEN_NOTE = '\n\n[hidden] stands for an email address or a phone number that was taken out. Never put it in a rule.';
+
 interface Message { role: 'system' | 'user' | 'assistant'; content: string }
 
 function messagesOf(a: Asked): Message[] {
-  const talk = a.said.map((s) => `${s.by === 'admin' ? 'Admin' : 'You'}: ${s.text}`).join('\n');
+  const outline = withoutContacts(a.outline);
+  const talk = withoutContacts(a.said.map((s) => `${s.by === 'admin' ? 'Admin' : 'You'}: ${s.text}`).join('\n'));
+  const note = `${outline}${talk}`.includes('[hidden]') ? HIDDEN_NOTE : '';
   return [
     { role: 'system', content: a.recordings ? RECORDINGS_INSTRUCTIONS : INSTRUCTIONS },
-    { role: 'user', content: `<outline>\n${a.outline}\n</outline>\n\nLanguage for \`say\` and \`answers\`: ${a.language}\n\n${talk
+    { role: 'user', content: `<outline>\n${outline}\n</outline>${note}\n\nLanguage for \`say\` and \`answers\`: ${a.language}\n\n${talk
       ? `What you and the admin said, the last is what to do now:\n${talk}`
       : `The admin has said nothing yet. These rules are a first try by simple code. Make them better where they are wrong, and in \`say\` tell what the ${a.recordings ? 'files' : 'content'} became. If they are right, set changed to false.`}` }
   ];

@@ -227,7 +227,7 @@ describe('the privacy policy and emails to the contact address', () => {
 
   it('says in the providers list that Claude may read emails to us, as Emails to us says', () => {
     expect(emailsToUs).toMatch(/Claude, an AI service from Anthropic, reads the subject and text/);
-    expect(providers).toMatch(/Anthropic \([^]*?and the emails to us, without your name or email/);
+    expect(providers).toMatch(/Anthropic \([^]*?of emails to us, [^]*?it never gets your name, your email address, your phone number, a picture or a voice note/);
   });
 
   it('tells a person who asks by email to delete an account that the email itself is kept', () => {
@@ -238,5 +238,71 @@ describe('the privacy policy and emails to the contact address', () => {
 
   it('says how long the mailbox and the copy keep an email', () => {
     expect(keeping).toMatch(/Emails to contact@langquest\.org: in our mailbox at MXroute until LangQuest staff delete them; the copy on the staff page, one year after it arrived\./);
+  });
+});
+
+/**
+ * The privacy policy and what Claude gets (docs/decisions/2026-12-31-claude-gets-no-personal-data.md). The
+ * policy said that Claude reads feedback without the sender's name and emails without names and phone
+ * numbers, while a developer's Claude session could read the name, a local phone number stayed in an
+ * email's text, and Claude looked at the pictures (LAN-659, LAN-663). What the filter hides is held by
+ * scripts/wordsOut.integration.test.ts and what the logins read by server/claudeReadersSmoke.sql, both on a
+ * database; here, that every door that hands Claude what a person wrote uses the filter, and that the policy
+ * says it at each place.
+ */
+describe('the privacy policy and what Claude gets', () => {
+  it('says that the assistant for own content is Claude, as long as its model is', () => {
+    const worker = readFileSync(join(ROOT, 'apps/web/worker/contentAssistant.ts'), 'utf8');
+    expect(worker).toMatch(/ASSISTANT_MODEL = 'anthropic\//);
+    expect(worker).toContain('const outline = withoutContacts(a.outline);');
+    expect(policy).toContain('it is Claude, an AI service from Anthropic, that we reach through OpenRouter');
+  });
+
+  const words = policy.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+  const part = words.split(/ What Claude gets (?=Claude, an AI service)/)[1]?.split('What the app does not do')[0] ?? '';
+  const sql = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(join(MIGRATIONS, f), 'utf8')).join('\n');
+  /** The newest definition of a function or view, to its end. */
+  const newest = (start: string, end: string) => sql.slice(sql.lastIndexOf(start)).split(end)[0]!;
+
+  it.each([
+    ['the emails, for the read-only logins', 'create or replace view masked.contact_emails as', ';', ['masked.email_subject(', 'masked.email_words(']],
+    ['the feedback, for the read-only logins', 'create or replace view masked.feedback as', ';', ['masked.report_words(']],
+    ['the roadmap, for the read-only logins', 'create or replace view masked.roadmap_notes as', ';', ['masked.roadmap_words(']],
+    ['the watch', 'create or replace function public.ops_user_issue_watch(', '\n$$;', ['masked.email_subject(', 'masked.email_words(', 'masked.report_words(']],
+    ['Turn into an issue', 'create or replace function public.ops_report_for_issue(', '\nend $$;', ['masked.email_subject(', 'masked.email_words(', 'masked.report_words(']],
+    ['the look at the videos', 'create or replace function public.ops_tutorial_review_state(', '\n$$;', ['masked.tutorial_words(']]
+  ])('hides the words we do not know at each door: %s', (_, start, end, filters) => {
+    const door = newest(start, end);
+    for (const f of filters) expect(door).toContain(f);
+    // Never the column itself (but how long it is), or the older filter, which knows only addresses.
+    expect(door).not.toMatch(/masked\.personal\(|(?<!_|length\()\b(f|e|n)\.(body|subject|words|shared_name|shared_email|sender_name|sender_email)\b(?! is not null)/);
+  });
+
+  it('hides them in each row\'s words by the one filter', () => {
+    for (const fn of ['report_words', 'email_subject', 'email_words', 'roadmap_words', 'tutorial_words']) {
+      expect(newest(`create or replace function masked.${fn}(`, '$$;'), fn).toContain('masked.words_out(');
+    }
+  });
+
+  it('gives Claude no picture and no voice note', () => {
+    expect(sql).toContain('drop function if exists public.ops_user_issue_media(uuid);');
+    expect(sql.lastIndexOf('create or replace function public.ops_user_issue_media')).toBeLessThan(sql.lastIndexOf('drop function if exists public.ops_user_issue_media'));
+    for (const file of ['apps/web/worker/userIssues.ts', 'server/userIssues.ts', 'scripts/user-issues-evidence.mjs', 'scripts/diag.ts']) {
+      expect(readFileSync(join(ROOT, file), 'utf8'), file).not.toMatch(/ops_user_issue_media|feedback_screenshot|feedback_picture|feedback_voice|\?media=\$/);
+    }
+  });
+
+  it('says what Claude never gets, what is hidden first, what it does get and what the program cannot do', () => {
+    expect(part).toContain('We never give it your name, your email address, your phone number, a picture or a voice note.');
+    expect(part).toContain('hides every word that is not on our list of everyday words, and every email address, link and long number');
+    expect(part).toMatch(/What else Claude gets\. Diagnostics/);
+    expect(part).toContain('When a name is written just like an everyday word, the program cannot tell the two apart, and that word can stay.');
+    expect(words).not.toMatch(/looks at the picture|with their pictures/);
+  });
+
+  it('leads there from every place that names Claude', () => {
+    const named = policy.split('\n').filter((l) => /Claude, (?:an AI service )?from Anthropic|its AI, Claude|Claude, an AI service/.test(l) && !l.startsWith('<p>Claude, '));
+    expect(named.length).toBeGreaterThanOrEqual(5);
+    for (const l of named) expect(l, l.slice(0, 80)).toContain('<a href="#claude">What Claude gets</a>');
   });
 });

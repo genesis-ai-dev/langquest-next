@@ -120,11 +120,12 @@ describe('Workers Logs', () => {
     expect(JSON.parse(String(d.calls[1]!.init!.body)).parameters.filters).toEqual([]);
   });
 
-  it('gives claude_reader the whole line, at the level it asks', async () => {
+  it('gives claude_reader the level it asks, with the same taken out', async () => {
     const d = await deps(() => events);
     const answer = await (await handleLogs(post({ source: 'worker-logs', worker: 'langquest-next', level: 'info' }, TOKEN), d)).json<Answer>();
     expect(JSON.parse(String(d.calls[0]!.init!.body)).parameters.filters).toHaveLength(2);
-    expect(answer.lines[1]).toContain('ann@example.org');
+    expect(answer.lines[1]).toContain('sign-in failed for [email]');
+    expect(answer.lines[1]).not.toMatch(/ann@|abc123|code=9/);
   });
 });
 
@@ -138,7 +139,10 @@ describe('Supabase logs', () => {
     expect(own.lines).toEqual(['event_message', 'sign-in for [email] from [ip]']);
   });
 
-  it('runs claude_reader\'s own SQL', async () => {
+  it('runs claude_reader\'s own SQL, with personal data taken out', async () => {
+    const said = await deps(() => ({ result: [{ event_message: 'sign-in for ann@example.org from 203.0.113.9', actor_name: 'Ann Lee', level: 'info' }] }));
+    const row = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message, actor_name, level from auth_logs' }, TOKEN), said)).json<Answer>();
+    expect(row.lines).toEqual(['event_message\tactor_name\tlevel', 'sign-in for [email] from [ip]\t[hidden]\tinfo']);
     const d = await deps(() => ({ result: [{ event_message: 'boot error' }] }));
     const answer = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from function_logs limit 5' }, TOKEN), d)).json<Answer>();
     expect(answer.lines).toEqual(['event_message', 'boot error']);
@@ -193,6 +197,24 @@ describe('redact and tail', () => {
       .toBe('Bearer [hidden] password: "[hidden]" [jwt] call [number] key=[hidden]');
     expect(redact('sig a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8 end')).toBe('sig [long value] end');
     expect(redact('key not found in node_modules/expo-router/build/fork/useLinking')).toBe('key not found in node_modules/expo-router/build/fork/useLinking');
+  });
+
+  it('takes out a person\'s name in the sign-in log\'s JSON, however its quotes are escaped', () => {
+    const entry = JSON.stringify({ action: 'login', actor_id: 'a1', actor_name: 'Ann "Bo" Lee', actor_username: 'ann@example.org', user_metadata: { full_name: 'Ann Lee', picture: 'https://x.example/ann.jpg' } });
+    for (const line of [entry, JSON.stringify({ event_message: entry }), JSON.stringify({ m: JSON.stringify({ event_message: entry }) })]) {
+      const out = redact(line);
+      expect(out).not.toMatch(/Ann|Bo|Lee|example/);
+      expect(out).toMatch(/action[\\"]+:[\\"]+login/);
+    }
+  });
+
+  it('takes out the values of a query in the database\'s log, and keeps its shape and its error', () => {
+    expect(redact('new row violates check constraint "x" DETAIL: Failing row contains (1, Ann Lee, my words (here)).')).toBe('new row violates check constraint "x" DETAIL: Failing row contains ([hidden])');
+    expect(redact('Key (display_name)=(Ann (Bo) Lee) already exists.')).toBe('Key (display_name)=([hidden]) already exists.');
+    expect(redact('invalid input syntax for type uuid: "Ann Lee"')).toBe('invalid input syntax for type uuid: "[hidden]"');
+    expect(redact("parameters: $1 = 'Ann''s words', $2 = '7'")).toBe("parameters: $1 = '[hidden]', $2 = '[hidden]'");
+    expect(redact("update public.profiles set display_name = 'Ann Lee' where id = $1")).toBe("update public.profiles set display_name = '[hidden]' where id = $1");
+    expect(redact('code: 42501, "code":"PGRST" code=123456 code=404')).toBe('code: 42501, "code":"PGRST" code=[hidden] code=404');
   });
 
   it('keeps the newest lines', () => {
