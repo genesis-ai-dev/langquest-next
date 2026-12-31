@@ -262,7 +262,12 @@ weeks ago, so a wait counted from the recording was over before it began.
   different (a newer ffmpeg) is not stored for that language and the log
   says so. Where there is no ffmpeg (a laptop without it), such a file is
   left unrecorded for a run that has it, and a file in v2's storage that
-  is not audio is reported as unreadable rather than missing.
+  is not audio is reported as unreadable rather than missing. Anyone in a
+  v2 team can upload the file, so ffmpeg and ffprobe open only a list of
+  sound containers and decoders (MP3, WebM, Ogg, FLAC, AAC, AMR) and do
+  not get the job's environment, which holds the service key (LAN-630).
+  A file of another kind, or one with video in it, counts as unreadable
+  and stays in v2; an MP3's cover picture does not matter.
 - **Each part names its file type.** A card that names none is WAV to
   every reader, and until 2026-11-16 the import named only WAV, so the
   log asked phones for `<hash>.wav` where R2 held `<hash>.m4a` (21,377
