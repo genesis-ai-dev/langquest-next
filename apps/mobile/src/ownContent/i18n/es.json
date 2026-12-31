@@ -574,6 +574,15 @@
       "doneBody_other": "{{count, number}} pasajes ya tienen sus grabaciones.",
       "refused": "No se pudieron usar estos archivos, así que sus pasajes no se publicaron:"
     },
-    "files_many": "{{count, number}} de archivos"
+    "files_many": "{{count, number}} de archivos",
+    "move": {
+      "forContent": "Esto va en «{{name}}»: {{what}}",
+      "noRecordings": "Aquí no hay grabaciones",
+      "perhaps": "Ninguna guía ni palabra clave usa esto: {{what}}. ¿Lo grabaron tus equipos?",
+      "to": "Mover a «{{name}}»",
+      "toHelp": "Lleva estos archivos a la subida que los lee. Tus otros archivos se quedan aquí como están.",
+      "goOn": "Seguir con tus otros archivos",
+      "goOnHelp": "Abre la otra subida, con los archivos que esperan allí."
+    }
   }
 }

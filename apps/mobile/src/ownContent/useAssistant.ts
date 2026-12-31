@@ -21,6 +21,8 @@ export function useAssistant<W extends { rules: R }, R, C>(orgId: string, job: A
   const [panel, setPanel] = useState<'chat' | 'hand'>('chat');
   // The rules before the last change and after it: Undo is there while nothing else changed them.
   const [last, setLast] = useState<{ id: number; before: R; after: R } | null>(null);
+  // The files it says belong in the other upload, as paths or patterns: the page has the button that moves them.
+  const [move, setMove] = useState<readonly string[]>([]);
   const asking = useRef<AbortController | null>(null);
   const nextId = useRef(1);
 
@@ -54,7 +56,7 @@ export function useAssistant<W extends { rules: R }, R, C>(orgId: string, job: A
   const on = !!use && use.used < 1;
   /** Better rules than the ones our code read off the files, by what the admin said of the files when they did, or null: it is off, stopped, failed, or made less of the content show. */
   const firstTry = useCallback(async (work: W, words?: string): Promise<R | null> => {
-    setMessages([]); setLast(null); setWords(''); setFailed(false);
+    setMessages([]); setLast(null); setWords(''); setFailed(false); setMove([]);
     if (!on || !helps) return null;
     const said: AssistantMessage[] = words ? [{ id: nextId.current++, by: 'admin', text: words, answers: [], askTeam: false }] : [];
     const answer = await ask(work, said);
@@ -65,6 +67,7 @@ export function useAssistant<W extends { rules: R }, R, C>(orgId: string, job: A
     // What the admin asked for may bring in less; without their words, less is worse.
     if (t.rules && !words && !noWorse(before, t.by)) return null;
     setMessages([...said, t.message]);
+    setMove(answer.move);
     if (t.rules) setLast({ id: t.message.id, before: work.rules, after: t.rules });
     return t.rules;
   }, [on, helps, ask, taken, job]);
@@ -79,6 +82,7 @@ export function useAssistant<W extends { rules: R }, R, C>(orgId: string, job: A
     const now = work();
     const t = taken(answer, now, job.count(now, now.rules));
     setMessages([...said, t.message]);
+    if (answer.move.length) setMove((was) => [...new Set([...was, ...answer.move])]);
     setLast(t.rules ? { id: t.message.id, before: now.rules, after: t.rules } : null);
     if (t.rules) setRules(t.rules);
   }, [messages, ask, taken, job]);
@@ -91,7 +95,7 @@ export function useAssistant<W extends { rules: R }, R, C>(orgId: string, job: A
   }, [last]);
 
   const skip = useCallback(() => asking.current?.abort(), []);
-  return { use, refresh, messages, busy, words, setWords, failed, helps, setHelps, panel, setPanel, last, firstTry, say, undo, skip };
+  return { use, refresh, messages, busy, words, setWords, failed, helps, setHelps, panel, setPanel, last, move, firstTry, say, undo, skip };
 }
 export type AssistantFor<W extends { rules: R }, R, C> = ReturnType<typeof useAssistant<W, R, C>>;
 export type Assistant = AssistantFor<Work, ContentRules, RulesChange>;

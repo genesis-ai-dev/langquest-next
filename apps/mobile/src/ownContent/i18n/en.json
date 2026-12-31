@@ -552,6 +552,15 @@
       "doneBody_one": "{{count, number}} passage has its recordings now.",
       "doneBody_other": "{{count, number}} passages have their recordings now.",
       "refused": "These files could not be used, so their passages are not published:"
+    },
+    "move": {
+      "forContent": "These belong in \"{{name}}\": {{what}}",
+      "noRecordings": "There are no recordings here",
+      "perhaps": "No guide and no key word uses these: {{what}}. Did your teams record them?",
+      "to": "Move to \"{{name}}\"",
+      "toHelp": "Takes these files to the upload that reads them. Your other files stay here as they are.",
+      "goOn": "Go on with your other files",
+      "goOnHelp": "Opens the other upload, with the files that wait there."
     }
   }
 }

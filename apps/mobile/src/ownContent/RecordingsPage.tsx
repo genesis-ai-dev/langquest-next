@@ -6,29 +6,24 @@ import { StyleSheet, View } from 'react-native';
 import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import type { SavedRules } from '../server/ownContent';
 import type { Ctx } from '../shell/ctx';
 import { Badge, Banner, Card, EmptyState, Field, GhostBtn, Group, Header, PrimaryBtn, ProgressBar, Row, Screen, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, measure, radius, space } from '../ui/theme';
-import { RECORDINGS_JOB } from './assistantJobs';
 import { AssistantSwitch } from './AssistantPanel';
 import { barShares } from './ownContentModel';
 import { LanguageSheet, RecordingsPreview, type List } from './RecordingsPreview';
 import { byLanguage, countOf, outGroups, shortPath } from './recordingsModel';
 import { outReason } from './recordingWords';
 import { GiveFiles, ReadingStep } from './StartSteps';
-import { useAssistant } from './useAssistant';
-import { useOwnRecordings, type OwnRecordings, type RecordingsAssistant } from './useOwnRecordings';
+import type { OwnRecordings, RecordingsAssistant } from './useOwnRecordings';
 
 type Toast = (message: string, tone?: 'problem') => void;
 
-/** `from`: the rules of an upload before this one; `onBack` leaves it for the page's first step. */
-export function RecordingsPage(props: { ctx: Ctx; from: SavedRules | null; onBack: () => void; onDone: () => void }) {
-  const { ctx } = props;
-  const assistant = useAssistant(ctx.language.orgId, RECORDINGS_JOB);
-  const rec = useOwnRecordings(ctx, props.from, assistant);
+/** `onBack` leaves it for where it was opened; `onMove` takes files to the other upload; `onOthers` goes on with that one, when files wait there. */
+export function RecordingsPage(props: { ctx: Ctx; rec: OwnRecordings; assistant: RecordingsAssistant; onBack: () => void; onDone: () => void; onMove: () => void; onOthers?: () => void }) {
+  const { ctx, rec, assistant } = props;
   const { stage } = rec;
   const [words, setWords] = useState('');
   const [list, setList] = useState<List | null>(null);
@@ -49,7 +44,7 @@ export function RecordingsPage(props: { ctx: Ctx; from: SavedRules | null; onBac
   if (stage === 'preview') {
     return (
       <Screen fixed columnWidth={9999} header={header} footer={<PrimaryBtn icon="list" label={t('ownContent.recordings.next')} help={t('ownContent.recordings.nextHelp')} disabled={!rec.plan.placed} onPress={() => rec.setStage('publish')} />}>
-        <RecordingsPreview rec={rec} assistant={assistant} toast={ctx.toast} list={list} onList={setList} />
+        <RecordingsPreview rec={rec} assistant={assistant} toast={ctx.toast} list={list} onList={setList} onMove={props.onMove} />
       </Screen>
     );
   }
@@ -64,7 +59,9 @@ export function RecordingsPage(props: { ctx: Ctx; from: SavedRules | null; onBac
   if (stage === 'done') {
     return (
       <Screen page="recordings-done" header={header} footer={<PrimaryBtn label={t('common.done')} help={t('help.details.done')} onPress={props.onDone} />}>
-        <EmptyState icon="check" title={t('ownContent.recordings.doneTitle')} sub={t('ownContent.recordings.doneBody', { count: rec.result?.passages ?? 0 })} />
+        <EmptyState icon="check" title={t('ownContent.recordings.doneTitle')} sub={t('ownContent.recordings.doneBody', { count: rec.result?.passages ?? 0 })}>
+          {props.onOthers ? <View style={{ alignItems: 'center', marginTop: space.md }}><GhostBtn full={false} icon="file" label={t('ownContent.move.goOn')} help={t('ownContent.move.goOnHelp')} onPress={props.onOthers} /></View> : null}
+        </EmptyState>
         {rec.result?.refused.length ? (
           <>
             <Text style={txt.body}>{t('ownContent.recordings.refused')}</Text>

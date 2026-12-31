@@ -552,6 +552,15 @@
       "doneBody_one": "Kifungu {{count, number}} sasa kina rekodi zake.",
       "doneBody_other": "Vifungu {{count, number}} sasa vina rekodi zake.",
       "refused": "Faili hizi hazikuweza kutumika, kwa hiyo vifungu vyake havijachapishwa:"
+    },
+    "move": {
+      "forContent": "Hizi ni za \"{{name}}\": {{what}}",
+      "noRecordings": "Hakuna rekodi hapa",
+      "perhaps": "Hakuna mwongozo wala neno muhimu linalotumia hizi: {{what}}. Je, timu zako zilizirekodi?",
+      "to": "Hamishia \"{{name}}\"",
+      "toHelp": "Hupeleka faili hizi kwenye upakiaji unaozisoma. Faili zako nyingine zinabaki hapa kama zilivyo.",
+      "goOn": "Endelea na faili zako nyingine",
+      "goOnHelp": "Hufungua upakiaji mwingine, pamoja na faili zinazosubiri huko."
     }
   }
 }

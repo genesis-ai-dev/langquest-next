@@ -1,5 +1,6 @@
 // The assistant that writes the rules of an organization's content, and its limit for each day (docs/own-content.md):
 // worker/contentAssistant.ts. The model is a stand-in; the rows are the database's own test (server/contentAssistantSmoke.sql).
+import { ABOUT_LANGQUEST } from '@langquest-next/own-content/about';
 import { describe, expect, it } from 'vitest';
 import { handleContentAssistant, RESERVE_USD, type AssistantDeps } from '../worker/contentAssistant';
 
@@ -45,7 +46,7 @@ describe('the assistant', () => {
   it('answers with a change to the rules, and its cost counts', async () => {
     const w = world([reply(ANSWER, 0.5)]);
     const r = await w.ask();
-    expect(r).toEqual({ status: 200, body: { say: 'Each task is now a step.', answers: [], askTeam: false, used: 0.3, again: AGAIN, change: {
+    expect(r).toEqual({ status: 200, body: { say: 'Each task is now a step.', answers: [], askTeam: false, move: [], used: 0.3, again: AGAIN, change: {
       documents: [{ files: '*', makes: 'guides', steps: { at: 'starts', words: 'Task' }, paragraphs: [{ style: 'Green', as: 'culture' }] }],
       tables: [{ files: 'words.csv', makes: 'key_words', columns: { term: 'Term' } }], wordMark: '*', places: [{ id: 'Intro.docx', ref: 'Luke 1:1-4' }], leaveOut: [], bringBack: []
     } } });
@@ -69,6 +70,17 @@ describe('the assistant', () => {
     const bad = world([reply({ say: 'x', changed: true, ...change, books: [{ word: 'lk', book: 'Luke' }] }), reply({ say: 'I see.', changed: false })]);
     expect((await bad.ask({ ...BODY, about: 'recordings' })).body).toMatchObject({ say: 'I see.', change: null });
     expect(bad.sent[1]!.body.messages.at(-1)!.content).toContain('books say which book code');
+  });
+
+  it('knows all of LangQuest in both of its jobs, and says which files are for the other upload', async () => {
+    const said = { say: 'The PDF is a study guide.', answers: [], ask_team: false, changed: false, other_upload: ['Guides/*', ''] };
+    for (const about of ['recordings', undefined]) {
+      const w = world([reply(said)]);
+      expect((await w.ask({ ...BODY, ...(about ? { about } : {}) })).body).toMatchObject({ move: ['Guides/*'], change: null });
+      const told = w.sent[0]!.body.messages[0]!.content;
+      expect(told).toContain(ABOUT_LANGQUEST);
+      expect(told).toContain(about ? 'You work in "Recordings our teams made before" now' : 'You work in "Upload files" now');
+    }
   });
 
   it('may only answer, and change nothing', async () => {

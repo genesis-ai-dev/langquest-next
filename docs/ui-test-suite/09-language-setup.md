@@ -2986,3 +2986,32 @@ Expected:
   the same verses.
 - Step 2: the passage has two versions, and "first try" is Version 1.
 - Step 3: the passage is as after step 1.
+
+### SETUP-104 Files in the wrong upload: a Bible and a PDF among the recordings go to Upload files, and recordings among the content go to the recordings
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Files in the wrong upload).
+
+Preconditions (in addition to the global ones):
+- Two sound files of one passage, a table that names one of them, a book of a
+  Bible in USFM and a PDF about a passage. No key for the assistant is set.
+- For the second part, a Word file about a passage and a sound file for another
+  passage.
+
+Steps:
+1. "Recordings our teams made before". Choose the files and the language. "See
+   where they go".
+2. Move the files to "Upload files". See the preview.
+3. Go back two times.
+4. Open the page again. "Upload files". Choose the Word file and the sound file.
+   See the preview.
+5. Move the sound file to the recordings. Go back.
+
+Expected:
+- Step 1: the page says that the book and the PDF belong in "Upload files". It
+  does not name the table.
+- Step 2: the preview has the Bible and a study guide.
+- Step 3: the passage with its two recordings is as it was, and no file waits to
+  be moved.
+- Step 4: the page asks if the teams recorded the sound file.
+- Step 5: the recordings have the file. Back shows the study guide as it was.

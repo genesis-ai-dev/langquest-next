@@ -158,8 +158,8 @@ export async function handleContentAssistant(request: Request, deps: AssistantDe
     return shown(await deps.use(orgId, by) ?? begun);
   };
   try {
-    const { say, answers, askTeam, change } = await answerFor(deps, asked, spent);
-    return json(200, { say, answers, askTeam, change: change satisfies RulesChange | RecordingsChange | null, ...await done(spent.cost, null) });
+    const { say, answers, askTeam, move, change } = await answerFor(deps, asked, spent);
+    return json(200, { say, answers, askTeam, move, change: change satisfies RulesChange | RecordingsChange | null, ...await done(spent.cost, null) });
   } catch (e) {
     const fault = e instanceof Fault ? e : new Fault('failed', false);
     // What kind of failure, never the words.

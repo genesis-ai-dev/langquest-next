@@ -574,6 +574,15 @@
       "doneBody_other": "{{count, number}} passages ont maintenant leurs enregistrements.",
       "refused": "Ces fichiers n'ont pas pu être utilisés, donc leurs passages ne sont pas publiés :"
     },
-    "files_many": "{{count, number}} de fichiers"
+    "files_many": "{{count, number}} de fichiers",
+    "move": {
+      "forContent": "Ceci va dans « {{name}} » : {{what}}",
+      "noRecordings": "Il n'y a pas d'enregistrements ici",
+      "perhaps": "Aucun guide et aucun mot clé ne les utilise : {{what}}. Vos équipes les ont-elles enregistrés ?",
+      "to": "Déplacer vers « {{name}} »",
+      "toHelp": "Met ces fichiers dans l'envoi qui les lit. Vos autres fichiers restent ici tels quels.",
+      "goOn": "Continuer avec vos autres fichiers",
+      "goOnHelp": "Ouvre l'autre envoi, avec les fichiers qui y attendent."
+    }
   }
 }

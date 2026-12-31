@@ -12,6 +12,7 @@ import { countGroups, type Count } from './count';
 import { plainWords } from './inline';
 import type { BookNames } from './passages';
 import { documentRuleFor, tableRuleFor, type ContentRules, type DocumentRule, type Place, type TableRule } from './rules';
+import { looseSounds } from './otherUpload';
 import { fileName, type RowPart, type SourceFile, type SourcePart, type TextPart } from './source';
 
 /** The outline at most: about 15,000 tokens, whatever was given. */
@@ -62,8 +63,9 @@ const some = (list: readonly string[], max = NAMES) => `${list.slice(0, max).joi
  * The files, the rules now and what they made, in words a model reads.
  * `open`: the file (and step, from 0) the admin has in front of them, which
  * is shown first and with its parts' ids, so "this picture" can be found.
+ * `has`: what the organization has already (`whatOrgHas`).
  */
-export function outline(files: readonly SourceFile[], rules: ContentRules, made: { built: Built; count: Count }, open?: { file: string; step?: number }): string {
+export function outline(files: readonly SourceFile[], rules: ContentRules, made: { built: Built; count: Count }, open?: { file: string; step?: number }, has: readonly string[] = []): string {
   const { built, count } = made;
   const docs = files.filter((f) => f.kind === 'document' && !f.problem);
   const tables = files.filter((f) => f.kind === 'table' && !f.problem);
@@ -110,6 +112,11 @@ export function outline(files: readonly SourceFile[], rules: ContentRules, made:
   }
   const loose = files.filter((f) => (f.kind === 'picture' || f.kind === 'recording' || f.kind === 'video') && !f.inside);
   if (loose.length) say(`# Pictures, recordings and videos beside them: ${loose.length}\n${some(loose.map((f) => `${f.path}${'out' in (built.trace.get(f.path) ?? { out: 1 }) ? ' (NOT IN APP)' : ''}`), 80)}`);
+  const books = files.filter((f) => f.bible);
+  if (books.length) say(`# Books of a Bible: ${books.length}. They become the organization's Bible by themselves\n${some(books.map((f) => `${f.path} (${f.bible!.code || 'no code'})`), 20)}`);
+  const sounds = looseSounds(files, built);
+  if (sounds.length) say(`# Sound files with no guide or key word: ${sounds.length}. Our code thinks they can be a team's own recordings, for the other upload\n${some(sounds, 20)}`);
+  if (has.length) { say('# What the organization has in LangQuest now'); for (const h of has) say(h); }
   const unread = files.filter((f) => f.problem);
   if (unread.length) say(`# Files that cannot be read\n${some(unread.map((f) => `${f.path} (${f.problem})`), 20)}`);
   return out.join('\n');
