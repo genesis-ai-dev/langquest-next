@@ -368,6 +368,23 @@ test('RPT-013 In Arabic the done mark on a coverage bar counts from the right, a
   }
 });
 
+// Chrome has no date words for these three and wrote "Dec 27" on a Hausa report (LAN-669).
+for (const code of ['ha', 'my', 'ne']) {
+  test(`RPT-023 Dates in ${code}, which the browser has no date words for @wide`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD');
+    await tab(page, 'reports').click();
+    // Node knows the languages; the browser writes the digits it has for them. Yesterday too, for a run over midnight.
+    const said = (options: Intl.DateTimeFormatOptions) => [0, 86_400_000]
+      .map((ago) => new Intl.DateTimeFormat(`${code}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(Date.now() - ago))).join('|');
+    // "Figures as of 27 Dis, 2026, 14:05 UTC", then a day's heading in Recent activity.
+    await expect(text(page, new RegExp(`(${said({ month: 'short', day: 'numeric', year: 'numeric' })}).+UTC`))).toBeVisible({ timeout: 60_000 });
+    await chip(page, say(words, 'reports.sections.activity')).click();
+    await expect(text(page, new RegExp(`^(${said({ weekday: 'long', month: 'short', day: 'numeric' })})$`))).toBeVisible();
+  });
+}
+
 test('RPT-016 A language whose report you cannot see @wide', async ({ page }) => {
   const w = world();
   await openAs(page, w, 'VIEW');
