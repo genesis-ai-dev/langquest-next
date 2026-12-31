@@ -36,7 +36,7 @@ begin
   select words into w from mine where issue = 'LAN-' || n + 1;
   assert w = '{"title": "Picture 1", "context": "The passage page", "problem": "A translator loses a note.", "known": "Cause", "solution": "The note stays."}', w::text;
   select words into w from mine where issue = 'LAN-' || n + 2;
-  assert w->>'problem' = 'A translator writes to [email] and calls [number].' and not w ? 'solution', w::text;
+  assert w->>'problem' = 'A translator writes to [hidden] and calls [hidden].' and not w ? 'solution', w::text;
   select words into w from mine where issue = 'LAN-' || n + 5;
   assert w = '{"title": "Picture 5", "problem": "A viewer sees two words."}', w::text;
 
