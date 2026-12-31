@@ -15,8 +15,8 @@ export interface IssueWait {
   tries: number;
   /** The run that takes it: 1 is the next one. `now`: Claude works on it. `next`: when Claude tries it again. */
   run?: number; now?: true; next?: number;
-  /** Why no run takes it yet: too many fixes wait for a yes, or another issue of its group goes first. */
-  held?: 'fixes' | 'group';
+  /** Why no run takes it yet: another issue of its group goes first. */
+  held?: 'group';
 }
 /** What waits at each stage, for the list in the panel (src/sources/stageWaits.ts). */
 export interface Waits {
@@ -29,8 +29,6 @@ export interface Waits {
   tries: Record<number, number>;
   /** How many a stage takes in one run. `about`: what it did on a usual day of the last week. */
   each: Record<string, { n: number; about?: true }>;
-  /** The fix team's pull requests that wait for a yes, and how many may wait before it stops new fixes. */
-  fixes: { wait: number; most: number };
   /** The moves from stage to stage in the last `days` days: how many, and how many came to a stage that the issue or the video had been at before. */
   flow: [from: string, to: string, all: number, again: number][];
   days: number;

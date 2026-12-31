@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { ask as askGate, LOGS_URL, parseArgs as readArgs, post as postGate } from './prod-read.mjs';
 import { EMAIL, ISSUE_PREFIX, LESSON_MAX, PLAN_TEXT } from './watch-model.mjs';
 import { FLOW, limit } from './flow.mjs';
-import { dayOf, decisionLines, planNext, readsOf, REPAIR_MAX, saidWhen, TRIES, verdictOf } from './agent-team.mjs';
+import { decisionLines, planNext, readsOf, REPAIR_MAX, saidWhen, TRIES, verdictOf } from './agent-team.mjs';
 import { claudeTakes, cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW, whoFacts } from './user-issues-text.mjs';
 import { SYNC_STATUSES } from './user-issues-linear.mjs';
 import { othersOf } from './user-issues-others.mjs';
@@ -543,11 +543,10 @@ export function notesToTake(notes, fixes) {
 
 /**
  * Which faults of the app that Claude's look at the tutorial films handed over get a run, after what people asked and
- * what can hurt the teams (hurtsTeams): the oldest first, at most FILM_FAULTS_MAX, while FIX_MAX has room, and none
- * while more than FIX_PULLS_MAX fixes wait (docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md).
+ * what can hurt the teams (hurtsTeams): the oldest first, at most FILM_FAULTS_MAX, while FIX_MAX has room
+ * (docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md).
  */
-export function filmsToTake(notes, fixes, waiting) {
-  if (Number(waiting) > FIX_PULLS_MAX) return { fixes: [...fixes], taken: [] };
+export function filmsToTake(notes, fixes) {
   return takeNotes((Array.isArray(notes) ? notes : []).filter((n) => isObj(n) && n.claude === true), fixes, FILM_FAULTS_MAX);
 }
 
@@ -632,42 +631,23 @@ export function orderForClaude(order, flow = FLOW) {
 }
 
 /**
- * The fix team's pull requests that wait for a developer before new fixes start (Caleb Koster, 2026-12-21, yes to
- * "Stop new fix jobs while more than 10 fix pull requests wait"): from 18 to 20 December the team opened 25 draft
- * fixes while none of its fixes merged, and each new fix used the Claude plan for work no one could take yet. The
- * number is in the flow's stage `fix`.
- */
-export const FIX_PULLS_MAX = limit('fix', 'pauseMax');
-const FIX_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
-
-/**
- * The issues of the fix team's open pull requests (a branch user-issue/lan-N), from GitHub's list of open ones: one
- * for each that waits. A pull request whose issue is in `closed` waits for no one, and one in its day (dayOf) merges by
- * itself, so neither counts.
- */
-export function fixPullsWaiting(pulls, closed = []) {
-  return (Array.isArray(pulls) ? pulls : []).filter((p) => isObj(p) && p.state === 'open' && FIX_BRANCH.test(text(p.head?.ref)) && (p.draft === true || !dayOf(p.body)))
-    .map((p) => ISSUE_OF_BRANCH(p.head.ref.toLowerCase())).filter((id) => !closed.includes(id));
-}
-
-/**
  * Whether an issue can hurt the teams: people can lose work, cannot work, or a stranger can see or change their data.
  * Its priority says so, Urgent or High: the watch and the research set it when they file the issue, the strategist
  * raises the ones they set too low (user-issues-plan.mjs), and a person can change it on the Issues page.
  */
 export const hurtsTeams = (o) => o?.priority === 1 || o?.priority === 2;
 
-/** The rows of the order that go before a film's fault: what a person sent, and what can hurt the teams. */
-export const goesFirst = (o) => isObj(o) && (o.sent === true || hurtsTeams(o));
+/** The rows of the order that go before a film's fault: what can hurt the teams, and what a person sent if its priority is not Low. */
+export const goesFirst = (o) => isObj(o) && (hurtsTeams(o) || (o.sent === true && o.priority !== 4));
 
 /**
- * The order the fix jobs may take from while `waiting` fix pull requests wait: all of it at FIX_PULLS_MAX or fewer;
- * above it only what goes first (goesFirst). An admin's instruction and a pull request handed back to get into main
- * are not in the order: they go on.
+ * The order with the most urgent issue first: the priority (Urgent, High, Medium or none, Low). Issues of the same
+ * urgency keep the place the Worker gave them (what a person sent, a failure that came back, the strategist's plan). How many fixes wait for a yes never holds an issue back
+ * (docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md).
  */
-export function orderWhilePullsWait(order, waiting) {
-  const rows = Array.isArray(order) ? order : [];
-  return Number(waiting) > FIX_PULLS_MAX ? rows.filter(goesFirst) : rows;
+export function mostUrgentFirst(order) {
+  const place = (o) => ([1, 2, 4].includes(o.priority) ? o.priority : 3);
+  return (Array.isArray(order) ? order : []).filter(isObj).sort((a, b) => place(a) - place(b));
 }
 
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */

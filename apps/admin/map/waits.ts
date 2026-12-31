@@ -58,7 +58,7 @@ export class Waiting {
     const name = `<h2 class="name">${esc(stage.name)}</h2>`;
     const now = `<div id="v-now">${this.editor.videos?.now(stage.id) ?? ''}</div>`;
     if (!rows.length) return `${name}${now}<p class="hint">Nothing waits here now.</p>`;
-    const runs = waits ? runsOf(stage.id, rows, waits, this.clock(stage.id)) : { counts: [], stopped: '' };
+    const runs = waits ? runsOf(stage.id, rows, waits, this.clock(stage.id)) : { counts: [] };
     const order = (of: Order, words: string) => `<button data-wait="order ${of}" aria-pressed="${this.order === of}">${words}</button>`;
     const canRun = rows.some((r) => r.run !== null || r.wait?.next);
     if (!canRun && this.order === 'next') this.order = 'old';
@@ -71,7 +71,6 @@ export class Waiting {
       return title + this.rowHtml(stage, r);
     }).join('');
     return name + now + (runs.counts.length ? `<ul class="runs">${runs.counts.map(([n, words]) => `<li><b>${n}</b>${esc(words)}</li>`).join('')}</ul>` : '')
-      + (runs.stopped ? `<p class="hint">${esc(runs.stopped)}</p>` : '')
       + `<div class="chips orders" role="group" aria-label="The order of the list">${order('old', 'Oldest')}${order('tries', 'Most tries')}${canRun ? order('next', stage.id === 'tube' ? 'Upload order' : 'Next run') : ''}</div>${list}`
       + (sorted.length > this.most ? `<button class="add" data-wait="more">Show more (${sorted.length - this.most})</button>` : '');
   }
@@ -90,7 +89,7 @@ export class Waiting {
       ...(r.issue !== undefined ? [`LAN-${r.issue}`] : []),
       ...(r.tries ? [counted(r.tries, r.issue !== undefined ? 'try' : 'change tried', r.issue !== undefined ? 'tries' : 'changes tried')] : []),
       ...(w && r.since !== null && r.since - w.made > DAY ? [`${stayed(now - w.made)} old`] : []),
-      ...(r.run === 0 ? ['Claude works on it now'] : r.run === 1 ? ['next run'] : r.run ? [`run ${r.run}`] : w?.next ? [`next try ${clockOf(w.next * 1000)}`] : w?.held === 'fixes' ? ['stopped'] : w?.held ? ['after its group'] : [])
+      ...(r.run === 0 ? ['Claude works on it now'] : r.run === 1 ? ['next run'] : r.run ? [`run ${r.run}`] : w?.next ? [`next try ${clockOf(w.next * 1000)}`] : w?.held ? ['after its group'] : [])
     ];
     const age = r.since === null ? '' : `${w?.after ? '< ' : ''}${short(now - r.since)}`;
     return `<button class="rev" data-wait="${r.key}"><time>${esc(age)}</time><span>${esc(this.nameOf(r))}<small>${esc(said.join(' · '))}</small>${problem?.words ? `<small class="v-says">${esc(problem.words)}</small>` : ''}</span>${problem?.picture ?? ''}</button>`;
@@ -100,7 +99,7 @@ export class Waiting {
     if (r.run === 0) return 'Claude works on these now';
     if (r.run === 1) { const clock = this.clock(stage); return `Next run${clock ? `, ${clock}` : ''}`; }
     if (r.run) return stage === 'fix' || r.run <= 7 ? `Run ${r.run}` : 'Later runs';
-    return r.wait?.next ? 'At a set time' : r.wait?.held === 'fixes' ? 'Stopped: too many fixes wait for a yes' : r.wait?.held ? 'After another issue of their group' : 'Not in a run';
+    return r.wait?.next ? 'At a set time' : r.wait?.held ? 'After another issue of their group' : 'Not in a run';
   }
   /** When the next run of a stage starts, in words. */
   private clock(stage: string): string {

@@ -70,14 +70,14 @@ import { fileOthers, othersSaid } from './user-issues-others.mjs';
 import { checksIn, PHONE_SAID, phonePicture, phonesSaw, pictureChecks } from './phone-seen.mjs';
 import { askStrategist, needsPlan, planSummary, RAISED_MARK, raisedComment, toRaise } from './user-issues-plan.mjs';
 import { messagesOf, refusedOf } from './claude-usage.mjs';
-import { approvedVersion, branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, filmsToTake, goesFirst, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, fixPullsWaiting, FIX_PULLS_MAX, notesForClaude, orderForClaude, orderWhilePullsWait, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { approvedVersion, branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, filmsToTake, goesFirst, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, mostUrgentFirst, notesForClaude, orderForClaude, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
 export { LINEAR_DAYS, statusFor, watchIssues } from './user-issues-linear.mjs';
 export { API, AUDIENCE, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, phoneFacts, PHONES_PER_KIND, privateOf, quotedBySomeone, withEvidence } from './user-issues-evidence.mjs';
 export { askOf, BUILD_LINE, buildReads, kindLogs, LOGS_BATCH, LOGS_DAY, LOGS_KINDS, LOGS_MINUTES, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs } from './user-issues-logs.mjs';
-export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, FILM_FAULTS_MAX, filmsToTake, goesFirst, hurtsTeams, notesToTake, notesForClaude, notMerging, OPEN_AGAIN, orderToTake, orderForClaude, orderWhilePullsWait, fixPullsWaiting, FIX_PULLS_MAX, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
+export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, FILM_FAULTS_MAX, filmsToTake, goesFirst, hurtsTeams, notesToTake, notesForClaude, notMerging, OPEN_AGAIN, orderToTake, orderForClaude, mostUrgentFirst, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
 
 export { oldPathsOf, pathsOf };
 
@@ -89,29 +89,6 @@ async function captureLogs(dir) {
   const got = await saveLogs(dir, watch);
   writeFileSync(path, JSON.stringify(got.watch, null, 2));
   output({ logs: got.saved, back: got.watch.logsBack ?? 0 });
-}
-
-/**
- * How many of the fix team's pull requests wait (fixPullsWaiting), read with the job's own read-only token: those
- * whose issue is still open. When the issues cannot be read, each open pull request counts.
- * 0 when GitHub cannot say: a failed read never stops the fix team.
- */
-async function fixPullsOpen(api) {
-  try {
-    let pulls = [];
-    for (let page = 1; page <= 5; page += 1) {
-      const got = await githubAs('GET', `/pulls?state=open&per_page=100&page=${page}`);
-      if (got.status !== 200 || !Array.isArray(got.json)) throw new Error(`GitHub answered ${got.status}`);
-      pulls = pulls.concat(got.json);
-      if (got.json.length < 100) break;
-    }
-    const closed = await api.states(fixPullsWaiting(pulls)).then((read) => read.filter((i) => isClosedState(i.state)).map((i) => i.identifier)).catch(() => []);
-    if (closed.length) console.log(`${closed.join(', ')}: closed, so the open pull request of its fix does not count as one that waits`);
-    return fixPullsWaiting(pulls, closed).length;
-  } catch (e) {
-    console.log(`::warning::could not count the fix pull requests that wait (${e instanceof Error ? e.message : e}); new fixes start as before`);
-    return 0;
-  }
 }
 
 /** The team's issues, through the door for the jobs (scripts/issues-door.mjs): the job needs `id-token: write`. */
@@ -339,8 +316,6 @@ async function file(dir) {
     }
   }
   // An admin's instruction goes first (docs/agent-team.md "Which issue Claude takes first").
-  const waitingPulls = off ? 0 : await fixPullsOpen(api);
-  const pullsFull = waitingPulls > FIX_PULLS_MAX;
   const notes = notesForClaude(watch.notes);
   const noted = off ? { fixes: [], taken: [] } : notesToTake(notes, []);
   // The issues other agents filed that the watch does not know yet: each a kind of its own, filed under its issue, so
@@ -376,17 +351,15 @@ async function file(dir) {
       return null;
     });
   }
-  // While more than FIX_PULLS_MAX of the team's fixes wait for a developer, no new fix starts but what a person sent and
-  // what can hurt the teams: the instructions above and the pull requests `follow` hands back go on (Caleb Koster, 2026-12-21, 2026-12-26).
-  if (pullsFull) console.log(`${waitingPulls} fix pull requests wait for a developer (more than ${FIX_PULLS_MAX}): no new fix starts but what a person sent and what can hurt the teams`);
-  // Who takes it, Claude or a person: the approved flow's check `who`.
-  if (order) order = orderWhilePullsWait(orderForClaude(order), waitingPulls);
+  // Who takes it, Claude or a person: the approved flow's check `who`. The most urgent goes first, however many fixes wait for a yes
+  // (docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md).
+  if (order) order = mostUrgentFirst(orderForClaude(order));
   let handed = [];
   if (order) {
-    // What a person sent and what can hurt the teams, then one fault that a film check found, then the rest of the order.
+    // What can hurt the teams and what a person sent, then one fault that a film check found, then the rest of the order.
     const first = orderToTake(order.filter(goesFirst), noted.fixes);
     noted.fixes.push(...first.take);
-    const films = filmsToTake(notes, noted.fixes, waitingPulls);
+    const films = filmsToTake(notes, noted.fixes);
     if (films.taken.length) {
       await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: films.taken.map((n) => ({ id: n, taken: true })) });
       noted.fixes.splice(0, noted.fixes.length, ...films.fixes);
@@ -398,7 +371,7 @@ async function file(dir) {
       const o = order.find((x) => x.issue === id);
       console.log(`${id}: number ${order.indexOf(o) + 1} of ${order.length} in the order (${o.from}): ${whyInOrder(o)}`);
     }
-  } else if (!off && !pullsFull) {
+  } else if (!off) {
     // Before the order's migration is there, or when it could not be read: as before, the new issues first,
     // then the instructions, the plans whose time came, the research's and the issues never tried, each the oldest first.
     const start = claudeTakes({ watch: true }) ? fixes.slice(0, FIX_MAX) : [];
