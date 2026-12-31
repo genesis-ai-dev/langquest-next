@@ -89,8 +89,7 @@ describe('user-issues.mjs', () => {
     expect(jobs['card-again']).toContain('run-id: ${{ matrix.item.run }}');
     const perms = (job: string) => /^ {4}permissions:\n((?: {6}.+\n)+)/m.exec(jobs[job]!)?.[1]?.trim().split(/\n\s*/);
     expect(yml).toMatch(/^permissions:\n {2}contents: read\n\n/m);
-    // pull-requests: read for the file step, which counts the fix team's open pull requests (no new fix above 10).
-    expect(perms('watch')).toEqual(['contents: read', 'id-token: write', 'pull-requests: read']);
+    expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
     // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
     // pull-requests: read for the step before Claude that lists the open pull requests (othersWork).
@@ -619,21 +618,17 @@ describe('when the cause is not proven yet', () => {
     expect(planRecord('LAN-9', checkFix({ verdict: 'decision', noFix: 'A choice.' }), '', 'decision')).toEqual({ issue: 'LAN-9', next: null });
   });
 
-  it('starts no new fix but what a person sent and what can hurt the teams while more than 10 fix pull requests wait', async () => {
-    const { FIX_PULLS_MAX, fixPullsWaiting, orderWhilePullsWait } = await import('./user-issues-fix.mjs');
-    const pull = (ref: string, state = 'open') => ({ state, head: { ref } });
-    const pulls = [...Array.from({ length: 11 }, (_, i) => pull(`user-issue/lan-${500 + i}`)), pull('claude/project-thread-x'), pull('user-issue/lan-9', 'closed'), pull('user-issue/lan-9-x'), null];
-    expect(fixPullsWaiting(pulls)).toHaveLength(11);
-    // A pull request whose issue is closed waits for no one.
-    expect(fixPullsWaiting(pulls, ['LAN-500', 'LAN-510'])).toEqual(Array.from({ length: 9 }, (_, i) => `LAN-${501 + i}`));
-    expect(fixPullsWaiting(null)).toEqual([]);
-    // One that merges by itself after its day waits for no one, until a person stops it.
-    const day = { ...pull('user-issue/lan-7'), body: '<!-- agent-team: merges after 2027-01-01T16:00:00.000Z -->\n**This pull request merges by itself**' };
-    expect(fixPullsWaiting([day, { ...day, draft: true }])).toEqual(['LAN-7']);
-    const order = [{ issue: 'LAN-1', from: 'untried', sent: true }, { issue: 'LAN-2', from: 'back', sent: false }, { issue: 'LAN-3', from: 'research', priority: 3 }, { issue: 'LAN-4', from: 'research', priority: 2 }, { issue: 'LAN-5', from: 'untried', priority: 0 }];
-    expect(orderWhilePullsWait(order, FIX_PULLS_MAX)).toBe(order);
-    expect(orderWhilePullsWait(order, FIX_PULLS_MAX + 1).map((o) => o.issue)).toEqual(['LAN-1', 'LAN-4']);
-    expect(orderWhilePullsWait(null, 99)).toEqual([]);
+  it('takes the most urgent issue first, and no number of waiting fixes holds one back', async () => {
+    const { goesFirst, mostUrgentFirst } = await import('./user-issues-fix.mjs');
+    const order = [{ issue: 'LAN-1', from: 'back', priority: 4 }, { issue: 'LAN-2', from: 'untried', priority: 0, group: 0 }, { issue: 'LAN-3', from: 'research', priority: 3 }, { issue: 'LAN-4', from: 'research', priority: 2 }, null, { issue: 'LAN-5', from: 'untried', priority: 1 }, { issue: 'LAN-6', from: 'untried', sent: true, priority: 4 }];
+    // As the Worker sends it: what a person sent first.
+    order.unshift({ issue: 'LAN-7', from: 'untried', sent: true, priority: 0 });
+    expect(mostUrgentFirst(order).map((o) => o.issue)).toEqual(['LAN-5', 'LAN-4', 'LAN-7', 'LAN-2', 'LAN-3', 'LAN-1', 'LAN-6']);
+    // A new urgent issue goes before the strategist's plan, which does not name it yet.
+    expect(orderToTake(mostUrgentFirst(order), []).take).toEqual(['LAN-5', 'LAN-4', 'LAN-7']);
+    // Before a film's fault: what can hurt the teams, and a person's report that is not Low.
+    expect(mostUrgentFirst(order).filter(goesFirst).map((o) => o.issue)).toEqual(['LAN-5', 'LAN-4', 'LAN-7']);
+    expect(mostUrgentFirst(null)).toEqual([]);
   });
 
   it('takes the most important issues in the order after the instructions, and says why', () => {
@@ -856,14 +851,12 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(notesToTake([{ issue: 'LAN-284', ids: [A] }, { issue: 'LAN-292', ids: [B] }], ['LAN-300', 'LAN-301'])).toEqual({ fixes: ['LAN-300', 'LAN-301', 'LAN-284'], taken: [A] });
     // Before the Worker sends any, and for what is not an issue or an id.
     expect(notesToTake(undefined, ['LAN-300'])).toEqual({ fixes: ['LAN-300'], taken: [] });
-    // A fault that a film check found comes after what people wrote and what can hurt the teams, one in a run, and none
-    // while more than 10 fixes wait.
+    // A fault that a film check found comes after what people wrote and what can hurt the teams, one in a run.
     const film = (issue: string, id: string) => ({ issue, ids: [id], claude: true });
     const found = [film('LAN-1', A), film('LAN-2', B), { issue: 'LAN-3', ids: [C], claude: false }];
     expect(notesToTake(found, [])).toEqual({ fixes: ['LAN-3'], taken: [C] });
-    expect(filmsToTake(found, ['LAN-3'], 10)).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [A] });
-    expect(filmsToTake(found, ['LAN-3'], 11)).toEqual({ fixes: ['LAN-3'], taken: [] });
-    expect(filmsToTake(found, ['LAN-3', 'LAN-4', 'LAN-5'], 0).taken).toEqual([]);
+    expect(filmsToTake(found, ['LAN-3'])).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [A] });
+    expect(filmsToTake(found, ['LAN-3', 'LAN-4', 'LAN-5']).taken).toEqual([]);
     expect(notesToTake([{ issue: 'x; rm', ids: [A] }, { issue: 'LAN-284', ids: ['x'] }, null, { issue: 'LAN-292' }], [])).toEqual({ fixes: [], taken: [] });
     expect(noteIdsOf({ ids: [A, A, 'LAN-9', 7, B] })).toEqual([A, B]);
     expect(noteIdsOf(null)).toEqual([]);

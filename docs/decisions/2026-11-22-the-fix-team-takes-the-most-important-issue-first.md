@@ -51,3 +51,7 @@ groups of the strategist's plan go in the plan's order, the lead first, and
 a run takes at most one issue of a group and one of an area, and none of a
 group while another of it is in work
 (docs/decisions/2026-12-16-a-strategist-plans-the-fix-teams-issues.md).
+
+Amended (2026-12-31, Caleb Koster): the priority goes before the place in the
+strategist's plan and before a failure that came back
+(`docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md`).

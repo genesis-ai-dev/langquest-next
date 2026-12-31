@@ -1,6 +1,6 @@
 # No new fix starts while more than 10 of the fix team's fixes wait
 
-Date: 2026-12-21 · By: Caleb Koster · Status: accepted
+Date: 2026-12-21 · By: Caleb Koster · Status: superseded by 2026-12-31-urgency-decides-which-fix-starts-first
 
 Reason: from 17 December 19:43 UTC to 21 December no fix of the fix team
 merged, and 32 of its pull requests waited as drafts for a developer, 25 of
