@@ -7,8 +7,8 @@
  *
  * As root beside the manager (scripts/agent-sandbox.mjs), it holds the job's GitHub OIDC token request, which the
  * manager never sees, and asks the issues door for the jobs (scripts/issues-door.mjs) for `get` and `list` only,
- * never a change. As agent_reader's views do for production, it takes emails, IP addresses and phone numbers out of
- * each answer.
+ * never a change. The door already answers with people's words and names as `[hidden]` (docs/production-reads.md,
+ * "What people write"); this takes emails, IP addresses and phone numbers out of each answer once more.
  *
  *   node scripts/agent-linear.mjs serve | start     (start: serve in the background, its pid kept for `stop`)
  *   node scripts/agent-linear.mjs get LAN-12        the manager's side, installed as /srv/agent/tools/linear.mjs:

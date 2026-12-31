@@ -440,7 +440,9 @@ with the team's Claude plan
    question's id and nothing else (`startRun.ts`, `OPS_RUN_GITHUB_TOKEN`).
 3. The machine (`scripts/map-chat.mjs`) takes the question at
    `/api/map-chat/<id>`, with the OIDC token that GitHub gives this workflow
-   on `main`. Only the first run that comes gets it.
+   on `main`. Only the first run that comes gets it. What the person typed
+   comes without email addresses, phone numbers and people's names
+   (`withoutNames`; `docs/production-reads.md`, "What people write").
 4. Claude has the tools `change_map`, `suggest_map` and `ask_team` (below), and no shell, no
    files and no web. A tool tries the steps on the machine's copy of the map
    and tells Claude at once when one is refused.

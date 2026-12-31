@@ -656,7 +656,7 @@ flowchart LR
    20 kinds a run, the `back` ones first.
 3. The Worker keeps them (`POST /api/user-issues?logs=1`,
    `ops.user_issue_logs`). The log gate already took emails, IP addresses,
-   phone numbers, tokens and long values out for agent_reader; the script
+   phone numbers, tokens and long values out; the script
    and the Worker take them out again with the same `maskLogLine`
    (`scripts/watch-model.mjs`, which also takes an address with a letter
    outside ASCII before the @). No log line goes to
@@ -701,7 +701,8 @@ finds while it does other work with the label "Found by Claude"
 (`FOUND_LABEL` in `scripts/watch-model.mjs`; Ask Claude's answers file them,
 `docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`;
 the map's chat files what a person sends from it, with an instruction,
-`docs/stage-map.md` "Send to the fix team").
+`docs/stage-map.md` "Send to the fix team"; the agents that use the app as
+people do file at most 3 findings of each group a week, `docs/app-agents.md`).
 Before 2026-12-15 nothing more
 happened: the fix team takes only the issues the watch knows, so they waited
 for a developer
@@ -840,7 +841,7 @@ its own makes it, so nothing in the fix team waits for it or breaks with it:
 4. The Worker checks the shape again and keeps the picture in
    `ops.issue_pictures`, with the hash of the words
    (`public.ops_issue_picture_put`, migration
-   `20261231050000_issue_pictures.sql`). The same function removes the
+   `20261231054500_issue_pictures.sql`). The same function removes the
    pictures of issues that closed 90 days ago.
 
 The sessions run as the Linux user `painter`, with Claude's token and no
@@ -883,7 +884,8 @@ starts, in this order:
    `/srv/agent/phones/<id>`. The issues read on `127.0.0.1:47619`
    (`scripts/agent-linear.mjs`, as root, with the job's OIDC token request):
    `linear.mjs get LAN-12` or `linear.mjs list '<filters>'`, never a change,
-   with emails, IP addresses and phone numbers taken out.
+   with each name, address and number, and each word of a person that we do not
+   know, as `[hidden]` (docs/production-reads.md, "What people write").
 7. The manager: `claude -p` as `fixer`, with Claude Code's default tools, for
    up to 110 minutes; its verdict, when it wrote none, for 20 more.
 8. The card reader (`agent-sandbox.mjs card-reader`, `scripts/card-reader.mjs`):

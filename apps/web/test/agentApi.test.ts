@@ -697,7 +697,7 @@ describe('writing', () => {
 
 describe('review links', () => {
   /** A link shared by the translator, as the app would ask for it. */
-  async function share(call: Awaited<ReturnType<typeof setup>>['call'], spec: Record<string, unknown>, who = 'tr') {
+  async function share(call: Awaited<ReturnType<typeof setup>>['call'], spec: Record<string, unknown> = {}, who = 'tr') {
     return call('POST', '/api/v1/session/review-links', `jwt:${who}`, { orgId: ORG, languageId: 'din', unitId: 'd2', kindId: 'peer', counts: true, ...spec });
   }
   const codeOf = (url: string) => url.slice(url.lastIndexOf('/') + 1);
@@ -934,6 +934,28 @@ describe('review links', () => {
     const other = codeOf((await share(call, { counts: false })).body.url);
     expect((await call('PUT', `/api/v1/links/${other}/voice-note`, undefined, undefined, new Uint8Array(64))).status).toBe(415);
     expect(store.links[1]!.voiceNotes).toBe(0);
+  });
+
+  it('keeps the code out of the log when a call on a link fails: whoever reads the log could open the link (LAN-688)', async () => {
+    const { call, store } = setup();
+    const code = codeOf((await share(call)).body.url);
+    store.linkByCodeHash = async () => { throw new Error('the database did not answer'); };
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...said: unknown[]) => { lines.push(said.map(String).join(' ')); });
+    try {
+      expect((await call('GET', `/api/v1/links/${code}`)).status).toBe(502);
+      expect((await call('POST', `/api/v1/links/${code}/reviews`, undefined, answer('looks_good'))).status).toBe(502);
+      // The route also takes a code with an escaped letter.
+      const escaped = `%${code.charCodeAt(0).toString(16)}${code.slice(1)}`;
+      expect((await call('GET', `/api/v1/links/${escaped}`)).status).toBe(502);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(lines).toEqual([
+      'agent api GET /api/v1/links/[code]: Error: the database did not answer',
+      'agent api POST /api/v1/links/[code]/reviews: Error: the database did not answer',
+      'agent api GET /api/v1/links/[code]: Error: the database did not answer'
+    ]);
   });
 
   it('takes a voice note phones can play, and nothing else', () => {

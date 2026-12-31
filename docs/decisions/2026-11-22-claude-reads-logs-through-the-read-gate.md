@@ -41,3 +41,8 @@ Amended (2026-11-24, Caleb Koster): agent_reader reads every log at every
 level and any Supabase log query, still through `redact`, and both logins
 read the provider APIs the Worker holds keys for
 (`docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md`).
+
+Amended (2026-12-31, Caleb Koster): claude_reader's log lines go through
+`redact` as agent_reader's do, and `redact` now also takes out a person's
+name in the sign-in log and the values of a query in the database's log
+(`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`).

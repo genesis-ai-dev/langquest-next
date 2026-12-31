@@ -26,7 +26,7 @@ export const TITLE = 'Claude usage';
 export const REPO = 'genesis-ai-dev/langquest-next';
 /** The workflows that start Claude (with the Frontier token), by file. */
 export const WORKFLOWS = ['user-issues.yml', 'linear-sync.yml', 'card-questions.yml', 'tutorial-review.yml', 'tutorials.yml',
-  'phone-tests.yml', 'release-copy-conflict.yml', 'agent-sandbox.yml', 'claude-plan.yml', 'map-chat.yml', 'flow.yml', 'stuck-look.yml', 'card-pictures.yml'];
+  'phone-tests.yml', 'release-copy-conflict.yml', 'agent-sandbox.yml', 'claude-plan.yml', 'map-chat.yml', 'flow.yml', 'stuck-look.yml', 'app-agents.yml', 'card-pictures.yml'];
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
@@ -208,6 +208,7 @@ export function agentOfJob(workflow, job) {
   if (w === 'flow') return 'flow check';
   if (w === 'stuck-look') return 'stuck work look';
   if (w === 'card-pictures') return 'card pictures';
+  if (w === 'app-agents') return 'agents that use the app';
   return w;
 }
 

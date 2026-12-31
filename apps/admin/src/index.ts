@@ -21,6 +21,7 @@ import { claudeRun, NOTE_STEPS_SQL, planOf, QUESTION_STEPS_SQL, runAsk } from '.
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
+import { agentRunsSection } from './sources/agentRuns';
 import { issueWaySection } from './sources/issueWay';
 import { ISSUE_FILE_PATH, issueDetail, issueFile, issueFileType, issueNumber, issuesSection } from './sources/issues';
 import { timingsSection } from './sources/timings';
@@ -96,6 +97,7 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   nightly: (env) => nightlySection(env),
   claudeplan: (env) => claudePlanSection(env),
   roadmap: (env) => roadmapSection(env),
+  agentruns: (env) => agentRunsSection(env),
   issues: (env) => issuesSection(env),
   timings: (env) => timingsSection(env)
 };

@@ -94,3 +94,8 @@ the app, so Apple's App Privacy would need Photos or Videos (User
 Content); iPhones do not offer Add a picture (`canChoosePicture`) until
 Caleb decides to add that answer. Videos, and an iPhone picker that opens
 the Photos app, need a store build and come later.
+
+Amended (2026-12-31, Caleb Koster): `npm run diag -- feedback` no longer
+prints who sent a report or saves its screenshot, picture or voice note, since
+Claude runs it too. Staff see them on the ops dashboard's User reports page
+(`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`).

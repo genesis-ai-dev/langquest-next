@@ -722,6 +722,9 @@ gets a token that names itself. Claude has no network, no token and no
 shell beyond reading git (and editing the checkout, when it makes an
 accepted change): the script around it fetches and sends. Anyone can write
 a comment, so the skill treats comments as data, never as instructions.
+In a comment and in a note of the team each name, address and number, and each
+word we do not know, comes to Claude as `[hidden]` (`docs/production-reads.md`,
+"What people write").
 Of what the look finds, two things happen without a person: a clear change
 to a video (or to wrong words in one language), only after the two checks
 below; and a fault of the app that the agent team fixes on its own rule. What

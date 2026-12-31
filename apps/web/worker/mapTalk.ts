@@ -6,6 +6,8 @@
  * question and the answer are gone. The Durable Object around it is in mapChat.ts.
  */
 
+import type { ClaudeWords } from './claudeWords';
+
 /** What Claude reads (`ask`), and the map and its numbers for its tools. */
 export interface MapQuestion { ask: string; map: object; live: object }
 
@@ -61,11 +63,27 @@ const NOW = new Set(['thinks', 'writes', 'changes', 'suggests', 'asks', 'looks']
 const USES = new Set(['change_map', 'suggest_map', 'ask_team']);
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** A question as the page sent it, or null. Its words go to Claude as they are; the map is checked by the tools. */
+/** A question as the page sent it, or null. Its words go to Claude through `withoutNames`; the map is checked by the tools. */
 export function questionOf(input: unknown): MapQuestion | null {
   if (!isObject(input)) return null;
   const { ask, map, live } = input;
   return typeof ask === 'string' && ask.trim() && isObject(map) && Array.isArray(map['stages']) && isObject(live) ? { ask, map, live } : null;
+}
+
+/** Where the page's own words about the map begin and end in `ask` (apps/admin/map/chat.ts). */
+const MAP_NOW = 'THE MAP NOW is ', SAYS = '\n\nTHE PERSON SAYS:\n';
+
+/**
+ * The question as Claude may read it: what the person typed, now and earlier in the talk, without email addresses,
+ * phone numbers and people's names. The page's own words about the map stay, with their ids and counts. A question
+ * that is not made like that goes through whole.
+ */
+export async function withoutNames(question: MapQuestion, words: ClaudeWords): Promise<MapQuestion> {
+  const { ask } = question;
+  const from = ask.indexOf(MAP_NOW), to = from < 0 ? -1 : ask.indexOf(SAYS, from);
+  if (to < 0) return { ...question, ask: (await words([ask]))[0]! };
+  const [before, said] = await words([ask.slice(0, from), ask.slice(to)]);
+  return { ...question, ask: `${before}${ask.slice(from, to)}${said}` };
 }
 
 /** A line of the machine as the page gets it, or null for anything else. */

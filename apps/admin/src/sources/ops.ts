@@ -983,7 +983,7 @@ export interface UserIssues {
   fixes?: Record<string, UserIssueFix>;
   /** diag.ops_user_issue_diagrams(): each issue's diagram. Absent before migration 20261119234541_user_issue_diagrams.sql. */
   diagrams?: Record<string, DiagramStep[]>;
-  /** The picture of each issue whose card still has the words it was drawn from (picturesOf). Absent before migration 20261231050000_issue_pictures.sql. */
+  /** The picture of each issue whose card still has the words it was drawn from (picturesOf). Absent before migration 20261231054500_issue_pictures.sql. */
   pictures?: Record<string, IssuePicture>;
   /** Absent before migration 20261117213500_ops_lines_linear.sql. */
   lines?: UserIssueLine[];

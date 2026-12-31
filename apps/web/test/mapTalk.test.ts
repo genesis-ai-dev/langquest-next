@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { handleMapChat, MAP_CHAT_RULE, type MapChatDeps } from '../worker/mapChatDoor';
-import { lineOf, MapTalk, questionOf, TALK, usualOf, type MapLine, type TalkStorage } from '../worker/mapTalk';
+import { lineOf, MapTalk, questionOf, TALK, usualOf, withoutNames, type MapLine, type TalkStorage } from '../worker/mapTalk';
 
 /** One question of the map's chat, between the page and the GitHub machine that answers it (worker/mapTalk.ts). */
 
@@ -32,6 +34,21 @@ async function asked(usual: number | null = null) {
 const read = async (stream: ReadableStream<Uint8Array> | null) => (await new Response(stream).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l) as MapLine & { n: number });
 
 describe('a question on the map', () => {
+  it('goes to Claude without the names in what the person typed, now and earlier', async () => {
+    const given: string[][] = [];
+    const words = async (texts: string[]) => { given.push(texts); return texts.map((t) => t.replaceAll('Kwayuzo', '[hidden]')); };
+    const map = 'THE MAP NOW is a draft, "Fewer steps".\nfix 12 34 56 78\n\nTHE PERSON HAS SELECTED: nothing';
+    expect((await withoutNames({ ...QUESTION, ask: `EARLIER IN THIS TALK:\nPerson: ask Kwayuzo\n\n${map}\n\nTHE PERSON SAYS:\ngive it to Kwayuzo` }, words)).ask)
+      .toBe(`EARLIER IN THIS TALK:\nPerson: ask [hidden]\n\n${map}\n\nTHE PERSON SAYS:\ngive it to [hidden]`);
+    expect(given.flat().join('')).not.toContain('12 34 56 78');
+    // The page writes the two places this looks for.
+    const page = readFileSync(join(import.meta.dirname, '..', '..', 'admin', 'map', 'chat.ts'), 'utf8');
+    for (const mark of ['`THE MAP NOW is ${', '\\n\\nTHE PERSON SAYS:\\n${text}`']) expect(page).toContain(mark);
+    // Made another way, it goes through whole.
+    expect((await withoutNames({ ...QUESTION, ask: 'Kwayuzo asks' }, words)).ask).toBe('[hidden] asks');
+    await expect(withoutNames(QUESTION, async () => { throw new Error('down'); })).rejects.toThrow('down');
+  });
+
   it('goes to one run only, and its answer to the page while it comes', async () => {
     const { clock, talk } = await asked(41_000);
     const page = read(talk.follow('me', 0));

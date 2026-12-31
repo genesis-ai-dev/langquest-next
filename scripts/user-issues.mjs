@@ -14,8 +14,8 @@
 //   node scripts/user-issues.mjs fetch <dir>   first tells the Worker which of its issues closed or opened again
 //                                              (with the pull request that fixed each, when named);
 //                                              then what is new (watch.json), with what came with it in
-//                                              <dir>/evidence (each problem's screenshot and picture, its phones'
-//                                              records), the team's issues (linear.json), and the issues
+//                                              <dir>/evidence (its phones' records, never a picture a
+//                                              person sent), the team's issues (linear.json), and the issues
 //                                              other agents filed that the watch does not know yet (others.json);
 //                                              writes look=<n>, grew=<n> and others=<n> to GITHUB_OUTPUT
 //   node scripts/user-issues.mjs file <dir>    each issue of others.json as a kind filed under its own issue;
@@ -28,7 +28,7 @@
 //                                              GITHUB_OUTPUT, at most FIX_MAX
 //   node scripts/user-issues.mjs fix-context <dir> <issue>
 //                                              the issue Claude writes a draft fix for (issue.json), with
-//                                              its pictures and phones' records in <dir>/evidence, and the ids and
+//                                              its phones' records in <dir>/evidence, and the ids and
 //                                              words of what was sent in FIX_PRIVATE; with an admin's instructions
 //                                              from the ops dashboard, also those, and the issue's draft fix applied
 //                                              on the checkout (their ids in FIX_NOTES)
@@ -546,10 +546,9 @@ async function fixContext(dir, id) {
   // What was sent, for the patch step to keep out of this public repository: kept where Claude does not write.
   const priv = privateOf(issue.description);
   if (process.env.FIX_PRIVATE) writeFileSync(process.env.FIX_PRIVATE, JSON.stringify(priv));
-  const plan = { media: priv.feedback, phones: priv.installs.slice(0, EVIDENCE_PHONES).map((installId) => ({ installId, at: null })) };
+  const plan = { phones: priv.installs.slice(0, EVIDENCE_PHONES).map((installId) => ({ installId, at: null })) };
   const got = await fetchEvidence(dir, plan);
   const evidence = {
-    pictures: Object.values(got.media).flatMap((m) => [m.screenshot, m.picture]).filter(Boolean),
     phones: Object.values(got.phones).map((p) => p.path),
     // The logs the watch kept at the moment it saw the failure, the newest first: the Worker's own keep only a day
     // (docs/agent-team.md "The logs of the moment").

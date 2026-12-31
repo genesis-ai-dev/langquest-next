@@ -1,5 +1,5 @@
-// The watch's door to the app's Worker (call, ask), and what Claude looks at besides the counts: each
-// problem's pictures and phones' records, and what of them is private (scripts/user-issues.mjs runs the
+// The watch's door to the app's Worker (call, ask), and what Claude looks at besides the counts: the
+// phones' records, and what of an issue is private (scripts/user-issues.mjs runs the
 // steps). Plain Node with no packages, as every file the watch copies before Claude runs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,33 +8,28 @@ import { keysIn, plural, when } from './user-issues-text.mjs';
 
 // ---- what Claude looks at besides the counts --------------------------------------------------------
 
-// A problem sent from help mode can come with a screenshot and a picture, and every phone records
-// how long its downloads, opens and syncs took (decisions.md 202, amended 2026-11-04). Before Claude
-// judges or fixes, the step before it asks the Worker for both and keeps them in <dir>/evidence: on
-// the runner only, never in a log, an artifact or a pull request.
+// Every phone records how long its downloads, opens and syncs took (decisions.md 202). Before Claude
+// judges or fixes, the step before it asks the Worker for them and keeps them in <dir>/evidence: on
+// the runner only, never in a log, an artifact or a pull request. The screenshot, picture and voice note
+// a person sent are never here (docs/decisions/2026-12-31-claude-gets-no-personal-data.md).
 
 /** At most this many phones' records in one run, and this many for a kind that is not a problem sent from help mode. */
 export const EVIDENCE_PHONES = 12;
 export const PHONES_PER_KIND = 2;
 const FEEDBACK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const INSTALL_ID = /^[A-Za-z0-9_.-]{1,64}$/;
-const JPEG = [0xff, 0xd8, 0xff];
 
-/** What to ask for: each problem's pictures and phone first, then a few phones of every other kind. */
+/** Which phones to ask for: each problem's first, then a few of every other kind. */
 export function evidencePlan(kinds) {
-  const media = [];
   const phones = new Map();
   const phone = (installId, at) => {
     if (INSTALL_ID.test(installId ?? '') && !phones.has(installId) && phones.size < EVIDENCE_PHONES) phones.set(installId, at ?? null);
   };
   for (const k of kinds) {
-    const f = k.feedback;
-    if (!f) continue;
-    if ((f.screenshot || f.picture) && FEEDBACK_ID.test(f.id ?? '')) media.push(f.id);
-    phone(f.installId, f.at);
+    if (k.feedback) phone(k.feedback.installId, k.feedback.at);
   }
   for (const k of kinds) if (!k.feedback) for (const i of (k.installIds ?? []).slice(0, PHONES_PER_KIND)) phone(i, k.lastAt);
-  return { media, phones: [...phones].map(([installId, at]) => ({ installId, at })) };
+  return { phones: [...phones].map(([installId, at]) => ({ installId, at })) };
 }
 
 const sum = (records, field) => records.reduce((n, r) => n + (Number(r.n?.[field]) || 0), 0);
@@ -187,28 +182,12 @@ export async function ask(query) {
 
 /**
  * Asks the Worker for what the plan names and keeps it in <dir>/evidence, where Claude reads it:
- * the pictures as JPEG files, each phone's build and records as JSON. What could not be had is
- * left out and said in the log by its kind only. Returns where each went.
+ * each phone's build and records as JSON. What could not be had is left out and said in the log by
+ * its kind only. Returns where each went.
  */
 export async function fetchEvidence(dir, plan, at = ask) {
   const out = join(dir, 'evidence');
   mkdirSync(out, { recursive: true });
-  const media = {};
-  for (const id of plan.media) {
-    media[id] = { screenshot: null, picture: null };
-    try {
-      const m = await at(`?media=${id}`);
-      for (const part of ['screenshot', 'picture']) {
-        const bytes = m?.[part] ? Buffer.from(m[part], 'base64') : null;
-        if (!bytes || bytes.length < 3 || JPEG.some((b, i) => bytes[i] !== b)) continue;
-        const path = join(out, `${id}-${part}.jpg`);
-        writeFileSync(path, bytes);
-        media[id][part] = path;
-      }
-    } catch (e) {
-      console.log(`evidence: no pictures for a problem sent from help mode (${String(e instanceof Error ? e.message : e).slice(0, 80)})`);
-    }
-  }
   const phones = {};
   for (const { installId, at: time } of plan.phones) {
     try {
@@ -221,18 +200,16 @@ export async function fetchEvidence(dir, plan, at = ask) {
       console.log(`evidence: no records for a phone (${String(e instanceof Error ? e.message : e).slice(0, 80)})`);
     }
   }
-  const pictures = Object.values(media).filter((m) => m.screenshot || m.picture).length;
-  console.log(`evidence: pictures for ${pictures} of ${plan.media.length} problems, records for ${Object.keys(phones).length} of ${plan.phones.length} phones`);
-  return { media, phones };
+  console.log(`evidence: records for ${Object.keys(phones).length} of ${plan.phones.length} phones`);
+  return { phones };
 }
 
-/** Each kind with where its pictures and phones' records are, and the phone's numbers for a problem sent from help mode. */
+/** Each kind with where its phones' records are, and the phone's numbers for a problem sent from help mode. */
 export function withEvidence(kinds, got) {
   return kinds.map((k) => {
     const installs = k.feedback ? [k.feedback.installId] : (k.installIds ?? []).slice(0, PHONES_PER_KIND);
     const phones = installs.filter((i) => got.phones[i]).map((i) => got.phones[i].path);
-    const m = k.feedback ? got.media[k.feedback.id] : null;
-    const evidence = { screenshot: m?.screenshot ?? null, picture: m?.picture ?? null, phones };
+    const evidence = { phones };
     const facts = k.feedback && got.phones[k.feedback.installId] ? phoneFacts(got.phones[k.feedback.installId].phone, k.feedback.at) : null;
     return { ...k, evidence, ...(facts ? { phoneFacts: facts } : {}) };
   });

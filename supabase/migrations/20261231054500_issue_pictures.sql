@@ -69,7 +69,8 @@ $$;
 revoke all on function ops.issue_card_words from public, anon, authenticated;
 
 -- What waits for a person first, then the most urgent (1 is Urgent, 0 is no priority), then the newest. A card for
--- which no good picture was found comes again after a week. No address or phone number goes out with the words.
+-- which no good picture was found comes again after a week. The words go out as Claude reads an issue: no address,
+-- phone number or name of a person (masked.issue_words, 20261231051700_claude_gets_no_personal_data.sql).
 create or replace function public.ops_issue_pictures_todo(p_limit int default 12) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with todo as (
@@ -78,8 +79,9 @@ language sql stable security definer set search_path = '' as $$
   )
   select jsonb_build_object('waiting', (select count(*) from todo), 'cards', coalesce((
     select jsonb_agg(jsonb_build_object('issue', x.issue, 'kind', x.kind, 'hash', x.words_hash, 'words',
-        (select jsonb_object_agg(e.key, left(masked.personal(e.value), 1500)) from jsonb_each_text(x.words) e)) order by x.n)
-    from (select t.*, row_number() over (order by t.waits desc, coalesce(nullif(t.priority, 0), 5), t.made_at desc, t.issue) as n from todo t) x
+        (select jsonb_object_agg(e.key, left(masked.issue_words(e.value, people.w), 1500)) from jsonb_each_text(x.words) e)) order by x.n)
+    from (select masked.people_words() as w) people,
+      (select t.*, row_number() over (order by t.waits desc, coalesce(nullif(t.priority, 0), 5), t.made_at desc, t.issue) as n from todo t) x
     where x.n <= least(greatest(p_limit, 1), 50)), '[]'::jsonb))
 $$;
 revoke all on function public.ops_issue_pictures_todo from public, anon, authenticated;

@@ -86,8 +86,8 @@ export interface WatchKind {
     installKeys: string[];
   } | null;
   /**
-   * An email to the contact address (migration 20261221170000_report_marks.sql): its subject and text with addresses
-   * and phone numbers taken out, whether the text was cut, and how many files came with it. Never who sent it.
+   * An email to the contact address (migration 20261221170000_report_marks.sql): its subject and text with
+   * every word we do not know, address and number as `[hidden]` (`masked.words_out`), whether the text was cut, and how many files came with it. Never who sent it.
    * Absent before that migration, and on every other kind.
    */
   email?: { id: number; at: string; subject: string; body: string; cut: boolean; files: number } | null;
@@ -558,20 +558,17 @@ export class LookedError extends Error {
   }
 }
 
-// ---- what Claude may look at besides the counts (GET /api/user-issues?media= | ?phone=) ---------
+// ---- what Claude may look at besides the counts (GET /api/user-issues?phone=) -----------------
 
 /**
- * A problem sent from help mode can come with a screenshot of the app and a
- * picture the person chose, and every phone records how long its downloads,
- * opens and syncs took. Claude looks at both before it judges a problem or
- * writes a fix (decisions.md 202, amended 2026-11-04): `?media=<feedback id>`
- * is the screenshot and picture (`ops_user_issue_media`, base64 JPEGs),
- * `?phone=<install>&at=<time>` that phone's build and records from three days
- * before the time to an hour after (`ops_user_issue_phone`). The workflow keeps
- * them on its runner, never in a log, artifact or pull request.
+ * Every phone records how long its downloads, opens and syncs took. Claude
+ * looks at them before it judges a problem or writes a fix (decisions.md 202):
+ * `?phone=<install>&at=<time>` is that phone's build and records from three
+ * days before the time to an hour after (`ops_user_issue_phone`). The workflow
+ * keeps them on its runner, never in a log, artifact or pull request. Claude
+ * gets no screenshot, picture or voice note a person sent
+ * (docs/decisions/2026-12-31-claude-gets-no-personal-data.md).
  */
-export interface Media { screenshot: string | null; picture: string | null }
-
 export interface PhoneRecord {
   at: string; receivedAt: string; kind: string; update?: string; about?: 'organization' | 'language';
   n: Record<string, number>; t: Record<string, string>; stack?: string;
@@ -587,21 +584,20 @@ export interface Phone {
   records: PhoneRecord[];
 }
 
-/** A problem sent from help mode is named by its id; an install by the app's random id (a UUID, or a token). */
-export const FEEDBACK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** An admin's instruction is named by its id; an install by the app's random id (a UUID, or a token). */
+const NOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const INSTALL_ID = /^[A-Za-z0-9_.-]{1,64}$/;
 
-export type EvidenceAsk = { media: string } | { phone: string; at: string | null } | { notes: string } | { research: true } | { logs: string };
+export type EvidenceAsk = { phone: string; at: string | null } | { notes: string } | { research: true } | { logs: string };
 
 /** What a GET asks for besides what is new: null for the watch itself, or a LookedError for what is wrong. */
 export function evidenceAsked(params: URLSearchParams): EvidenceAsk | null {
-  const media = params.get('media');
   const phone = params.get('phone');
   const notes = params.get('notes');
   const research = params.get('research');
   const logs = params.get('logs');
-  if (media === null && phone === null && notes === null && research === null && logs === null) return null;
-  if ([media, phone, notes, research, logs].filter((v) => v !== null).length > 1) throw new LookedError('media, phone, notes, research or logs: one of them');
+  if (phone === null && notes === null && research === null && logs === null) return null;
+  if ([phone, notes, research, logs].filter((v) => v !== null).length > 1) throw new LookedError('phone, notes, research or logs: one of them');
   if (logs !== null) {
     if (!ISSUE.test(logs)) throw new LookedError('logs: a Linear issue (LAN-12)');
     return { logs };
@@ -613,10 +609,6 @@ export function evidenceAsked(params: URLSearchParams): EvidenceAsk | null {
   if (notes !== null) {
     if (!ISSUE.test(notes)) throw new LookedError('notes: a Linear issue (LAN-12)');
     return { notes };
-  }
-  if (media !== null) {
-    if (!FEEDBACK_ID.test(media)) throw new LookedError('media: the id of a problem sent from help mode');
-    return { media };
   }
   if (!INSTALL_ID.test(phone ?? '')) throw new LookedError("phone: an install's id");
   const at = params.get('at');
@@ -842,7 +834,7 @@ export function parseLooked(input: unknown): Looked {
     const where = `notes[${n}]`;
     if (!isObj(x)) throw new LookedError(`${where}: an object`);
     const id = x['id'];
-    if (typeof id !== 'string' || !FEEDBACK_ID.test(id) || noted.has(id)) throw new LookedError(`${where}.id: an instruction's id, once`);
+    if (typeof id !== 'string' || !NOTE_ID.test(id) || noted.has(id)) throw new LookedError(`${where}.id: an instruction's id, once`);
     noted.add(id);
     if (x['taken'] === true) return { id, taken: true };
     const result = x['result'];

@@ -981,7 +981,7 @@ Expected:
 - Step 3: the picture goes and the row reads "Add a picture" again.
 - Step 4: "Sent. Thank you!" The report on the server (`diag.feedback`) has
   the words and a picture: a JPEG of at most 1 MB, no longer than 1600 px on
-  either side (`npm run diag -- feedback --picture <id>`).
+  either side (the ops dashboard's User reports page shows it).
 
 ### ACCT-062 Help mode's play button lists the screen's videos, and help opens again after
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto

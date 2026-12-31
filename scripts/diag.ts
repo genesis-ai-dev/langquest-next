@@ -10,19 +10,20 @@
 //   npm run diag -- v2                                   the v2 import, per project
 //   npm run diag -- error <E-XXXXXX>
 //   npm run diag -- timeline <installId> [--days 2] [--limit 500]
-//   npm run diag -- feedback [--days 30] [--install <id>] [--shot <feedbackId>] [--picture <feedbackId>] [--voice <feedbackId>]
+//   npm run diag -- feedback [--days 30] [--install <id>]
 //   npm run diag -- --hosted …    the same against the hosted database
 //
 // Reads through the `diag` schema only, as `diag_reader` on a hosted
 // database (DIAG_DATABASE_URL) or as postgres on the local one. Nothing it
 // prints is content: ids, counts, timings, error class names and frames.
-// The one exception is `feedback`, which is what people chose to send the
-// LangQuest team from help mode (decisions.md 145): their words, and a name,
-// an email and a screenshot only where they turned those on.
+// The one exception is `feedback`, what people sent the LangQuest team from
+// help mode (decisions.md 145): their words as Claude may read them, with a
+// name, an address and every word we do not know as [hidden]
+// (docs/decisions/2026-12-31-claude-gets-no-personal-data.md). Who wrote it,
+// the screenshot, the picture and the voice note are on the ops dashboard.
 // --hosted decrypts DIAG_DATABASE_URL from .env.production for this run
 // (scripts/diag-access.sh puts it there once).
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
 import { LINES_VERSION, REDUCER_VERSION } from '../packages/core/src/index';
 import { batteryWords, buildLabel, jobSignals, notAPerson, OPEN_WAIT_HELD, OPEN_WAIT_RESTS, signals, spentWords, throughput, type InstallSummary, type JobStat, type Member, type LanguageHealth, type NearbyBatteryField, type NearbyCopyField, type NearbyLibraryField, type RpcStat } from '../server/diagSignals';
 import { roomScore, roomScoreLines, type RoomPhoneRecords } from '../server/roomTest';
@@ -66,7 +67,7 @@ const asJson = process.argv.includes('--json');
 interface Found { kind: 'org' | 'language'; org_id: string; language_id: string | null; name: string }
 
 function find(text: string): Found[] {
-  return query<Found[]>(`select coalesce(jsonb_agg(f), '[]') from diag.find(:'q') f`, { q: text });
+  return query<Found[]>(`select coalesce(jsonb_agg(f), '[]') from masked.find(:'q') f`, { q: text });
 }
 
 /** An org and a language from names or ids; refuses to guess between several. */
@@ -406,37 +407,15 @@ const V2_STATES: Record<string, string> = {
 };
 
 interface Feedback {
-  id: string; created_at: string; kind: 'bug' | 'idea'; body: string; status: string; install_id: string;
-  context: Record<string, string>; has_screenshot: boolean; shared_name: string | null; shared_email: string | null;
-  voice_format: 'm4a' | 'wav' | null; voice_ms: number | null; has_picture?: boolean;
+  id: string; created_at: string; kind: 'bug' | 'idea'; body: string; install_id: string;
+  context: Record<string, string>; has_screenshot: boolean; has_picture: boolean; has_voice: boolean; voice_ms: number | null;
 }
 
-/**
- * Feedback from help mode, newest first; `--shot <id>`, `--picture <id>` and `--voice <id>` save one report's
- * screenshot, chosen picture (LAN-198) or voice note beside you.
- */
+/** Feedback from help mode, newest first. It says only that a screenshot, a picture or a voice note is there. */
 function feedbackReport(): void {
-  const voice = flag('voice');
-  if (voice) {
-    const row = query<{ b64: string | null; format: string | null } | null>(
-      `select jsonb_build_object('b64', encode(diag.feedback_voice(:'id'::uuid), 'base64'), 'format', (select f.voice_format from diag.feedback('3650 days') f where f.id = :'id'::uuid))`, { id: voice });
-    if (!row?.b64) throw new Error(`Feedback ${voice} has no voice note.`);
-    const file = `feedback-${voice}.${row.format ?? 'm4a'}`;
-    writeFileSync(file, Buffer.from(row.b64.replace(/\s+/g, ''), 'base64'));
-    console.log(`saved ${file}`);
-    return;
-  }
-  const picture = flag('picture');
-  const shot = picture ?? flag('shot');
-  if (shot) {
-    const b64 = query<string | null>(`select to_jsonb(encode(diag.feedback_${picture ? 'picture' : 'screenshot'}(:'id'::uuid), 'base64'))`, { id: shot });
-    if (!b64) throw new Error(`Feedback ${shot} has no ${picture ? 'picture' : 'screenshot'}.`);
-    const file = `feedback-${shot}${picture ? '-picture' : ''}.jpg`;
-    writeFileSync(file, Buffer.from(b64.replace(/\s+/g, ''), 'base64'));
-    console.log(`saved ${file}`);
-    return;
-  }
-  const rows = query<Feedback[]>(`select coalesce(jsonb_agg(f), '[]') from diag.feedback(:'since'::interval, nullif(:'install', '')) f`,
+  const rows = query<Feedback[]>(
+    `select coalesce(jsonb_agg(f order by f.created_at desc), '[]') from masked.feedback f
+      where f.created_at > now() - :'since'::interval and f.install_id = coalesce(nullif(:'install', ''), f.install_id)`,
     { since: `${Number(flag('days', '30'))} days`, install: flag('install', '')! });
   if (asJson) {
     console.log(JSON.stringify(rows, null, 2));
@@ -445,12 +424,10 @@ function feedbackReport(): void {
   if (rows.length === 0) console.log('No feedback in that time.');
   for (const f of rows) {
     const c = f.context;
-    const who = f.shared_name || f.shared_email ? ` · ${[f.shared_name, f.shared_email].filter(Boolean).join(' · ')}` : '';
     console.log([
-      `## ${f.kind === 'bug' ? 'Problem' : 'Idea'} · ${f.created_at} · ${f.status}${who}`,
-      [`id ${f.id}`, `install ${f.install_id}`, c.screen, phoneLine(c), c.uiLanguage, f.has_screenshot ? `screenshot: --shot ${f.id}` : undefined,
-        f.has_picture ? `picture: --picture ${f.id}` : undefined,
-        f.voice_format ? `voice note ${Math.round((f.voice_ms ?? 0) / 1000)} s: --voice ${f.id}` : undefined]
+      `## ${f.kind === 'bug' ? 'Problem' : 'Idea'} · ${f.created_at}`,
+      [`id ${f.id}`, `install ${f.install_id}`, c.screen, phoneLine(c), c.uiLanguage, f.has_screenshot ? 'screenshot' : undefined, f.has_picture ? 'picture' : undefined,
+        f.has_voice ? `voice note ${Math.round((f.voice_ms ?? 0) / 1000)} s` : undefined]
         .filter(Boolean).join(' · '),
       '',
       f.body || '(said in the voice note)',

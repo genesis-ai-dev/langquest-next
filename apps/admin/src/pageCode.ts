@@ -37,6 +37,7 @@ const JOB_SAID = {
   'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey'],
   'timings.yml': ['Verse timings for Bible audio', 'Makes verse timings for Bible Brain audio that has none'],
   'video-copies.yml': ['Video copies for phones', 'Makes small phone copies of the dictionary videos each Monday'],
+  'app-agents.yml': ['Agents that use the app', 'Agents act as new people and as a team, follow real teams by counts, and invent hard situations, each Saturday'],
   'agent-sandbox.yml': ['Fix team machine check', 'Checks the walls of the fix team\'s machine when a change touches them']
 };
 const JOB_ORDER = ['fail', 'part', 'run', 'ok', 'off'];
