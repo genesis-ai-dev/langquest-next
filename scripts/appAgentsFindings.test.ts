@@ -40,6 +40,12 @@ describe('a finding', () => {
     expect(findingOf('no')).toHaveProperty('refused');
   });
 
+  it('is not lost for a few words too many, and is when it is a long story', () => {
+    const problem = (words: number) => `A new translator opens a passage. ${'The app says a word here. '.repeat(Math.ceil((words - 6) / 6))}`;
+    expect(findingOf(finding({ problem: problem(78) })).refused).toBeUndefined();
+    expect(findingOf(finding({ problem: problem(120) })).refused).toContain('words');
+  });
+
   it('never says a word about the hidden look of the app, in any field', () => {
     for (const over of [{ change: 'Open the calculator first.' }, { steps: ['Turn on the Disguise'] }, { shows: 'It looks like a notepad.' }]) {
       expect(findingOf(finding(over))).toHaveProperty('refused');

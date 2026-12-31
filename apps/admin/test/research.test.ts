@@ -46,8 +46,8 @@ const draw = new Function(`
   ${ISSUE_SCRIPT}
   ${RESEARCH_LOGIC}
   ${RESEARCH_SCRIPT}
-  return { researchHtml };
-`)() as { researchHtml: (d: Row) => string };
+  return { researchHtml, issues: (d) => { udata = d; } };
+`)() as { researchHtml: (d: Row) => string; issues: (d: Row | null) => void };
 
 const ask = { why: 'A package change waits for a developer.', choices: [{ label: 'Upgrade hono now', then: 'The fix team changes only hono.' }, { label: 'Wait', then: null }] };
 const item = (over: Row = {}): Row => ({
@@ -145,6 +145,16 @@ describe('the Research page', () => {
     const html = draw.researchHtml({ items: [item({ title: '<img src=x onerror=alert(1)>' })], reports: [report({ headline: '<script>x</script>' })], notes: {}, fixes: {} });
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('<script>x');
+  });
+
+  it('shows the picture of the item\'s issue, which came with the user issues', () => {
+    const picture = { say: 'Let’s say a stranger sends a bad cookie.', now: { scene: [], caption: 'The app stops.' }, fix: { scene: [], caption: 'The app goes on.' } };
+    const html = (fixes: Row) => draw.researchHtml({ items: [item()], reports: [], notes: {}, fixes });
+    expect(html({})).not.toContain('dw-pair');
+    draw.issues({ pictures: { 'LAN-80': { picture, open: true } } });
+    expect(html({})).toMatch(/<b>Today<.*The app stops\..*<b>What should happen<.*The app goes on\./);
+    expect(html({ 'LAN-80': { decision: 'waits', reason: 'review', pr: 9 } })).toContain('<b>With the fix</b>');
+    draw.issues(null);
   });
 
   it('is in the page', async () => {

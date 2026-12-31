@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FLOW_RULE, handleFlow, type FlowDoorDeps } from '../worker/flowDoor';
-import { FLOW, FlowRun, flowQuestionOf, launchFor, movesOf, type FlowMove, type FlowQuestion, type FlowWorld } from '../worker/flowLaunch';
+import { FLOW, FlowRun, flowQuestionOf, launchFor, movesOf, questionForClaude, type FlowMove, type FlowQuestion, type FlowWorld } from '../worker/flowLaunch';
 
 vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {}, DurableObject: class {} }));
 const { moveIssue, pullNow } = await import('../worker/flowLaunches');
@@ -31,6 +31,12 @@ const ready = async () => { await run.start(ID, 'me', QUESTION); await run.take(
 const good = async () => null;
 
 describe('a draft that becomes the approved flow', () => {
+  it('goes to Claude without names in what the team typed, and with the map as it is', async () => {
+    const issues = [{ ...QUESTION.issues[0]!, title: 'Kwayuzo cannot sign in' }, QUESTION.issues[1]!];
+    const asked = await questionForClaude({ ...QUESTION, name: 'For Kwayuzo', issues }, async (texts) => texts.map((t) => t.replaceAll('Kwayuzo', '[hidden]')));
+    expect(asked).toEqual({ ...QUESTION, name: 'For [hidden]', issues: [{ ...QUESTION.issues[0]!, title: '[hidden] cannot sign in' }, QUESTION.issues[1]!] });
+  });
+
   it('is checked, waits for a yes, merges, and only then moves the issues, each one time', async () => {
     expect(await run.start(ID, 'me', QUESTION)).toBeNull();
     expect((await run.take(ID))?.question).toEqual(QUESTION);

@@ -80,8 +80,9 @@ Migration `20261127233000_ops_roadmap.sql`.
   team's addresses that chose Roadmap feedback, at most 50 a day
   (`ops.forward_waiting()`, `docs/admin.md` Emails to the team). An answer
   without words sends no email.
-- `claude_reader` never reads an email; `agent_reader` reads the words only
-  through `masked.roadmap_notes` (`docs/production-reads.md`).
+- Claude never reads an email, and reads the words only through
+  `masked.roadmap_notes`, with the words we do not know hidden
+  (`docs/production-reads.md`).
 
 ## The dashboard page
 

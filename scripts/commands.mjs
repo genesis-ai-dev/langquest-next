@@ -32,7 +32,7 @@ export const GROUPS = [
       lint: 'what may import what (eslint.config.mjs)',
       test: 'unit, property and model tests (vitest)',
       'test:coverage': 'the same, held to the coverage thresholds',
-      'test:integration': 'two real users syncing through local Supabase',
+      'test:integration': 'two real users syncing through local Supabase, and the filter that hides names from Claude',
       'test:old-sync': "each store build's sync test against this branch's database, when it changes a migration (-- --always)",
       'db:test': 'migrations on a fresh database, the SQL smokes and SQL-to-core parity',
       'test:web-smoke': 'the release web export in Chromium, Firefox and WebKit',

@@ -29,7 +29,7 @@
 // Who it reads as comes from where it runs:
 // - CLAUDE_READ_TOKEN set (a laptop that exported it, or a cloud environment
 //   that keeps it as a variable): claude_reader, everything but secrets and
-//   emails.
+//   personal data (docs/production-reads.md, "No personal data").
 // - A Claude cloud thread whose environment keeps the token as a network
 //   secret for app.langquest.org: the same, with a stand-in the proxy
 //   replaces, so the thread never holds the token itself.

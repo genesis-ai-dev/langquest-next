@@ -115,6 +115,9 @@ export const RULES = [
   // The chat on the ops dashboard's map, and the check of its drafts: only map-chat.yml and flow.yml run these scripts,
   // never a shared or browser job.
   { pattern: /^scripts\/(map-chat|flow-launch)\.(mjs|test\.ts)$/, jobs: [] },
+  // The drawing of the pictures on the issue cards: only card-pictures.yml runs it. What the Worker also reads
+  // (scripts/card-picture.mjs, the rules of a picture) keeps the shared rule below.
+  { pattern: /^scripts\/card-pictures\.mjs$/, jobs: [] },
   // What every shared job runs on: the shared packages, the database, the
   // dependencies, the CI and its scripts, the library that jobs seed.
   { pattern: /^(packages\/(core|sync)|supabase|library|scripts|\.github|\.githooks)\//, jobs: SHARED },

@@ -34,7 +34,7 @@ export function parseReportAction(input: unknown): ReportAction | null {
   return a.kind === 'report-issue' ? { kind: 'report-issue', source, id } : null;
 }
 
-/** What `ops_report_for_issue` answers: the item as the issue may say it, addresses and phone numbers out. */
+/** What `ops_report_for_issue` answers: the item as the issue may say it, with names, addresses and numbers as `[hidden]`. */
 export interface ReportForIssue {
   source: ReportSource; id: string | number; at: string; kind: 'bug' | 'idea' | 'email';
   subject: string | null; text: string; screen: string | null; os: string | null; app: string | null; uiLanguage: string | null;
