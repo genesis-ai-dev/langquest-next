@@ -177,7 +177,7 @@ language sql stable security definer set search_path = '' as $$
   from ops.github_reads r
 $$;
 revoke all on function diag.ops_pull_requests from public;
-grant execute on function diag.ops_pull_requests to diag_reader, claude_reader;
+grant execute on function diag.ops_pull_requests to diag_reader;
 
 insert into diag.job_schedule (job, every, slack, runs_on) values
   ('github_pulls', interval '5 minutes', interval '10 minutes', 'Cloudflare Worker for the app, its cron of each minute (apps/web/worker/pulls.ts)')
