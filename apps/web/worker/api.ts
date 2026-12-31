@@ -22,6 +22,7 @@ import { handleIssues, ISSUES_PATH, type IssuesDeps } from './issuesDoor';
 import { handleMergeChecks, MERGE_CHECKS_PATH, type MergeChecksDeps } from './mergeChecks';
 import { handleTimingJobs, TIMING_JOBS_PATH, type TimingJobsDeps } from './timingJobs';
 import { CLAUDE_SESSIONS_PATH, handleClaudeSessions, type ClaudeSessionsDeps } from './claudeSessions';
+import { AGENT_RUNS_PATH, handleAgentRuns, type AgentRunsDeps } from './agentRuns';
 import { CONTACT_EMAILS_PATH, handleContactEmails, type ContactEmailsDeps } from './contactEmails';
 import { handleTimingReview, TIMING_REVIEW_PATH, type TimingReviewDeps } from './timingReview';
 import { handleLanguoids, type LanguoidDeps } from './languoids';
@@ -89,6 +90,8 @@ export interface ApiDeps {
   timingJobs?: TimingJobsDeps;
   /** The tokens of each Claude session of the agents (`/api/claude-sessions`, claudeSessions.ts); without it that route answers 503. */
   claudeSessions?: ClaudeSessionsDeps;
+  /** What each session of the agents that use the app did (`/api/agent-runs`, agentRuns.ts); without it that route answers 503. */
+  agentRuns?: AgentRunsDeps;
   /** The emails sent to contact@langquest.org, for the ops dashboard (`/api/contact-emails`, contactEmails.ts); without it that route answers 503. */
   contactEmails?: ContactEmailsDeps;
   /** The samples of that batch run, for a Global Viewer to check by ear (`/api/timing-review`, timingReview.ts); without it, or without `globalViewerOn`, that route answers 503. */
@@ -172,6 +175,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === TIMING_JOBS_PATH) return deps.timingJobs ? handleTimingJobs(request, deps.timingJobs) : json(503, { error: 'The timing job queue is not set up here.' });
   if (url.pathname === CONTACT_EMAILS_PATH) return deps.contactEmails ? handleContactEmails(request, deps.contactEmails) : json(503, { error: 'The contact mailbox is not set up here.' });
   if (url.pathname === CLAUDE_SESSIONS_PATH) return deps.claudeSessions ? handleClaudeSessions(request, deps.claudeSessions) : json(503, { error: 'The Claude sessions record is not set up here.' });
+  if (url.pathname === AGENT_RUNS_PATH) return deps.agentRuns ? handleAgentRuns(request, deps.agentRuns) : json(503, { error: 'The record of the agents that use the app is not set up here.' });
   if (url.pathname === ISSUES_PATH) return deps.issues ? handleIssues(request, deps.issues) : json(503, { error: 'The issues door is not set up here.' });
   if (url.pathname === MERGE_CHECKS_PATH) return deps.mergeChecks ? handleMergeChecks(request, deps.mergeChecks) : json(503, { error: 'The after-merge check is not set up here.' });
   if (url.pathname === CARD_QUESTIONS_PATH) return deps.cardQuestions ? handleCardQuestions(request, deps.cardQuestions) : json(503, { error: 'Questions from the ops dashboard are not set up here.' });

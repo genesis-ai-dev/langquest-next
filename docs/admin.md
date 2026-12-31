@@ -115,7 +115,7 @@ first nightly size), `oldest 2 days ago` for a queue, `now` for a state,
 The page has these sections, each about one subject (`apps/admin/src/pageOps.ts`
 `GROUPS`): Look up, User reports, User issues, Research, Work safety, Phones and browsers, Releases,
 Server jobs, Database, Web traffic, Storage and cost, People and
-organizations, Uploads, Verse timings, Support, Emails to the team, Keys and access, Nightly tests, Roadmap and Tutorial
+organizations, Uploads, Verse timings, Support, Emails to the team, Keys and access, Nightly tests, Agent sessions, Roadmap and Tutorial
 videos. What the stores say (Google Play, App Store) is part of Releases, and every
 message people sent is part of User reports, not a second list under Support
 (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`). A section
@@ -156,6 +156,7 @@ the page loads to exactly one section.
 | Filming (Tutorial videos) | GitHub: the run of `.github/workflows/tutorials.yml` on `main` filming now (a run held behind it is counted, not shown), or the latest, and each job of it: Grace's pieces, then each app language waiting its turn (five film at once), filming with the step it is on, done or failed, when it started, how long it took, and its log. No alerts: a failed run is said under The web app and automatic jobs | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
 | The web app and automatic jobs (was Code and deploys) | `main` on GitHub, the latest run of each workflow on `main`, and the commit `app.langquest.org/version.json` says it serves. The picture (`pageCode.ts`) names both commits by their pull request titles with one sentence on whether the web app is up to date, and lists each workflow by a plain name with what it does (`JOB_SAID`; a new workflow keeps its GitHub name until it gets one there), worst first; it says that phone updates and store builds are in Where each build and update is. A web app still behind `main` 45 minutes after a merge that changed a file it is built from (its watch paths, `docs/cloudflare.md`) is a problem: the deploy failed (as every Workers Build did from 2026-10-16 to 10-19). A failed run of this repository's own (a push, a schedule or a run by hand) that says what only a person can fix, in an annotation titled "Needs you: …" (Gemini's credit or key for the tutorial videos, `e2e/tutorials/needs-you.mjs`; the Claude token of `tutorial-review.yml` and `user-issues.yml`), is a problem with an Open link to the page that fixes it; the next run that works takes it away. A pull request's runs are never read for it. Each of the repository's active workflows is read on its own (`ownWorkflows`), so one that runs every few minutes cannot push the others out; a failed scheduled run of a nightly test workflow raises nothing here when every job that failed in it is one Nightly tests says (`saidByNightly`) | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit (about ten calls a refresh) |
 | Nightly tests (its own section) | GitHub: for `guardrails.yml` and `phone-tests.yml` (`apps/admin/src/sources/nightly.ts` `NIGHTLIES`), the latest completed scheduled run on `main`, and the line each reporting job left on it, an annotation titled "Nightly: <suite>" (`scripts/nightly-report.mjs` `nightNotice`, decisions.md 209): the web UI suite, the fleet simulation, the mutation tests and each phone, with how many passed or why it broke, what a suite says beyond that on a `Detail:` line (the mutation tests: each package's score, its change since the last night and its floor, and the files that fell), and the Linear issue of each failure. The detail of a failure is in Linear. A failed test is a watch; a suite that broke, a reporting job that failed and left no line, or a nightly last run more than 36 hours ago is a problem | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
+| Agent sessions (its own section) | `diag.ops_agent_runs()` as diag_reader (migration `20261231041700_agent_runs.sql`): the newest 40 records of the weekly groups of agents that use the app (`app-agents.yml`), each with its situation, what it found with the issue, and each session: who the agent played, its goal, Done, Stopped or Failed, and behind a tap what it did, what it used and a picture (`pageAgentSessions.ts`, [app-agents.md](./app-agents.md) "Each session on the dashboard"). Claude wrote the words; they show as text only. No line of its own: a finding is an issue | `DIAG_DATABASE_URL` |
 | Verse timings (its own section) | `diag.ops_timings()` as diag_reader (migration `20261217060000_ops_timings.sql`): the jobs of the batch run of verse timings (`timings.yml`, docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md) that wait, run, finished and failed; chapters that passed and failed the check; about how many chapters are left (each open job's own count once its aligner starts, else what its books hold); chapters an hour over the last 6 hours and the end date at that pace; chapters each day; the verdicts on the samples of `/timings-review`; and the jobs that failed with why. Jobs that wait with no chapter timed for 3 hours is a problem; 10 or more jobs failed in 24 hours is a watch. Fewer is no line: those recordings go without timings, and the page lists them | nothing |
 | Cloudflare | each Worker's requests, errors and CPU over the last day (GraphQL Analytics), its latest deploy and its latest Workers Build | `ADMIN_CLOUDFLARE_TOKEN` |
 | Supabase | for LangQuest Next (`SUPABASE_PROJECTS`; v2 is left off): project status, each service's health, Edge Functions, and counts from the day's logs (API 5xx, Edge Function 5xx, Postgres errors, Auth 5xx), with the errors grouped: a Postgres error by its SQLSTATE (named), role, client and the RPC a PostgREST call named; a server error by method, the path's first parts (ids hidden) and status. Never a log message, which can quote what someone typed | `ADMIN_SUPABASE_TOKEN` |
@@ -169,8 +170,8 @@ A section without its token says "Not connected" and what to add; one whose
 service fails says "Could not read" and why. Neither holds up the others.
 Provider answers are kept a minute per Worker isolate, or 15 minutes for the
 parts whose source changes by the hour or the day (`SLOW_IDS` in `pageOps.ts`:
-Expo, the stores, expiry, storage, capacity, adoption, nightly tests, the
-Claude plan); Refresh skips that. The Worker runs in us-east-2, beside the
+Expo, the stores, expiry, storage, capacity, adoption, nightly tests, agent
+sessions, the Claude plan); Refresh skips that. The Worker runs in us-east-2, beside the
 database
 (`docs/decisions/2026-12-11-the-ops-dashboard-runs-beside-the-database.md`).
 
@@ -776,7 +777,7 @@ The page has a short menu on the left (`apps/admin/src/pageShell.ts` `NAV`,
 `docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`): Overview;
 The product (Releases, Phones and browsers, People and organizations,
 Uploads, Work safety, Roadmap); Care (User reports, User issues, Research,
-Support, Tutorial videos, Nightly tests); the Videos and issues map
+Support, Tutorial videos, Nightly tests, Agent sessions); the Videos and issues map
 (`docs/stage-map.md`); one line Systems; and Map.
 Systems (`#systems`, `drawFold` in `pageSummary.ts`) is a page with one row
 for each page behind the scenes (Server jobs, Database, Web traffic, Storage

@@ -699,7 +699,8 @@ finds while it does other work with the label "Found by Claude"
 (`FOUND_LABEL` in `scripts/watch-model.mjs`; Ask Claude's answers file them,
 `docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`;
 the map's chat files what a person sends from it, with an instruction,
-`docs/stage-map.md` "Send to the fix team").
+`docs/stage-map.md` "Send to the fix team"; the agents that use the app as
+people do file at most 3 findings of each group a week, `docs/app-agents.md`).
 Before 2026-12-15 nothing more
 happened: the fix team takes only the issues the watch knows, so they waited
 for a developer

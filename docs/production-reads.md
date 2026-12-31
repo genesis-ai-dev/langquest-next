@@ -21,7 +21,7 @@ Migration `20261121194800_claude_readers.sql` makes them;
 
 | | claude_reader | agent_reader |
 |---|---|---|
-| Who | cloud threads, a laptop | the agent teams (`user-issues.yml`, `card-questions.yml`, `linear-sync.yml` and `stuck-look.yml` on main) |
+| Who | cloud threads, a laptop | the agent teams (`user-issues.yml`, `card-questions.yml`, `linear-sync.yml`, `stuck-look.yml` and `app-agents.yml` on main) |
 | Reads | `public`, `diag`, `ops`, `v2_import`, the views of `masked`, and the report functions of `diag` that answer ids, counts and times | the same tables and views; no report function of `diag` |
 | Never | secrets (sign-in codes, password resets, push tokens, webhook secrets, token hashes, discovery keys; `auth`, `storage`, `vault`), people's work and personal data (both below) | the same |
 | Statistics | `masked.slow_statements` (every login's statements, from `pg_stat_statements`) and `masked.connections` (what each connection runs and waits on, and which it is blocked by): no IP address, and no value a statement carries in quotes | the same |
