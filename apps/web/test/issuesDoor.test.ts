@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { issuesDoor } from '../../../scripts/issues-door.mjs';
+import { deployingComment, issuesApi, laneComment, reportLane } from '../../../scripts/linear-sync.mjs';
 import { claimedWorkflow } from '../worker/githubOidc';
 import { handleIssues, ISSUE_WORKFLOWS, ISSUES_AUDIENCE, IssuesRefused, opCall, type IssuesDeps } from '../worker/issuesDoor';
 
@@ -58,14 +60,91 @@ describe('the store deploys on EAS, which have no GitHub token', () => {
   const deploy = (key: string, body: unknown) =>
     new Request('https://next.langquest.org/api/issues', { method: 'POST', headers: { authorization: `Deploy ${key}` }, body: JSON.stringify(body) });
 
-  it('lets in the deploy key to read, comment and change, as Deploys', async () => {
-    const { d, calls, checked } = deps();
+  /** Issues as the database's doors answer them, whole, and what was written. */
+  function team() {
+    const row = (issue: string, state: string, comments: string[]) => ({
+      issue, number: Number(issue.slice(4)), title: `Title of ${issue}`, state, labels: ['Bug'], assignee: 'a person', creator: 'a person',
+      description: `Words of ${issue}`, links: [], comments: comments.map((body) => ({ author: 'a person', body, at: '2026-12-31T00:00:00Z' }))
+    });
+    const issues = [
+      row('LAN-5', 'Deploying', ['The verse is gone after a restart.', deployingComment(SHA, ['ios', 'android']), `${laneComment('checks', 'ok', SHA, 'https://example.org/run/1')}\nMore words.`]),
+      row('LAN-6', 'Backlog', ['Not started.']),
+      row('LAN-7', 'Live', [deployingComment(SHA, ['ios'])])
+    ];
+    const { d } = deps();
+    const writes: { name: string; args: Record<string, unknown> }[] = [];
     d.deployKey = KEY;
-    expect((await handleIssues(deploy(KEY, { op: 'get', issue: 'LAN-1' }), d)).status).toBe(200);
-    expect((await handleIssues(deploy(KEY, { op: 'comment', issue: 'LAN-1', body: 'Deploy ios ok' }), d)).status).toBe(200);
-    expect(calls.map((c) => c.name)).toEqual(['ops_claude_issue', 'ops_issue_comment_add']);
-    expect(JSON.stringify(calls[1]!.args)).toContain('Deploys');
-    expect(checked).toEqual([]);
+    d.rpc = async (name, args) => {
+      const one = issues.find((i) => i.issue === args['p_issue']);
+      const p = args['p'] as { states?: string[]; state?: string } | undefined;
+      if (name === 'ops_claude_issues') return structuredClone(issues.filter((i) => !p?.states || p.states.includes(i.state)));
+      if (name === 'ops_claude_issue') return one ? structuredClone(one) : null;
+      writes.push({ name, args });
+      if (!one) return null;
+      if (name === 'ops_issue_comment_add') {
+        one.comments.push({ author: String(args['p_author']), body: String(args['p_body']), at: '2026-12-31T00:00:01Z' });
+        return 'c1';
+      }
+      if (p?.state) one.state = p.state;
+      return structuredClone(one);
+    };
+    const call = async (body: unknown) => {
+      const res = await handleIssues(deploy(KEY, body), d);
+      return { status: res.status, body: await res.json() as { result?: unknown; error?: string } };
+    };
+    return { d, issues, writes, call, stateOf: (issue: string) => issues.find((i) => i.issue === issue)!.state };
+  }
+  const SHA = 'abc1234def5678';
+
+  it('reports each lane of a release with the script that EAS runs, until the issue is Live', async () => {
+    const { d, writes, stateOf } = team();
+    const fetchImpl = (async (url: string, init: RequestInit) => handleIssues(new Request(url, init), d)) as unknown as typeof fetch;
+    const api = issuesApi(issuesDoor({ as: 'Deploys', deployKey: KEY, fetchImpl }));
+    expect(await reportLane(api, { name: 'ios', sha: SHA, status: 'ok', url: undefined })).toEqual(['LAN-5 waiting']);
+    expect(stateOf('LAN-5')).toBe('Deploying');
+    const LATER = 'f'.repeat(40);
+    expect(await reportLane(api, { name: 'android', sha: LATER, status: 'ok', url: undefined }, () => true)).toEqual(['LAN-5 Deploying → Live']);
+    expect(stateOf('LAN-5')).toBe('Live');
+    expect(writes.map((w) => w.args['p_body'] ?? w.args['p'])).toEqual(['Lane ios ok · abc1234', 'Lane android ok · abc1234 · in fffffff', { state: 'Live' }]);
+  });
+
+  it('lets two lanes that finish together both report, though the first makes the issue Live', async () => {
+    const { d, writes } = team();
+    const fetchImpl = (async (url: string, init: RequestInit) => handleIssues(new Request(url, init), d)) as unknown as typeof fetch;
+    const api = issuesApi(issuesDoor({ as: 'Deploys', deployKey: KEY, fetchImpl }));
+    const [issue] = await api.listDeploying();
+    await api.setState(issue!, 'Live');
+    await api.comment('LAN-5', laneComment('android', 'ok', SHA));
+    await api.setState(issue!, 'Live');
+    expect(await api.comments('LAN-5')).toEqual([]);
+    expect(writes).toHaveLength(1);
+  });
+
+  it('answers only the state and the release lines of the issues that wait, whatever the filter', async () => {
+    const { call } = team();
+    const waiting = { issue: 'LAN-5', state: 'Deploying', comments: [{ body: 'Deploying abc1234 · lanes: ios, android' }, { body: 'Lane checks ok · abc1234' }] };
+    expect((await call({ op: 'list', filter: { full: true, comments: true, links: true, limit: 2000 } })).body).toEqual({ result: [waiting] });
+    expect((await call({ op: 'get', issue: 'LAN-5' })).body).toEqual({ result: waiting });
+    expect((await call({ op: 'get', issue: 'LAN-6' })).body).toEqual({ result: null });
+    expect((await call({ op: 'get', issue: 'LAN-7' })).body).toEqual({ result: null });
+  });
+
+  it('refuses any other words, change or name with the deploy key, and leaves an issue that does not wait', async () => {
+    const { call, writes, stateOf } = team();
+    for (const change of [{ title: 'X' }, { top: 'X' }, { state: 'Canceled' }, { state: 'Live', title: 'X' }, { labelsAdd: ['X'] }, { priority: 1 }, {}]) {
+      expect((await call({ op: 'update', issue: 'LAN-5', change })).status, JSON.stringify(change)).toBe(403);
+    }
+    for (const body of ['Any words', 'Lane ios ok · abc1234\nAny words', 'Lane ios ok · abc1234 · https://example.org', 'Lane checks failed · abc1234']) {
+      expect((await call({ op: 'comment', issue: 'LAN-5', body })).status, body).toBe(403);
+    }
+    for (const issue of ['LAN-6', 'LAN-7', 'LAN-404']) {
+      expect((await call({ op: 'update', issue, change: { state: 'Outage' } })).body).toEqual({ result: { changed: false } });
+      expect((await call({ op: 'comment', issue, body: 'Lane ios ok · abc1234' })).body).toEqual({ result: { changed: false } });
+    }
+    expect(writes).toEqual([]);
+    expect([stateOf('LAN-6'), stateOf('LAN-7')]).toEqual(['Backlog', 'Live']);
+    expect((await call({ op: 'comment', as: 'Someone else', issue: 'LAN-5', body: 'Lane ios ok · abc1234' })).body).toEqual({ result: { changed: true } });
+    expect(writes.map((w) => w.args['p_author'])).toEqual(['Deploys']);
   });
 
   it('refuses a new issue with the deploy key, a wrong key, and any key where the Worker has none or a short one', async () => {
