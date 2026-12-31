@@ -916,6 +916,41 @@ test('ACCT-063 On the web, sign-out waits for a change the browser is still savi
   await context.close();
 });
 
+/** Leave a note unsent in LANG-A, then open LANG-B, online again: a device sends only the language it has open (LAN-682). */
+async function leaveNoteInAlpha(page: Page, w: UiWorld, words: string) {
+  await languageLoaded(page);
+  await offline(page, true);
+  await addNoteUI(page, w, 'P-SUBMITTED', words, { offline: true });
+  await tab(page, 'map').click();
+  await button(page, /^Bravo/).click();
+  await expect(page.getByRole('heading', { name: /Bravo/ }).locator('visible=true').first()).toBeVisible();
+  await offline(page, false);
+  await toTabs(page);
+}
+
+test('ACCT-066 On the web, sign-out waits for work in every language, and names each (LAN-682) @p0', async ({ browser }) => {
+  const w = world();
+  const { context, page } = await ownBrowser(browser, w, 'COORD');
+  await leaveNoteInAlpha(page, w, 'ACCT-066 note in the other language');
+  await openMe(page);
+  await button(page, 'Sign out').click();
+  await expect(text(page, 'Not yet')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: Alpha · 1 passage. Sign out once they are uploaded, so they are not stranded here.')).toBeVisible();
+  await expect(primary(page)).toBeDisabled();
+  // Nothing goes up while Alpha is not open, so nothing says it does.
+  await expect(text(page, 'Uploading…')).toHaveCount(0);
+  // Opening it from here sends the note, and then the person may go.
+  await byId(page, `unsent-language-${w.languages.A.languageId}`).click();
+  await expect(text(page, 'Sign out?')).toBeVisible({ timeout: 45_000 });
+  await expect(primary(page)).toBeEnabled();
+  await expectSent(page, w, 'A', 45_000);
+  const reloaded = page.waitForEvent('load');
+  await primary(page).click();
+  await reloaded;
+  await expect(text(page, 'Create Account')).toBeVisible({ timeout: 120_000 });
+  await context.close();
+});
+
 test('ACCT-041 A looked-after account is warned before signing out', async ({ page }) => {
   await openAs(page, world(), 'KEPT');
   await openMe(page);
@@ -1035,6 +1070,25 @@ test('ACCT-064 Deleting waits for a change the browser is still saving (LAN-540)
     await context.close();
     await deleteNew(who).catch(() => {});
   }
+});
+
+test('ACCT-067 Deleting waits for work in every language, and names each (LAN-682)', async ({ browser }) => {
+  // COORD works in both languages. The delete itself is refused on the way out, so an account the other tests need is never lost.
+  const w = world();
+  const { context, page } = await ownBrowser(browser, w, 'COORD');
+  let asked = 0;
+  await page.route('**/rest/v1/rpc/delete_my_account', (r) => { asked += 1; return r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"kept"}' }); });
+  await leaveNoteInAlpha(page, w, 'ACCT-067 note in the other language');
+  await openDelete(page);
+  await expect(text(page, 'Upload your work first')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: Alpha · 1 passage. Delete your account once they are uploaded, so your organization gets them.')).toBeVisible();
+  await expect(deleteButton(page)).toBeDisabled();
+  await byId(page, `unsent-language-${w.languages.A.languageId}`).click();
+  await expect(text(page, 'Upload your work first')).toBeHidden({ timeout: 45_000 });
+  await expect(deleteButton(page)).toBeEnabled();
+  await expectSent(page, w, 'A', 45_000);
+  expect(asked).toBe(0);
+  await context.close();
 });
 
 test('ACCT-048 A server error on delete keeps you signed in', async ({ page }) => {

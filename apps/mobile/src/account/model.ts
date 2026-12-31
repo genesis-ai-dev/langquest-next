@@ -4,6 +4,7 @@ import type { LocalEvent } from '@langquest-next/sync';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import type { WaitingWork } from '@langquest-next/sync';
+import type { UnsentElsewhere } from '../sync/waitingElsewhere';
 
 /** Every refused event, once: the clients' own view and the log's, which also covers a language whose client is not open. */
 export function refusedHere(...sources: ({ rejected: LocalEvent[] } | null)[]): LocalEvent[] {
@@ -43,6 +44,16 @@ export function unsentWork(w: {
     w.orgPending > 0 ? t('account.unsent.orgChanges', { count: w.orgWork || w.orgPending }) : null,
     w.accountQueued > 0 ? t('account.unsent.accountChanges', { count: w.accountQueued }) : null
   ].filter((s): s is string => s !== null);
+}
+
+/** Each language that still waits, by name, with how much: "Alpha · 1 passage". */
+export function unsentThings(rows: readonly UnsentElsewhere[]): string[] {
+  return rows.map(({ name, languageId, work }) => {
+    const things = unsentWork(languageId
+      ? { refused: null, pending: 1, uploads: 0, work, orgPending: 0, orgWork: 0, accountQueued: 0 }
+      : { refused: null, pending: 0, uploads: 0, work, orgPending: work.other, orgWork: work.other, accountQueued: 0 });
+    return t('account.sync.fold.join', { a: name, b: things.join(', ') });
+  });
 }
 
 /**

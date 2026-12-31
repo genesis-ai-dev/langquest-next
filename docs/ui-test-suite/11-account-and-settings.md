@@ -1146,6 +1146,31 @@ Expected:
   "Not yet" with "Waiting to upload: 1 passage. ...", as in ACCT-040. The note
   stays in this browser (LAN-540).
 
+### ACCT-066 On the web, sign-out waits for work in every language, and names each
+Roles: COORD · Priority: P0 · Platforms: Web · Run: Auto
+
+Preconditions:
+- COORD may work in LANG-A and LANG-B. The browser holds LANG-A.
+
+Steps:
+1. Go offline and add a note to P-SUBMITTED in LANG-A.
+2. Open LANG-B from Map, then go online.
+3. Tap "Me", then "Sign out".
+4. Tap the row "Alpha".
+5. Tap "Sign Out".
+
+Expected:
+- Step 3: "Not yet" and "Waiting to upload: Alpha · 1 passage. Sign out once
+  they are uploaded, so they are not stranded here." "Sign Out" is disabled.
+  "Uploading…" does not show: a device sends only the language it has open.
+- Under it, one row for each language that waits, with how much. Work in
+  another organization shows too, and its row opens that organization.
+- Step 4: the screen stays, LANG-A opens and its note goes up. The title
+  becomes "Sign out?" and "Sign Out" is enabled.
+- Step 5: the page reloads to "Sign In". The note is on the server (LAN-682).
+- On a phone, signing out keeps the work of every language, so nothing waits
+  (decision 60).
+
 ### ACCT-041 A looked-after account is warned before signing out
 Roles: KEPT · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (Web added as for ACCT-006; the hand-over case below is phones only, as a browser waits for the work instead)
 
@@ -1299,6 +1324,23 @@ Expected:
   note goes to the server, and NEW-3 can still sign in (LAN-540).
 
 Resets: NEW-3 is deleted at the end.
+
+### ACCT-067 Deleting waits for work in every language, and names each
+Roles: COORD · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- As ACCT-066, after its step 2: a note waits in LANG-A and LANG-B is open.
+
+Steps:
+1. Open "Delete account".
+2. Tap the row "Alpha".
+
+Expected:
+- Step 1: "Upload your work first" with "Waiting to upload: Alpha · 1
+  passage. Delete your account once they are uploaded, so your organization
+  gets them." "Delete My Account" is disabled.
+- Step 2: the note goes up, the banner goes, and the button is enabled
+  (LAN-682).
 
 ### ACCT-047 Deleting the account keeps the work without a name
 Roles: NEW, COORD · Priority: P0 · Platforms: iOS, Android, Web · Run: Device
