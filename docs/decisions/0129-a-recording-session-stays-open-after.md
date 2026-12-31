@@ -79,4 +79,8 @@ was written, where it used to delete it with every part in it. The part
 being said ends where the file does, and a part said after that is dropped,
 its place free (`liveChunkDone`). Going on listening and saying so at the
 end was the other choice: people would speak into a phone that keeps
-nothing.
+nothing. (2026-12-31, after a test on an emulator:) the list of unsaved
+recordings is in the database, and a full phone had no room to add the last
+part to it, so the next launch deleted that part's sound. A spare file of
+1 MB now waits beside the list, and goes when the list cannot be written
+(`RecordingJournal`).
