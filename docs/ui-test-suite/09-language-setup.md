@@ -1487,8 +1487,9 @@ Expected:
 - The header is "Review flows" with the sub "Alpha" and the action "New
   flow" (decision 138: it was reached from More's "Every way to check";
   "Flow" until the UI audit, finding 103).
-- The card says "Alpha uses" and "Custom flow" (its checks were copied from
-  Standard Bible Flow, decision 91), its steps (Peer Review, Back
+- The card says "Alpha uses" and "Standard Bible Flow" (its checks were
+  copied from it, decision 91), as the lists of languages do. Once someone
+  changes a check, all of them say "Custom flow". The card also has its steps (Peer Review, Back
   Translation, Community Check, Consultant Check, Final Approval), "Edit
   checks and people" (opens Alpha's own checks, where who checks is chosen:
   finding 102) and "Add to your flows".

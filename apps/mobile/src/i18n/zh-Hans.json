@@ -4001,7 +4001,7 @@
       "sayInstead": "改为口头说明",
       "sayInsteadSub": "在这个经段上留一条语音备注。你的团队会在这里听到。",
       "someoneElse": "应该由别人来做",
-      "someoneElseRecord": "请团队中的某个人，或者通过 WhatsApp 或短信请团队外的人",
+      "someoneElseRecord": "请团队中的某个人",
       "someoneElseCheck": "{{kind}}：请一个人、一个小组，或者通过 WhatsApp 或短信请团队外的人",
       "alreadyDid": "我们已经做过了",
       "alreadyDidSub": "说明{{check}}是什么时候、怎样进行的",

@@ -4125,7 +4125,7 @@
       "sayInstead": "Sema badala yake",
       "sayInsteadSub": "Ujumbe wa sauti kwenye kifungu hiki. Timu yako inausikia hapa.",
       "someoneElse": "Mtu mwingine afanye hili",
-      "someoneElseRecord": "Mwombe mtu kwenye timu, au mtu wa nje kwa WhatsApp au ujumbe mfupi",
+      "someoneElseRecord": "Mwombe mtu kwenye timu",
       "someoneElseCheck": "{{kind}}: mwombe mtu, kikundi, au mtu wa nje kwa WhatsApp au ujumbe mfupi",
       "alreadyDid": "Tayari tumefanya hili",
       "alreadyDidSub": "Sema lini na jinsi gani kulifanyika {{check}}",
