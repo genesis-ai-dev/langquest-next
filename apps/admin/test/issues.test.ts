@@ -361,6 +361,27 @@ describe('the cards', () => {
       .toEqual(['Shorten the line of step 4:done', 'The tests and a test film check the change, then it merges:running']);
   });
 
+  // Caleb Koster, 2026-12-31, on a page of 24 fixes with a picture each: "employed in the issue cards on the dashboard".
+  it('shows the issue\'s picture on a user issue\'s card and on a video\'s card, with what is true now in its names', () => {
+    const picture = { say: 'Let’s say a reviewer listens.', now: { scene: [{ kind: 'box', text: 'A' }], caption: 'No sound.' }, fix: { scene: [{ kind: 'box', text: 'B' }], caption: 'The sound plays.' } };
+    const names = (html: string) => [...html.matchAll(/<figure class="dw-\w+"><b>([^<]+)</g)].map((m) => m[1]);
+    const pictures = { 'LAN-9': { picture, open: true } };
+    draw.data({ pictures });
+    draw.fixes({ state: 'ok', data: { prs: [] } });
+    const list = (rows: Row[]) => draw.userIssuesHtml({ issues: rows, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, pictures });
+    expect(names(list([issue()]))).toEqual(['Today', 'What should happen']);
+    expect(names(list([issue({ issue: 'LAN-10' })]))).toEqual([]);
+    draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
+    expect(names(list([issue()]))).toEqual(['Today', 'With the fix']);
+    draw.fixes(null);
+    const video = (more: Row) => draw.adminCard({ kind: 'problem', title: 'T', detail: 'D', at: null, who: 'claude', next: 'N', tutorial: 'share', language: 'en', ...more });
+    const problem = { issue: 'LAN-9', issueUrl: null, languages: ['en'], said: 'A viewer hears nothing.', asked: null, also: [], newFilm: null, fix: null };
+    expect(names(video({ problem }))).toEqual(['Today', 'What should happen']);
+    expect(names(video({ problem: { ...problem, fix: { pr: 7, proven: true, how: 'x' }, newFilm: { language: 'en', at: '2026-12-30T00:00:00Z', state: 'gone', why: 'The sound plays.', decides: false } } }))).toEqual(['Before', 'With the fix']);
+    expect(names(video({}))).toEqual([]);
+    draw.data(null);
+  });
+
   it('links the video a card is about at the problem\'s times, and only to LangQuest\'s films and YouTube', () => {
     const html = draw.adminCard({
       kind: 'held', title: 'Share (fr): the new film was held back', detail: 'Wrong.', at: '2026-11-17T00:00:00Z', who: 'you', next: 'Tell Claude.', tutorial: 'share', language: 'fr',
