@@ -13,8 +13,11 @@ import { diagnostics, flushDiagnostics } from '../diagnostics/diagnostics';
 import { noteExpected, reportError } from '../diagnostics/report';
 import { watchLocalStore } from './storeProbe';
 import { StatusStore, type OrgStatusStore } from './syncStatusStore';
+import type { MediaRow } from '../reference/openMediaModel';
 
 export interface OrgHandle {
+  /** Public editions for the current reader and language, outside the fold. */
+  media?: readonly MediaRow[];
   /**
    * A new object on every change, but its fields (members, library, ...) are
    * the fold's own, changed in place. Hooks depend on `state`, never on a

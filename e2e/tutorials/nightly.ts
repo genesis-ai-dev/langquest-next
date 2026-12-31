@@ -45,14 +45,14 @@ import { isAbout, readOpenItems, type FilmAnswer } from '../../server/tutorialRe
 import { TRAILER, type ChannelLanguage } from '../../server/youtube';
 import { GROUPS, TUTORIALS } from './all';
 import { videosNamed } from './tutorial';
-import { collect, COLLECT_DAYS } from './collect';
+import { collect, COLLECT_DAYS, PLAYS } from './collect';
 import { checkFilm, problemLines, type Checked } from './frame-check';
 import { lookOf, stepLooks, tryAgain } from './look';
 import { firstSentence, FRAME, PLAYLISTS, TRAILER_FRAME, youtubeText } from './playlists';
 import { TUNE } from './tune';
 import { importsOf, screenCode, stepScreens, type ScreenCode } from './screens';
 import { linesMadeHere, linesName, sayIn, scriptNow, scriptSource } from './said';
-import { asBefore, madeName, staysHeld, type Status, type StatusEntry } from './test-films';
+import { asBefore, madeName, staysHeld, stopOf, type Status, type StatusEntry } from './test-films';
 import { TRAILER_DIR, trailerLook, trailerText } from './trailer/trailer';
 import { causeLine, readLog, slotsOf, whyFilm, type Cause, type Change, type Slot } from './why';
 
@@ -201,7 +201,7 @@ for (const id of ids) {
     continue;
   }
   if (!named && !test) {
-    const next = collect({ causes, filmedAt: film?.filmedAt, last: said, now: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME }, open: open.items.some((o) => isAbout(o, id, language)), at: Date.now() });
+    const next = collect({ causes, filmedAt: film?.filmedAt, last: said, now: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME, plays: PLAYS }, open: open.items.some((o) => isAbout(o, id, language)), at: Date.now() });
     if (next.act === 'held') { stay.set(id, said!); continue; }
     if (next.act === 'waits') { waits.set(id, { until: next.until, why: causes }); continue; }
   }
@@ -288,9 +288,10 @@ function filmOf(id: string): Film {
   const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp4], { encoding: 'utf8' }));
   const who = GROUPS.find((g) => g.videos.includes(tutorial))!.who;
   const opening = tutorial.steps.find((s) => s.say)?.say;
+  const { chapters } = JSON.parse(readFileSync(path.join(results, 'films', language!, id, 'film.json'), 'utf8')) as { chapters?: { t: number; title: string }[] };
   const text = youtubeText(
     say(tutorial.title), opening ? firstSentence(say(opening)) : '',
-    { language: language!, tutorial: id, ...(tutorial.notIn ? { notIn: tutorial.notIn } : {}), names: videosNamed(tutorial).map((v) => ({ tutorial: v, title: say(TUTORIALS[v]!.title) })) },
+    { language: language!, tutorial: id, ...(tutorial.notIn ? { notIn: tutorial.notIn } : {}), names: videosNamed(tutorial).map((v) => ({ tutorial: v, title: say(TUTORIALS[v]!.title) })), ...(chapters ? { chapters } : {}) },
     tutorial.tune ? TUNE.credit : undefined
   );
   return {
@@ -361,6 +362,12 @@ const tonight = (id: string): Tonight =>
   !ids.includes(id) ? 'not tried' : held.has(id) ? 'held' : filmed.has(id) ? 'filmed' : changed.includes(id) || !tried.has(id) ? 'failed' : waits.has(id) ? 'waits' : 'same';
 /** Tonight's try was enough: the video reads as its film does, or its changes collect. */
 const checkedNow = (id: string) => tonight(id) === 'same' || tonight(id) === 'waits';
+/** Why a film stopped, as its log ends (`error`): a test film's stop is judged by it (scripts/tutorial-review-test.mjs). */
+function stopError(dir: string): { error?: string } {
+  const log = path.join(dir, 'log.txt');
+  const error = existsSync(log) ? stopOf(readFileSync(log, 'utf8')) : null;
+  return error ? { error } : {};
+}
 /**
  * The screen where a film stopped (film.ts keepFailure), for the dashboard's card: kept in the release as a held
  * film's stills are. Null when the film left no picture.
@@ -377,7 +384,7 @@ function stoppedAt(id: string): StoppedFilm | null {
     const hash = createHash('sha256').update(bytes).digest('hex');
     copyFileSync(jpg, path.join(outDir!, heldStillName(language!, hash)));
     const step = Number(/step-(\d+)/.exec(last)?.[1]) || null;
-    return { step, screen: step ? TUTORIALS[id]!.steps[step - 1]?.screen ?? null : null, picture: `${hash}.jpg`, bytes: bytes.length };
+    return { step, screen: step ? TUTORIALS[id]!.steps[step - 1]?.screen ?? null : null, picture: `${hash}.jpg`, bytes: bytes.length, ...stopError(dir) };
   } catch (error) {
     console.log(`${language}: ${id}: the screen where the film stopped was not kept: ${error instanceof Error ? error.message : String(error)}`);
     return null;
@@ -400,7 +407,7 @@ const status = Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id]!.staff && !T
     film: film ? { sha256: film.sha256, filmedAt: film.filmedAt ?? null, commit: film.commit ?? null, why: film.why ?? null } : null,
     why: why.get(id) ?? waits.get(id)?.why ?? [], slots: checkedNow(id) ? [] : slot, checked: checkedNow(id) ? slot : [],
     ...(waits.has(id) ? { until: waits.get(id)!.until } : {}),
-    ...(held.has(id) ? { held: held.get(id)!, read: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME } } : {}),
+    ...(held.has(id) ? { held: held.get(id)!, read: { look: looks.get(id)!, script: scripts.get(id)!, frame: FRAME, plays: PLAYS } } : {}),
     ...(heldFilms.has(id) ? { heldFilm: heldFilms.get(id)! } : {}),
     ...(stopped ? { stopped } : {}),
     ...(shown ? { open: shown } : {})

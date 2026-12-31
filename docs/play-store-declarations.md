@@ -116,7 +116,7 @@ nobody signed in, tap Scan a code on Sign In and scan it."
 | Users interact or exchange content | Yes (recordings, reviews and comments within an organization; on Android, Share nearby also passes them between the phones of members of the same organization, who could already see them, which changes no answer) |
 | Reporting and blocking | In the app: anyone can report a version, review, note, join request or person, and block a person; moderators and LangQuest staff act on reports, and the Terms of Use forbid objectionable content (decisions.md 48) |
 | Interactions limited to invited people | Yes: only members an organization's admin invited or approved. Anyone with an account can send an organization a join request with a short message, seen only by its admins |
-| Online content not in the download | Yes. Source Bible audio, library templates, flows, reference material and each team's synced work. Open Bible Media includes previously published AI-assisted illustrations, transcripts and recorded discussions. |
+| Online content not in the download | Yes. Source Bible audio, library templates, flows, reference material and each team's synced work. Open Bible Media includes previously published AI-assisted illustrations, transcripts, recorded discussions and localized ACAI names and descriptions. |
 | Everything else (drugs, gambling, crude language, purchases, location sharing) | No |
 
 Expected rating: about Teen / 12+ with "Users Interact".
@@ -141,7 +141,7 @@ account field, playback history or advertising identifier.
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
+Expo, Cloudflare, Backblaze for a second copy of the recordings and guide media, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
 which reads diagnostics and feedback, with its screenshots and pictures, to
 find and suggest fixes for problems for us, which the team tracks in its own database (docs/issues-plan.md); decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
@@ -312,6 +312,11 @@ key and sends Bible Brain no user data; phones then download the audio from
 Bible Brain's CDN or openbible.com by plain links, as a browser fetches a
 file. That is content coming in, not data going out, so it adds no data
 type and no sharing.
+
+Open Bible Media starts on. The phone asks LangQuest for edition codes
+from existing language choices. The public media API receives no language
+choices. A language change reuses the same
+pictures. It adds no permission or data type to **Data safety**.
 
 UBS's pictures on verses
 (docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md) load from
@@ -777,12 +782,12 @@ this block.
     "expo-sqlite"
   ],
   "mobileDependencies": [
-    "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/sync", "@noble/ciphers", "@noble/curves", "@noble/hashes", "@noble/post-quantum",
+    "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/own-content", "@langquest-next/sync", "@mediabunny/aac-encoder", "@noble/ciphers", "@noble/curves", "@noble/hashes", "@noble/post-quantum",
     "@react-native-async-storage/async-storage", "@react-navigation/native",
     "@react-navigation/native-stack", "@supabase/supabase-js", "d3-geo", "expo", "expo-audio",
     "expo-alternate-app-icons", "expo-application", "expo-battery", "expo-camera", "expo-crypto", "expo-dev-client", "expo-document-picker", "expo-file-system", "expo-keep-awake", "expo-localization", "expo-network",
     "expo-notifications", "expo-screen-orientation", "expo-secure-store", "expo-sqlite", "expo-status-bar", "expo-updates", "expo-video",
-    "html-to-image", "i18n-iso-countries", "i18next", "lucide-react-native", "onnxruntime-web", "react", "react-dom", "react-i18next", "react-native", "react-native-qrcode-svg",
+    "html-to-image", "i18n-iso-countries", "i18next", "lucide-react-native", "mediabunny", "onnxruntime-web", "pdfjs-dist", "react", "react-dom", "react-i18next", "react-native", "react-native-qrcode-svg",
     "react-native-safe-area-context", "react-native-screens", "react-native-svg",
     "react-native-url-polyfill", "react-native-view-shot", "react-native-web", "topojson-client", "world-atlas"
   ],

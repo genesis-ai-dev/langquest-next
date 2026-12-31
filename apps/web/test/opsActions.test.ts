@@ -36,6 +36,9 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     decideVerification: async (id, grant, profileId) => { done.push(`verification ${id} ${grant ? 'grant' : 'decline'} by ${profileId}`); return id === REQUEST ? (grant ? 'granted' : 'declined') : 'not_found'; },
     decideLanguageRequest: async (id, add, profileId) => { done.push(`language ${id} ${add ? 'add' : 'decline'} by ${profileId}`); return id === REQUEST ? (add ? 'added' : 'declined') : 'not_found'; },
     record: async (row) => { rows.push(row); },
+    contentRequest: async (a, by) => { done.push(`content ${a.do} ${a.id} by ${by}`); return a.id === REQUEST ? 'ok' : 'not_found'; },
+    assistantLimit: async (org, usd, by) => { done.push(`limit ${org} ${usd} by ${by}`); return org === 'gone' ? 'not_found' : 'ok'; },
+    contentFiles: async (id) => (id === REQUEST ? ['/api/content-files/x/zip'] : null),
     youtube: null,
     connectChannel: async (row) => { done.push(`connect ${row.language} ${row.channelId} ${row.title} ${row.refreshToken} by ${row.by} section ${row.section}`); },
     approveTutorials: async (items, by) => { done.push(`approve ${items.length} by ${by}`); return items.length; },
@@ -61,6 +64,10 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     forwardAddress: async (email, add, by) => {
       done.push(`forward ${add ? 'add' : 'remove'} ${email} by ${by}`);
       return email === 'full@example.org' ? 'full' : email === 'on@example.org' ? (add ? 'exists' : 'removed') : add ? 'added' : 'missing';
+    },
+    forwardKind: async (email, what, on) => {
+      done.push(`emails ${what} ${on} ${email}`);
+      return email === 'gone@example.org' ? 'missing' : on ? 'on' : 'off';
     },
     instruct: async (row, by) => { done.push(`instruct ${JSON.stringify(row)} by ${by}`); return SUGGESTION; },
     instructIssue: async (issue, text, by) => { done.push(`issue ${issue} ${text} by ${by}`); return issue === 'LAN-284' ? SUGGESTION : issue === 'LAN-285' ? 'full' : 'not_found'; },
@@ -228,6 +235,16 @@ describe('the ops dashboard\'s actions', () => {
     const r = await act(e, 'aal2', { kind: 'run', key: 'projection' });
     expect(r).toMatchObject({ ok: false, status: 502, error: 'It did not work (TypeError).' });
     expect(e.rows).toEqual([{ profileId: VIEWER, action: 'run_job', target: 'projection', result: 'error', detail: 'TypeError' }]);
+  });
+
+  it("sets the content assistant's dollars a day, for one organization or for all", async () => {
+    expect(parseAction({ kind: 'assistant-limit', org: '*', usd: 7.5 })).toEqual({ kind: 'assistant-limit', org: '*', usd: 7.5 });
+    for (const bad of [{ org: '*', usd: null }, { org: 'hope', usd: -1 }, { org: 'hope', usd: '5' }, { org: 'a b', usd: 5 }, { org: 'hope', usd: 2000 }]) expect(parseAction({ kind: 'assistant-limit', ...bad })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'assistant-limit', org: 'hope', usd: null })).toEqual({ ok: true, result: 'set' });
+    expect(await act(d, 'aal2', { kind: 'assistant-limit', org: 'gone', usd: 2 })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done).toEqual([`limit hope null by ${VIEWER}`, `limit gone 2 by ${VIEWER}`]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'assistant_limit', target: 'hope', result: 'ok', detail: 'same as all' }, { profileId: VIEWER, action: 'assistant_limit', target: 'gone', result: 'refused', detail: 'not_found' }]);
   });
 
   it('adds a missing language to the language list, or declines it, as the staff member who pressed it, and records it', async () => {
@@ -723,6 +740,22 @@ describe('the list that gets a copy of each report and contact email', () => {
     expect((d.rows as { action: string; target: string; result: string; detail?: string }[]).map((r) => [r.action, r.target, r.result, r.detail])).toEqual([
       ['forward_add', 'forward list', 'ok', undefined], ['forward_remove', 'forward list', 'ok', undefined], ['forward_add', 'forward list', 'refused', 'exists'],
       ['forward_add', 'forward list', 'refused', 'full'], ['forward_remove', 'forward list', 'refused', 'missing']
+    ]);
+  });
+});
+
+describe('the checkmarks of an address on that list', () => {
+  it('sets or clears one kind of email, and logs the kind and never the address', async () => {
+    expect(parseAction({ kind: 'forward-kind', email: ' Ana@Example.ORG ', what: 'comment', on: false })).toEqual({ kind: 'forward-kind', email: 'ana@example.org', what: 'comment', on: false });
+    for (const bad of [{ what: 'everything', on: true }, { what: 'comment', on: 'yes' }, { on: true }]) expect(parseAction({ kind: 'forward-kind', email: 'ana@example.org', ...bad })).toBeNull();
+    expect(parseAction({ kind: 'forward-kind', email: 'not an address', what: 'comment', on: true })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'ana@example.org', what: 'urgent', on: true })).toEqual({ ok: true, result: 'on' });
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'ana@example.org', what: 'comment', on: false })).toEqual({ ok: true, result: 'off' });
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'gone@example.org', what: 'email', on: true })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done.filter((x) => x.startsWith('emails'))).toEqual(['emails urgent true ana@example.org', 'emails comment false ana@example.org', 'emails email true gone@example.org']);
+    expect((d.rows as { action: string; target: string; result: string; detail?: string }[]).map((r) => [r.action, r.target, r.result, r.detail])).toEqual([
+      ['forward_kind_on', 'urgent', 'ok', undefined], ['forward_kind_off', 'comment', 'ok', undefined], ['forward_kind_on', 'email', 'refused', 'missing']
     ]);
   });
 });

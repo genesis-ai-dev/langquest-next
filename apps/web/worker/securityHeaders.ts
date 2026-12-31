@@ -18,6 +18,7 @@ const HEADERS: readonly [string, string][] = [
 export function ownsResponse(url: URL, request: Pick<Request, 'method'>): boolean {
   if (isOpsPath(url.pathname)) return true;
   if (url.pathname === '/connect' && request.method === 'GET') return true;
+  if (url.pathname.startsWith('/content-key/')) return true;
   if (/^\/r\/[A-Za-z0-9_-]{22}\/?$/.test(url.pathname) && request.method === 'GET') return true;
   if (url.pathname.startsWith('/v/')) return true;
   if (url.pathname.startsWith('/apk/')) return true;

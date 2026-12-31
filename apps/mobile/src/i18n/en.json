@@ -361,7 +361,8 @@
     "give_app": "Give the app",
     "key_word_fields": "Key word fields",
     "shared_key_words": "Shared key words",
-    "shared_key_word": "Shared key word"
+    "shared_key_word": "Shared key word",
+    "own_content": "Bring in our own content"
   },
   "native": {
     "microphone": "LangQuest records your voice to translate passages.",
@@ -2902,7 +2903,7 @@
       "termsTitle": "Terms of Use",
       "updated": "Updated {{date}}",
       "intro": "LangQuest is for translation teams to record, review and organize their work. By creating an account or signing in, you agree to these terms. You must be 18 or older. Use your own account and keep your password private.",
-      "yourWork": "What you record and write is part of your organization's work, shared under its license. Your organization's members can see it.",
+      "yourWork": "What you record and write is part of your organization's work. Your organization's members can see it. The license covers only the work that your organization submits or publishes. It does not cover drafts, reviews, feedback, voice notes or names.",
       "licenses": "Bibles and other helps in LangQuest have their own licenses. You are responsible for following the license of each one you use.",
       "notAllowedTitle": "Not allowed",
       "notAllowedLead": "Do not record, write or share:",
@@ -3313,6 +3314,9 @@
     "remote": {
       "joinRequest": "A person requested access",
       "contentReport": "Something was reported",
+      "contentRequest": "LangQuest answered about your content",
+      "contentKey": "The key for {{site}} is here",
+      "contentNew": "{{site}} has new content",
       "request": "You were asked to help",
       "requestOn": "You were asked to help: {{passage}}",
       "review": "Your recording was reviewed",
@@ -3629,6 +3633,13 @@
       "waitFor_other": "Too many tries. Try again in {{count, number}} minutes."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Fill gaps in every language with pictures, illustrated words and discussions. Recordings play on request.",
+    "help": "Turns Open Bible Media on or off for all teams in this organization.",
+    "study": "Study with reference material",
+    "studyHelp": "Open the pictures, words and discussions available for this passage."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Nothing written yet.",
@@ -3760,6 +3771,7 @@
       "opensPicture": "Opens the picture",
       "answer": "Answer",
       "answerNote": "Answer",
+      "noLongerHere": "No longer in the guide: “{{words}}”",
       "picture": "Picture: {{title}}",
       "help": {
         "question": "A question",
@@ -4606,9 +4618,9 @@
       }
     },
     "license": {
-      "subChoose": "Who may use what your team records and writes. You can open it up later, but never close it again.",
+      "subChoose": "Who may use the work that your team submits or publishes. Drafts, reviews and voice notes are not included. You can open it up later, but never close it again.",
       "subOpen": "Opening up is permanent: anyone who copies your work keeps these terms.",
-      "subView": "The terms your organization shares its recordings and writing under.",
+      "subView": "The license for the work that your organization submits or publishes. Drafts, reviews and voice notes are not included.",
       "use": "Use this license",
       "opening": "Opening…",
       "yesOpenTo": "Yes, open up: {{terms}}",
@@ -4690,7 +4702,8 @@
       "refused": "Red cloud with a warning: the server refused something. Tap to see what, and what to do.",
       "tooOld": "Amber cloud with a down arrow: this app is too old to download your team’s changes. Tap to update it.",
       "withWaiting": "{{standing}} The number is how many things wait to upload.",
-      "withReceiving": "{{standing}} The ring turns while files download to this device. Nothing waits to upload."
+      "withReceiving": "{{standing}} The ring turns while files download to this device. Nothing waits to upload.",
+      "lowStorage": "Amber mark: this device is almost out of space. Tap to see what uses it."
     },
     "stock": {
       "addBible": "Lets you add a Bible for this language.",
@@ -4815,6 +4828,40 @@
       "size": "{{size}} on this device",
       "noFiles": "No files yet",
       "shared": "A file that several passages use counts in the size of each, and once in the total."
+    },
+    "space": {
+      "title": "Space used on this device",
+      "help": "Shows what is inside it, with the space that each part uses.",
+      "rest": "Files that belong to no single passage",
+      "spare": "Downloads that no kept passage uses",
+      "other": "Other files",
+      "notCounted": "The app itself is not counted.",
+      "waiting_one": "{{count, number}} passage has work that isn't uploaded yet",
+      "waiting_other": "{{count, number}} passages have work that isn't uploaded yet",
+      "remove": "Remove {{name}} from this device",
+      "removeHelp": "Shows what goes, and asks before it removes anything. Work that isn't uploaded yet always stays.",
+      "askTitle": "Remove {{name}} from this device?",
+      "askWhat_one": "{{size}} goes: the recordings and reference material of {{count, number}} passage.",
+      "askWhat_other": "{{size}} goes: the recordings and reference material of {{count, number}} passages.",
+      "askMaterial": "{{size}} of reference material goes.",
+      "askNothing": "Nothing can be removed now.",
+      "askMore_one": "{{count, number}} more",
+      "askMore_other": "{{count, number}} more",
+      "askServer": "The server keeps everything. To play it without a connection again, download it again.",
+      "askStay_one": "{{count, number}} passage stays on this device, because it has work that isn't uploaded yet: {{names}}.",
+      "askStay_other": "{{count, number}} passages stay on this device, because they have work that isn't uploaded yet: {{names}}.",
+      "confirm": "Remove {{size}}",
+      "cancelHelp": "Closes this. Nothing is removed.",
+      "done": "{{size}} removed from this device.",
+      "low": "Storage almost full",
+      "free": "{{size}} free on this device",
+      "lowHere": "The marks below show what uses the most space.",
+      "lowElsewhere": "LangQuest's offline content uses only {{size}} here. To get more space, remove photos, videos or other apps.",
+      "largest": "Uses the most space",
+      "texts": "Texts and history",
+      "barLangquest": "LangQuest",
+      "barOther": "Other",
+      "barFree": "Free"
     },
     "web": {
       "title": "If the connection drops",
@@ -8814,6 +8861,16 @@
       "help": "Opens the switches for what downloads for offline with the passages you work on.",
       "sub": "Passages asked of you, and those you worked on, download for offline by themselves. They take along what is on here, and the next download's list starts from it. Online, all of it still opens.",
       "note": "A book you already downloaded keeps its own list. Change it on the book."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Guides, notes, pictures, recordings and key words that you already have",
+      "help": "Opens the page that turns your organization's files into guides, notes and key words in the app. You need a computer for it."
+    },
+    "phone": {
+      "title": "Use a computer for this",
+      "body": "Open LangQuest in a browser on a computer. Then open Reference material and choose Bring in our own content."
     }
   }
 }

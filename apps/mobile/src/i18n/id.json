@@ -359,7 +359,8 @@
     "give_app": "Berikan aplikasi",
     "key_word_fields": "Kolom kata kunci",
     "shared_key_words": "Kata kunci bersama",
-    "shared_key_word": "Kata kunci bersama"
+    "shared_key_word": "Kata kunci bersama",
+    "own_content": "Masukkan konten kami sendiri"
   },
   "native": {
     "microphone": "LangQuest merekam suara Anda untuk menerjemahkan perikop.",
@@ -2803,7 +2804,7 @@
       "termsTitle": "Ketentuan Penggunaan",
       "updated": "Diperbarui {{date}}",
       "intro": "LangQuest dibuat bagi tim penerjemah untuk merekam, memeriksa, dan mengatur pekerjaan mereka. Dengan membuat akun atau masuk, Anda menyetujui ketentuan ini. Anda harus berusia 18 tahun atau lebih. Pakai akun Anda sendiri dan rahasiakan kata sandi Anda.",
-      "yourWork": "Apa yang Anda rekam dan tulis adalah bagian dari karya organisasi Anda, dibagikan dengan lisensinya. Anggota organisasi Anda dapat melihatnya.",
+      "yourWork": "Apa yang Anda rekam dan tulis adalah bagian dari karya organisasi Anda. Anggota organisasi Anda dapat melihatnya. Lisensi hanya mencakup karya yang diserahkan atau diterbitkan organisasi Anda. Lisensi tidak mencakup draf, pemeriksaan, masukan, catatan suara, atau nama orang.",
       "licenses": "Alkitab dan alat bantu lain di LangQuest memiliki lisensinya sendiri. Anda bertanggung jawab mematuhi lisensi masing-masing yang Anda gunakan.",
       "notAllowedTitle": "Tidak diizinkan",
       "notAllowedLead": "Jangan merekam, menulis, atau membagikan:",
@@ -3211,6 +3212,9 @@
     "remote": {
       "joinRequest": "Seseorang meminta akses",
       "contentReport": "Ada yang dilaporkan",
+      "contentRequest": "LangQuest menjawab tentang konten Anda",
+      "contentKey": "Kunci untuk {{site}} sudah ada",
+      "contentNew": "{{site}} punya konten baru",
       "request": "Anda diminta membantu",
       "requestOn": "Anda diminta membantu: {{passage}}",
       "review": "Rekaman Anda sudah diperiksa",
@@ -3520,6 +3524,13 @@
       "waitFor_other": "Terlalu banyak percobaan. Coba lagi dalam {{count, number}} menit."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Lengkapi yang kurang dalam setiap bahasa dengan gambar, kata bergambar, dan diskusi. Rekaman diputar saat Anda memintanya.",
+    "help": "Mengaktifkan atau menonaktifkan Open Bible Media untuk semua tim di organisasi ini.",
+    "study": "Belajar dengan bahan referensi",
+    "studyHelp": "Buka gambar, kata, dan diskusi yang tersedia untuk perikop ini."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Belum ada yang ditulis.",
@@ -3645,6 +3656,7 @@
       "opensPicture": "Membuka gambar",
       "answer": "Jawab",
       "answerNote": "Jawaban",
+      "noLongerHere": "Tidak ada lagi di panduan: “{{words}}”",
       "picture": "Gambar: {{title}}",
       "help": {
         "question": "Sebuah pertanyaan",
@@ -4463,9 +4475,9 @@
       }
     },
     "license": {
-      "subChoose": "Siapa yang boleh memakai apa yang direkam dan ditulis tim Anda. Nanti Anda bisa membukanya lebih luas, tetapi tidak bisa menutupnya lagi.",
+      "subChoose": "Siapa yang boleh memakai karya yang diserahkan atau diterbitkan tim Anda. Draf, pemeriksaan, dan catatan suara tidak termasuk. Nanti Anda bisa membuka karya itu lebih luas, tetapi tidak bisa menutupnya lagi.",
       "subOpen": "Membuka lebih luas berlaku selamanya: siapa pun yang menyalin karya Anda tetap memegang syarat ini.",
-      "subView": "Syarat yang dipakai organisasi Anda untuk membagikan rekaman dan tulisannya.",
+      "subView": "Lisensi untuk karya yang diserahkan atau diterbitkan organisasi Anda. Draf, pemeriksaan, dan catatan suara tidak termasuk.",
       "use": "Pakai lisensi ini",
       "opening": "Membuka…",
       "yesOpenTo": "Ya, buka: {{terms}}",
@@ -4546,7 +4558,8 @@
       "refused": "Awan merah dengan peringatan: server menolak sesuatu. Ketuk untuk melihat apa, dan apa yang harus dilakukan.",
       "tooOld": "Awan kuning dengan panah ke bawah: aplikasi ini terlalu lama untuk mengunduh perubahan tim Anda. Ketuk untuk memperbaruinya.",
       "withWaiting": "{{standing}} Angkanya menunjukkan berapa banyak yang menunggu diunggah.",
-      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu diunggah."
+      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu diunggah.",
+      "lowStorage": "Tanda kuning: ruang di perangkat ini hampir habis. Ketuk untuk melihat apa yang memakainya."
     },
     "stock": {
       "addBible": "Memungkinkan Anda menambahkan Alkitab untuk bahasa ini.",
@@ -4668,6 +4681,36 @@
       "size": "{{size}} di perangkat ini",
       "noFiles": "Belum ada file",
       "shared": "File yang dipakai beberapa perikop dihitung dalam ukuran setiap perikop, dan sekali saja dalam jumlah total."
+    },
+    "space": {
+      "title": "Ruang yang dipakai di perangkat ini",
+      "help": "Menampilkan isinya dan ruang yang dipakai setiap bagian.",
+      "rest": "File yang bukan milik satu perikop saja",
+      "spare": "Unduhan yang tidak dipakai perikop yang disimpan",
+      "other": "File lain",
+      "notCounted": "Aplikasinya sendiri tidak dihitung.",
+      "waiting_other": "{{count, number}} perikop punya pekerjaan yang belum diunggah",
+      "remove": "Hapus {{name}} dari perangkat ini",
+      "removeHelp": "Menampilkan apa yang akan dihapus dan bertanya sebelum menghapus. Pekerjaan yang belum diunggah selalu tetap ada.",
+      "askTitle": "Hapus {{name}} dari perangkat ini?",
+      "askWhat_other": "{{size}} akan dihapus: rekaman dan bahan rujukan dari {{count, number}} perikop.",
+      "askMaterial": "{{size}} bahan rujukan akan dihapus.",
+      "askNothing": "Tidak ada yang bisa dihapus sekarang.",
+      "askMore_other": "{{count, number}} lagi",
+      "askServer": "Server menyimpan semuanya. Untuk memutarnya lagi tanpa koneksi, unduh lagi.",
+      "askStay_other": "{{count, number}} perikop tetap di perangkat ini karena punya pekerjaan yang belum diunggah: {{names}}.",
+      "confirm": "Hapus {{size}}",
+      "cancelHelp": "Menutup ini. Tidak ada yang dihapus.",
+      "done": "{{size}} dihapus dari perangkat ini.",
+      "low": "Penyimpanan hampir penuh",
+      "free": "{{size}} kosong di perangkat ini",
+      "lowHere": "Tanda di bawah menunjukkan apa yang memakai ruang paling banyak.",
+      "lowElsewhere": "Konten offline LangQuest hanya memakai {{size}} di sini. Untuk mendapat ruang lebih, hapus foto, video, atau aplikasi lain.",
+      "largest": "Memakai ruang paling banyak",
+      "texts": "Teks dan riwayat",
+      "barLangquest": "LangQuest",
+      "barOther": "Lainnya",
+      "barFree": "Kosong"
     },
     "web": {
       "title": "Jika koneksi terputus",
@@ -8447,6 +8490,16 @@
       "help": "Membuka sakelar untuk apa yang diunduh untuk offline bersama perikop yang Anda kerjakan.",
       "sub": "Perikop yang diminta kepada Anda dan yang pernah Anda kerjakan diunduh untuk offline dengan sendirinya. Yang menyala di sini ikut serta, dan daftar unduhan berikutnya dimulai dari sini. Saat online, semuanya tetap bisa dibuka.",
       "note": "Kitab yang sudah Anda unduh menyimpan daftarnya sendiri. Ubah di kitab itu."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Panduan, catatan, gambar, rekaman, dan kata kunci yang sudah Anda miliki",
+      "help": "Membuka halaman yang mengubah file organisasi Anda menjadi panduan, catatan, dan kata kunci di aplikasi. Anda memerlukan komputer."
+    },
+    "phone": {
+      "title": "Gunakan komputer untuk ini",
+      "body": "Buka LangQuest di peramban pada komputer. Lalu buka Bahan referensi dan pilih Masukkan konten kami sendiri."
     }
   }
 }

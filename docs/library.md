@@ -261,6 +261,7 @@ by `_apply_org_event`), `library_documents` (hash, format, body, deps),
 | `library_put_document(p_org, p_body) → hash` | a member of `p_org` who manages templates, flows or reference | stores a document; its deps must already be readable by `p_org` |
 | `library_get_documents(p_org, p_hashes) → (hash, body)` | a member of `p_org` | documents `p_org` may read, plus current versions of shared items (for browsing) |
 | `library_shared_items(p_kind, p_query, p_limit, p_offset)` | anyone signed in | shared, unarchived items of every organization, with their latest version |
+| `library_open_media(p_org, p_languages)` | a member of `p_org` | names and hashes for current shared Open Bible Media editions, with access to their documents and files unless the organization turns them off |
 | `library_adopt(p_org, p_source_org, p_source_item, p_hash)` | a member of `p_org` who manages that kind | gives `p_org` access to one version of a shared item and its deps |
 | `library_updates(p_org)` | a member of `p_org` | each active subscription's newest available version |
 | `library_move_targets`, `library_move_offer`, `library_moves_for`, `library_move_withdraw`, `library_move_decline`, `library_move_accept` | someone who manages the item's kind at that organization | moving an item to another organization (decisions.md 175) |

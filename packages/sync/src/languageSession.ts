@@ -6,6 +6,7 @@ import {
 import type { HoldChoice } from '@langquest-next/core/nearby';
 import { RECORD_KINDS } from './keptLanguage';
 import { LanguageFiles } from './languageFiles';
+import { keepKey, LanguageSpace, readLetGo, type LetGo } from './offlineSpace';
 import type { NearbyFetchFile, NearbyFilesMaker, NearbyFilesPart } from './nearbyFiles';
 import { noteSent, readSentLog, sameUploads, uploadsByPassage, type PassageUploads, type SentEntry } from './sentLog';
 import { UnsentList } from './unsentFiles';
@@ -45,6 +46,8 @@ export interface LocalFiles {
   short?(limits: { minFreeBytes: number; maxTotalBytes: number }): boolean;
   /** Free space on the device now, all of it; null where it cannot say (a browser). A download that cannot fit is not fetched. Left out: never asked. */
   freeBytes?(): number | null;
+  /** Delete these files. Only `LanguageSpace.remove` asks, for a person who removes offline content; left out where nothing can be removed. */
+  remove?(refs: readonly BlobRef[]): unknown;
   onChange(listener: () => void): () => void;
 }
 
@@ -201,8 +204,6 @@ const INBOX_PASSAGES_PER_READ = 25;
 /** How long file arrivals are gathered before screens are told, and between storage reclaims. */
 export const FILE_NEWS_MS = 500;
 
-const keepKey = (orgId: string, languageId: string) => `keep:${orgId}/${languageId}`;
-
 /**
  * Keep passages offline for a language not open yet, merged with what it keeps; read when it opens
  * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md). A newcomer let in
@@ -251,6 +252,8 @@ export class LanguageSession {
   private pulling = false;
   private current: LanguageStatus;
   private closed = false;
+  /** The room this language takes, passage by passage, and removing it by hand (offlineSpace.ts). */
+  readonly space: LanguageSpace;
   /** Which files to send, fetch or free, from memory and, for a language kept on disk, the phone's table. */
   private readonly plan: LanguageFiles;
   private recountAt: unknown;
@@ -301,7 +304,7 @@ export class LanguageSession {
       await o.store.setMeta(keepRecordingsKey(o.orgId, o.languageId), '[]');
     }
     const sent = readSentLog(await o.store.meta(sentKey(o.orgId, o.languageId)));
-    session = new LanguageSession(o, client, kept, sent);
+    session = new LanguageSession(o, client, kept, sent, await readLetGo(o.store, o.orgId, o.languageId));
     await session.near?.load();
     return session;
   }
@@ -313,7 +316,7 @@ export class LanguageSession {
   }
 
   private constructor(
-    private readonly o: LanguageSessionOptions, readonly client: SyncClient, kept: ReadonlySet<string>, sent: readonly SentEntry[]
+    private readonly o: LanguageSessionOptions, readonly client: SyncClient, kept: ReadonlySet<string>, sent: readonly SentEntry[], letGo: LetGo
   ) {
     this.t = o.timers ?? PLATFORM_TIMERS;
     this.unsentList = new UnsentList(o.store, o.orgId, o.languageId);
@@ -328,6 +331,12 @@ export class LanguageSession {
     const files = o.files;
     const plan = new LanguageFiles(client, o.store, o.orgId, o.languageId);
     this.plan = plan;
+    plan.letGo = letGo;
+    this.space = new LanguageSpace({
+      client, plan, store: o.store, orgId: o.orgId, languageId: o.languageId, actorId: o.actorId, files,
+      kept: () => this.current.keptUnits,
+      changed: (keptUnits) => { this.set({ keptUnits }); this.down.relist(); this.recount(); }
+    });
     // Everything nearby lives behind the nearby entry, so the web carries none of it.
     this.near = o.nearbyFiles?.({
       o, client, plan,
@@ -566,6 +575,7 @@ export class LanguageSession {
     const formats = this.formatsFor([{ type, payload }]);
     if (formats.length) await this.client.appendMany(formats);
     await this.client.append(type, payload, parentEventId);
+    await this.space.workedOn([{ type, payload }]);
     await this.written();
   }
 
@@ -573,6 +583,7 @@ export class LanguageSession {
   async appendMany<T extends EventType>(items: { type: T; payload: EventPayloads[T] }[]): Promise<AnyEvent[]> {
     if (items.length === 0) return [];
     const events = await this.client.appendMany<EventType>([...this.formatsFor(items), ...items]);
+    await this.space.workedOn(items);
     await this.written();
     return events;
   }
@@ -581,6 +592,7 @@ export class LanguageSession {
   async run(specs: EventSpec[]): Promise<AnyEvent[]> {
     if (specs.length === 0) return [];
     const events = await this.client.appendMany<EventType>([...this.formatsFor(specs), ...specs]);
+    await this.space.workedOn(specs);
     await this.written();
     return events;
   }
@@ -594,8 +606,11 @@ export class LanguageSession {
    */
   async keepOffline(unitIds: string | readonly string[], keep: boolean): Promise<void> {
     const kept = new Set(this.current.keptUnits);
+    const units = typeof unitIds === 'string' ? [unitIds] : unitIds;
+    // Kept by choice again, one removed from this phone by hand is no longer let go.
+    if (keep) await this.space.wanted(units);
     let changed = false;
-    for (const unitId of typeof unitIds === 'string' ? [unitIds] : unitIds) {
+    for (const unitId of units) {
       if (keep ? kept.has(unitId) : !kept.has(unitId)) continue;
       if (keep) kept.add(unitId);
       else kept.delete(unitId);
@@ -898,7 +913,7 @@ export class LanguageSession {
   private countInputs(): readonly unknown[] {
     const fill = this.current.fill;
     return [
-      this.client.publishedRevision, this.client.getState(), this.current.present, this.current.keptUnits,
+      this.client.publishedRevision, this.client.getState(), this.current.present, this.current.keptUnits, this.plan.letGo,
       this.client.keptRecords() ? this.client.passageLines() : null,
       fill ? `${fill.filled}/${fill.total}` : null
     ];

@@ -53,8 +53,9 @@ export interface NearbyUnitsHeld {
 }
 
 /**
- * One line of `nearbyLibHeld:<org>/<language>` (2026-12-01): the library files a teammate's phone said it held in a
- * session's step 7 (`lib-held`), of those this phone's documents named, and when by this phone's clock. Each is the
+ * One line of `nearbyLibHeld:<org>/<language>` (2026-12-01): the library files a teammate's phone said it held, all of
+ * them on any link (`lib-list`, 2026-12-29), or in a session's step 7 with an older build (`lib-held`) those this phone's
+ * documents named, and when by this phone's clock. Each is the
  * start of the key `lib-held` names it by (`nearbyLibraryKeyOf`): a library file's hash, or an address's SHA-256 for a
  * study file named by address. A passage kept here that lacks one makes that teammate worth a session
  * (docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md).
@@ -67,6 +68,11 @@ export interface NearbyLibraryHeld {
    * download's list from that phone says of files their documents name without a size. Absent where it said none.
    */
   sizes?: number[];
+  /**
+   * The fingerprint that phone gave this list (`lib-list`, 2026-12-29): all it held then, whatever this phone's documents
+   * named, so it says the list again only once it changed. Absent on one from `lib-held`, which is always said again.
+   */
+  print?: string;
   at: number;
 }
 
@@ -78,6 +84,21 @@ export const NEARBY_LIBRARY_KEY_CHARS = 16;
 
 export function nearbyLibraryKeyOf(key: string): string {
   return key.slice(0, NEARBY_LIBRARY_KEY_CHARS);
+}
+
+/**
+ * Library files by the start of each key, in order, each with its size, 0 where not known: how a list is kept, and said
+ * over Bluetooth (`lib-list`). Of two files that share a start, the larger's size, which only overstates a little.
+ */
+export function nearbyLibraryListOf(keys: readonly string[], sizeAt: (i: number) => number | undefined): { files: string[]; sizes: number[] } {
+  const sized = new Map<string, number>();
+  keys.forEach((key, i) => {
+    const k = nearbyLibraryKeyOf(key);
+    const n = sizeAt(i);
+    sized.set(k, Math.max(sized.get(k) ?? 0, typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : 0));
+  });
+  const files = [...sized.keys()].sort();
+  return { files, sizes: files.map((k) => sized.get(k)!) };
 }
 
 const DAY_MS = 86_400_000;
@@ -201,6 +222,7 @@ const isUnitsHeld = (u: unknown): u is NearbyUnitsHeld => {
 const isLibraryHeld = (u: unknown): u is NearbyLibraryHeld => {
   const r = u as Partial<NearbyLibraryHeld> | null;
   return typeof r === 'object' && r !== null && typeof r.key === 'string' && Number.isSafeInteger(r.at) && Array.isArray(r.files) && r.files.every((x) => typeof x === 'string')
+    && (r.print === undefined || typeof r.print === 'string')
     && (r.sizes === undefined || (Array.isArray(r.sizes) && r.sizes.length === r.files.length && r.sizes.every((n) => Number.isSafeInteger(n) && n >= 0)));
 };
 
@@ -323,16 +345,8 @@ export function nearbyKeepOf(meta: NearbyMeta, at: { orgId: string; streamId: st
     libraryHeld: allLibrary,
     async noteLibraryHeld(record) {
       const rest = (await allLibrary()).filter((u) => u.key !== record.key);
-      // By the start of each key; of two files that share it, the larger's size, which only overstates a little.
-      const sized = new Map<string, number>();
-      record.files.forEach((f, i) => {
-        const k = nearbyLibraryKeyOf(f);
-        const n = record.sizes?.[i];
-        sized.set(k, Math.max(sized.get(k) ?? 0, typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : 0));
-      });
-      const files = [...sized.keys()].sort();
-      const sizes = files.map((k) => sized.get(k)!);
-      const line: NearbyLibraryHeld = { key: record.key, files, ...(sizes.some((n) => n > 0) ? { sizes } : {}), at: record.at };
+      const { files, sizes } = nearbyLibraryListOf(record.files, (i) => record.sizes?.[i]);
+      const line: NearbyLibraryHeld = { key: record.key, files, ...(sizes.some((n) => n > 0) ? { sizes } : {}), ...(record.print !== undefined ? { print: record.print } : {}), at: record.at };
       await meta.writeNearbyMeta({ [libraryKey]: JSON.stringify([...rest, line].slice(-NEARBY_LIBRARY_KEPT)) });
     },
     async noteLetIn(passId, profileId, max) {

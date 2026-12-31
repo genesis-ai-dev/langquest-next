@@ -100,3 +100,7 @@ Amended (2026-12-26, Caleb Koster): each filming looks for the open problems
 in the new film. Its answer that one is gone is proof when a second Claude
 agrees, and `keep` is a new answer
 (`docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md`).
+
+Amended (2026-12-28, Caleb Koster): a new stop in another language is judged
+by its error, and closes the change only when the change can cause it
+(2026-12-28-one-late-answer-stops-nothing).

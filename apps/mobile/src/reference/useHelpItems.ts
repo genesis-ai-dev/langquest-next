@@ -2,7 +2,7 @@
 // ready language's Reference material page), and its reference languages:
 // the list with every switch's write, and saving the languages. The rules
 // are reference/helpItemsModel.ts; the events, reference/referenceCommands.ts.
-import { followerItemId, recommendedFor } from '@langquest-next/core';
+import { followerItemId, openMediaOn, recommendedFor } from '@langquest-next/core';
 import { useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
@@ -15,6 +15,7 @@ import { referenceFailure } from './failureModel';
 import { chooseSetLanguage, chooseSetLanguages, hideSet, setKindOf, type GuideSet, type ReferenceSay, type SetMember, guideShortName } from './guideSets';
 import { guidesArriving, helpItems, helpName, setsFollowing, switchAction, turnOnSay, turnOnWith, type HelpItem, type TurnOn } from './helpItemsModel';
 import { docLanguage, languagesLine, languagesSays, readerLanguage, sameCodes, teamLanguage, teamLanguages, languageLabel } from './languages';
+import { listedMedia, mediaShelf, subscribedMedia, wantedMedia } from './openMediaModel';
 import { recState } from './model';
 import { addBibleBrainSource } from './referenceActions';
 import { referenceEvents, referenceSetEvents, type ReferenceWrite } from './referenceCommands';
@@ -33,17 +34,22 @@ export function useHelpItems(ctx: Ctx) {
   const state = ctx.language.state;
   const languageId = ctx.language.languageId;
   const shared = useSharedItems('material', lib.orgId);
-  const items = lib.items('material').filter((it) => it.current && !it.archived);
-  const others = shared.rows.filter((s) => s.latest_hash && !org?.library[followerItemId(org?.library ?? {}, s.org_id, s.item_id)]);
+  const languages = teamLanguages(org, state, languageId);
+  const reader = readerLanguage();
+  const show = [...languages, reader];
+  const { items: shelf, recommendations } = mediaShelf(org, ctx.org.media);
+  const offered = recommendedFor(recommendations, state);
+  const items = shelf.filter((it) => it.current && !it.archived &&
+    (offered.has(it.itemId) || wantedMedia(subscribedMedia(it.subscription), show)));
+  const known = new Map(shelf.map(it => [it.itemId, it]));
+  const others = shared.rows.filter((s) => s.latest_hash && (openMediaOn(org) || !listedMedia(s)) &&
+    wantedMedia(listedMedia(s), show) && !known.has(followerItemId(org?.library ?? {}, s.org_id, s.item_id)));
   // The library's own first, apart: what others share is over a thousand documents, and these were not shown until the last of them.
   const own = useLibraryDocs(lib.orgId, items.map((it) => it.current), { deps: false, first: true });
   const docs = useLibraryDocs(lib.orgId, others.map((s) => s.latest_hash), { deps: false });
   const rec = useRecommend(ctx);
   const [busy, setBusy] = useState(false);
-  const offered = recommendedFor(org?.recommendations, state);
   const reads = teamLanguage(org, state, languageId);
-  const languages = teamLanguages(org, state, languageId);
-  const reader = readerLanguage();
   // Sibling languages arrive after the one already in the library (reference/helpItemsModel.ts).
   const docsPending = items.some((it) => !docs.get(it.current) && !own.read(it.current)) || others.some((s) => !docs.get(s.latest_hash) && !docs.read(s.latest_hash));
   const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!own.error || !!docs.error);
@@ -51,7 +57,7 @@ export function useHelpItems(ctx: Ctx) {
   const bibleBrain = useBibleBrainSummaries(languages.flatMap(sameCodes));
   const versifications = useSharedItems('versification', lib.orgId);
   const out = helpItems({
-    items, others, doc: docs.get, itemOf: lib.item, recommendations: org?.recommendations, state, offered, reads, reader, guidesIncoming, bibleBrain
+    items, others, doc: docs.get, itemOf: id => known.get(id), recommendations, state, offered, reads, languages, reader, guidesIncoming, bibleBrain
   });
   const may = ctx.session.can('manage_reference');
   const readsName = languageLabel(reads);
@@ -74,7 +80,7 @@ export function useHelpItems(ctx: Ctx) {
         says.push(...chooseSetLanguage(set, itemId, now).says);
       } else {
         const itemId = await take(item);
-        says.push(turnOnSay(itemId, item.kind, recState(org?.recommendations, now, level, itemId), item.doc));
+        says.push(turnOnSay(itemId, item.kind, recState(recommendations, now, level, itemId), item.doc));
       }
     }
     return says;
@@ -87,7 +93,7 @@ export function useHelpItems(ctx: Ctx) {
     try {
       const itemId = await take(h);
       const level = { kind: 'language' as const, languageId };
-      const r = recState(org?.recommendations, state, level, itemId);
+      const r = recState(recommendations, state, level, itemId);
       // Turned on, what goes with it comes on too, in one step that its switch takes back (decisions 134, 172); off touches nothing else.
       const plan = turnOnWith(h, out, docLanguage(h.doc), reader);
       if (plan.length) {

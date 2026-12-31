@@ -22,6 +22,8 @@ export class Waiting {
   /** What the person chose to see; null: the list when work waits, and the process when none does. */
   private chosen: 'list' | 'process' | null = null;
   private order: Order = 'old';
+  /** Whether the person chose the order of the lists. */
+  private chose = false;
   private most = SOME;
   private shownFor = '';
 
@@ -46,7 +48,12 @@ export class Waiting {
     return `<div class="seg2 wide">${tab('list', list, `What waits here <b>${this.rows(stage).length}</b>`)}${tab('process', !list, 'How it works')}</div>`;
   }
   listHtml(stage: Stage): string {
-    if (this.shownFor !== stage.id) { this.shownFor = stage.id; this.most = SOME; }
+    if (this.shownFor !== stage.id) {
+      this.shownFor = stage.id;
+      this.most = SOME;
+      // The upload takes the highest score first, so its list opens in that order.
+      if (!this.chose) this.order = stage.id === 'tube' ? 'next' : 'old';
+    }
     const rows = this.rows(stage), { waits } = this;
     const name = `<h2 class="name">${esc(stage.name)}</h2>`;
     const now = `<div id="v-now">${this.editor.videos?.now(stage.id) ?? ''}</div>`;
@@ -65,7 +72,7 @@ export class Waiting {
     }).join('');
     return name + now + (runs.counts.length ? `<ul class="runs">${runs.counts.map(([n, words]) => `<li><b>${n}</b>${esc(words)}</li>`).join('')}</ul>` : '')
       + (runs.stopped ? `<p class="hint">${esc(runs.stopped)}</p>` : '')
-      + `<div class="chips orders" role="group" aria-label="The order of the list">${order('old', 'Oldest')}${order('tries', 'Most tries')}${canRun ? order('next', 'Next run') : ''}</div>${list}`
+      + `<div class="chips orders" role="group" aria-label="The order of the list">${order('old', 'Oldest')}${order('tries', 'Most tries')}${canRun ? order('next', stage.id === 'tube' ? 'Upload order' : 'Next run') : ''}</div>${list}`
       + (sorted.length > this.most ? `<button class="add" data-wait="more">Show more (${sorted.length - this.most})</button>` : '');
   }
   /** A row's title. The titles of the issues come a moment after the numbers. */
@@ -116,7 +123,7 @@ export class Waiting {
     const { editor } = this;
     const [what, of] = does.split(' ');
     if (what === 'list' || what === 'process') this.chosen = what;
-    if (what === 'order') { this.order = of as Order; this.most = SOME; }
+    if (what === 'order') { this.chose = true; this.order = of as Order; this.most = SOME; }
     if (what === 'more') this.most += SOME;
     if (what === 'issue') { editor.walk.open(Number(of), editor.selected); return; }
     if (what === 'video') {

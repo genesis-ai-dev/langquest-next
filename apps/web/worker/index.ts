@@ -5,7 +5,7 @@ import { handlePoke } from './poke';
 import { ORG_STREAM } from '@langquest-next/core';
 import { blobDeps, blobRecorder, r2Bucket } from './r2';
 import { exportDeps } from './orgExports';
-import { backupDeps, expireBackups, r2BackupBucket, supabaseBackupStore } from './backups';
+import { backupDeps, backupJobStart, backupTick, r2BackupBucket, supabaseBackupStore } from './backups';
 import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
@@ -25,6 +25,10 @@ import { pokeInBatches } from './batches';
 import { handleDownload, handleWatch, tutorialVideoReads } from './tutorialVideos';
 import { githubOidc } from './githubOidc';
 import { languoidDeps } from './languoids';
+import { contentEmailDeps, sendContentEmails } from './contentEmails';
+import { contentDeps, expireContentDeps, expireContentFiles } from './contentRequests';
+import { assistantDeps } from './contentAssistant';
+import { lookAtSources, lookDeps, sourceDeps } from './contentSources';
 import { dblDeps } from './dbl';
 import { filmedDeps } from './tutorialFilmedDeps';
 import { reviewDeps } from './tutorialReview';
@@ -39,7 +43,7 @@ import { issuesDeps } from './issuesDoor';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
 import { contactEmailsDeps } from './contactEmails';
-import { forwardDeps, forwardReports } from './forwardReports';
+import { faultDeps, forwardDeps, forwardReports, keepFaults } from './forwardReports';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
 import { timingReviewRpc } from './timingReview';
 import { keepVideoPlaces } from './tutorialPlaces';
@@ -161,8 +165,8 @@ export default {
   // import tick, every minute, builds organizations' imports (importTurn). The
   // other, every ten, publishes verse timings asked for LangQuest's own
   // sources (worker/timings.ts), looks at published imports' sources for what
-  // is new, deletes expired device grants and backup uploads past their week
-  // (worker/backups.ts), catches up
+  // is new, deletes expired device grants and backup uploads past their week,
+  // starts the backup job for an upload left waiting (worker/backups.ts), catches up
   // webhooks, and once an hour records the app version live in the stores
   // (worker/storeReleases.ts). Each part's failure is caught on its own, so one does not stop
   // the others, and each tick leaves a job run (diag.jobs `job_starts`,
@@ -181,9 +185,9 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0, videosMoved: 0, videoPlacesFailed: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, backupsExpired: 0, backupJobStarts: 0, backupExpiryFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0, forwarded: 0, forwardMissed: 0, forwardFailed: 0, faultsNew: 0, faultsFailed: 0, videosMoved: 0, videoPlacesFailed: 0, contentEmails: 0, contentEmailsMissed: 0, contentFilesExpired: 0, contentFailed: 0, contentSourcesLooked: 0, contentSourcesChanged: 0, contentSourcesMissed: 0, contentLookFailed: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
-    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'backupExpiryFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed', 'videoPlacesFailed'] as const;
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'backupExpiryFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed', 'forwardFailed', 'videoPlacesFailed', 'contentFailed', 'contentLookFailed', 'faultsFailed'] as const;
     const failures = new Map<number, unknown>();
     const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
@@ -204,10 +208,14 @@ export default {
     // App requests for a token, a day after they lapsed: anyone may make one, so they must not pile up.
     const cleanup = supabaseAgentStore(serviceClient(env)).deleteGrantsExpiredBefore(new Date(Date.now() - 86_400_000).toISOString())
       .catch(failed('grantCleanupFailed', 'device grant cleanup'));
-    // Backup uploads past their week, with their files and then their rows, and those of a deleted account: on a
-    // timer, since the backup job runs only when someone uploads, and its uploader may never look again.
-    const backups = expireBackups({ store: supabaseBackupStore(serviceClient(env)), bucket: r2BackupBucket(env.BLOBS), now: () => Date.now() })
-      .then((r) => { n.backupsExpired = r.expired; })
+    // Backup uploads past their week, with their files and then their rows, and those of a deleted account; and the
+    // backup job started for an upload in its week that waits, or that a run left opening when it died: on a timer,
+    // since the backup job runs only when someone uploads, and its uploader may never look again.
+    const backups = backupTick({ store: supabaseBackupStore(serviceClient(env)), bucket: r2BackupBucket(env.BLOBS), start: backupJobStart(env), now: () => Date.now() })
+      .then((r) => {
+        n.backupsExpired = r.expired;
+        n.backupJobStarts = r.job === 'started' ? 1 : 0;
+      })
       .catch(failed('backupExpiryFailed', 'backup expiry'));
     // A poke the database lost, or never sent (no secret yet), waits at most this long (decisions.md 101).
     const catchUp = supabaseAgentStore(serviceClient(env)).webhookOrgs()
@@ -236,17 +244,28 @@ export default {
         return -1;
       });
     }).catch(failed('sizesFailed', 'library sizes'));
-    // A copy of each new report and contact email to the dashboard's list (forwardReports.ts): forwarded counts the
-    // copies that reached every address, forwardMissed those that missed one or more.
-    const fwd = forwardDeps(env);
-    const forwards = fwd ? forwardReports(fwd).then((r) => {
+    // Emails to the team, to each address whose checkmark is set (forwardReports.ts): the urgent faults the dashboard
+    // shows are kept first, then what waits goes. forwarded counts the copies that reached every address that wants
+    // them, forwardMissed those that missed one or more. A dashboard that does not answer stops no other email.
+    const fwd = forwardDeps(env), look = faultDeps(env);
+    const faults = look ? keepFaults(look).then((fresh) => { n.faultsNew = fresh; }).catch(failed('faultsFailed', 'urgent faults')) : Promise.resolve();
+    const forwards = fwd ? faults.then(() => forwardReports(fwd)).then((r) => {
       n.forwarded = r.sent;
       n.forwardMissed = r.failed;
-    }).catch(failed('forwardFailed', 'forward reports')) : Promise.resolve();
+    }).catch(failed('forwardFailed', 'forward reports')) : faults;
     // Where each tutorial video is now, as the ops dashboard counts it, for the slider on the videos' map
     // (tutorialPlaces.ts): only the videos that moved since the last tick are kept.
     const places = keepVideoPlaces(env.OPS_LINES, serviceClient(env)).then((moved) => { n.videosMoved = moved; }).catch(failed('videoPlacesFailed', 'video places'));
-    const run = Promise.all([timings, checks, cleanup, backups, catchUp, stores, sizes, forwards, places]).then((): JobRun => {
+    // LangQuest's answers to organizations' content requests by email, and the requests' files whose time is over.
+    const mail = contentEmailDeps(env);
+    const content = Promise.all([
+      mail ? sendContentEmails(mail).then((r) => { n.contentEmails = r.sent; n.contentEmailsMissed = r.failed; }) : undefined,
+      expireContentFiles(expireContentDeps(env)).then((gone) => { n.contentFilesExpired = gone; })
+    ]).catch(failed('contentFailed', 'content requests'));
+    // Organizations' own websites and APIs, once a day each, where their admin asked for it: is there new content?
+    const looks = lookAtSources(lookDeps(env)).then((r) => { n.contentSourcesLooked = r.looked; n.contentSourcesChanged = r.changed; n.contentSourcesMissed = r.missed; })
+      .catch(failed('contentLookFailed', 'content sources'));
+    const run = Promise.all([timings, checks, cleanup, backups, catchUp, stores, sizes, forwards, places, content, looks]).then((): JobRun => {
       const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);
       return {
         job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
@@ -272,6 +291,11 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The pages' words (about 195 KB of JSON) are read only when a page is asked for, not on every cold start.
     const [{ connectPage }, { pageLanguage }] = await Promise.all([import('./agent/connectPage'), import('./i18n/pages')]);
     return connectPage({ supabaseUrl: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY ?? '' }, pageLanguage(request));
+  }
+  // Where the person who has the key of an organization's website or API enters it (contentKeyPage.ts).
+  if (url.pathname.startsWith('/content-key/')) {
+    const { handleKeyPage } = await import('./contentKeyPage');
+    return handleKeyPage(request, sourceDeps(env, async () => null));
   }
   // A shared review link (agent/links.ts); the page checks the code with the API.
   const review = /^\/r\/([A-Za-z0-9_-]{22})\/?$/.exec(url.pathname);
@@ -356,6 +380,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
   // GitHub's signing keys, kept in the isolate (githubOidc.ts): the doors GitHub Actions knock on.
   const github = githubOidcCached ??= githubOidc((input, init) => fetch(input, init));
   const relay = relayDeps(env, profileOf);
+  const blobs = blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) });
   return handleApi(request, {
     profileOf,
     orgsOf: (orgsOfCached ??= cachedOrgsOf((profileId) => agentStore.orgsOf(profileId))),
@@ -374,10 +399,16 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     edge,
     bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge, upstream: bibleBrainCalled, ownTimings: ownTimingsOf(env) },
     languoids: languoidDeps(env, ctx),
-    blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
-    agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),
+    blobs,
+    agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin, files: blobs }),
     // The Digital Bible Library (dbl.ts): an organization's own key, kept in Vault, and the Bibles it opens.
     dbl: dblDeps(env, profileOf),
+    // The files an organization sends to the LangQuest team with its request (contentRequests.ts, docs/own-content.md).
+    contentRequests: contentDeps(env, profileOf),
+    // Its own website, app or API, read for its admin (contentSources.ts).
+    contentSources: sourceDeps(env, profileOf),
+    // Writes the rules of its content, while OPENROUTER_API_KEY is set (contentAssistant.ts).
+    contentAssistant: assistantDeps(env, profileOf),
     // The organization export (orgExports.ts, decisions.md 206): an admin asks, the job container builds one zip in R2.
     orgExports: exportDeps(env, profileOf),
     // The filming saying its films are in: the intake starts, and the publish after it (tutorialFilmed.ts, decisions.md 192).

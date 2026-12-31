@@ -129,6 +129,9 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   shared_key_words: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermRowJoined','v1.KeyTermRowJoined','v1.KeyTermDefined','v1.KeyTermRenderingAdded','v1.KeyTermAdjusted'],reads:['sharedKeyTerms','sharedKeyTerm','keyTermsFor','keyTermFieldsFor','keyTermRows'] },
   shared_key_word: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermArchived','v1.OrgKeyTermRowJoined','v1.OrgKeyTermRowNoted','v1.KeyTermRowJoined','v1.KeyTermRowNoted'],reads:['sharedKeyTerm','keyTermRows','rowNotesOf'] },
   key_word_fields: { emits:['v1.OrgKeyTermFieldDefined','v1.OrgKeyTermFieldOptionSet','v1.OrgKeyTermFieldShown','v1.KeyTermFieldDefined','v1.KeyTermFieldOptionSet','v1.KeyTermFieldShown'],reads:['keyTermFieldsFor'] },
+  // Publishes what an organization's files became; the rules that made it are kept for the next upload (docs/own-content.md).
+  own_content: { emits:['v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.LibrarySharingSet','v1.ReferenceRecommended'],reads:['library'],
+    rpcs:['content_rules_for','content_rules_save','content_rules_remove','library_put_documents','library_get_documents','library_shared_items'] },
   // Using a library flow for a language; Undo restores the flow and steps it had.
   flows_home: { emits:['v1.FlowSelected','v1.ReviewKindDefined','v1.FlowStepSet','v1.FlowStepRemoved',
     'v1.LibrarySubscribed','v1.LibraryPinned','v1.LibraryItemDefined','v1.LibraryVersionPublished'],

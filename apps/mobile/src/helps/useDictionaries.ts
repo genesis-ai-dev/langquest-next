@@ -3,7 +3,8 @@
 // recording screen's Dictionary pill find them. It reads the library itself,
 // not through the reference screens' models, so a screen that only asks
 // whether there is one does not load those models.
-import { languageInfo, libraryItems, recommendedFor } from '@langquest-next/core';
+import { languageInfo, recommendedFor } from '@langquest-next/core';
+import { mediaShelf, official } from '../reference/openMediaModel';
 import { useMemo } from 'react';
 import { useLibrary, useLibraryDocs } from '../library/useLibrary';
 import type { DictionaryHere } from '../reference/dictionaryModel';
@@ -14,8 +15,10 @@ export function useDictionaries(ctx: Ctx): DictionaryHere[] {
   const lib = useLibrary(ctx);
   const state = ctx.language.state;
   // A dictionary reaches the team when it is recommended to it (reference/helpItemsModel.ts `reachesWhenChosen`).
-  const offered = recommendedFor(ctx.org.state?.recommendations, state);
-  const items = libraryItems(ctx.org.state?.library ?? {}, 'material').filter((it) => it.current && !it.archived && offered.has(it.itemId));
+  const shelf = mediaShelf(ctx.org.state, ctx.org.media);
+  const offered = recommendedFor(shelf.recommendations, state);
+  const items = shelf.items.filter((it) => it.current && !it.archived && offered.has(it.itemId)
+    && (!official(it) || official(it)?.kind === 'topics'));
   const docs = useLibraryDocs(lib.orgId, items.map((it) => it.current));
   // As reference/dictionaryModel.ts `dictionariesOf`, here so that a screen that only asks does not load that model.
   const found = items.flatMap((it): DictionaryHere[] => { const doc = docs.get(it.current); return doc?.format === 'dictionary@1' ? [{ itemId: it.itemId, name: it.name, dict: doc }] : []; });

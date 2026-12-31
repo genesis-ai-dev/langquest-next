@@ -106,7 +106,7 @@ final class PipeEnds<E: AnyObject> {
 
 /**
  * Bytes that arrive by GATT, read in order as a stream. Holds at most `capacity` bytes; past that
- * the pipe is broken, since only a hostile or broken peer floods it (a pipe carries events only).
+ * the pipe is broken, since only a hostile or broken peer floods it (a pipe carries events and a few short recordings).
  * `onDrained` lets a GATT server answer a held write once a reader made room.
  */
 final class ByteQueue {

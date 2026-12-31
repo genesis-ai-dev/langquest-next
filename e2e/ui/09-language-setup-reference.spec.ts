@@ -73,6 +73,14 @@ test('SETUP-050 Bibles: the organization\'s and a language\'s', async ({ page })
   await orgHome(page, w);
   await setup(page);
   await text(page, 'Reference material').click();
+  const media = byId(page, 'open-media');
+  await expect(media).toHaveAttribute('aria-checked', 'true');
+  await media.click();
+  await expect(media).toHaveAttribute('aria-checked', 'false');
+  await expectOrgSent(page, w);
+  await media.click();
+  await expect(media).toHaveAttribute('aria-checked', 'true');
+  await expectOrgSent(page, w);
   await text(page, 'Bibles').click();
   await expectOnScreen(page, 'What the organization recommends to every language.', /Recommended · \d+/i);
   await back(page).click();

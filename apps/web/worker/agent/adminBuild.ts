@@ -62,6 +62,8 @@ export interface Ctx {
   docs(hashes: readonly string[]): Promise<Map<string, LibraryDoc>>;
   /** Store a document for the organization; its hash. */
   put(doc: LibraryDoc): Promise<string>;
+  /** Store documents for the organization, all or none; their hashes, in order. */
+  putAll(docs: readonly LibraryDoc[]): Promise<string[]>;
 }
 
 /** The folds after the change was written. */
@@ -105,20 +107,24 @@ async function docOf(c: Ctx, hash: string, what: string): Promise<LibraryDoc> {
   return (await c.docs([hash])).get(hash) ?? refuse(409, 'no_document', `The document of ${what} could not be read: the organization does not hold it.`);
 }
 
-/** A document someone sent, checked as the app checks one before it publishes, with `deps` filled in. */
-function sentDoc(input: unknown, kind: ApiLibraryKind): LibraryDoc {
-  if (typeof (input as { format?: unknown }).format !== 'string') return refuse(400, 'bad_document', '"document" needs a format, such as template@2.');
+/** A document someone sent under the field `at`, checked as the app checks one before it publishes, with `deps` filled in. */
+function checkedDoc(input: unknown, at: string): { doc: LibraryDoc; kind: ApiLibraryKind } {
+  if (typeof (input as { format?: unknown }).format !== 'string') return refuse(400, 'bad_document', `"${at}" needs a format, such as template@2.`);
   let doc: LibraryDoc;
   try {
     doc = withDeps(input as LibraryDoc);
   } catch {
-    return refuse(400, 'bad_document', '"document" is not in a form LangQuest reads.');
+    return refuse(400, 'bad_document', `"${at}" is not in a form LangQuest reads.`);
   }
   const bad = validateDoc(doc);
-  if (bad) return refuse(400, 'bad_document', `"document" is not valid: ${bad}.`);
-  const is = kindOfDoc(doc);
-  if (is !== kind) return refuse(400, 'wrong_kind', `"document" is ${isApiKind(is) ? KIND_WORDS[is] : `of the kind ${is}`}, not ${KIND_WORDS[kind]}.`);
-  return doc;
+  if (bad) return refuse(400, 'bad_document', `"${at}" is not valid: ${bad}.`);
+  const kind = kindOfDoc(doc);
+  return isApiKind(kind) ? { doc, kind } : refuse(400, 'wrong_kind', `"${at}" is of the kind ${kind}, which the API does not take.`);
+}
+
+function sentDoc(input: unknown, kind: ApiLibraryKind): LibraryDoc {
+  const { doc, kind: is } = checkedDoc(input, 'document');
+  return is === kind ? doc : refuse(400, 'wrong_kind', `"document" is ${KIND_WORDS[is]}, not ${KIND_WORDS[kind]}.`);
 }
 
 const ownItem = (v: LibraryItemView, what: string) => {
@@ -158,6 +164,13 @@ async function createLibraryItem(c: Ctx): Promise<Outcome> {
     ...publishVersionEvents(c.org, { itemId, kind: b.kind, docHash, ...(b.note ? { note: b.note } : {}) })
   ]);
   return { drafts, view: itemView(itemId) };
+}
+
+async function storeLibraryDocuments(c: Ctx): Promise<Outcome> {
+  const sent = (c.body as { documents: unknown[] }).documents.map((d, i) => checkedDoc(d, `documents[${i}]`));
+  for (const kind of new Set(sent.map((s) => s.kind))) need(c, LIBRARY_KIND_SCOPE[kind]!);
+  const hashes = await c.putAll(sent.map((s) => s.doc));
+  return { drafts: [], view: () => ({ documents: sent.map((s, i) => ({ hash: hashes[i]!, format: s.doc.format })) }) };
 }
 
 async function publishLibraryVersion(c: Ctx): Promise<Outcome> {
@@ -800,7 +813,7 @@ async function updateSharedKeyWordFields(c: Ctx): Promise<Outcome> {
 
 /** What runs each operation of adminOps.ts, by its id. */
 export const HANDLERS: Readonly<Record<string, (c: Ctx) => Promise<Outcome>>> = {
-  listLibrary, getLibraryItem, createLibraryItem, publishLibraryVersion, updateLibraryItem,
+  listLibrary, getLibraryItem, createLibraryItem, storeLibraryDocuments, publishLibraryVersion, updateLibraryItem,
   addLanguage, updateLanguage, listClusters, createCluster, updateCluster,
   getLanguageSettings, setLanguageTemplate, updateLanguageTemplate, setLanguageFlow, updateLanguageChecks,
   updateLanguageReference, getPassageReference, updatePassageReference, addMaterial, updateMaterial,

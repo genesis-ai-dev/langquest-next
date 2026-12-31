@@ -27,6 +27,8 @@ enum Frame {
   static let fileEnd: UInt8 = 4
   static let fileCancel: UInt8 = 5
   static let bye: UInt8 = 6
+  /** How much of a file came, said by its receiver over a Bluetooth pipe (`LinkTunables.fileAhead`, 2026-12-29). */
+  static let fileGot: UInt8 = 7
 
   /** Why a file stopped: a `fileCancel` frame's last byte. */
   static let cancelled: UInt8 = 0
@@ -51,6 +53,7 @@ enum Frame {
     out.append(contentsOf: data)
     return out
   }
+  static func fileGotBody(_ transferId: String, _ bytes: UInt64) throws -> [UInt8] { Bytes.concat(try id(transferId), Bytes.u64(bytes)) }
   static func fileEndBody(_ transferId: String) throws -> [UInt8] { try id(transferId) }
   static func fileCancelBody(_ transferId: String, _ reason: UInt8) throws -> [UInt8] { Bytes.concat(try id(transferId), [reason]) }
 

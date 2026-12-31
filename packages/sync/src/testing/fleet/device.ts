@@ -181,6 +181,12 @@ export class SimFiles implements LocalFiles {
     this.changed();
   }
 
+  /** A person removed offline content (`LanguageSpace.remove`). */
+  remove(refs: readonly { hash: string }[]): void {
+    for (const { hash } of refs) if (this.present.delete(hash)) { this.onFreed(hash, this.sizeMap.get(hash) ?? 0); this.sizeMap.delete(hash); }
+    this.changed();
+  }
+
   /** The set changed outside `put` (a file a nearby teammate's link wrote): tell the session. */
   changed(): void {
     this.version += 1;

@@ -179,9 +179,9 @@ describe('a fleet of phones on simulated time', { timeout: 60_000 }, () => {
   });
 
   it('a mixed room of five, iPhones and Androids, shares nearby with no server, and after one trip to town every phone is the server\'s fold', async () => {
-    // Why: an iPhone's advert goes out alone (docs/nearby-sync-plan.md section 7, phase 5), so Androids know it by its
-    // salt, two iPhones need a tap and are tried once a salt, and the iPhone always connects to an Android. Whatever
-    // that leaves to chance, every phone must still end with every event and file the team made.
+    // Why: an iPhone says in its name what an Android says in its scan response, so the two kinds find each other by
+    // different ways (docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md). Whatever that leaves
+    // to chance, every phone must still end with every event and file the team made.
     const town = FLEET_EPOCH + 2 * TIME.DAY + 9 * TIME.HOUR;
     const fleet = new Fleet({
       seed: 9, audio: { bytesPerSecond: 16_000 }, keepOnDisk: 'half',
@@ -202,8 +202,9 @@ describe('a fleet of phones on simulated time', { timeout: 60_000 }, () => {
     // Each kind of pair met: an iPhone with an Android, and two iPhones.
     const opened = team.map((d) => fleet.nearby!.eventsOf(d).filter((e) => e.t === 'session').length);
     expect(opened.every((n) => n > 0)).toBe(true);
-    // Two iPhones cannot check each other's echo, so someone tapped.
-    expect(team.some((d) => fleet.nearby!.eventsOf(d).some((e) => e.t === 'maybe'))).toBe(true);
+    // And nobody was asked to tap "A teammate may be nearby": all five hear one another all along. Until 2026-12-29 someone
+    // was, five minutes after a salt turned, since a phone at "Up to date" echoed only the first teammate it heard.
+    expect(team.filter((d) => fleet.nearby!.eventsOf(d).some((e) => e.t === 'maybe')).map((d) => d.id)).toEqual([]);
     const r = fleet.report(await fleet.settle(), 0);
     expect(r.errors).toEqual([]);
     expect(r.agreement).toMatchObject({ caughtUp: true, agree: true, disagree: [] });

@@ -67,7 +67,7 @@ export function roadmapPage(language: UiLanguage, items: RoadmapItem[] | null): 
   }).join('\n');
   const done = list.filter((i) => i.state === 'done');
   const doneList = done.length
-    ? `<ol class="done">${done.map((i) => `<li><time>${i.doneAt ? h(date.format(new Date(i.doneAt))) : ''}</time><span><b>${h(i.title)}</b>${i.body ? `<br><span class="muted">${h(i.body)}</span>` : ''}</span></li>`).join('')}</ol>`
+    ? `<ol class="done">${done.map((i) => `<li><time>${i.doneAt ? h(date.format(new Date(i.doneAt))) : ''}</time>${i.picture === null ? '' : `<img class="pic" src="${pictureUrl(i)}" alt="" loading="lazy" decoding="async">`}<span><b>${h(i.title)}</b>${i.body ? `<br><span class="muted">${h(i.body)}</span>` : ''}</span></li>`).join('')}</ol>`
     : `<p class="muted">${h(w.none)}</p>`;
   const importance = (id: string) => `<div class="imp" role="radiogroup" aria-labelledby="${id}">${[0, 1, 2, 3].map((k) =>
     `<button type="button" role="radio" aria-checked="false" data-k="${k}">${h(w[`imp${k}` as 'imp0'])}</button>`).join('')}</div>`;
@@ -108,6 +108,8 @@ h1 { font-size: 26px; margin: 0; margin-inline-end: auto; line-height: 1.2; }
 .muted { color: var(--muted); }
 .done { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
 .done li { display: flex; gap: 14px; align-items: baseline; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; }
+.done li:has(.pic) { align-items: center; }
+.done .pic { width: 208px; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 10px; background: var(--pick); flex: none; }
 .done time { color: var(--muted); font-size: 14px; min-width: 96px; font-variant-numeric: tabular-nums; }
 .done .muted { font-size: 15px; white-space: pre-line; }
 .notice { padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); margin: 16px 0; color: var(--red); }
@@ -130,6 +132,8 @@ textarea { min-height: 104px; resize: vertical; }
 .trap { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .foot { text-align: center; margin: 28px 0 0; } .foot a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; color: var(--muted); }
 @media (max-width: 520px) {
+  .done li:has(.pic) { flex-direction: column; align-items: stretch; gap: 8px; }
+  .done .pic { width: 100%; order: -1; }
   .imp { grid-template-columns: 1fr 1fr; }
   dialog { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 22px 22px 0 0; }
   dialog .body, dialog .ask { padding-inline: 18px; }

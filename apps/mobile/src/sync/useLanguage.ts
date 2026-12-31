@@ -3,7 +3,7 @@ import { readOsNetworkAgain } from './osNetwork';
 import { onlineNow } from './reachModel';
 import { useOsNetwork } from './useOsNetwork';
 import { useServerReach } from './useServerReach';
-import { NO_WORK, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
+import { NO_WORK, type LanguageSpace, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
 import {
   CommandError, emptyLanguageState, languageLines, updatesFor as coreUpdatesFor, type BlobRef, type EventPayloads, type EventSpec, type EventType,
   type LanguageState, type LostFilesView, type PassageLines, type Update
@@ -93,6 +93,8 @@ export interface LanguageHandle {
     offlineCost: (unitIds: readonly string[]) => Promise<{ files: number; bytes: number; freeable: number; here: number } | null>;
     /** Each passage's audio files on this device, by hash (the session's `filesHere`); null before a session is open. */
     filesHere: (unitIds: readonly string[]) => Promise<ReadonlyMap<string, readonly string[]> | null>;
+    /** The room this language takes, and removing it by hand (offlineSpace/); null before a session is open. */
+    space: () => LanguageSpace | null;
     /** Recordings here the server has not confirmed: what a hand-over must still send (handOver.ts). */
     unsent: () => Promise<BlobRef[]>;
     /** The passages this person keeps offline by default (asked of them or worked in). */
@@ -311,6 +313,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const offlineCost = useCallback(async (unitIds: readonly string[]) => (await sessionRef.current?.offlineCost(unitIds)) ?? null, []);
   const filesHere = useCallback(async (unitIds: readonly string[]) => (await sessionRef.current?.filesHere(unitIds)) ?? null, []);
 
+  const space = useCallback(() => sessionRef.current?.space ?? null, []);
+
   // Stable, so the lost-files alert asks again only when what was lost changes.
   const lost = useCallback(async (hashes: readonly string[]): Promise<LostFilesView> =>
     sessionRef.current ? sessionRef.current.lost(hashes) : { safe: 0, unsent: 0, unitIds: [] }, []);
@@ -333,8 +337,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const { keptUnits, scope } = status;
   // One object until something it shows changes.
   const blobs = useMemo(
-    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, filesHere, rates, unsent, scope, lost }),
-    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, filesHere, rates, unsent, scope, lost]
+    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, filesHere, space, rates, unsent, scope, lost }),
+    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, filesHere, space, rates, unsent, scope, lost]
   );
   const triggerUpload = useCallback(() => sessionRef.current?.triggerUpload(), []);
   const restored = useCallback(async () => { await sessionRef.current?.restored(); }, []);

@@ -52,7 +52,7 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
     const file = path.join(__dirname, 'src/i18n', `${catalog[1]}.json`);
     if (fs.existsSync(file)) {
       const words = JSON.parse(fs.readFileSync(file, 'utf8'));
-      for (const apart of ['src/nearby/i18n', 'src/backup/i18n']) {
+      for (const apart of ['src/nearby/i18n', 'src/backup/i18n', 'src/ownContent/i18n']) {
         const more = path.join(__dirname, apart, `${catalog[1]}.json`);
         if (fs.existsSync(more)) mergeWords(words, JSON.parse(fs.readFileSync(more, 'utf8')));
       }
@@ -60,6 +60,21 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
       res.end(JSON.stringify(words));
       return;
     }
+  }
+  // pdf.js, which an export copies to the same place (src/ownContent/pdfReader.ts).
+  const pdf = /^\/pdfjs\/(pdf(?:\.worker)?\.min\.mjs)(\?|$)/.exec(req.url ?? '');
+  if (pdf) {
+    res.setHeader('Content-Type', 'text/javascript');
+    fs.createReadStream(path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'legacy/build', pdf[1])).pipe(res);
+    return;
+  }
+  // Mediabunny, the same way (src/ownContent/soundFiles.ts).
+  const sound = /^\/mediabunny\/(mediabunny\.min\.js|aac-encoder\.min\.js)(\?|$)/.exec(req.url ?? '');
+  if (sound) {
+    res.setHeader('Content-Type', 'text/javascript');
+    const [from, file] = sound[1] === 'mediabunny.min.js' ? ['mediabunny', 'mediabunny.min.cjs'] : ['@mediabunny/aac-encoder', 'mediabunny-aac-encoder.min.js'];
+    fs.createReadStream(path.join(path.dirname(require.resolve(from)), file)).pipe(res);
+    return;
   }
   middleware(req, res, next);
 };

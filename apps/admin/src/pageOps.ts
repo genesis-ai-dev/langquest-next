@@ -3,13 +3,15 @@
  * section 5) and their script, kept apart from page.ts so that file stays
  * readable. The script is plain JavaScript run inside page.ts's script,
  * after its helpers (esc, num, ms, bytes, when, table, short, stat, api) and
- * its RENDER table, which it extends; its four files are joined in
+ * its RENDER table, which it extends; its five files are joined in
  * OPS_SCRIPT below. Everything shown is escaped.
  */
 
 import { OPS_RENDER_SCRIPT } from './pageOpsRender';
 import { OPS_ACTIONS_SCRIPT } from './pageOpsActions';
 import { OPS_VIDEOS_SCRIPT } from './pageOpsVideos';
+import { ASSISTANT_USE_SCRIPT } from './pageAssistantUse';
+import { CONTENT_REQUESTS_SCRIPT } from './pageContentRequests';
 import { OPS_LOOKUP_SCRIPT } from './pageOpsLookup';
 
 /**
@@ -27,7 +29,7 @@ import { OPS_LOOKUP_SCRIPT } from './pageOpsLookup';
  */
 export const GROUPS = [
   { id: 'lookup', title: 'Look up', src: 'An error code someone read out (E-…), an email or profile id, an install id, or an organization or language name', parts: [] },
-  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its issue. Problems a person sent go first for the fix team. Then every message as it came in, the emails sent to contact@langquest.org, and the addresses that get a copy of each by email', wide: true, tabs: true, parts: ['userreports', 'feedback', 'contactemails', 'forwarding'] },
+  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its issue. Problems a person sent go first for the fix team. Then every message as it came in, and the emails sent to contact@langquest.org', wide: true, tabs: true, parts: ['userreports', 'feedback', 'contactemails'] },
   { id: 'userissues', title: 'User issues', src: 'What the watch for user issues filed as issues or found already fixed, each issue\'s state and the pull request that fixed it', wide: true, parts: ['userissues'] },
   { id: 'issues', title: 'Issues', src: 'ops.issues and its comments, history, links and files: every issue of the team, those Linear kept until 2026-12-22 among them (docs/issues-plan.md)', wide: true, parts: ['issues'] },
   { id: 'research', title: 'Research', src: 'What the research team looked at each week, what it found, recommends and rejected, and what the fix team fixed from it', wide: true, parts: ['research'] },
@@ -41,7 +43,8 @@ export const GROUPS = [
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: new people and who stays, accounts, activity, organizations, joining', wide: true, parts: ['people', 'growth'] },
   { id: 'uploads', title: 'Uploads', src: 'Recordings and files from every organization and language: the LangQuest Next app and LangQuest v2 through the v2 import. People are counted, never named', wide: true, parts: ['uploads'] },
   { id: 'timings', title: 'Verse timings', src: 'The batch run that times the verses of every Bible Brain recording FCBH has no timings for: how far it is, about when it ends, jobs that failed, and the samples people checked by ear', wide: true, parts: ['timings'] },
-  { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, blue checks, and what was done from this page', wide: true, parts: ['support'] },
+  { id: 'support', title: 'Support', src: 'Content organizations ask us to bring in, content reports, suspensions, deletions, blue checks, and what was done from this page', wide: true, parts: ['support'] },
+  { id: 'teamemails', title: 'Emails to the team', src: 'Which addresses of the team get an email when something comes in, and what each one gets', wide: true, parts: ['forwarding'] },
   { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
   { id: 'nightly', title: 'Nightly tests', src: 'The line each nightly suite left on its latest scheduled run on main: what ran, what passed, and the issue of each test that failed', wide: true, parts: ['nightly'] },
   { id: 'roadmap', title: 'Roadmap', src: 'The public roadmap at /roadmap: each item and its part, how important people said it is and what they wrote, and the suggestions that wait for an answer', wide: true, parts: ['roadmap'] },
@@ -55,7 +58,7 @@ export const PART_TITLES: Record<string, string> = {
   database: 'Health', dbdetail: 'Where the space goes', supabase: 'Supabase project', cloudflare: 'Cloudflare Workers', worker: 'App Worker routes, last 24 h',
   storage: 'Storage and backups', capacity: 'Capacity and cost', support: 'Queue', feedback: 'Every message as it came in', security: 'Global Viewers and limits',
   integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits on you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
-  userissues: 'Problems people hit', userreports: 'What people sent', contactemails: 'Emails to contact@langquest.org', forwarding: 'Copies by email', research: 'The research team', nightly: 'Nightly tests', claudeplan: 'Frontier Claude plan this week',
+  userissues: 'Problems people hit', userreports: 'What people sent', contactemails: 'Emails to contact@langquest.org', forwarding: 'Who gets what', research: 'The research team', nightly: 'Nightly tests', claudeplan: 'Frontier Claude plan this week',
   safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days', timings: 'The batch run'
 };
 
@@ -89,7 +92,7 @@ export const OPS_SECTIONS = [
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true },
   { id: 'growth', title: 'New people and who stays', src: 'diag.ops_growth: people by the week they started, from LangQuest v2 or new, and the weeks they used the app, counted every hour (pg_cron langquest-ops-growth)', wide: true },
   { id: 'uploads', title: 'Uploads', src: 'diag.ops_uploads: recordings and files by the day they arrived and the day they were made, each language against its usual week, counted every 10 minutes (pg_cron langquest-ops-uploads)', wide: true },
-  { id: 'support', title: 'Support queue', src: 'Content reports, suspensions, account deletions, blue checks' },
+  { id: 'support', title: 'Support queue', src: 'Content requests, assistant use, content reports, suspensions, account deletions, blue checks' },
   { id: 'security', title: 'Security and limits', src: 'Global Viewers, limits hit, new credentials' },
   { id: 'expiry', title: 'Expiry dates', src: 'Tokens, Apple certificates and profiles, and dates kept in apps/admin/expiry.json' },
   { id: 'capacity', title: 'Capacity and cost', src: 'Database and R2 growth against the plan, Cloudflare usage this month' },
@@ -98,7 +101,7 @@ export const OPS_SECTIONS = [
   { id: 'videofeedback', title: 'Feedback on the videos', src: 'ops.tutorial_inputs and ops.tutorial_suggestions: comments, code changes and notes, and what Claude suggests each night (decisions.md 186)' },
   { id: 'userissues', title: 'User issues', src: 'ops.user_issues: what the watch filed as issues, closed, or found already fixed, with the pull request (decisions.md 202)' },
   { id: 'userreports', title: 'User reports', src: 'diag.feedback with ops.user_issues: each report a person sent, what the watch decided and its issue (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md)' },
-  { id: 'forwarding', title: 'Copies by email', src: 'diag.ops_forwarding: ops.forward_addresses, the addresses that get a copy of each report and each email to contact@langquest.org, sent by the app Worker every 10 minutes (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md)' },
+  { id: 'forwarding', title: 'Emails to the team', src: 'diag.ops_forwarding: ops.forward_addresses with each address\'s kinds of email, sent by the app Worker every 10 minutes (docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md)' },
   { id: 'contactemails', title: 'Emails to contact@langquest.org', src: 'diag.ops_contact_emails: ops.contact_emails, a copy of each email in the inbox of contact@langquest.org, read every 10 minutes by contact-emails.yml (docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md)' },
   { id: 'research', title: 'Research', src: 'ops.research_reports and ops.research_items: the research team\'s report of each week and what it found (docs/research-team.md)' },
   { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby on, which covers sharing while open, and with joining offline on (decision 235)' },
@@ -113,4 +116,4 @@ export const OPS_SECTIONS = [
  * The operations parts' browser code, in its order: each part uses what the ones before it declare. Each starts and
  * ends with a line break, so the parts join with a blank line between them.
  */
-export const OPS_SCRIPT = [OPS_RENDER_SCRIPT, OPS_ACTIONS_SCRIPT, OPS_VIDEOS_SCRIPT, OPS_LOOKUP_SCRIPT].join('');
+export const OPS_SCRIPT = [OPS_RENDER_SCRIPT, OPS_ACTIONS_SCRIPT, OPS_VIDEOS_SCRIPT, OPS_LOOKUP_SCRIPT, CONTENT_REQUESTS_SCRIPT, ASSISTANT_USE_SCRIPT].join('');

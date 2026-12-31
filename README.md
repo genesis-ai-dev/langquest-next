@@ -50,6 +50,7 @@ throwaway working directory, so the checkout's own link is untouched.
 packages/core/       what the data means: events, reducer, validation, derivations; pure TypeScript
 packages/sync/       keeps it and moves it: the local log, push and pull, snapshots, files (decision 104)
 packages/v2-import/  brings LangQuest v2 in, one way, and keeps it coming (decision 94)
+packages/own-content/ an organization's own files into library documents, by saved rules (docs/own-content.md)
 apps/mobile/         the Expo app: iOS, Android, and the web export (decision 58)
 apps/web/            the Worker that serves the web export, the reports API and files (decisions 44, 69)
 apps/admin/          the Worker behind the staff ops dashboard (decision 160, docs/admin.md)

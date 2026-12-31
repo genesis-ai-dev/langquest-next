@@ -44,11 +44,21 @@ describe('a room of phones sharing nearby', { timeout: 60_000 }, () => {
 
   it('one who walks off in the middle of a file does not hold the others for ten minutes', async () => {
     // Most who walk off are between two files, and the room is as quick either way; in this one the sender was mid-file.
-    const leaves = (fileSlowKb?: number) => run('book', { ...BOOK, leavesAtS: 170, ...(fileSlowKb === undefined ? {} : { fileSlowKb }) }, 14);
+    const leaves = (fileSlowKb?: number) => run('book', { ...BOOK, leavesAtS: 170, ...(fileSlowKb === undefined ? {} : { fileSlowKb }) }, 12);
     const [now, before] = [await leaves(), await leaves(0)];
     expect(now.complete).toBe(true);
     expect(now.ms).toBeLessThan(17 * MIN);
     expect(before.ms).toBeGreaterThan(20 * MIN);
+  });
+
+  // Carl's test of 2026-12-29: a book the iPhone held was asked for on an Android after the two were up to date, and never
+  // came. The app of that day gets it in 12 of 60 rooms within an hour; this one in all 60, 1.2 to 3.5 minutes after it.
+  it.each([1, 2, 3, 4])('a book asked for once everyone is up to date comes from the phone that has it, within five minutes (seed %i)', async (seed) => {
+    const r = await run('laterBook', {}, seed);
+    expect(r.errors).toEqual([]);
+    expect(r.complete).toBe(true);
+    expect(r.phones.map((p) => p.filesGot)).toEqual([87, 0, 0]);
+    expect(r.ms).toBeLessThan((ROOMS.laterBook!.defaults.wantsAtMin! + 5) * MIN);
   });
 
   it('is the same for a seed, so a room that goes wrong can be run again', async () => {

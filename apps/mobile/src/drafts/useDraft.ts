@@ -10,6 +10,7 @@ import { reportError } from '../diagnostics/report';
 import { draftWriteFailed } from './draftFailure';
 import { hasContent, parseDraft, serializeDraft } from './draftModel';
 import { onFlush } from './flushDrafts';
+import { readDraft } from './keptDraft';
 import type { SaveStatus } from '../ui/savedModel';
 
 const WRITE_AFTER_MS = 400;
@@ -38,10 +39,12 @@ export interface DraftShape<T, S> {
  * `key` null keeps nothing (the screen is not ready to say whose or what).
  * `empty` is the value with nothing in it; `valid` says a stored value is
  * one this screen can read. Without a `shape`, what is kept is the value.
+ * `was` is a key this draft was kept under before: with nothing under `key`,
+ * a draft there moves to it (keptDraft.ts).
  */
-export function useDraft<T>(key: string | null, empty: T, valid: (x: unknown) => x is T): Draft<T>;
-export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown) => x is S, shape: DraftShape<T, S>): Draft<T>;
-export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown) => x is S, shape?: DraftShape<T, S>): Draft<T> {
+export function useDraft<T>(key: string | null, empty: T, valid: (x: unknown) => x is T, shape?: undefined, was?: string): Draft<T>;
+export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown) => x is S, shape: DraftShape<T, S>, was?: string): Draft<T>;
+export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown) => x is S, shape?: DraftShape<T, S>, was?: string): Draft<T> {
   const [value, setValue] = useState<T>(empty);
   const [loaded, setLoaded] = useState(false);
   const [restoredAt, setRestoredAt] = useState<number | null>(null);
@@ -82,7 +85,7 @@ export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown)
     setValue(emptyRef.current);
     setStatus('idle');
     if (!key) { setLoaded(true); return; }
-    AsyncStorage.getItem(key).then((raw) => {
+    readDraft(key, was).then((raw) => {
       if (!live || dirty.current) return;
       const stored = parseDraft(raw, validRef.current);
       if (stored) {
@@ -98,7 +101,7 @@ export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown)
     }).catch((e: unknown) => { reportError('draft: read', e); })
       .finally(() => { if (live) setLoaded(true); });
     return () => { live = false; };
-  }, [key, write]);
+  }, [key, was, write]);
 
   // A change is written a moment later; leaving the screen writes what is pending at once.
   const set = useCallback((next: T | ((prev: T) => T)) => {

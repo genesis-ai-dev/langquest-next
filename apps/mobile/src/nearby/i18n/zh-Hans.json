@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "要与{{name}}共享的录音：{{n}}",
+      "files": "要与{{name}}共享的文件",
       "recordingsHere": "它们需要更快的连接。趁{{name}}在你身边时，点“共享录音”。",
       "recordingsThere": "它们需要更快的连接。请{{name}}在自己的手机上点“共享录音”。",
       "recordingsWifi": "它们需要更快的连接。请确认两部手机都已打开 Wi-Fi，即使没有可连接的网络也要打开，然后在其中一部手机上点“共享录音”。",
@@ -542,12 +543,15 @@
     },
     "wait": {
       "near": "{{name}}的手机在附近，但没有这些",
+      "unsaid": "{{name}}的手机在附近，但还没说明有哪些文件",
       "comingFrom": "正在从{{name}}的手机传来",
       "passageComing_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在从{{name}}的手机传来",
       "passageNear_other": "这里有 {{here, number}}/{{count, number}} 个文件 · {{name}}的手机在附近，但没有这些",
+      "passageUnsaid_other": "这里有 {{here, number}}/{{count, number}} 个文件 · {{name}}的手机在附近，但还没说明有哪些文件",
       "passageNobody_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在等待有这些内容的队友或网络连接",
       "passageComingNone": "正在从{{name}}的手机传来",
       "passageNearNone": "{{name}}的手机在附近，但没有这些",
+      "passageUnsaidNone": "{{name}}的手机在附近，但还没说明有哪些文件",
       "passageNobodyNone": "正在等待有这些内容的队友或网络连接"
     }
   },

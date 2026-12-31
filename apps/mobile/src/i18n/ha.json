@@ -361,7 +361,8 @@
     "give_app": "Ba da manhajar",
     "key_word_fields": "Filayen muhimman kalmomi",
     "shared_key_words": "Muhimman kalmomi na tare",
-    "shared_key_word": "Muhimmiyar kalma ta tare"
+    "shared_key_word": "Muhimmiyar kalma ta tare",
+    "own_content": "Kawo abubuwan da muke da su"
   },
   "native": {
     "microphone": "LangQuest yana naɗar muryarku don fassara nassosi.",
@@ -1398,7 +1399,7 @@
       "patternOnHelp": "Ana ba tawagar, a harshen da aka zaɓa masa.",
       "all": "Duk kayan bincike",
       "allHelp": "Yana buɗe duk abin da ke ɗakin karatun ƙungiyar, da abin da ake bai wa kowane harshe.",
-      "search": "Nemi Littattafai Masu Tsarki, jagorori, muhimman kalmomi…",
+      "search": "Nemi kayan bincike…",
       "searchHelp": "Yana nemo Littattafai Masu Tsarki, jagorori, muhimman kalmomi da bayanai ga masu fassara ta sunansu, bayaninsu, wanda ya raba su ko harshensu.",
       "searchHint": "Sunaye, bayani, wanda ya raba shi da harshensa, a duk ƙungiyoyin da ke rabawa da ku.",
       "goesWithFilter": "Yana tafiya da {{name}}",
@@ -2902,7 +2903,7 @@
       "termsTitle": "Sharuɗɗan Amfani",
       "updated": "An sabunta {{date}}",
       "intro": "LangQuest na tawagogin fassara ne don naɗawa, yin bita da tsara aikinsu. Ta buɗe asusu ko shiga, kun yarda da waɗannan sharuɗɗa. Dole ne ku kai shekara 18 ko fiye. Ku yi amfani da asusunku kuma ku ɓoye kalmar sirrinku.",
-      "yourWork": "Abin da kuka naɗa da rubutawa wani ɓangare ne na aikin ƙungiyarku, ana raba shi a ƙarƙashin lasisinta. Membobin ƙungiyarku za su iya ganinsa.",
+      "yourWork": "Abin da kuka naɗa da rubutawa wani ɓangare ne na aikin ƙungiyarku. Membobin ƙungiyarku za su iya ganinsa. Lasisin ya shafi aikin da ƙungiyarku ta miƙa ko ta wallafa kaɗai. Bai shafi daftarori, bitoci, sharhi, saƙonnin murya ko sunayen mutane ba.",
       "licenses": "Littattafai Masu Tsarki da sauran abubuwan taimako a LangQuest suna da nasu lasisi. Ku ne ke da alhakin bin lasisin kowanne da kuke amfani da shi.",
       "notAllowedTitle": "Ba a yarda ba",
       "notAllowedLead": "Kada ku naɗa, rubuta ko raba:",
@@ -3313,6 +3314,9 @@
     "remote": {
       "joinRequest": "Wani mutum ya nemi izinin shiga",
       "contentReport": "An kai ƙarar wani abu",
+      "contentRequest": "LangQuest ta amsa game da abun cikinku",
+      "contentKey": "Maɓallin {{site}} ya iso",
+      "contentNew": "{{site}} na da sabbin abubuwa",
       "request": "An roƙe ku ku taimaka",
       "requestOn": "An roƙe ku ku taimaka: {{passage}}",
       "review": "An yi wa naɗinku bita",
@@ -3629,6 +3633,13 @@
       "waitFor_other": "Gwaje-gwaje sun yi yawa. Ku sake gwadawa bayan mintuna {{count, number}}."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Ku cike abin da ya rage a kowane harshe da hotuna da kalmomi masu hoto da tattaunawa. Sai kun nema ake kunna naɗe-naɗen.",
+    "help": "Yana kunna ko kashe Open Bible Media ga dukkan tawagogin wannan ƙungiya.",
+    "study": "Ku yi nazari da kayan bincike",
+    "studyHelp": "Ku buɗe hotuna da kalmomi da tattaunawar da ake da su don wannan nassi."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Ba a rubuta komai ba tukuna.",
@@ -3760,6 +3771,7 @@
       "opensPicture": "Yana buɗe hoton",
       "answer": "Amsa",
       "answerNote": "Amsa",
+      "noLongerHere": "Ba ya cikin jagorar yanzu: “{{words}}”",
       "picture": "Hoto: {{title}}",
       "help": {
         "question": "Tambaya",
@@ -4606,9 +4618,9 @@
       }
     },
     "license": {
-      "subChoose": "Wa zai iya amfani da abin da tawagarku take naɗawa da rubutawa. Kuna iya buɗe shi daga baya, amma ba za ku iya sake rufe shi ba.",
+      "subChoose": "Wa zai iya amfani da aikin da tawagarku ta miƙa ko ta wallafa. Ba a haɗa da daftarori, bitoci da saƙonnin murya ba. Kuna iya buɗe aikin daga baya, amma ba za ku iya sake rufe shi ba.",
       "subOpen": "Buɗewa na din-din-din ne: duk wanda ya kwafi aikinku zai riƙe waɗannan sharuɗɗa.",
-      "subView": "Sharuɗɗan da ƙungiyarku take raba naɗe-naɗe da rubuce-rubucenta a ƙarƙashinsu.",
+      "subView": "Lasisin aikin da ƙungiyarku ta miƙa ko ta wallafa. Ba a haɗa da daftarori, bitoci da saƙonnin murya ba.",
       "use": "Yi amfani da wannan lasisi",
       "opening": "Ana buɗewa…",
       "yesOpenTo": "Ee, buɗe: {{terms}}",
@@ -4690,7 +4702,8 @@
       "refused": "Jan gajimare mai gargaɗi: sabar ta ƙi wani abu. Taɓa don ganin menene, da abin da za a yi.",
       "tooOld": "Gajimare mai launin ruwan ɗorawa da kibiya ƙasa: wannan manhaja ta tsufa da yawa, ba za ta iya sauke canje-canjen tawagarku ba. Ku taɓa don sabunta ta.",
       "withWaiting": "{{standing}} Lambar ita ce yawan abubuwan da ke jiran a ɗora.",
-      "withReceiving": "{{standing}} Zoben yana juyawa yayin da ake sauke fayiloli zuwa wannan na’urar. Babu abin da ke jiran a ɗora."
+      "withReceiving": "{{standing}} Zoben yana juyawa yayin da ake sauke fayiloli zuwa wannan na’urar. Babu abin da ke jiran a ɗora.",
+      "lowStorage": "Alama mai launin ruwan ɗorawa: wurin wannan na'ura ya kusa ƙarewa. Ku taɓa don ganin abin da yake cin wurin."
     },
     "stock": {
       "addBible": "Yana ba ku damar ƙara Littafi Mai Tsarki don wannan harshe.",
@@ -4815,6 +4828,40 @@
       "size": "{{size}} a wannan na'ura",
       "noFiles": "Babu fayiloli tukuna",
       "shared": "Fayil da nassosi da yawa suke amfani da shi ana ƙirga shi a girman kowannensu, kuma sau ɗaya a jimilla."
+    },
+    "space": {
+      "title": "Wurin da aka yi amfani da shi a wannan na'ura",
+      "help": "Yana nuna abin da ke ciki, da wurin da kowane ɓangare yake amfani da shi.",
+      "rest": "Fayilolin da ba na nassi ɗaya kaɗai ba",
+      "spare": "Abubuwan da aka sauke waɗanda babu nassin da aka ajiye da yake amfani da su",
+      "other": "Sauran fayiloli",
+      "notCounted": "Ba a ƙirga manhajar kanta ba.",
+      "waiting_one": "Nassi {{count, number}} yana da aikin da ba a aika ba tukuna",
+      "waiting_other": "Nassosi {{count, number}} suna da aikin da ba a aika ba tukuna",
+      "remove": "Cire {{name}} daga wannan na'ura",
+      "removeHelp": "Yana nuna abin da zai tafi, kuma yana tambaya kafin ya cire komai. Aikin da ba a aika ba tukuna yana nan koyaushe.",
+      "askTitle": "A cire {{name}} daga wannan na'ura?",
+      "askWhat_one": "{{size}} zai tafi: rikodi da kayan bincike na nassi {{count, number}}.",
+      "askWhat_other": "{{size}} zai tafi: rikodi da kayan bincike na nassosi {{count, number}}.",
+      "askMaterial": "{{size}} na kayan bincike zai tafi.",
+      "askNothing": "Babu abin da za a iya cirewa yanzu.",
+      "askMore_one": "ƙarin {{count, number}}",
+      "askMore_other": "ƙarin {{count, number}}",
+      "askServer": "Sabar tana riƙe da komai. Don sake kunna shi ba tare da intanet ba, ku sake sauke shi.",
+      "askStay_one": "Nassi {{count, number}} zai zauna a wannan na'ura, domin yana da aikin da ba a aika ba tukuna: {{names}}.",
+      "askStay_other": "Nassosi {{count, number}} za su zauna a wannan na'ura, domin suna da aikin da ba a aika ba tukuna: {{names}}.",
+      "confirm": "Cire {{size}}",
+      "cancelHelp": "Yana rufe wannan. Ba a cire komai ba.",
+      "done": "An cire {{size}} daga wannan na'ura.",
+      "low": "Wurin ajiya ya kusa cika",
+      "free": "{{size}} babu komai a wannan na'ura",
+      "lowHere": "Alamomin da ke ƙasa suna nuna abin da ya fi cin wuri.",
+      "lowElsewhere": "Abubuwan LangQuest na aiki ba intanet suna amfani da {{size}} kawai a nan. Don samun ƙarin wuri, ku cire hotuna, bidiyo ko wasu manhajoji.",
+      "largest": "Ya fi cin wuri",
+      "texts": "Rubutu da tarihi",
+      "barLangquest": "LangQuest",
+      "barOther": "Sauran",
+      "barFree": "Babu komai"
     },
     "web": {
       "title": "Idan intanet ya katse",
@@ -8814,6 +8861,16 @@
       "help": "Yana buɗe makunnai na abin da yake saukewa, don lokacin da babu intanet, tare da nassosin da kuke aiki a kansu.",
       "sub": "Wayarku tana sauke nassosin da aka nemi ku yi, da waɗanda kuka yi aiki a kansu, da kanta don lokacin da babu intanet. Suna ɗaukar abin da aka kunna a nan, kuma jerin saukewa na gaba yana farawa daga nan. Idan akwai intanet, duka suna buɗewa har yanzu.",
       "note": "Littafin da kuka riga kuka sauke yana riƙe da nasa jerin. Ku canja shi a shafin littafin."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Jagorori, bayanai, hotuna, naɗe-naɗe da muhimman kalmomi da kuke da su tuni",
+      "help": "Yana buɗe shafin da ke mai da fayilolin ƙungiyarku jagorori, bayanai da muhimman kalmomi a cikin manhajar. Kuna buƙatar kwamfuta."
+    },
+    "phone": {
+      "title": "Yi amfani da kwamfuta don wannan",
+      "body": "Buɗe LangQuest a burauzar kwamfuta. Sannan buɗe Kayan Bincike ka zaɓi Kawo abubuwan da muke da su."
     }
   }
 }

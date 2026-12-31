@@ -115,7 +115,7 @@ export async function ebibleAll(covered: ReadonlySet<string>, get: typeof fetch 
 
 /** The languages LangQuest's eBible runs took so far; a run under way or waiting to be published stops a new one. */
 function ebibleRunsCovered(args: Args): Set<string> {
-  const runs = query<EbibleRun>('select options, requested_by, accepted_at, failed_at, withdrawn_at from public.import_runs where org_id = \'langquest\' and importer = \'ebible\' order by requested_at', args);
+  const runs = query<EbibleRun>('select options, requested_at, requested_by, accepted_at, failed_at, withdrawn_at from public.import_runs where org_id = \'langquest\' and importer = \'ebible\' order by requested_at', args);
   const covered = ebibleCovered(runs.map((r) => ({ ...r, options: typeof r.options === 'string' ? JSON.parse(r.options) as EbibleRun['options'] : r.options })));
   if (!covered) throw new Error(REQUEST_REFUSED['running']!);
   return covered;

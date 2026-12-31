@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STAGE_MAP_SCRIPT, STAGE_MAP_VERSION } from '../src/generated/stageMapPage';
 import { handle } from '../src/index';
 import type { Env } from '../src/env';
-import { SM_LOGIC, SM_SCRIPT } from '../src/pageStageMap';
+import { SM_CSS, SM_LOGIC, SM_SCRIPT } from '../src/pageStageMap';
 import { parseMapAction } from '../../web/worker/mapActions';
 
 type Line = Record<string, unknown>;
@@ -26,6 +26,13 @@ describe('the page of the map', () => {
 
   it('writes no style in HTML, which the page\'s policy refuses', () => {
     expect(STAGE_MAP_SCRIPT).not.toMatch(/<[a-z][^<>`]*\sstyle=/);
+  });
+
+  it('gives the page\'s answer a row over the map, so that it covers no title and the map\'s bar does not cover it', () => {
+    const rules = SM_CSS.split('}').filter((r) => /#out|#claude-limit/.test(r.split('{')[0] ?? ''));
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.join('}')).not.toMatch(/position:\s*(absolute|fixed|sticky)/);
+    expect(rules.join('}')).toMatch(/position:\s*static/);
   });
 
   it('sends a version of a draft that the Worker takes', () => {
