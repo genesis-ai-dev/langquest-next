@@ -78,8 +78,8 @@ for (const who of ['ADMIN', 'COORD'] as const) {
     await languagePage(p, w, 'Alpha');
     await reviewFlows(p);
     await expectOnScreen(p, 'Review flows', 'Alpha', 'New flow');
-    // Alpha's checks were copied from Standard Bible Flow (decision 91): they are its own.
-    await expectOnScreen(p, 'Alpha uses', 'Custom flow', 'Peer Check', 'Back Translation', 'Community Check', 'Consultant Check', 'Final Approval', 'Add to your flows');
+    // Alpha's checks were copied from Standard Bible Flow (decision 91): its own, by that name until one is changed.
+    await expectOnScreen(p, /Alpha uses Standard Bible Flow/, 'Peer Check', 'Back Translation', 'Community Check', 'Consultant Check', 'Final Approval', 'Add to your flows');
     await expectOnScreen(p, /Your organization · 0/i, 'No flows here yet. Follow or copy one another organization shares, or make your own.');
     await expectOnScreen(p, /From other organizations · \d+/i, 'Standard Bible Flow', 'Quick Check', /LangQuest · \d+ versions?/);
     await expect(button(p, 'Use')).toBeVisible();
@@ -102,7 +102,7 @@ test('SETUP-044 Use a ready-made flow for a language @p0', async ({ page, browse
   // The copy replaces the checks this device holds: Alpha's record must have arrived (a fresh device pulls
   // it in pages), or the old checks stay beside the new ones.
   await languageArrived(page);
-  await expectOnScreen(page, /Alpha uses Custom flow Peer Check Back Translation Community Check Consultant Check Final Approval Edit checks and people Add to your flows/);
+  await expectOnScreen(page, /Alpha uses Standard Bible Flow Peer Check Back Translation Community Check Consultant Check Final Approval Edit checks and people Add to your flows/);
   const quick = await flowCard(page, 'Quick Check', 'Peer Check', 'Final Approval');
   // Alpha's checks are still as Standard Bible Flow made them, so it can choose that again: Use asks nothing (decision 134).
   await quick.getByRole('button', { name: 'Use', exact: true }).click();

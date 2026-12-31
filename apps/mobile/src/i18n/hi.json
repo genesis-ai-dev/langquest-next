@@ -4125,7 +4125,7 @@
       "sayInstead": "इसके बजाय बोलकर बताएँ",
       "sayInsteadSub": "इस अंश पर एक वॉइस नोट। आपकी टीम इसे यहाँ सुनती है।",
       "someoneElse": "यह किसी और को करना चाहिए",
-      "someoneElseRecord": "टीम के किसी व्यक्ति से, या WhatsApp या SMS से बाहर के किसी व्यक्ति से कहें",
+      "someoneElseRecord": "टीम के किसी व्यक्ति से कहें",
       "someoneElseCheck": "{{kind}}: किसी व्यक्ति, किसी समूह, या WhatsApp या SMS से बाहर के किसी व्यक्ति से कहें",
       "alreadyDid": "हम यह पहले ही कर चुके हैं",
       "alreadyDidSub": "बताएँ कि यह कब और कैसे हुआ: {{check}}",

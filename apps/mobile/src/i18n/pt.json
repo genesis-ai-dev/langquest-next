@@ -4249,7 +4249,7 @@
       "sayInstead": "Falar em vez disso",
       "sayInsteadSub": "Uma nota de voz nesta passagem. A sua equipe ouve aqui.",
       "someoneElse": "Outra pessoa deveria fazer isto",
-      "someoneElseRecord": "Peça a uma pessoa da equipe, ou a alguém de fora por WhatsApp ou SMS",
+      "someoneElseRecord": "Peça a uma pessoa da equipe",
       "someoneElseCheck": "{{kind}}: peça a uma pessoa, a um grupo, ou a alguém de fora por WhatsApp ou SMS",
       "alreadyDid": "Já fizemos isto",
       "alreadyDidSub": "Diga quando e como a {{check}} aconteceu",

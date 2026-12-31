@@ -72,7 +72,7 @@ Expected:
   finding 94.)
 - "Organization members · 3": ADMIN (as "You"), COORD and VIEW, each with an
   avatar, "{ORG name} · joined {ago}" and a role badge (Organization Admin,
-  Coordinator, Viewer).
+  Coordinator, Viewer). A change of role does not change "joined {ago}".
 - Editable rows show a chevron. For COORD, ADMIN's row also shows a chevron
   (the outranked check is on the member's page, PEOPLE-028).
 - "By language" shows "{n} members" and opens to "Alpha · 5" (LADMIN,

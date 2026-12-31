@@ -33,7 +33,7 @@ import { mirroredOnWeb } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { useLayout, useOpenDetail, useOrgInChrome } from '../ui/useLayout';
 import { mayWriteLibrary } from '../library/model';
-import { agoWords, bookEntries, joinListBook, chaptersAreWhole, bookRowWords, chapterRows, chapterTiles, clauses, clusterView, filterEntries, flowLabel, funnelLayers, funnelRows, homeSummary, isOutline, languageEntries, mapSearch, mapShelf, needsConnection, openableLanguages as openableIn, openState, OTHER, PAGE, searchLanguages, statusLanguages, statusTotals, summarizeBooks, tileLabel, tileHelp, waitingBooks, type BookSummary, type ChapterTile, type Entry } from '../map/mapModel';
+import { agoWords, bookEntries, joinListBook, chaptersAreWhole, bookRowWords, chapterRows, chapterTiles, clauses, clusterView, filterEntries, flowLabel, funnelLayers, funnelRows, funnelWidths, homeSummary, isOutline, languageEntries, mapSearch, mapShelf, needsConnection, openableLanguages as openableIn, openState, OTHER, PAGE, searchLanguages, statusLanguages, statusTotals, summarizeBooks, tileLabel, tileHelp, waitingBooks, type BookSummary, type ChapterTile, type Entry } from '../map/mapModel';
 import { useForYou, useNextPassage } from '../map/useMapLanguage';
 import { NumberingNote } from '../breakup/parts';
 import { useVerseNumbering } from '../breakup/useBreakup';
@@ -96,15 +96,18 @@ function FunnelRows(props: { progress: LanguageProgress; stepNames?: string[] })
   // Longest first, so a shorter bar is never hidden behind a longer one.
   const layers = funnelLayers(rows);
   const h = 14;
+  const [track, setTrack] = useState(0);
+  const widths = funnelWidths(layers, p.total, track);
   return (
     <View style={{ gap: space.sm }}>
       <View accessible accessibilityRole="progressbar"
         accessibilityLabel={clauses(rows.map((r) => t('map.funnel.item', { label: r.label, n: fmt(r.n), total: fmt(p.total) })))}
+        onLayout={(e) => setTrack(e.nativeEvent.layout.width)}
         style={[{ height: h, borderRadius: h, backgroundColor: C.bg, overflow: 'hidden' }, mirroredOnWeb()]}>
-        {layers.map((r) => (
+        {track > 0 && layers.map((r, i) => (
           <View key={`${r.label}-${r.i}`} style={{
-            position: 'absolute', left: 0, top: 0, bottom: 0, minWidth: h, borderRadius: h,
-            width: `${Math.min(100, (r.n / p.total) * 100)}%`, backgroundColor: r.color,
+            position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: h,
+            width: widths[i], backgroundColor: r.color,
             borderRightWidth: r.n < p.total ? 2 : 0, borderColor: C.card
           }} />
         ))}
