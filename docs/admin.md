@@ -148,7 +148,7 @@ the page loads to exactly one section.
 | Scheduled database jobs, Database detail, Push and Inbox, Integrations, Support queue, Security and limits | `diag.ops_cron`, `ops_database`, `ops_push`, `ops_integrations`, `ops_support`, `ops_limits`, and job runs (`push_delivery`, `webhook_dispatch`, `account_delete`, `worker_requests` for the rate limits' refusals). The longest query and oldest transaction name their role, client and wait (never the query's text) and leave out background work that always runs: every backend that is not a client's (autovacuum, WAL senders, pg_cron's and pg_net's workers) and Realtime's sessions, listed apart (migration `20261026160000_ops_database_who.sql`). To see its text, "Which query is it" below | `DIAG_DATABASE_URL`, the migration |
 | App Worker | requests by route, server errors, rate-limit refusals and time taken, from the request tally | `DIAG_DATABASE_URL` |
 | User reports | `diag.ops_user_reports` (migration `20261124061500_user_reports.sql`): each report a person sent from help mode in the last 90 days, a problem or an idea, with its words, screen, whether it has a screenshot, picture or voice note, what the watch for user issues decided about it and its Linear issue's state, words and priority; reports from `ops.watch_ignored` accounts only counted. No line of its own: each open problem is a user issue already. The menu line counts the open problems and says Fix soon while one is open | `DIAG_DATABASE_URL`, the migration |
-| User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`; `known`, migration `20261121231500_user_issue_known.sql`); the drawing of each issue whose card still has the words it was drawn from, for the cards of user issues, research items and tutorial videos (`diag.ops_issue_pictures`, migration `20261231054500_issue_pictures.sql`; before it, the cards have no drawing); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem | `DIAG_DATABASE_URL`, the migration |
+| User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`; `known`, migration `20261121231500_user_issue_known.sql`); the drawing of each issue whose card still has the words it was drawn from, for the cards of user issues, research items and tutorial videos (`diag.ops_issue_pictures`, migration `20261231054500_issue_pictures.sql`; before it, the cards have no drawing); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem. `diag.ops_number_faults()` (migration `20261231200000_dashboard_numbers.sql`) counts the same rows a second way: a closed issue the page would show open or the reverse, an open research item its list leaves out, a closed one it calls open. A count above 0 is the line `dashboard-numbers`, which the watch files as an issue for the fix team (`docs/decisions/2026-12-31-the-dashboard-checks-its-own-numbers.md`) | `DIAG_DATABASE_URL`, the migration |
 | Tutorial videos | `diag.ops_tutorials`: each app language's YouTube channel and when it was connected, each video's newest version not on YouTube (ready, or chosen and waiting, with the last failure's code), and the count up in each language; never a token (migration `20261028090000_tutorial_videos.sql`). `diag.ops_tutorial_feedback`: Claude's suggestions with what each answers, what came in that it has not looked at or suggested nothing for, and its last look (migration `20261029120000_tutorial_feedback.sql`) | `DIAG_DATABASE_URL`, the migrations; Connect and Publish need `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` on the app's Worker; filing an accepted code change in Linear at once needs `LINEAR_API_KEY` there |
 | Videos and issues map (its own page, `#stages`) | every stage a tutorial video or an issue goes through, with what waits there now, the last 72 hours as dots along the lines, and the way that one issue went; for the videos also Run now, how much a stage does, and its last 14 days; an admin changes it as a draft, by hand or with Claude (`docs/stage-map.md`). No lines | `DIAG_DATABASE_URL`, migration `20261223180000_stage_map.sql`; `ADMIN_GITHUB_TOKEN` for the pull requests; `OPS_RUN_GITHUB_TOKEN` for Claude in its chat |
 | New people and who stays (part of People and organizations) | people by the week they started, apart for those from old LangQuest (v2), who uses the app each week and who still does weeks later, counted every hour into small tables (`diag.ops_growth`, job `ops_growth`); see New people and who stays below | `DIAG_DATABASE_URL`, the migration |
@@ -805,7 +805,10 @@ number everywhere (`pageActs` in `pageSummary.ts`): a line is one row,
 whatever number its words name; the rows counted are those in Needs you and
 You decide. A page whose work is a list of its own (User issues, Research,
 Tutorial videos) counts what its list holds under "waits on you" (`PAGE_YOU`)
-in place of the lines that only count that list (`ownListLine`); User reports
+in place of the lines that only count that list (`ownListLine`), from rows
+that say what GitHub and the live check know now (`countedIssues`,
+`researchNow` in `pageFixes.ts`; `numbers.test.ts` fails when a file reads the
+raw rows); User reports
 adds its open problems a person sent (`PAGE_NEED`). The menu, the page's
 sentence, the Systems rows and the Overview all read `pageActs`, so they show
 the same number. A part the dashboard could not read turns the dot amber and
@@ -833,16 +836,17 @@ open questions. The Overview shows the first 3 titles and a link to the rest.
 Each thing is in the list one time (`yqRead`):
 
 - a user issue or a research item that waits on a person (`issueWay`,
-  `researchWay`), also one with no recommended answer or no proof;
+  `researchWay`), also one with no recommended answer or no proof, and one
+  whose pull request is no longer open while the issue is;
 - an open pull request of the fix team that no card has, and an open one that
   a person wrote for an issue. The second has only the text box and goes last;
 - a tutorial video's suggestion that waits for a Yes, and a fix of the app
   that a film asked for. A held film, a comment to answer and a film that
   failed stay on Tutorial videos, because Yes and No do not answer them.
 
-An issue that has an answer already is not in the list, so its number can be
-lower than "waits on you" on User issues, which counts the issue until Claude
-acts on the answer.
+Several issues of one pull request are one question (`yqByPr`): its card says
+"Also for:" and names the others. So the list and the menu count answers, and
+the tab "Waits on you" counts issues (`decisions` in `pageIssues.ts`).
 
 What can hurt a team first goes first, then the one that waits longest
 (`yqSort`). A card has its title, which opens the full card window over the
@@ -954,7 +958,9 @@ parts read; what waits on a person is said once, by the page's lines.
 The pages behind the scenes show their state the same way. Server jobs: each
 job in plain words (`JOB_WORDS`; its code name is in its help), worst first:
 stopped, failing, failed or did part of the work last time, runs now, in
-order. Database: connections in use against the most allowed, the size, reads
+order. "Send phone notifications" says more than its last run: when the last
+notifications did not arrive and none arrived since, it says so
+(`pushSendsState`, `sends` of `diag.ops_push()`). Database: connections in use against the most allowed, the size, reads
 from memory, the longest query and oldest transaction now (against
 `LONG_QUERY_S`, `LONG_XACT_S`) and deadlocks. Web traffic: each Worker's
 requests and errors in the last 24 hours. Storage and cost: the database
@@ -1166,7 +1172,12 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   card then links that pull request (the one Claude's record names as the
   fix, when several are open). With auto-merge on, it merges when its checks
   pass, whoever wrote it. Before the pull requests are read, or when they could not be, an
-  open issue says only Open. Each card starts folded
+  open issue says only Open. An issue that Claude acts on now (a person's
+  message, or a pull request the daily check gave back) is in No fix yet. An
+  open issue whose pull request merged or closed, and that no run has, waits
+  on a person again (`over`: `withOver` in `sources/ops.ts` from the merge
+  step, `markOver` in `pageIssues.ts` from GitHub), and its card asks if
+  Claude must try again. Each card starts folded
   (`foldCard`, `docs/decisions/2026-12-01-user-issue-cards-start-folded.md`):
   the Linear number, the title with the line under it (the people, when it
   was first seen and the step in words), the product area (`issueSource`) and

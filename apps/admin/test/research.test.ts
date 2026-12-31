@@ -68,7 +68,7 @@ describe('where a research item is', () => {
     expect(logic.researchWay(item(), null, [{ state: 'waiting' }])).toEqual({ tab: 'team', pill: ['Claude acts next', 'claude'] });
     expect(logic.researchWay(item({ action: 'fix' }), null, [])).toEqual({ tab: 'team', pill: ['Waits on the fix team', ''] });
     expect(logic.researchWay(item({ action: 'fix', handedAt: '2026-11-21T00:00:00Z' }), null, [])).toMatchObject({ pill: ['The fix team has it', ''] });
-    expect(logic.researchWay(item(), { decision: 'merge', pr: 9 }, [])).toMatchObject({ tab: 'fixed', pill: ['Fixed by Claude', 'done'] });
+    expect(logic.researchWay(item(), { decision: 'merge', pr: 9 }, [])).toMatchObject({ tab: 'team', pill: ['Merges when checks pass', 'claude'] });
     expect(logic.researchWay(item(), { decision: 'review', pr: 9 }, [])).toMatchObject({ tab: 'you', pill: ['Fix waits on you', 'you'] });
     expect(logic.researchWay(item({ decision: 'watch' }), null, null).tab).toBe('watch');
     expect(logic.researchWay(item({ decision: 'reject' }), null, null).tab).toBe('reject');

@@ -130,6 +130,17 @@ function ilAfter(cur, s, next) {
   if (k === 'closed') return cur === 'canceled' || /^(cancell?ed|duplicate)$/i.test(String(s.st || '')) ? 'canceled' : 'closed';
   return cur || 'nofix';
 }
+/**
+ * The steps with each later record about a pull request that merged before it as what it is: no merge to wait for
+ * (LAN-423, 2026-12-31: "Merges when checks pass" for 14 days, after pull request 1186 merged).
+ */
+function ilOver(list) {
+  const merged = new Set();
+  return list.map((s) => {
+    if (s.k === 'merged' && s.pr) merged.add(s.pr);
+    return s.k === 'fix' && s.pr && merged.has(s.pr) ? { ...s, dec: 'none', ver: s.ver || 'review' } : s;
+  });
+}
 /** The state the card's pill says now (pageIssues.ts issueWay), or null when the pill says only that the issue is open. */
 function ilWayState(way) {
   if (!way) return null;
@@ -145,8 +156,8 @@ function ilWayState(way) {
  * of the merge or the merge itself (way.pr, sources/fixes.ts), which no step holds yet.
  */
 function ilLife(steps, r, way, now, notes) {
-  const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
-    .sort((a, b) => a.t - b.t || (IL_ORDER[a.k] || 0) - (IL_ORDER[b.k] || 0));
+  const list = ilOver((steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
+    .sort((a, b) => a.t - b.t || (IL_ORDER[a.k] || 0) - (IL_ORDER[b.k] || 0)));
   const segs = [];
   let cur = null, at = null;
   const first = Date.parse((r && r.firstAt) || '');

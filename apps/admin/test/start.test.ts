@@ -133,7 +133,7 @@ describe('the Overview, what needs you first', () => {
 
   it('puts only what moves without you under On its way, and the rest under This week, you decide', () => {
     expect(Object.entries(logic.CLAUDE_GROUP).filter(([, g]) => g === 'way').map(([s]) => s).sort()).toEqual(['merging', 'person', 'proving', 'queued', 'working']);
-    expect(Object.entries(logic.CLAUDE_GROUP).filter(([, g]) => g === 'decide').map(([s]) => s).sort()).toEqual(['noanswer', 'review', 'stopped']);
+    expect(Object.entries(logic.CLAUDE_GROUP).filter(([, g]) => g === 'decide').map(([s]) => s).sort()).toEqual(['again', 'noanswer', 'review', 'stopped']);
   });
 
   it('lists the issues Claude never tried in the order the runs take them, and knows when the next run starts', () => {

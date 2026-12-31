@@ -130,6 +130,7 @@ function issueNext(o) {
   if (way.tab === 'you' && o.offer && !(n && o.canMerge && o.proven !== false)) return said('Claude offers this: ' + firstSaid(o.offer) + ' Tap Make this change.', { label: 'Make this change', text: ('Make this change: ' + o.offer).slice(0, 2000) });
   // An admin does not edit code, and Claude writes the fix again on today's code (docs/card-words.md: never ask a
   // person to do a step Claude can do). LAN-562: the line said "Fix the conflict", a step only a developer can do.
+  if (way.over) { const next = overNext(way.over, o.issue); return said(next.todo, next.ask); }
   if (n && pr.state === 'open' && pr.conflict) return said('Pull request ' + n + ' no longer fits the newest code. Tap Write the fix again.',
     { label: 'Write the fix again', text: 'Write the fix again on the newest code. Pull request ' + n + ' no longer fits it.' });
   // It merges by itself after a time: nobody has to act, so there is no short, and the button is there for who wants to.
