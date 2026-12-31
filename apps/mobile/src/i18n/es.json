@@ -74,6 +74,13 @@
     "phoneLanguageSub": "Ahora: {{language}}",
     "draftNote": "Las traducciones en borrador se hicieron a máquina y todavía se están revisando. Algunas palabras pueden estar mal.",
     "restarting": "Cambiando el idioma…",
+    "oldAudio": {
+      "ask": "¿Quitar de este dispositivo el audio anterior de la ayuda?",
+      "note": "La ayuda usa este audio solo cuando la app está en este idioma. Si eliges este idioma otra vez, el audio se descarga de nuevo.",
+      "remove": "Quita el audio anterior de la ayuda y luego cambia el idioma.",
+      "keep": "Conservarlo",
+      "keepHelp": "Conserva el audio anterior de la ayuda y cambia el idioma."
+    },
     "help": "Elige el idioma en que LangQuest te habla.",
     "draftBadge": "Borrador",
     "draftSub": "{{language}} · traducción en borrador",
