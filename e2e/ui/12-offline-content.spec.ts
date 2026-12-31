@@ -270,6 +270,15 @@ test('SYNC-039 The space used by organization, language, book and passage: remov
   blocked = false;
   await button(page, 'Sync now').click();
   await expect.poll(async () => serverHasAudio(w, 'TRANS', await lastComposed(page, w, 'P-NEW')), { timeout: 60_000 }).toBe(true);
+
+  // A device almost out of room says so on the cloud and on the fold, and marks no line here: LangQuest holds little.
+  await page.addInitScript(() => { (globalThis as { __langquestFreeBytes?: number }).__langquestFreeBytes = 620 * 1024 * 1024; });
+  await page.reload();
+  await expect(byId(page, 'sync-low')).toBeVisible({ timeout: 60_000 });
+  await readyForOffline(page);
+  await expect(byId(page, 'sync-ready')).toContainText('620 MB free on this device');
+  await expect(text(page, /^LangQuest's offline content uses only [\d.,]+ (KB|MB) here\./)).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-testid^="space-largest-"]')).toHaveCount(0);
   await context.close();
 });
 

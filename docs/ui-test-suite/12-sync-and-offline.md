@@ -525,8 +525,9 @@ Expected:
 Roles: TRANS · Priority: P0 · Platforms: iOS, Android · Run: Auto
 
 "Space used on this device" under Ready for offline. The web test is in
-`e2e/ui/12-offline-content.spec.ts`. The mark for a device almost out of
-room needs a phone with less than 1 GB free, and is checked by hand.
+`e2e/ui/12-offline-content.spec.ts`. The test gives the device 620 MB
+of free space; the marks on the lines need a full phone, and are checked by
+hand.
 
 Preconditions:
 - P-DONE is on this device. The device cannot upload recordings.
