@@ -117,8 +117,8 @@ export function BackTranslationBody({ ctx, v, kind, of, source: made }: {
 
       {noteAt !== null && part ? (
         <MomentSheet ctx={ctx} part={part.index} atMs={noteAt} hash={voiceInMoment ? null : noteHash} spokenTaken={voiceInMoment}
-          onHash={setNoteHash} checkedBy={checkedBy}
-          onClose={() => { if (!voiceInMoment) setNoteHash(null); setNoteAt(null); }}
+          at={done.noteAtDraft} onHash={setNoteHash} checkedBy={checkedBy}
+          onClose={() => { if (!voiceInMoment) done.dropNote(); setNoteAt(null); }}
           onSave={(text, spoken) => {
             // i18n-ignore: stored in the event log with the back translation's note (noteText)
             const added: MomentNote = { part: part.index, atMs: noteAt, text: text || 'said in the voice note' };
@@ -128,7 +128,7 @@ export function BackTranslationBody({ ctx, v, kind, of, source: made }: {
       ) : null}
       {done.confirming ? (
         <PublishSheet ctx={ctx} v={v} what={produces.what} of={of} parts={parts} notes={notes} busy={done.saving}
-          hash={noteHash} spokenTaken={voiceInMoment} onHash={setNoteHash} extra={extra} onExtra={(x) => said.set((d) => ({ ...d, extra: x }))}
+          hash={noteHash} spokenTaken={voiceInMoment} at={done.noteAtDraft} onHash={setNoteHash} extra={extra} onExtra={(x) => said.set((d) => ({ ...d, extra: x }))}
           next={done.next} saved={said.status}
           onClose={() => done.setConfirming(false)} onPublish={(x, ask) => void done.publish(x, ask)} />
       ) : null}

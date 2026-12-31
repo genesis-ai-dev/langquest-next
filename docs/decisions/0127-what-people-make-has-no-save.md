@@ -64,3 +64,10 @@ and PR 92 stacked names under them with no room between.
 Amended (2026-11-02, Caleb Koster): "Send later" is now "Done, don't ask
 anyone", a button of its own under the asking links (LAN-136, decision
 199): it finishes the version and asks nobody, which "later" did not say.
+
+Amended (2026-12-31, Caleb Koster): a voice note in a draft is kept as surely
+as what is typed. Caleb asked for LAN-611's solution "for voice notes as
+well": the recording journal holds a voice note, with the draft and the note
+it is for, until the draft is written on the phone. A save that failed offers
+Retry saving, and a note the app closed on comes back when its draft opens
+(`recording/useNoteRecorder.ts`). Finishing or dropping the draft drops it.

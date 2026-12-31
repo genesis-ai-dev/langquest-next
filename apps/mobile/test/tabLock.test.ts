@@ -2,7 +2,7 @@ import { LOCK_NAME, startTab, type TabDeps, type TabState } from '../src/web/tab
 
 // One tab at a time on the web (decisions.md 58): two tabs of one browser, faked.
 
-function browser(opts: { onWait?: () => void; busy?: (tab: number) => boolean; stays?: (tab: number) => boolean } = {}) {
+function browser(opts: { onWait?: () => void; busy?: (tab: number) => boolean; stays?: (tab: number) => boolean; saved?: (tab: number) => Promise<void> } = {}) {
   let holder: number | null = null;
   const waiting: { tab: number; grant: () => void }[] = [];
   const channels = new Map<number, Set<(m: string) => void>>();
@@ -39,6 +39,7 @@ function browser(opts: { onWait?: () => void; busy?: (tab: number) => boolean; s
       return () => { hs.delete(h); };
     },
     busy: () => opts.busy?.(id) ?? false,
+    saved: () => opts.saved?.(id) ?? Promise.resolve(),
     movedFlag: { get: () => !!flags.get(id), set: () => flags.set(id, true), clear: () => flags.delete(id) },
     wait: async () => { opts.onWait?.(); },
     reload: () => {
@@ -166,6 +167,36 @@ describe('one tab at a time', () => {
     expect(states.at(-1)).toBe('ready');
     expect(b.reloads).toEqual([1]);
     expect(b.holder()).toBe(2);
+  });
+
+  it('a tab still saving a tap reloads only once it is saved, and stays when a recording starts meanwhile', async () => {
+    // Why: the screen shows an approval at once and the browser saves it a moment later; the reload lost it (LAN-681).
+    let recording = false;
+    let land!: () => void;
+    const b = browser({ busy: (tab) => tab === 1 && recording, saved: (tab) => (tab === 1 ? new Promise<void>((r) => { land = r; }) : Promise.resolve()) });
+    startTab(b.tab(1), () => {});
+    await settle();
+    const states: TabState[] = [];
+    const two = startTab(b.tab(2), (s) => states.push(s));
+    await settle();
+    two.useHere();
+    await settle();
+    expect(b.reloads).toEqual([]);
+    expect(states.at(-1)).toBe('waiting');
+    recording = true;
+    land();
+    await settle();
+    expect(b.reloads).toEqual([]);
+    expect(states.at(-1)).toBe('busy');
+    recording = false;
+    two.useHere();
+    await settle();
+    expect(b.reloads).toEqual([]);
+    land();
+    await settle();
+    expect(b.reloads).toEqual([1]);
+    expect(b.holder()).toBe(2);
+    expect(states.at(-1)).toBe('ready');
   });
 
   it('waiting can be cancelled, and a cancelled tab never takes the lock later', async () => {

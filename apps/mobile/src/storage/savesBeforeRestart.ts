@@ -40,3 +40,23 @@ export async function waitForSaves(limitMs: number = SAVE_WAIT_MS): Promise<'sav
     clearTimeout(timer);
   }
 }
+
+let tapsSaving = 0;
+
+/**
+ * Count a tap's write until it has landed or failed. Only the person's own writes: a stream's queue (`SyncClient.saving`)
+ * also holds a sync's pages, and a tab with only those waiting closes with no question (LAN-681).
+ */
+export async function countTap<T>(write: Promise<T> | undefined): Promise<T | undefined> {
+  tapsSaving += 1;
+  try {
+    return await write;
+  } finally {
+    tapsSaving -= 1;
+  }
+}
+
+/** A tap the screen already shows is not on disk yet: closing the page now loses it. */
+export function tapsAreSaving(): boolean {
+  return tapsSaving > 0;
+}

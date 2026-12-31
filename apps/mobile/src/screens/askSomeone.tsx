@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { AskByLink } from '../passage/AskByLink';
 import { askInput, askDoneText, askModel, TEAM, type AskPicks } from '../passage/askModel';
 import { TheyAnswer } from '../passage/askParts';
+import { OpenLinks } from '../passage/OpenLinks';
 import { newId, perform } from '../passage/passageCommands';
 import { Label, Missing } from '../passage/recordParts';
 import { askCandidates } from '../passage/recordTextModel';
@@ -131,7 +132,10 @@ export function AskSomeone(ctx: Ctx) {
           ) : null}
         </Group>
       ) : (
-        <AskByLink model={model} picks={link.picks} onPick={link.pick} words={note} onWords={setNote} message={message} />
+        <>
+          <AskByLink model={model} picks={link.picks} onPick={link.pick} words={note} onWords={setNote} message={message} />
+          <OpenLinks ctx={ctx} v={v} madeId={link.madeId} onClosed={link.closed} />
+        </>
       )}
 
       {/* The link's page shows neither a voice note nor questions of the sharer's own, so a link offers none. */}

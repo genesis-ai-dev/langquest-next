@@ -18,6 +18,7 @@ import { appLanguagePlatform, appRecoveryEnv } from './appLanguage';
 import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
 import { stateCopier } from './publishedState';
+import { countTap } from '../storage/savesBeforeRestart';
 import { NO_LANGUAGE_STATUS, StatusStore, type LanguageStatusStore, type LanguageSyncStatus } from './syncStatusStore';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
@@ -286,14 +287,14 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
 
   const append = useCallback(
     async <T extends EventType>(type: T, payload: EventPayloads[T], parentEventId?: string) => {
-      await sessionRef.current?.append(type, payload, parentEventId);
+      await countTap(sessionRef.current?.append(type, payload, parentEventId));
     },
     []
   );
 
   const appendMany = useCallback(
     async <T extends EventType>(items: { type: T; payload: EventPayloads[T] }[]) => {
-      await sessionRef.current?.appendMany(items);
+      await countTap(sessionRef.current?.appendMany(items));
     },
     []
   );
@@ -304,7 +305,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     // Nothing to write into yet: say so, rather than skip it and let the screen
     // say it was saved (REC-035). ctx.act shows it as "Not saved: …".
     if (!session) throw new CommandError(t('translate.languageLoading'));
-    await session.run(specs);
+    await countTap(session.run(specs));
   }, []);
 
   const keepOffline = useCallback(async (unitIds: string | readonly string[], keep: boolean) => {

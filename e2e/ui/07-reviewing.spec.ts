@@ -381,6 +381,45 @@ test('REV-073 Who is listening said aloud, and nothing else, is kept when the re
   await expect(button(page, /^Play voice note/)).toBeVisible();
 });
 
+test('REV-077 A voice note that did not save is tried again, and is back after the app closes (LAN-611)', async ({ page }) => {
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await button(page, 'Who is listening?, optional').click();
+  // The device has no room for the sound: what the browser throws when its storage is full.
+  await page.evaluate(() => {
+    const full = () => new DOMException('full', 'QuotaExceededError');
+    const files = FileSystemFileHandle.prototype;
+    const write = files.createWritable;
+    files.createWritable = async () => { throw full(); };
+    const keep = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+      if (key.startsWith('draft:v1:review:')) throw full();
+      keep.call(this, key, value);
+    };
+    Object.assign(window, { roomForSound: () => { files.createWritable = write; } });
+  });
+  await speakInto(page, 'Say who is listening and where');
+  await expect(button(page, 'Retry saving')).toBeVisible();
+  await expect(button(page, /^Play voice note/)).toHaveCount(0);
+  // Room for the sound, still none for the draft: the note is there, and only the recording journal has it on the device.
+  await page.evaluate(() => { (window as unknown as { roomForSound: () => void }).roomForSound(); });
+  await button(page, 'Retry saving').click();
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await expect(button(page, 'Retry saving')).toHaveCount(0);
+  // The app closes, and opens again with room.
+  await page.reload();
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await button(page, /^Who is listening\?, /).click();
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(button(page, 'Who is listening?, Said aloud, Change')).toBeVisible();
+});
+
 test('REV-010 What changed in a later version', async ({ page }) => {
   await open(page, world(), 'REV');
   await startCheck(page, 'P-S');
@@ -1041,12 +1080,17 @@ test('REV-034 Delete a part of the back translation, then Undo', async ({ page }
 /** REV's back translation of P-Q3 (asked in REV-034), with the first `said` parts said. */
 async function btInProgress(page: Page, said: number): Promise<void> {
   await open(page, world(), 'REV');
+  await openBt(page);
+  for (let n = 1; n <= said; n++) await sayPart(page, n);
+}
+
+/** P-Q3's back translation, from anywhere in the app. */
+async function openBt(page: Page): Promise<void> {
   await openRecord(page, world(), 'P-Q3');
   // The peer check and the back translation are one step (same time): either may lead.
   const bt = page.getByRole('button', { name: 'Back-translate it', exact: true }).locator('visible=true');
   if (!(await bt.count())) await page.getByRole('button', { name: /^\d+\. Record Alpha to English back translation(, |$)/ }).locator('visible=true').first().click();
   await bt.last().click();
-  for (let n = 1; n <= said; n++) await sayPart(page, n);
 }
 
 test('REV-035 Notes at a moment, for the consultant', async ({ page }) => {
@@ -1099,6 +1143,41 @@ test('REV-037 Parts are kept on the device until Done', async ({ page }) => {
   await button(page, 'Back-translate it').click();
   await expect(button(page, /^Part 1, \d+:\d\d in English/)).toBeVisible();
   await expect(button(page, /^Part 2, \d+:\d\d in English/)).toBeVisible();
+});
+
+test('REV-076 A part whose save failed is back after the app closes (LAN-611)', async ({ page }) => {
+  await btInProgress(page, 0);
+  const parts = button(page, /^Part \d, \d+:\d\d in English/);
+  const before = await parts.count();
+  // The device has no room for the part: what the browser throws when its storage is full.
+  await page.evaluate(() => {
+    const keep = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+      if (key.startsWith('bt-draft:')) throw new DOMException('full', 'QuotaExceededError');
+      keep.call(this, key, value);
+    };
+  });
+  // Part 3, not the first still to say: the part must come back where it was said.
+  await button(page, /^Part 3(,|$)/).click();
+  await button(page, 'Record part 3').click();
+  await expect(visible(page.getByLabel(/[1-9]\d* pieces? so far/)).first()).toBeVisible({ timeout: 15_000 });
+  await button(page, 'Stop recording').click();
+  await button(page, 'Done').click();
+  await expect(button(page, 'Retry saving')).toBeVisible({ timeout: 20_000 });
+  await expect(parts).toHaveCount(before);
+  // Closed without Retry, and opened again with room.
+  await page.reload();
+  await openBt(page);
+  await expect(button(page, /^Part 3, \d+:\d\d in English/)).toBeVisible({ timeout: 20_000 });
+  await expect(parts).toHaveCount(before + 1);
+  await expect(button(page, 'Retry saving')).toHaveCount(0);
+  await expect(undoButton(page)).toBeEnabled(); // its step is stored a moment after the part shows
+  // Kept now: a second start has it once, and Undo takes it out like any part.
+  await page.reload();
+  await openBt(page);
+  await expect(parts).toHaveCount(before + 1);
+  await undoButton(page).click();
+  await expect(parts).toHaveCount(before);
 });
 
 test('REV-038 Hearing the version while saying a part', async ({ page }) => {
