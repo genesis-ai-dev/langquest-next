@@ -68,8 +68,8 @@ Expected:
   "Reports", "Manage", "Me"; VIEW "Map", "Reports", "Inbox", "Me".
 - VIEW's "Inbox" has a red count badge; a screen reader reads "Inbox, {n}".
   A count over 99 shows "99+".
-- Below the tabs, "World languages and codes" (WEB-005) and a purple
-  "Connect" button (WEB-030).
+- Below the tabs, "World languages and codes" (WEB-005) and a "Connect"
+  button with a purple outline (WEB-030).
 
 ### WEB-004 Resizing keeps your place
 Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
