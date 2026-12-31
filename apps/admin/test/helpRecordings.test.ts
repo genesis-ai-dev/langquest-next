@@ -54,7 +54,7 @@ describe('the page Help recordings', () => {
   });
 
   it('knows the time the workflow runs at', () => {
-    const cron = /cron: '([^']+)'/.exec(readFileSync(new URL('../../../.github/workflows/help-recordings.yml', import.meta.url), 'utf8'))![1];
+    const cron = /cron: '([^']+)'/.exec(readFileSync('.github/workflows/help-recordings.yml', 'utf8'))![1];
     expect(cron).toBe(`${HELP_RECORDINGS_AT.minute} ${HELP_RECORDINGS_AT.hour} * * ${HELP_RECORDINGS_AT.day}`);
     expect(logic.hrNext(Date.parse('2027-01-03T08:14:00Z')).toISOString()).toBe('2027-01-03T08:15:00.000Z');
     expect(logic.hrNext(Date.parse('2027-01-03T08:15:00Z')).toISOString()).toBe('2027-01-10T08:15:00.000Z');
