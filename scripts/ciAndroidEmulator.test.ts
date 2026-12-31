@@ -25,7 +25,10 @@ beforeEach(() => {
   command('adb', ADB);
   command('sleep', 'echo $(( $(cat "$PHONE/clock") + $1 )) > "$PHONE/clock"');
   // Nothing of this machine is changed, started or stopped.
-  for (const name of ['sudo', 'sdkmanager', 'avdmanager', 'emulator', 'pkill']) command(name, 'exit 0');
+  for (const name of ['sdkmanager', 'emulator', 'pkill']) command(name, 'exit 0');
+  // These two read what the script sends them, as the real ones do. One that ends first breaks the pipe, and
+  // `pipefail` then stops the script (seen on GitHub on 2026-12-31).
+  for (const name of ['sudo', 'avdmanager']) command(name, 'cat > /dev/null');
   command('pgrep', 'exit 1');
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));

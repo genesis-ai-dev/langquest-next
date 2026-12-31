@@ -18,7 +18,7 @@ export function withNow(way: IssueWay, now: Record<string, Partial<Record<string
 /** What happened, in words for a person. */
 export function wordsOf(s: WayStep): string {
   if (s.k === 'state') return s.st === 'Live' ? 'The change is live.' : s.st === 'Canceled' ? 'The team closed the issue without a change.' : s.st === 'Duplicate' ? 'It is the same as another issue.' : 'The change is on its way to the app.';
-  if (s.k === 'fix') return s.dec === 'merge' ? 'Claude wrote a fix that can merge with no person.' : s.dec === 'waits' ? 'Claude wrote a fix. A person must look at it.' : 'This try gave no fix that can merge.';
+  if (s.k === 'fix') return s.dec === 'merge' ? 'Claude wrote a fix that can merge with no person, at once or after one day.' : s.dec === 'waits' ? 'Claude wrote a fix. A person must look at it.' : 'This try gave no fix that can merge.';
   return WORDS[s.k] ?? 'The issue moved.';
 }
 const WORDS: Record<string, string> = {

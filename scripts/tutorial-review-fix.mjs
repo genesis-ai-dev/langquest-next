@@ -311,11 +311,14 @@ function oneFix(o) {
   return { ...fix, why, plain: noFix ? cut(said(o.plain), FIX_LIMITS.plain) : '', ...(app ? { app: true } : {}) };
 }
 
-/** The second Claude's verdict.json: only `ok: true` lets the fix open; `why` says what it found, in a line. */
+/**
+ * The second Claude's verdict.json: only `ok: true` lets the fix open; `why` says what it found, in a line. `looks`: the
+ * change is right, and what people see or do is different after it, so a person chooses (the agent team's rule `looks`).
+ */
 export function checkVet(raw) {
   const o = isObj(raw) ? raw : {};
   const why = cut(said(o.why), FIX_LIMITS.why);
-  return { ok: o.ok === true && !!why, why: why || 'The second check wrote no verdict.' };
+  return { ok: o.ok === true && !!why, why: why || 'The second check wrote no verdict.', ...(o.looks === true && why ? { looks: true } : {}) };
 }
 
 /** check.json from the job with no key: only its fixed words, since the patch's own code ran there. */

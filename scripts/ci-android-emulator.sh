@@ -4,6 +4,8 @@
 #
 #   bash scripts/ci-android-emulator.sh <log file> [<why file>]
 #   bash scripts/ci-android-emulator.sh --kvm     only give the runner KVM
+#   bash scripts/ci-android-emulator.sh --fill <MB>   fill the running phone's storage until this much is left,
+#                                                 as the phone of a translator who recorded a lot
 #
 # GitHub's Linux runners have KVM, which the emulator needs to run at a
 # usable speed; the runner's user is given the device first. The system
@@ -42,7 +44,16 @@ kvm() {
 }
 if [ "${1:-}" = --kvm ]; then kvm; exit 0; fi
 
-LOG="${1:?usage: ci-android-emulator.sh <log file> [<why file>] | --kvm}"
+if [ "${1:-}" = --fill ]; then
+  case "${2:-}" in ''|*[!0-9]*) echo "::error::--fill needs a number of MB"; exit 1 ;; esac
+  free() { adb shell df -k /data | awk 'NR == 2 { print int($4 / 1024) }'; }
+  fill=$(($(free) - $2))
+  if [ "$fill" -gt 0 ]; then adb shell "fallocate -l ${fill}M /data/local/tmp/fill || dd if=/dev/zero of=/data/local/tmp/fill bs=1048576 count=$fill"; fi
+  echo "The phone has $(free) MB of storage left"
+  exit 0
+fi
+
+LOG="${1:?usage: ci-android-emulator.sh <log file> [<why file>] | --kvm | --fill <MB>}"
 WHY="${2:-}"
 BOOTS="${ANDROID_BOOTS:-2}"
 API="${ANDROID_API:-35}"
