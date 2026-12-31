@@ -12,7 +12,7 @@ import { lastVerdict } from './nightly-report.mjs';
 /** How much of what Claude writes goes on; the rest is cut. */
 export const LIMITS = { title: 100, summary: 4000, cause: 6000, comment: 3000, note: 300, keys: 20, line: 300 };
 
-const OPS = 'https://next.langquest.org/ops-dashboard';
+const OPS = 'https://app.langquest.org/ops-dashboard';
 export const ISSUE_ID = new RegExp(`^${TEAM_KEY}-[0-9]{1,7}$`);
 /** A pull request of this repository, as Linear links it. */
 const PR_URL = /^https:\/\/github\.com\/genesis-ai-dev\/langquest-next\/pull\/([0-9]{1,8})(?:[/?#].*)?$/;

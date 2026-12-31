@@ -30,3 +30,6 @@ does not matter, but the sign-in stays after the browser closes); a cookie
 (sends the refresh token to the server with each call).
 Reverse if: sleeping tabs make people sign in often, which `localStorage`
 would end; or the dashboard gets an address of its own.
+
+Amended (2026-12-31, Caleb Koster): the session no longer ends with the last
+tab; see [the dashboard keeps its sign-in for 7 days](./2026-12-31-the-dashboard-keeps-its-sign-in-for-7-days.md).
