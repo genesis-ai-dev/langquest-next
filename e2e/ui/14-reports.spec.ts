@@ -8,6 +8,7 @@
 // changes the window's width itself.
 import type { Browser, Page, Route } from '@playwright/test';
 import { button, expect, openAs, screenText, tab, tabsShown, test, testState, text, useWorld, type AccountKey, type UiWorld } from './support';
+import { UI_LANGUAGES, type OrgReportsResponse } from '@langquest-next/core';
 import { browserStateFor } from './fixture';
 import { projectionPass } from './pass-helpers';
 import { catalog, say } from './account-helpers';
@@ -400,6 +401,81 @@ for (const code of ['ha', 'my', 'ne']) {
     await expect(text(page, new RegExp(`(${said({ month: 'short', day: 'numeric', year: 'numeric' })}).+UTC`))).toBeVisible({ timeout: 60_000 });
     await chip(page, say(words, 'reports.sections.activity')).click();
     await expect(text(page, new RegExp(`^(${said({ weekday: 'long', month: 'short', day: 'numeric' })})$`))).toBeVisible();
+  });
+}
+
+/** What is wrong with the group of bars that also holds `labels`: a broken line, a part outside the group, two parts on each other, a bar too short to read. */
+const barFaults = (page: Page, labels: string[]) => page.evaluate((words) => {
+  const shown = (el: Element) => el.getBoundingClientRect().height > 0;
+  const leaves = (el: Element) => [...el.querySelectorAll('*')].filter((e) => shown(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()));
+  const holds = (el: Element) => { const said = leaves(el).map((e) => e.textContent!.trim()); return words.every((w) => said.includes(w)); };
+  let group: Element | null = null;
+  for (const bar of document.querySelectorAll('[role=progressbar]')) {
+    let el: Element | null = shown(bar) ? bar.parentElement : null;
+    // Not past the group: the page's other parts can say the same words.
+    while (el && el.querySelectorAll('[role=progressbar]').length <= words.length && !holds(el)) el = el.parentElement;
+    if (el && el.querySelectorAll('[role=progressbar]').length === words.length) { group = el; break; }
+  }
+  if (!group) return [`no bars beside ${words.join(', ')}`];
+  const out: string[] = [];
+  const box = group.getBoundingClientRect();
+  const parts = leaves(group).map((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    if (lines > 1) out.push(`"${el.textContent}" is on ${lines} lines`);
+    return { name: `"${el.textContent}"`, r: range.getBoundingClientRect() };
+  });
+  for (const bar of group.querySelectorAll('[role=progressbar]')) {
+    const r = bar.getBoundingClientRect();
+    if (r.width < 40) out.push(`a bar is ${Math.round(r.width)} px wide`);
+    parts.push({ name: 'a bar', r });
+  }
+  for (const [i, a] of parts.entries()) {
+    if (a.r.left < box.left - 1 || a.r.right > box.right + 1) out.push(`${a.name} is outside its column`);
+    for (const b of parts.slice(i + 1)) {
+      if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 6) out.push(`${a.name} and ${b.name} are on each other`);
+    }
+  }
+  return out;
+}, labels);
+
+// Labels of a fixed width broke in the middle ("Vimerekodi-wa"), and real counts left the bar no width (LAN-671).
+for (const { code } of UI_LANGUAGES) {
+  test(`RPT-024 In ${code} short labels, counts and bars stay whole @wide`, async ({ page }) => {
+    // As large as the largest languages in use, so that no count is shorter than people's own.
+    const figures = { total: 5984, recorded: 5284, done: 4584 };
+    await page.route(`**/api/orgs/${world().orgId}/reports*`, async (route) => {
+      const response = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+      const body = await response.json() as OrgReportsResponse;
+      for (const { report: r } of body.rows) {
+        Object.assign(r.progress, figures);
+        for (const b of r.books) Object.assign(b, figures);
+        Object.assign(r.coverage.recorded, { gospels: 100, nt: 88.8, ot: 48.8 });
+      }
+      await route.fulfill({ response, json: body });
+    });
+    const words = catalog(code);
+    const scopes = ['gospels', 'nt', 'ot'].map((s) => say(words, `reports.scopeShort.${s}`));
+    const pair = ['recorded', 'done'].map((s) => say(words, `reports.progress.${s}`));
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD');
+    await tab(page, 'reports').click();
+    await chip(page, say(words, 'reports.sections.languages')).click();
+    const alpha = page.getByText('Alpha', { exact: true }).locator('visible=true').first();
+    await expect(alpha).toBeVisible({ timeout: 60_000 });
+    // 768 px is the narrowest window that has Reports.
+    for (const width of [1280, 768]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect.soft(await barFaults(page, scopes), `${code}, ${width} px: the Bible parts in the table`).toEqual([]);
+      expect.soft(await barFaults(page, pair), `${code}, ${width} px: Passages in the table`).toEqual([]);
+    }
+    await alpha.click();
+    await expect(text(page, say(words, 'reports.language.books'))).toBeVisible();
+    for (const width of [768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect.soft(await barFaults(page, pair), `${code}, ${width} px: the Books card`).toEqual([]);
+    }
   });
 }
 

@@ -330,8 +330,8 @@ type ColumnId = 'name' | 'upload' | 'coverage' | 'recorded' | 'cards' | 'weeks' 
 const COLUMNS: { id: ColumnId; key: LanguageSortKey | null; firstDir: SortDir; flex: number }[] = [
   { id: 'name', key: 'name', firstDir: 'asc', flex: 2 },
   { id: 'upload', key: 'upload', firstDir: 'asc', flex: 1.5 },
-  { id: 'coverage', key: 'coverage', firstDir: 'desc', flex: 1.6 },
-  { id: 'recorded', key: 'recorded', firstDir: 'desc', flex: 1.6 },
+  { id: 'coverage', key: 'coverage', firstDir: 'desc', flex: 1.7 },
+  { id: 'recorded', key: 'recorded', firstDir: 'desc', flex: 1.5 },
   { id: 'cards', key: 'cards', firstDir: 'desc', flex: 0.9 },
   { id: 'weeks', key: null, firstDir: 'desc', flex: 1.3 },
   { id: 'attention', key: 'attention', firstDir: 'desc', flex: 0.8 }
@@ -391,8 +391,8 @@ function LanguageTable(props: { rows: LanguageRow[]; now: number; open: (row: La
                     {[r.code.toUpperCase(), r.country ? countryName(r.country) : t('reports.noCountry'), ...props.clustersOf(row.languageId)].join(' · ')}</Text></>)}
                   {cell(1.5, <><View style={{ alignSelf: 'flex-start' }}><RecencyBadge report={r} now={props.now} /></View>
                     <Text style={txt.xs}>{r.uploads.lastAt ? `${shortDate(r.uploads.lastAt)} · ${ago(r.uploads.lastAt, props.now)}` : t('reports.languages.never')}</Text></>)}
-                  {cell(1.6, <CoverageMini coverage={r.coverage.recorded} name={r.name} />)}
-                  {cell(1.6, <ProgressPair total={r.progress.total} recorded={r.progress.recorded} done={r.progress.done} />)}
+                  {cell(1.7, <CoverageMini coverage={r.coverage.recorded} name={r.name} />)}
+                  {cell(1.5, <ProgressPair total={r.progress.total} recorded={r.progress.recorded} done={r.progress.done} narrow />)}
                   {cell(0.9, <Text style={[txt.sm, { fontWeight: '700' }]}>{num(r.uploads.cards)}</Text>, true)}
                   {cell(1.3, <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
                     <Sparkline values={weeks} label={t('reports.languages.perWeekSpoken', { name: r.name })} />
