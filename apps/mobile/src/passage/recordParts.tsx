@@ -13,6 +13,7 @@ import { txt } from '../ui/textStyles';
 import type { RowAction } from './recordTextModel';
 import { hasWords, keepInput, noteInput } from './recordInputsModel';
 import { rowBar, rowButtons, type SheetRow } from './recordModel';
+import { feedbackLead } from './reviewModel';
 import { clipSeconds, clock as clockOf } from '../audio/clipTime';
 import { feedbackSource, passageCrumbs, type PassageView } from './passageView';
 import { authoredText } from '../moderation/reportTargets';
@@ -70,20 +71,21 @@ export function NotePill(props: { ctx: Ctx; note: PassageNote }) {
   );
 }
 
-/** The feedback in the lit "Hear the feedback" step: who, how long, the words. */
-export function FeedbackPill(props: { ctx: Ctx; review: ReviewView }) {
+/** The feedback in the lit "Hear the feedback" step: who, how long, the words; those of a note when notes are all of it. */
+export function FeedbackPill(props: { ctx: Ctx; review: ReviewView; notes: readonly PassageNote[] }) {
   const { ctx, review } = props;
+  const { text, hash } = feedbackLead(review, props.notes);
   const who = feedbackSource(review, ctx.name);
-  const secs = review.commentBlobHash ? clipSeconds(ctx.language.state, [review.commentBlobHash]) : 0;
+  const secs = hash ? clipSeconds(ctx.language.state, [hash]) : 0;
   return (
     <View style={styles.notePill}>
-      {review.commentBlobHash ? (
-        <AudioClip language={ctx.language} hashes={[review.commentBlobHash]}
+      {hash ? (
+        <AudioClip language={ctx.language} hashes={[hash]}
           label={who === ctx.name(ctx.session.actorId) ? t('passage.page.playYourFeedback') : t('passage.page.playFeedback', { name: who })} />
       ) : <Ico name="chat" size={18} color={TINT.amberText} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[txt.sm, { fontWeight: '800', color: C.dark }]}>{who}{secs > 0 ? ` · ${clockOf(secs)}` : ''}</Text>
-        {review.comment ? <Text style={[txt.sm, { color: C.dark }]} numberOfLines={3}>{t('passage.quote', { text: authoredText(ctx, review.by, review.comment) })}</Text> : null}
+        {text ? <Text style={[txt.sm, { color: C.dark }]} numberOfLines={3}>{t('passage.quote', { text: authoredText(ctx, review.by, text) })}</Text> : null}
       </View>
     </View>
   );

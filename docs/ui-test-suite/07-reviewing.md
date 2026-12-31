@@ -168,6 +168,24 @@ Expected:
 
 Changed (2026-10-16, decision 134): no toast offers Undo; REV's Undo on the review's page, the step sheet or History takes it back.
 
+### REV-078 A note alone is the feedback
+Roles: REV, TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- TRANS published Version 1 (three parts) of a passage nobody else has touched.
+
+Steps:
+1. REV: open the passage and tap "Do the peer check". Hold "Part 2", type "Slow down here", tap "Add a note".
+2. Tap "Next: decide", then "Needs changes".
+3. Without saying or typing anything more, tap "Send feedback".
+4. TRANS: open the passage, then tap "Hear the feedback".
+
+Expected:
+- Step 2: "1 note goes with your review" shows, and "Send feedback" is on.
+- Step 3 shows "Feedback sent to {TRANS-name}" (LAN-731: it answered "Not saved: Say what to change."), and the server refuses nothing.
+- Step 4: the passage's lit step shows REV's name with "“Slow down here”". "Hear the feedback" lists the note under "Notes from Peer check", and does not say "No words with this one."
+- A note said aloud and not on this phone holds "Keep it, say why" as spoken feedback does (REV-057); `apps/mobile/test/reviewModel.test.ts` holds that case.
+
 ### REV-006 "Send feedback" needs words; text alone is enough
 Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -1341,6 +1359,22 @@ Expected:
 - Step 3: the sheet "Who changes it?" has "Tom Translator" (Version 1) on, and "Rita Reviewer" (Back translation).
 - Step 4: the line reads "Say it in your words. Rita will hear it." and the link "Goes to Rita". Sending shows "Feedback sent to Rita Reviewer". On the server the review names the English (`of`), and TRANS has no feedback to answer.
 - Step 5: the workspace shows "Trevor Both asks for changes · Review Swahili to English back translation" with "Verse 3 is missing in the English." above the parts, which still play the Swahili.
+- Nothing is refused by the server.
+
+### REV-079 A note alone, sent to whoever made the back translation
+Roles: TREV, REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- As REV-062.
+
+Steps:
+1. TREV: open the passage, tap "Review Swahili to English back translation", then "Review it now". Tap the player's "Note", type "The end is missing in the English.", tap "Add a note".
+2. Go on to Decide, tap "Needs changes", "Goes to Tom", then "Rita Reviewer". Tap "Send feedback" with nothing more said.
+3. REV: open the passage and tap "Record it again".
+
+Expected:
+- Step 2: "Feedback sent to Rita Reviewer". On the server the review names the English (`of`) and has no comment.
+- Step 3: above the parts, "Trevor Both asks for changes · Review Swahili to English back translation", then "Notes from Review Swahili to English back translation" with the note and what it is on. The note is only read or heard there: it has no "Reply" and opens nothing.
 - Nothing is refused by the server.
 
 ### REV-063 By default needs changes from that check goes to the translator

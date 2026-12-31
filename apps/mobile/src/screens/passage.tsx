@@ -15,7 +15,8 @@ import { isEarlierSection } from '../breakup/earlierSections';
 import { checkName, stepTitle } from '../flows/kindsModel';
 import {
   newCommandId, canDeleteVersion, checkPeople, draftsBy, languageName, recordTimeline, type FlowStepStatus, type KindStatus,
-  type PassageNote, type QuestionSpec
+  type PassageNote, type QuestionSpec,
+  reviewNotesFor
 } from '@langquest-next/core';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -268,7 +269,7 @@ export function PassageRecord(ctx: Ctx) {
     }
     if (st.state !== 'current') return null;
     if (st.kind === 'record' && passageNote) return <NotePill ctx={ctx} note={passageNote} />;
-    if (st.kind === 'feedback' && st.review) return <FeedbackPill ctx={ctx} review={st.review} />;
+    if (st.kind === 'feedback' && st.review) return <FeedbackPill ctx={ctx} review={st.review} notes={reviewNotesFor(p, st.review.id)} />;
     return null;
   };
   const gridIds = gridKindIds(p);

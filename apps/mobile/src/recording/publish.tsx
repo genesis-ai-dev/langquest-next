@@ -6,7 +6,7 @@
 // later" finish it too. What is said here is kept as you go, like the parts,
 // so leaving loses nothing. Feedback it answers that was said aloud and
 // cannot be heard on this device says so on its line (LAN-317).
-import { checkPeople, questionsForKind, type KindStatus, type QuestionSpec, type ReviewView } from '@langquest-next/core';
+import { checkPeople, questionsForKind, reviewNotesFor, type KindStatus, type QuestionSpec, type ReviewView } from '@langquest-next/core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -166,7 +166,7 @@ export function PublishScreen(props: {
  */
 function AnswersRow(props: { ctx: Ctx; v: PassageView; review: ReviewView }) {
   const { ctx, v, review } = props;
-  const unheard = !!unheardOf(useClipsReach(ctx.language, feedbackSounds(review)));
+  const unheard = !!unheardOf(useClipsReach(ctx.language, feedbackSounds(review, reviewNotesFor(v.p, review.id))));
   return (
     <View style={styles.check}>
       <Ico name="check" size={16} color={TINT.greenText} strokeWidth={3} />

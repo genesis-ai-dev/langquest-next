@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { Banner } from '../ui/kit';
 import { RevealScroll } from '../ui/RevealScroll';
 import { txt } from '../ui/textStyles';
+import { CheckNotes } from '../passage/checkNotes';
 import type { PassageView } from '../passage/passageView';
 import { checkName } from '../flows/kindsModel';
 import { space } from '../ui/theme';
@@ -73,14 +74,18 @@ export function BackTranslationTop(props: {
 
 /**
  * Feedback on what this step made, from a check of it (docs/decisions/2026-12-04-back-translation-in-stages.md):
- * what the checker said and their voice note, above the part being said again.
+ * what the checker said, their voice note and the notes sent with it, which can be all there is, above the
+ * part being said again.
  */
 export function FeedbackBanner({ ctx, v, review }: { ctx: Ctx; v: PassageView; review: ReviewView }) {
+  // Notes said at a moment before notes said what they are on went as the review's recordings (decisions.md 149).
+  const said = [...(review.commentBlobHash ? [review.commentBlobHash] : []), ...(review.artifacts ?? []).filter((c) => c.atMs !== undefined).map((c) => c.hash)];
   return (
     <View style={{ gap: space.xs }}>
       <Banner icon="chat" tone="amber" title={t('backTranslation.feedbackFrom', { check: checkName(review.kindId, v.kinds), name: ctx.name(review.by) })}
         {...(review.comment ? { body: review.comment } : {})} />
-      {review.commentBlobHash ? <AudioClip language={ctx.language} hashes={[review.commentBlobHash]} label={t('review.parts.playTheirNote')} /> : null}
+      {said.length ? <AudioClip language={ctx.language} hashes={said} label={t('review.parts.playTheirNote')} /> : null}
+      <CheckNotes ctx={ctx} v={v} reviewId={review.id} kindId={review.kindId} readOnly />
     </View>
   );
 }

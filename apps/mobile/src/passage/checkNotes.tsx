@@ -22,7 +22,8 @@ import type { PassageView } from './passageView';
 import { space } from '../ui/theme';
 
 export function CheckNotes(props: { ctx: Ctx; v: PassageView; reviewId: string; kindId: string;
-  /** Record a fix over a noted part: only when the review waits on a fix you may record. */ onRecordPart?: (hash: string) => void }) {
+  /** Record a fix over a noted part: only when the review waits on a fix you may record. */ onRecordPart?: (hash: string) => void;
+  /** Only read and heard, with no Reply and no Open: on a screen that leads to none of what a note is on (the back translation). */ readOnly?: boolean }) {
   const { ctx, v } = props;
   const helps = useCheckHelpRows(ctx, v.state, props.kindId);
   const verses = useVerseKeys(ctx, v.unitId);
@@ -52,7 +53,7 @@ export function CheckNotes(props: { ctx: Ctx; v: PassageView; reviewId: string; 
   return (
     <View style={{ gap: space.sm }}>
       <SectionLabel label={t('passage.checkNotes.title', { check: checkName(props.kindId, v.kinds) })} />
-      <NotesUnder ctx={ctx} p={v.p} notes={notes} label={label} onReply={reply} open={open} />
+      <NotesUnder ctx={ctx} p={v.p} notes={notes} label={label} {...(props.readOnly ? {} : { onReply: reply, open })} />
       <NotingSheet ctx={ctx} v={v} noting={noting} onClose={() => setNoting(null)} />
     </View>
   );

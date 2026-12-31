@@ -114,13 +114,19 @@ async function madeInEnglish(w: UiWorld): Promise<{ label: string; english: stri
 }
 
 /** TREV opens the English step's check on `label` and goes on to "What should change?". */
-async function needsChanges(page: Page, w: UiWorld, label: string, pictures = false): Promise<void> {
+async function needsChanges(page: Page, w: UiWorld, label: string, opts: { pictures?: boolean; /** Typed on the player's Note first. */ note?: string } = {}): Promise<void> {
   await open(page, w, 'TREV');
   await openLabel(page, label);
   await visible(page.getByRole('button', { name: new RegExp(`^\\d+\\. ${ITS_CHECK}(, |$)`) })).first().click();
   await visible(sheet(page).getByRole('button', { name: 'Review it now' })).first().click();
   await expect(button(page, 'Play the Swahili it was made from')).toBeVisible();
-  if (pictures) await shot(page, '10-check-hears-both', [button(page, 'Play the Swahili it was made from'), visible(page.getByRole('button', { name: /^Play the back translation/ }))]);
+  if (opts.pictures) await shot(page, '10-check-hears-both', [button(page, 'Play the Swahili it was made from'), visible(page.getByRole('button', { name: /^Play the back translation/ }))]);
+  if (opts.note) {
+    await button(page, 'Add a note at this moment').click();
+    await page.getByPlaceholder('Or type it', { exact: true }).locator('visible=true').last().fill(opts.note);
+    await button(page, 'Add a note').click();
+    await sawToast(page, 'Added to your review.');
+  }
   while (await visible(page.getByRole('button', { name: /^Next/ })).count()) await visible(page.getByRole('button', { name: /^Next/ })).first().click();
   await button(page, 'Needs changes').click();
   await expect(text(page, 'Say it in your words. Tom will hear it.')).toBeVisible();
@@ -217,7 +223,7 @@ test('REV-062 Needs changes goes to the translator, or to whoever made what the 
   const { label, english } = await madeInEnglish(w);
 
   // TREV checks the English, hearing the Swahili it was made from.
-  await needsChanges(page, w, label, true);
+  await needsChanges(page, w, label, { pictures: true });
   // By default it goes to the translator; the small link sends it to whoever made what the check hears.
   await expect(button(page, 'Goes to Tom')).toBeVisible();
   await shot(page, '11-what-should-change', button(page, 'Goes to Tom'));
@@ -251,6 +257,36 @@ test('REV-062 Needs changes goes to the translator, or to whoever made what the 
   await expect(text(rev.page, 'Verse 3 is missing in the English.')).toBeVisible();
   await shot(rev.page, '15-feedback-for-maker', [text(rev.page, `Trevor Both asks for changes · ${ITS_CHECK}`), text(rev.page, 'Verse 3 is missing in the English.')]);
   expect(await screenText(rev.page)).toContain('Swahili · Version 1 · part 1');
+  await rev.context.close();
+});
+
+test('REV-079 A note alone, sent to whoever made the back translation, is on the screen where they make it again (LAN-731)', async ({ page, browser }) => {
+  test.setTimeout(300_000); // ceiling: publishes, uploads voices and back-translates through the real server before the screens
+  const w = world();
+  const { label, english } = await madeInEnglish(w);
+
+  await needsChanges(page, w, label, { note: 'The end is missing in the English.' });
+  await button(page, 'Goes to Tom').click();
+  await visible(page.getByRole('radio', { name: /^Rita Reviewer/ })).first().click();
+  await expect(text(page, '1 note goes with your review')).toBeVisible();
+  await button(page, 'Send feedback').click();
+  await sawToast(page, 'Feedback sent to Rita Reviewer');
+  await expectSent(page, w);
+  await expectNothingRefused(page, w);
+
+  const s = (await langAs(w, 'COORD')).getState();
+  const p = derivePassage(s, unitByLabel(s, label));
+  expect(p.madeFeedback.map((r) => [r.of, r.about?.by, r.comment])).toEqual([[english, w.accounts.REV.id, undefined]]);
+
+  // Rita reads the note above the parts, where she makes it again: only read, since nothing opens from here.
+  const rev = await device(browser, w, 'REV');
+  await openLabel(rev.page, label);
+  await primary(rev.page).click();
+  await expect(text(rev.page, `Trevor Both asks for changes · ${ITS_CHECK}`)).toBeVisible();
+  await expect(text(rev.page, `Notes from ${ITS_CHECK}`)).toBeVisible();
+  await expect(text(rev.page, 'The end is missing in the English.')).toBeVisible();
+  await expect(button(rev.page, 'Reply')).toHaveCount(0);
+  await shot(rev.page, '19-note-for-maker', text(rev.page, 'The end is missing in the English.'));
   await rev.context.close();
 });
 
