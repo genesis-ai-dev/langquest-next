@@ -34,7 +34,8 @@ export const ISSUE_WORKFLOWS: Record<string, string> = {
   'guardrails.yml': 'Nightly tests',
   'card-questions.yml': 'Claude (card questions)',
   'phone-tests.yml': 'Nightly phone tests',
-  'tutorials.yml': 'Tutorial films'
+  'tutorials.yml': 'Tutorial films',
+  'app-agents.yml': 'Claude (agents that use the app)'
 };
 
 const ruleFor = (file: string): OidcRule => ({ audience: ISSUES_AUDIENCE, workflowRef: `${REPOSITORY}/.github/workflows/${file}@refs/heads/main` });

@@ -42,6 +42,7 @@ import { mapChatDeps } from './mapChat';
 import { issuesDeps } from './issuesDoor';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
+import { agentRunsDeps } from './agentRuns';
 import { contactEmailsDeps } from './contactEmails';
 import { faultDeps, forwardDeps, forwardReports, keepFaults } from './forwardReports';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
@@ -441,6 +442,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The tokens of each Claude session of the agents, each hour from GitHub Actions (claudeSessions.ts,
     // docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
     claudeSessions: claudeSessionsDeps(env, github),
+    // What each session of the agents that use the app did, once a week from GitHub Actions (agentRuns.ts, docs/app-agents.md).
+    agentRuns: agentRunsDeps(env, github),
     // The emails sent to contact@langquest.org, every 10 minutes from GitHub Actions (contactEmails.ts,
     // docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md).
     contactEmails: contactEmailsDeps(env, github),

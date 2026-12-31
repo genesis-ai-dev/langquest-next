@@ -35,7 +35,7 @@ const READ_AUDIENCE = 'https://app.langquest.org/ops/api/read';
  * shipped (docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md). stuck-look.yml reads the
  * history of stuck issues and videos before Claude looks at them (scripts/stuck-look.mjs).
  */
-export const READ_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'linear-sync.yml', 'stuck-look.yml'] as const;
+export const READ_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'linear-sync.yml', 'stuck-look.yml', 'app-agents.yml'] as const;
 export const READ_RULES: OidcRule[] = READ_WORKFLOWS.map((file) => ({
   audience: READ_AUDIENCE,
   workflowRef: `genesis-ai-dev/langquest-next/.github/workflows/${file}@refs/heads/main`

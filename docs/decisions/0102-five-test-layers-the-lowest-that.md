@@ -194,3 +194,8 @@ reads the field back, and a tap is aimed from an earlier read of the screen
 Amended (2026-12-22, Caleb Koster): the tutorial filming's jobs close their
 own issue when a night gets to its end, since no commit names it
 (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
+
+Amended (2026-12-31, Caleb Koster): journeys that a model drives come back as
+a weekly signal, as this decision's reason for a return says: people could not
+find how to do a job, and no test failed. They are no layer of the tests and no
+gate (docs/decisions/2026-12-31-agents-use-the-app-as-people-do.md).

@@ -505,6 +505,8 @@ Object.assign(RENDER, {
       { h: 'Issues', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
     ], rows) + '<p class="muted">Each failure, with its error and screen, is in its issue.</p>';
   },
+  // Each session of the agents that use the app (pageAgentSessions.ts, docs/app-agents.md).
+  agentruns(d) { return agentSessionsHtml(d); },
   // The Frontier Claude plan this week (sources/claudePlan.ts): the same words as the Overview's monitor (pageOverview.ts planOf), with the run they came from.
   claudeplan(d) {
     const p = planOf({ claudeplan: { state: 'ok', alerts: [], data: d } }, Date.now());

@@ -19,7 +19,7 @@ export { githubApi, type GitHubEnv };
 
 interface Commit { sha: string; commit: { message: string; committer: { date: string } | null } }
 interface Compare { status: string; ahead_by: number; behind_by: number; files?: { filename: string }[] }
-interface Runs { workflow_runs: { id: number; name: string | null; path?: string; status: string | null; conclusion: string | null; head_sha: string; created_at: string; html_url: string; event: string; run_number: number }[] }
+interface Runs { workflow_runs: { id: number; name: string | null; display_title?: string; path?: string; status: string | null; conclusion: string | null; head_sha: string; created_at: string; html_url: string; event: string; run_number: number }[] }
 interface Workflows { workflows: { id: number; name: string; path: string; state: string }[] }
 interface Jobs { jobs: { id: number; name: string; conclusion: string | null }[] }
 interface Annotation { title: string | null; message: string; annotation_level: string }
@@ -94,6 +94,16 @@ export function changesApp(files: readonly { filename: string }[] | undefined): 
  * than about 8 hours, the nightly tests among them.
  */
 export const ownWorkflows = (w: Workflows['workflows']) => w.filter((x) => x.state === 'active' && x.path.startsWith('.github/workflows/'));
+
+/**
+ * How phone-tests.yml names a phone check (its run-name): the fix team tries
+ * an unmerged change on the phones, in a run GitHub lists on main
+ * (scripts/agent-phones.mjs). It says nothing of main's own code.
+ */
+export const PHONE_CHECK = 'Phone check ';
+const phoneCheck = (r: Runs['workflow_runs'][number]) => r.event === 'workflow_dispatch' && (r.display_title ?? '').startsWith(PHONE_CHECK);
+/** How many runs to read for the latest that is not a phone check: at most 7 checks came in a row by 2026-12-26. */
+const PHONE_RUNS = 20;
 
 /**
  * Whether the Nightly tests part already says why this run failed: a
@@ -179,11 +189,11 @@ export async function codeSection(env: GitHubEnv & { APP_URL: string }, fetcher:
   const live = fetcher(liveUrl, { signal: AbortSignal.timeout(8000) })
     .then(async (r) => (r.ok ? { build: String(((await r.json()) as { build?: unknown }).build ?? '') || null } : { build: null, error: `HTTP ${r.status}` }))
     .catch((e: unknown) => ({ build: null, error: e instanceof Error ? e.name : 'no answer' }));
-  // The latest run on main of each workflow, one call each; a workflow that cannot be read is left out.
+  // The latest run on main of each workflow, one call each, a phone check aside; a workflow that cannot be read is left out.
   const latestRuns = gh<Workflows>('/actions/workflows?per_page=100', 'GitHub workflows').then((w) => Promise.all(ownWorkflows(w.workflows)
-    .map((f) => gh<Runs>(`/actions/workflows/${f.id}/runs?branch=main&per_page=1`, 'GitHub Actions')
+    .map((f) => gh<Runs>(`/actions/workflows/${f.id}/runs?branch=main&per_page=${f.path.endsWith('/phone-tests.yml') ? PHONE_RUNS : 1}`, 'GitHub Actions')
       // The workflow's name, not the run's: one with a run-name gives each run a name of its own.
-      .then((r) => r.workflow_runs.map((x) => ({ ...x, name: f.name })), () => [])))).then((r) => r.flat());
+      .then((r) => r.workflow_runs.filter((x) => !phoneCheck(x)).map((x) => ({ ...x, name: f.name })), () => [])))).then((r) => r.flat());
   const [head, runs, liveBuild] = await Promise.all([gh<Commit>('/commits/main', 'GitHub main'), latestRuns, live]);
   let behind: number | null = null;
   let appChanged: boolean | null = null;

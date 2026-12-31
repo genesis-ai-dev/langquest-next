@@ -47,6 +47,7 @@ export const GROUPS = [
   { id: 'teamemails', title: 'Emails to the team', src: 'Which addresses of the team get an email when something comes in, and what each one gets', wide: true, parts: ['forwarding'] },
   { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
   { id: 'nightly', title: 'Nightly tests', src: 'The line each nightly suite left on its latest scheduled run on main: what ran, what passed, and the issue of each test that failed', wide: true, parts: ['nightly'] },
+  { id: 'agentsessions', title: 'Agent sessions', src: 'Each session of the Claude agents that use the app as people do, once a week: who the agent played, its goal, how it ended, what it did, and the issue of what it found', wide: true, parts: ['agentruns'] },
   { id: 'roadmap', title: 'Roadmap', src: 'The public roadmap at /roadmap: each item and its part, how important people said it is and what they wrote, and the suggestions that wait for an answer', wide: true, parts: ['roadmap'] },
   { id: 'tutorials', title: 'Tutorial videos', src: 'Each video\'s state and timeline in each app language, what an admin must do, what the workers do now and tonight, each channel, Publish, and what came in', wide: true, tabs: true, parts: ['videos', 'tutorials', 'videofeedback'] }
 ] as const;
@@ -58,7 +59,7 @@ export const PART_TITLES: Record<string, string> = {
   database: 'Health', dbdetail: 'Where the space goes', supabase: 'Supabase project', cloudflare: 'Cloudflare Workers', worker: 'App Worker routes, last 24 h',
   storage: 'Storage and backups', capacity: 'Capacity and cost', support: 'Queue', feedback: 'Every message as it came in', security: 'Global Viewers and limits',
   integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits on you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
-  userissues: 'Problems people hit', userreports: 'What people sent', contactemails: 'Emails to contact@langquest.org', forwarding: 'Who gets what', research: 'The research team', nightly: 'Nightly tests', claudeplan: 'Frontier Claude plan this week',
+  userissues: 'Problems people hit', userreports: 'What people sent', contactemails: 'Emails to contact@langquest.org', forwarding: 'Who gets what', research: 'The research team', nightly: 'Nightly tests', agentruns: 'Each session', claudeplan: 'Frontier Claude plan this week',
   safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days', timings: 'The batch run'
 };
 
@@ -66,14 +67,14 @@ export const PART_TITLES: Record<string, string> = {
 export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'contactemails', 'forwarding', 'research', 'nearby', 'uploads', 'growth'] as const;
 
 /** Each from its own call (/ops/api/<id>), like the providers. */
-export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap', 'timings', 'issues'] as const;
+export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'agentruns', 'claudeplan', 'roadmap', 'timings', 'issues'] as const;
 
 /**
  * Parts whose source changes by the hour or the day: an answer under SLOW_MS old still stands, so the page's
  * five-minute refresh leaves them, and the Worker gives everyone the one it has (index.ts memo). Refresh, and a
  * tap that changes one, read it again. Nothing an admin acts on within minutes belongs here.
  */
-export const SLOW_IDS = ['expo', 'googleplay', 'appstore', 'expiry', 'storage', 'capacity', 'adoption', 'nightly', 'claudeplan'] as const;
+export const SLOW_IDS = ['expo', 'googleplay', 'appstore', 'expiry', 'storage', 'capacity', 'adoption', 'nightly', 'agentruns', 'claudeplan'] as const;
 export const SLOW_MS = 15 * 60_000;
 
 export const OPS_SECTIONS = [
@@ -106,6 +107,7 @@ export const OPS_SECTIONS = [
   { id: 'research', title: 'Research', src: 'ops.research_reports and ops.research_items: the research team\'s report of each week and what it found (docs/research-team.md)' },
   { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby on, which covers sharing while open, and with joining offline on (decision 235)' },
   { id: 'nightly', title: 'Nightly tests', src: 'GitHub: the line each nightly suite leaves on its latest scheduled run on main (decisions.md 209)' },
+  { id: 'agentruns', title: 'Agent sessions', src: 'diag.ops_agent_runs: ops.agent_runs and ops.agent_run_sessions, what the weekly agents that use the app did (docs/app-agents.md)' },
   { id: 'claudeplan', title: 'Frontier Claude plan this week', src: 'GitHub: the reading claude-plan.yml leaves on its latest run, every hour, with the agent team\'s token' },
   { id: 'timings', title: 'Verse timings', src: 'diag.ops_timings: public.timing_jobs of the batch run (timings.yml) and their chapters, and the verdicts on its samples (/timings-review)' },
   { id: 'roadmap', title: 'Roadmap', src: 'diag.ops_roadmap: ops.roadmap_items and ops.roadmap_notes, what people sent from the public roadmap (docs/roadmap.md)' },

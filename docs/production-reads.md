@@ -21,7 +21,7 @@ Migration `20261121194800_claude_readers.sql` makes them;
 
 | | claude_reader | agent_reader |
 |---|---|---|
-| Who | cloud threads, a laptop | the agent teams (`user-issues.yml`, `card-questions.yml` and `stuck-look.yml` on main) |
+| Who | cloud threads, a laptop | the agent teams (`user-issues.yml`, `card-questions.yml`, `stuck-look.yml` and `app-agents.yml` on main) |
 | Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; feedback and roadmap notes through the views of `masked` |
 | Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault`; people's work (below) | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
 | Typed text | feedback and roadmap notes, whole; emails to contact@langquest.org only through `masked.contact_emails`, as the privacy policy says (never an email's sender, recipients, subject, text or files' names in `ops.contact_emails`) | `masked.feedback`, `masked.roadmap_notes`, `masked.contact_emails`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
@@ -176,10 +176,17 @@ npm run prod:read -- --logs github-job-log job=<job id>
 | Source | What | Worker key | claude_reader | agent_reader |
 |---|---|---|---|---|
 | `worker-builds`, `worker-build-log` | Workers Builds: the build that deploys each Worker on a merge to main, and its log | `ADMIN_CLOUDFLARE_TOKEN` (Workers CI Read) | whole | whole: a build prints code and its own output |
-| `worker-logs` | a Worker's own log lines (Workers Logs), the last 24 hours at most | `ADMIN_CLOUDFLARE_LOGS_TOKEN` (Workers role Metadata Read-Only) | every level, whole lines | every level; emails, IP addresses, tokens, long values, phone numbers and query strings taken out (`redact`) |
+| `worker-logs` | a Worker's own log lines (Workers Logs), the last 24 hours at most | `ADMIN_CLOUDFLARE_LOGS_TOKEN` (Workers role Metadata Read-Only) | every level, whole lines but for review links' codes | every level; emails, IP addresses, tokens, long values, phone numbers and query strings taken out (`redact`) |
 | `supabase-logs` | Supabase's logs (Logs Explorer SQL): Postgres, sign-in, edge functions, API, storage | `ADMIN_SUPABASE_TOKEN` (Logs Read) | any query, or `postgres-errors` and `http-errors` (the ops dashboard's groups) | the same, each line through `redact` |
 | `eas-builds`, `eas-build-log` | the phone app's EAS builds and a build's log | `ADMIN_EXPO_TOKEN` (robot, Viewer) | whole | whole |
 | `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | whole | whole: the repository is public |
+
+A review link's code (`/r/<code>`, `/api/v1/links/<code>`) is taken out of
+every answer of this path, for both logins and every source: the code alone
+opens a translator's recording, which is people's work (`hideLinkCodes` in
+`apps/admin/src/logsShared.ts`). The app's Worker does not write the code
+in its own error line either. Cloudflare's own copy of a request's address
+can still hold it.
 
 An answer holds the newest 2,000 lines at most. Each read is a line in the
 Worker's log, as a statement is. When a provider says that what was asked

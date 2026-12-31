@@ -6,6 +6,7 @@ import { OPS_RENDER_SCRIPT } from '../src/pageOpsRender';
 import { RENDER_SCRIPT } from '../src/pageRender';
 import { REPORT_LOGIC, REPORT_MARKS_SCRIPT } from '../src/pageReports';
 import { TEAM_EMAILS_LOGIC } from '../src/pageTeamEmails';
+import { AGENT_SESSIONS_LOGIC } from '../src/pageAgentSessions';
 
 // Every part of the dashboard draws what came from outside as text, never as page code (LAN-503): feedback, store
 // reviews, crash causes, error names, organization and language names, a job's error. Each part is drawn here with a
@@ -59,6 +60,7 @@ const draw = new Function(`
   ${CONTENT_REQUESTS_LOGIC}
   ${ASSISTANT_USE_LOGIC}
   ${TEAM_EMAILS_LOGIC}
+  ${AGENT_SESSIONS_LOGIC}
   ${OPS_RENDER_SCRIPT}
   return { RENDER, plan: (p) => { planned = p; } };
 `)() as { RENDER: Record<string, (d: unknown, now?: unknown) => string>; plan: (p: unknown) => void };
@@ -276,6 +278,11 @@ const cases = (): Case[] => [
     ] },
     { title: t('nightly.none.title'), run: null }
   ] }],
+  ['agentruns', [
+    { run: 7, group: t('agentruns.group'), at: AT, situation: t('agentruns.situation'), findings: [{ title: t('agentruns.finding.title'), issue: 'LAN-1' }, { title: t('agentruns.finding.unfiled'), issue: cut('agentruns.finding.issue') }],
+      sessions: [{ n: 1, who: t('agentruns.who'), goal: t('agentruns.goal'), ended: t('agentruns.ended'), steps: 3, minutes: 2, did: t('agentruns.did'), features: [t('agentruns.feature')], finding: 1, picture: t('agentruns.picture'), look: cut('agentruns.look') }] },
+    { run: 6, group: 'full-team', at: '2026-11-01T10:00:00Z', situation: null, findings: [], sessions: [{ n: 1, who: t('agentruns.old.who'), goal: 'g', ended: 'done', features: [], finding: null }] }
+  ]],
   ['claudeplan', { run: { url: t('claudeplan.run.url'), at: AT } }],
   ['contactemails', {
     total: 1, week: 1,
