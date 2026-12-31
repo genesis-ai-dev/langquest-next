@@ -17,8 +17,8 @@ import type { EventType } from './events';
  * - `RecordingAdded` recordings, `BlobStored`/`BlobInvalidated` blobs,
  *   `AudioFormatSet` audioFormats, `CardVerseSet` cardVerses,
  *   `CardCleanUpSet` cardCleanUps
- * - `NoteAdded` and `StudyStepMarked` notes and study marks, which shape a
- *   passage's timeline, never its rows or counts
+ * - `StudyStepMarked` study marks, which shape a passage's timeline, never
+ *   its rows or counts
  * - `Material*`, `KeyTerm*`, `Reference*`/`PassageReferenceLinked`/
  *   `ReferencesUsed`, `CheckHelpSet`, `VersionReleased`, `ExternalValueSet`
  *   their own tables, which nothing above reads
@@ -26,7 +26,8 @@ import type { EventType } from './events';
  * Conservative on purpose: when unsure, a type is left out and its events
  * cost a full pass. Left out although they probably cannot matter:
  * `TakeArchived`, `ResponseRecorded` and the review team events. Never
- * listed: `Redacted` (it removes something already folded), every
+ * listed: `NoteAdded` (a reply is an Inbox row of whoever wrote the note it
+ * answers, LAN-727), `Redacted` (it removes something already folded), every
  * organization event, and any type added later until someone reads its
  * reducer case and adds it here. `packages/core/test/quiet.test.ts` holds
  * the claim.
@@ -38,7 +39,6 @@ export const eventsThatCannotChangeInbox: ReadonlySet<EventType> = new Set<Event
   'v1.BlobStored',
   'v1.BlobInvalidated',
   'v1.AudioFormatSet',
-  'v1.NoteAdded',
   'v1.StudyStepMarked',
   'v1.MaterialDefined',
   'v1.MaterialFieldSet',

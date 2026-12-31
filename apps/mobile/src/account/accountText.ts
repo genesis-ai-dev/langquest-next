@@ -78,6 +78,7 @@ export function updateText(u: Update, w: UpdateWords): { title: string; body: st
         body: t('account.updates.didReviewBody', { passage, language })
       };
     }
+    case 'reply': return { icon: 'chat', title: t('account.updates.replied', { name: who }), body: passage };
   }
 }
 
@@ -103,6 +104,7 @@ export function remoteTitle(row: { kind: string; title: string }): string {
     case 'revision': return passage ? t('account.remote.revisionOn', { passage }) : t('account.remote.revision');
     case 'kept': return passage ? t('account.remote.keptOn', { passage }) : t('account.remote.kept');
     case 'request_done': return passage ? t('account.remote.requestDoneOn', { passage }) : t('account.remote.requestDone');
+    case 'reply': return passage ? t('account.remote.replyOn', { passage }) : t('account.remote.reply');
     default: return row.title;
   }
 }

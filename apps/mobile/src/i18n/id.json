@@ -3214,7 +3214,8 @@
       "recorded": "{{name}} merekam {{passage}}",
       "recordedBody": "Sudah tercatat di riwayat — minta pemeriksaan kalau Anda sudah siap.",
       "didReview": "{{name}} sudah melakukan {{kind}} yang Anda minta",
-      "didReviewBody": "{{passage}} ({{language}}) — sudah tercatat di riwayat."
+      "didReviewBody": "{{passage}} ({{language}}) — sudah tercatat di riwayat.",
+      "replied": "{{name}} membalas catatan Anda"
     },
     "remote": {
       "joinRequest": "Seseorang meminta akses",
@@ -3231,7 +3232,9 @@
       "kept": "Masukan Anda sudah dijawab",
       "keptOn": "Masukan Anda sudah dijawab: {{passage}}",
       "requestDone": "Yang Anda minta sudah selesai",
-      "requestDoneOn": "Yang Anda minta sudah selesai: {{passage}}"
+      "requestDoneOn": "Yang Anda minta sudah selesai: {{passage}}",
+      "reply": "Catatan Anda dibalas",
+      "replyOn": "Catatan Anda dibalas: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Tidak diterima",

@@ -10,6 +10,7 @@ import { deriveFlow, deriveKinds, stepName } from '../src/passageFlow';
 import { helpNotesFor, notePart, partNotesFor, repliesTo, replyOf, reviewNotesFor, termNotesFor } from '../src/passageNotes';
 import { unitPlace } from '../src/unitPlace';
 import { updatesFor } from '../src/inboxUpdates';
+import { onlyEventsThatLeaveTheReport } from '../src/quiet';
 import { passageSummary } from '../src/passageSummary';
 import { highlightsFor, languageLines, languageProgress, unitsAskedOf, upNextOf, waitingOf } from '../src/passageLines';
 import { flowTemplate, instantiateFlow } from '../src/record';
@@ -596,6 +597,40 @@ describe('notes on what a check shows (decisions.md 149)', () => {
     // Taken back by its author, a reply goes too (decision 111).
     p.run('akol', (c) => c.withdrawNote({ commandId: 'w', noteId: 'note:r' }));
     expect(repliesTo(derivePassage(p.state(), 'john3'), 'note:t')).toEqual([]);
+  });
+
+  it('a reply tells the writer of the note it answers, and nobody else (LAN-727)', () => {
+    // Why: a translator answered a reviewer's note with Reply, and nothing told the reviewer.
+    const p = language();
+    record(p, ['c1']);
+    const v1 = derivePassage(p.state(), 'john3').latest!.takeId;
+    p.run('ayen', (c) => [
+      ...c.recordReview({ commandId: 'r', takeIds: [v1], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'See my note' }),
+      ...c.addNote({ commandId: 'n', unitId: 'john3', anchor: { kind: 'version', takeId: v1, part: 'c1' }, text: 'Which animal?', kindId: 'peer', reviewId: 'review:r:0' })
+    ]);
+    const rows = (who: string) => updatesFor(p.state(), who).map((u) => [u.id, u.kind, u.by]);
+    const people = () => languageLines(p.state()).get('john3').people;
+    expect(rows('ayen')).toEqual([]);
+    const answer = (who: string, commandId: string, replyTo: string) =>
+      p.run(who, (c) => c.addNote({ commandId, unitId: 'john3', anchor: { kind: 'version', takeId: v1, part: 'c1', replyTo }, text: 'The word we chose.' }));
+    answer('akol', 'a', 'note:n');
+    expect(rows('ayen')).toEqual([['reply:note:a', 'reply', 'akol']]);
+    expect(rows('akol').map((r) => r[1])).toEqual(['review']);
+    // Someone who only wrote a note there is told too, and their own reply tells them nothing.
+    p.run('deng', (c) => c.addNote({ commandId: 'd', unitId: 'john3', anchor: { kind: 'passage' }, text: 'Names?' }));
+    answer('deng', 'own', 'note:d');
+    expect(rows('deng')).toEqual([]);
+    expect(people()).not.toContain('deng');
+    answer('akol', 'b', 'note:d');
+    expect(rows('deng')).toEqual([['reply:note:b', 'reply', 'akol']]);
+    expect(people()).toContain('deng');
+    // A reply to no note there, and one taken back, tell nobody.
+    answer('akol', 'lost', 'note:gone');
+    p.run('akol', (c) => c.withdrawNote({ commandId: 'w', noteId: 'note:b' }));
+    expect(rows('deng')).toEqual([]);
+    expect(rows('ayen')).toHaveLength(1);
+    // The server's pass reads a note as news, or it would never write the row (decisions.md 68).
+    expect(onlyEventsThatLeaveTheReport([{ type: 'v1.NoteAdded' }])).toBe(false);
   });
 
   it('notes sent with a review are its own: listed with it, not as History entries of their own, and taken back with it', () => {
