@@ -137,7 +137,7 @@ The page shows, top to bottom:
 4. the week: the topics of each day that has some, then the ones that only a
    person starts;
 5. what each topic team looked at, and its result;
-6. a card for each item, in tabs: Waits on you, For the fix team, Fixed,
+6. a card for each item, in tabs: Waits for you, For the fix team, Fixed,
    Watching, Rejected, All. A card with a choice has one button for each
    choice. A tap sends that choice to Claude as an instruction on its
    Linear issue (`user-issue-note`, as the box on a user issue does), and

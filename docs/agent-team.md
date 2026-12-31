@@ -287,8 +287,8 @@ it is still a draft
 ## The approved flow
 
 Which stage comes next, who takes an issue, what merges with no person, the
-tries and the time limits are in one file, `scripts/flow.json`. The map
-**Videos and issues map** on the ops dashboard draws that file, so the map
+tries and the time limits are in one file, `scripts/flow.json`. The
+**Map** of the Issues page on the ops dashboard draws that file, so the map
 shows what the team really does (`docs/stage-map.md`, "The flow runs the
 agents"; `docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).
 

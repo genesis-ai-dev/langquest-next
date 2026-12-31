@@ -1,7 +1,8 @@
 /**
- * The User reports page (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md):
+ * App reports, the first tab of the page Messages
+ * (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md):
  * each report a person sent from help mode in the app in the last 90 days, a
- * problem or an idea, as a card in the User issues page's format (pageIssues.ts
+ * problem or an idea, as a row that opens its card (pageIssues.ts
  * issueCard): what the person said and from which screen, and its Linear
  * issue, with what goes wrong, what Claude found and what happens next. The
  * open problems lead, the most important first, as the fix team takes them.
@@ -249,7 +250,7 @@ function reportCard(r, tab, ud, prs) {
   const face = way && row ? issueFace(row, way, rec, fixFor(rec, way.pr), issueNotes, ud.steps ? ud.steps[r.issue] : [], false) : {
     see: firstSaid(r.problem) || firstSaid(r.says),
     why: at === 'noise' ? firstSaid(r.note) || 'The watch judged it not a problem.' : '',
-    todo: esc({ waiting: 'Nothing. The watch looks at it within 15 minutes.', idea: 'Read it, and tell the team when you want it built.', closed: 'Nothing. It is closed.', noise: 'Nothing.', archived: 'Nothing. It is archived.', open: 'Open its card on User issues.' }[at] || '')
+    todo: esc({ waiting: 'Nothing. The watch looks at it within 15 minutes.', idea: 'Read it, and tell the team when you want it built.', closed: 'Nothing. It is closed.', noise: 'Nothing.', archived: 'Nothing. It is archived.', open: 'Open its issue.' }[at] || '')
   };
   return issueCard({
     face: { ...face, labels: { see: 'What they sent' }, see: firstSaid(r.says) ? quoteOf(firstSaid(r.says), 25) : face.see },
@@ -267,7 +268,7 @@ function reportCard(r, tab, ud, prs) {
         ['Next', next]
       ],
       bar: (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue), 'button') : '') +
-        (r.issue && row ? '<a class="ilink" href="' + esc(cardHref('userissues', r.issue)) + '">Its card on User issues</a>' : '') +
+        (r.issue && row ? '<a class="ilink" href="' + esc(cardHref('userissues', r.issue)) + '">Open its issue</a>' : '') +
         reportMarks('report', r.id, r.mark, r.markedAt, r.issue)
     },
     // Tell Claude what to do here, on the report: the box, the words sent, and Claude's work on them live (pageLive.ts).

@@ -1,6 +1,6 @@
 # The ops dashboard says each thing once, and a page's number is the rows that wait on a person
 
-Date: 2026-12-21 · By: Carl Sauder · Status: accepted
+Date: 2026-12-21 · By: Carl Sauder · Status: partly superseded by 2026-12-31-nine-pages-and-one-name-for-who-acts-next
 
 Reason: Carl looked at every page of the ops dashboard and found it "too
 complex and verbose to easily see what is going on in each area and be able
@@ -75,3 +75,8 @@ page's number hides work because a line that names many items needs each
 acted on apart (then give that page a list of its own, as User issues has);
 or reading weekend days apart leaves too few days to give a range on a
 number that matters.
+
+Amended (2026-12-31, Caleb Koster): the menu has nine lines, and only the
+Overview has a number: how many things wait for a person. A page's own sentence still counts its rows by
+the one rule of this decision
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

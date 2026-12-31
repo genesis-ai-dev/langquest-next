@@ -24,7 +24,7 @@ const JOB_SAID = {
   'claude-plan.yml': ['Claude plan reading', 'Reads how much of the Frontier Claude plan is used, every hour'],
   'contact-emails.yml': ['Emails to the contact address', 'Copies each new email sent to contact@langquest.org to the page Messages, every 10 minutes, without changing the mailbox'],
   'claude-sessions.yml': ['Claude tokens per session', 'Keeps the tokens of each agent\'s Claude session, every hour, for the lanes on each issue card'],
-  'map-chat.yml': ['Questions on the map', 'Answers a question in the chat of the videos and issues map, at once'],
+  'map-chat.yml': ['Questions on the map', 'Answers a question in the chat of the map, at once'],
   'stuck-look.yml': ['Claude\'s look for stuck work', 'Reads why issues and videos wait or go round, and writes the warnings on the map, every night'],
   'card-pictures.yml': ['Pictures of the issue cards', 'Claude draws a picture for each issue card that has none for its words, within 15 minutes'],
   'flow.yml': ['Checks of the map\'s drafts', 'Checks a draft of the process, and puts an approved one live, at once'],

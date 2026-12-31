@@ -908,7 +908,7 @@ on the dashboard.
 
 ### The queues
 
-Each stage of the videos is on the **Videos and issues map** (`#stages`,
+Each stage of the videos is on the **map** of the Issues page (`#stages`,
 `docs/stage-map.md`;
 docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md). Tutorial
 videos opens on **When each stage works next**: a calendar of the same lines
@@ -920,7 +920,7 @@ one language, and stands at the stage it waits for:
 |---|---|---|---|
 | Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Run now |
 | Claude's look | a failed or held film with no answer, or with only questions older than the film | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Run now |
-| A person answers | a suggestion, or a change Claude could not make, that has a card on "Waits on you"; a question about a video in every language waits on its English square only | no limit | always |
+| You answer | a suggestion, or a change Claude could not make, that waits on the Overview; a question about a video in every language waits on its English square only | no limit | always |
 | Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 videos, 1 to 6 (`fixChanges`), one after the other, each with all its accepted problems | at once, or at the next quarter of an hour, and Run now |
 | Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at each quarter of an hour, and Run now |
 | YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day, more when Google gives more: the job has no maximum of its own | after midnight in California, and Run now |
@@ -980,7 +980,7 @@ Tutorial videos → Videos and what waits on you
 docs/decisions/2026-11-19-the-tutorial-videos-page-opens-on-what-waits-on-you.md).
 Four tabs with counts; the page opens on the first when something waits:
 
-- **Waits on you**: each thing an admin must answer, in every app language,
+- **Waits for you**: each thing an admin must answer, in every app language,
   most urgent first, as a card with its buttons: Accept, Edit and Reject on
   a suggestion; **Try again** and **Tell Claude what to do** on a change
   Claude could not make; **Tell Claude what to do** on a held or failing
@@ -1018,7 +1018,7 @@ Four tabs with counts; the page opens on the first when something waits:
   the list. Under Language, the chosen language's switch says whether it is
   filmed each night: Pause filming, or Turn on filming, which asks once more
   ("Film N videos at 20:10 UTC?"). A paused language whose connected channel
-  has no video has its own card under Waits on you, with the same switch
+  has no video has its own card under Waits for you, with the same switch
   (decision `docs/decisions/2026-11-21-filming-languages-switch-on-the-dashboard.md`).
 - **Changes made**: the record of each change Claude made in the last 30
   days, with who said yes (Claude for a clear fix, an admin, or an admin's

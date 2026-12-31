@@ -1,6 +1,6 @@
 # One list has all the questions for a person, and each has a picture, Yes and No
 
-Date: 2026-12-31 · By: Caleb Koster · Status: accepted
+Date: 2026-12-31 · By: Caleb Koster · Status: partly superseded by 2026-12-31-nine-pages-and-one-name-for-who-acts-next
 
 Reason: the repairs that need a person's Yes were on several pages of the ops dashboard. The
 Overview's list held at most 10, only those with one recommended answer, so some pull requests that
@@ -39,3 +39,7 @@ that they did not look at. Considered: put Yes and No on the existing cards of e
 Rejected: the questions stay on several pages, and nobody sees how many there are.
 Reverse if: questions wait longer than before this list, or a person says that a Yes went live that
 they did not intend.
+
+Amended (2026-12-31, Caleb Koster): the list is on the Overview, not on a page of its own. A
+question opens beside the list. What a question has, and what each answer does, did not change
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

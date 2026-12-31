@@ -245,7 +245,7 @@ describe('a report card talks with Claude in place', () => {
     expect(html).toContain('<textarea id="uin-rp-LAN-383"');
     expect(html).toContain('data-uinote="LAN-383">Send to Claude</button>');
     expect(html).not.toContain('>Tell Claude what to do</a>');
-    expect(html).toContain('<a class="ilink" href="#g/userissues/LAN-383">Its card on User issues</a>');
+    expect(html).toContain('<a class="ilink" href="#g/userissues/LAN-383">Open its issue</a>');
     expect(html).toContain('<img alt="" loading="lazy" data-feedpic="f1" data-what="screenshot"><span class="cap">Before</span>');
     expect(html).not.toContain('Show screenshot');
     // A message sent from the page shows on the report at once, before the server holds it.

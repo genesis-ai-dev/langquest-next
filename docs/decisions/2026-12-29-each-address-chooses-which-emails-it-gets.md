@@ -40,3 +40,7 @@ a history ([2026-12-30-each-email-to-the-team-is-kept-for-its-history](./2026-12
 Amended (2026-12-30, Caleb Koster): the roadmap checkmark, now Roadmap feedback, also covers a note that a person writes
 about an item of the public roadmap, not only a suggestion of a new one. An answer that only says how important an item
 is sends nothing. The limit of 50 a day is for both together.
+
+Amended (2026-12-31, Caleb Koster): the page is Who gets an email, at the end of the tabs of
+Messages, with no menu line of its own
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

@@ -94,3 +94,7 @@ What to do, and whether the dashboard shows the problem now. The line under
 the timeline counts the issues that wait on the admin. An issue whose own fix
 merged no longer waits on the admin because another issue's open pull request
 names it (LAN-552).
+
+Amended (2026-12-31, Caleb Koster): the timeline is the view Timeline of the page Issues, beside List
+and Map
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

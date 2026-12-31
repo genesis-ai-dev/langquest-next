@@ -67,3 +67,7 @@ one line. A day is read against days of its own kind (weekend or weekday),
 because the day after a weekend showed most numbers as lower than usual. A
 row no longer draws the five steps; its card does. User reports and Tutorial
 videos show one part at a time behind tabs (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).
+
+Amended (2026-12-31, Caleb Koster): a section's summary is below its page's tabs. App reports and
+Emails are tabs of Messages in place of two parts of one page
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

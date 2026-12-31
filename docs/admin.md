@@ -24,7 +24,7 @@ video or accepting, editing or rejecting a change Claude suggests for one
 comment (posted by a person, or none needed), telling Claude what to do with a user issue
 (`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), marking an account's quiet installs not an issue, answering an organization that
 asked LangQuest to bring in its content (docs/own-content.md), saving or deleting a
-draft of the Videos and issues map (docs/stage-map.md), and choosing which addresses of the team get which emails
+draft of the map of the Issues page (docs/stage-map.md), and choosing which addresses of the team get which emails
 (below, Emails to the team). For those the page posts
 to `/ops/api/actions`; this Worker, which holds no writer's key, passes the
 action and the person's own token to the app Worker's `OpsActions`
@@ -115,8 +115,8 @@ known start (the billing month, the last reset of Postgres' counters, the
 first nightly size), `oldest 2 days ago` for a queue, `now` for a state,
 `all time` for a total. A count whose start is not known says so.
 
-The page has these sections, each about one subject (`apps/admin/src/pageOps.ts`
-`GROUPS`): Look up, User reports, User issues, Research, Work safety, Phones and browsers, Releases,
+The nine pages of the menu gather these sections (`apps/admin/src/pageHomes.ts` `HOMES`, "The Overview, the menu"
+below). Each section is about one subject (`apps/admin/src/pageOps.ts` `GROUPS`): Look up, User reports, User issues, Research, Work safety, Phones and browsers, Releases,
 Server jobs, Database, Web traffic, Storage and cost, People and
 organizations, Uploads, Verse timings, Help recordings, Support, Emails to the team, Keys and access, Nightly tests, Agent sessions, Roadmap and Tutorial
 videos. What the stores say (Google Play, App Store) is part of Releases, and every
@@ -150,7 +150,7 @@ the page loads to exactly one section.
 | User reports | `diag.ops_user_reports` (migration `20261124061500_user_reports.sql`): each report a person sent from help mode in the last 90 days, a problem or an idea, with its words, screen, whether it has a screenshot, picture or voice note, what the watch for user issues decided about it and its Linear issue's state, words and priority; reports from `ops.watch_ignored` accounts only counted. No line of its own: each open problem is a user issue already. The menu line counts the open problems and says Fix soon while one is open | `DIAG_DATABASE_URL`, the migration |
 | User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`; `known`, migration `20261121231500_user_issue_known.sql`); the drawing of each issue whose card still has the words it was drawn from, for the cards of user issues, research items and tutorial videos (`diag.ops_issue_pictures`, migration `20261231054500_issue_pictures.sql`; before it, the cards have no drawing); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem. `diag.ops_number_faults()` (migration `20261231200000_dashboard_numbers.sql`) counts the same rows a second way: a closed issue the page would show open or the reverse, an open research item its list leaves out, a closed one it calls open. A count above 0 is the line `dashboard-numbers`, which the watch files as an issue for the fix team (`docs/decisions/2026-12-31-the-dashboard-checks-its-own-numbers.md`) | `DIAG_DATABASE_URL`, the migration |
 | Tutorial videos | `diag.ops_tutorials`: each app language's YouTube channel and when it was connected, each video's newest version not on YouTube (ready, or chosen and waiting, with the last failure's code), and the count up in each language; never a token (migration `20261028090000_tutorial_videos.sql`). `diag.ops_tutorial_feedback`: Claude's suggestions with what each answers, what came in that it has not looked at or suggested nothing for, and its last look (migration `20261029120000_tutorial_feedback.sql`) | `DIAG_DATABASE_URL`, the migrations; Connect and Publish need `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` on the app's Worker; filing an accepted code change in Linear at once needs `LINEAR_API_KEY` there |
-| Videos and issues map (its own page, `#stages`) | every stage a tutorial video or an issue goes through, with what waits there now, the last 72 hours as dots along the lines, and the way that one issue went; for the videos also Run now, how much a stage does, and its last 14 days; an admin changes it as a draft, by hand or with Claude (`docs/stage-map.md`). No lines | `DIAG_DATABASE_URL`, migration `20261223180000_stage_map.sql`; `ADMIN_GITHUB_TOKEN` for the pull requests; `OPS_RUN_GITHUB_TOKEN` for Claude in its chat |
+| Map of the videos and the issues (a tab of Issues and of Claude's work, `#stages`) | every stage a tutorial video or an issue goes through, with what waits there now, the last 72 hours as dots along the lines, and the way that one issue went; for the videos also Run now, how much a stage does, and its last 14 days; an admin changes it as a draft, by hand or with Claude (`docs/stage-map.md`). No lines | `DIAG_DATABASE_URL`, migration `20261223180000_stage_map.sql`; `ADMIN_GITHUB_TOKEN` for the pull requests; `OPS_RUN_GITHUB_TOKEN` for Claude in its chat |
 | New people and who stays (part of People and organizations) | people by the week they started, apart for those from old LangQuest (v2), who uses the app each week and who still does weeks later, counted every hour into small tables (`diag.ops_growth`, job `ops_growth`); see New people and who stays below | `DIAG_DATABASE_URL`, the migration |
 | People and organizations | `diag.ops_people` and `ops_orgs`, counted, never named; an organization opens its own page at `/ops-dashboard/org/<id>` (`diag.ops_org` and its installs' sync errors) | `DIAG_DATABASE_URL`, the migration |
 | Storage and backups | Supabase's backups and point-in-time recovery, R2's size (`r2StorageAdaptiveGroups`), files lost on phones, the nightly R2 check | `DIAG_DATABASE_URL`; `ADMIN_SUPABASE_TOKEN` with read access to database backups; `ADMIN_CLOUDFLARE_TOKEN` |
@@ -780,61 +780,89 @@ with 40,000 installs and 3 years of totals.
 
 ## The Overview, the menu, a section's charts and the records behind a bar
 
-The page has a short menu on the left (`apps/admin/src/pageShell.ts` `NAV`,
-`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`): Overview;
-Your questions; The product (Releases, Phones and browsers, People and organizations,
-Uploads, Work safety, Roadmap); Care (User reports, User issues, Research,
-Support, Tutorial videos, Nightly tests, Agent sessions); the Videos and issues map
-(`docs/stage-map.md`); one line Systems; and Map.
-Systems (`#systems`, `drawFold` in `pageSummary.ts`) is a page with one row
-for each page behind the scenes (Server jobs, Database, Web traffic, Storage
-and cost, Keys and access, Verse timings, Help recordings): its dot, its sentence and how many
-of its rows wait on a person. The menu shows those pages' own lines under
-Systems only while one of them, or Systems, is open. `#all` still shows every
-section on one page; no menu line leads there.
+The menu on the left has nine lines (`HOMES` in `apps/admin/src/pageHomes.ts`,
+`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`). Each
+line is a page that gathers the sections about one subject:
+
+| Page | Its tabs |
+| --- | --- |
+| Overview (`#`) | |
+| People (`#g/people`) | Who uses it · Recordings (`#g/uploads`) |
+| App health (`#g/phones`) | one page: Phones and browsers, then Work safety |
+| Releases (`#g/releases`) | Nightly tests are behind its row (`#g/nightly`) |
+| Tutorial videos (`#g/tutorials`) | |
+| Messages (`#g/userreports`) | App reports · Emails (`#emails`) · Content requests (`#g/support`) · Roadmap (`#g/roadmap`) · Who gets an email (`#g/teamemails`) |
+| Issues (`#g/issues`) | List · Timeline (`#g/userissues`) · Map (`#stages`) |
+| Claude's work (`#claude`) | Now · Research reports (`#g/research`) · Test agents (`#g/agentsessions`) · Help recordings (`#g/helprecordings`) · Map of the work (`#claude/map`) |
+| Systems (`#systems`) | All systems · Map of where problems happen (`#map`) |
+
+Each tab is an address that opened before too, so an old link opens the same
+section, now with its page marked in the menu (`homeOf`). A section that no
+tab names (one system, the nightly tests) opens under its own title, with the
+way back to its page above it. `#g/questions` opens the Overview, and
+`#g/questions/<issue>` opens that question there. `#all` still shows every
+section on one page; no menu line leads there. `apps/admin/test/shell.test.ts`
+holds each section to exactly one page.
+
+The top of each page is one row: the title, Find anything, Ask Claude, the
+bell, how much of Claude's plan is used, the time of the last read (a tap
+reads again) and the account. The page's sentence is on its own row under it,
+and the tabs come next. On a phone the menu is behind one button.
+
+**Issues** (`pageIssueTable.ts`) is one table of every issue: its title, who
+found it, who acts next and how long it waits. The filters are the counts: who
+acts next, and who found it. Timeline and Map show the same issues in another
+way. A row opens the issue at the side. **Claude's work** (`pageNow.ts`) says
+what the next run takes, the issues that Claude acts on by who found them (the
+same rows, so the two pages agree), the newest research report and the newest
+test agents. **Systems** (`pageSystems.ts`) is one table with a row for each
+system: its state, what it does now and who acts next; a row opens the
+system's own block, and one with a problem goes first.
+
+**Who acts next** has one name and one colour on every page (`WHO` in
+`apps/admin/src/wayWords.ts`): You, Claude, Check, Store, Later, Done. No page
+says "Needs you", "You decide" or "Waits on staff". When the rule could not be
+read, a page says Open ([dashboard-truth.md](./dashboard-truth.md)).
 
 The button beside "LangQuest Next" makes the menu a narrow strip of its
 drawings, so the page has more room, and makes it whole again (`MENU_SCRIPT`).
 Each drawing keeps its number or its dot at its corner, and a pointer or the
 keyboard shows the page's name beside it. The browser remembers the choice
 (`lq-ops-menu` in its local storage). A screen of 900 px or less has the menu
-as a row at the top, so it has no such button.
+behind a button at the top, so it has no such button.
 
-A menu line's number is the rows of its page that wait on a person, and its
-dot is the page's most urgent level (`navNow`, `navState`). One rule gives the
-number everywhere (`pageActs` in `pageSummary.ts`): a line is one row,
-whatever number its words name; the rows counted are those in Needs you and
-You decide. A page whose work is a list of its own (User issues, Research,
-Tutorial videos) counts what its list holds under "waits on you" (`PAGE_YOU`)
-in place of the lines that only count that list (`ownListLine`), from rows
-that say what GitHub and the live check know now (`countedIssues`,
-`researchNow` in `pageFixes.ts`; `numbers.test.ts` fails when a file reads the
-raw rows); User reports
-adds its open problems a person sent (`PAGE_NEED`). The menu, the page's
-sentence, the Systems rows and the Overview all read `pageActs`, so they show
-the same number. A part the dashboard could not read turns the dot amber and
-adds nothing to the number: it is nothing for the reader to do. The menu
-draws no line of the last 7 days. The watch for user issues still keeps each
-page's count of lines every 15 minutes (`ops.nav_counts`,
-`apps/admin/src/navCounts.ts`) as a record; the page does not read it.
+The Overview's line has the menu's one number: how many things wait for a
+person (`waitsCount`). The other lines have only a dot, when a line of one of
+their sections is at Act now or Fix soon (`homeBroken`). So a thing that
+waits is counted one time. A page's own sentence still counts the rows of that
+page that wait on a person (`pageActs` in `pageSummary.ts`), from rows that
+say what GitHub and the live check know now (`countedIssues`, `researchNow` in
+`pageFixes.ts`; `numbers.test.ts` fails when a file reads the raw rows). A
+part the dashboard could not read adds nothing to a number. The watch for user
+issues still keeps each page's count of lines every 15 minutes
+(`ops.nav_counts`, `apps/admin/src/navCounts.ts`) as a record; the page does
+not read it.
 
 The page opens on the Overview (`apps/admin/src/pageOverview.ts`
 `overviewPlan`, `drawStart`), which says only what to act on, top to bottom:
-the sentence; four numbers of today; one grey row for the parts the
-dashboard itself could not read, each reason said once, with Read again
-(`unreadSaid`); the first 3 of Your questions; Needs you; You decide beside On
-its way; Watching as chips; and Resolved. A page whose work is a list is one row of You decide ("User
-issues: 12 wait on you", with what waits in a few words: `issuesYou`,
-`issuesYouSaid`), not a row for each item. An issue whose run ended before it
-wrote a verdict is not a choice: the row counts those apart and has one
-button that sends each back to Claude (`user-issue-note`). Each list shows
-its first 4 rows and a Show all button.
 
-**Your questions** (`#g/questions`, `apps/admin/src/pageQuestions.ts`,
-`docs/decisions/2026-12-31-one-list-with-all-the-questions.md`) is the one
-list of what waits for a person's answer, and the menu line's number is its
-open questions. The Overview shows the first 3 titles and a link to the rest.
-Each thing is in the list one time (`yqRead`):
+1. the sentence: how many things wait for you, and how many urgent problems
+   Claude repairs (`overviewSaid`);
+2. one grey row for the parts the dashboard itself could not read, each reason
+   said once, with Read again (`unreadSaid`);
+3. **Waits for you** (`pageWaits.ts`): the list at the left, and the one you
+   open with its answer at the right. A row is a question or a line that only
+   a person can end, as a key to renew. The filters say what kind of answer it
+   takes: Choose, Yes or no, Write, Renew, Other. On a phone the thing takes the
+   place of the list, and "All that waits" goes back;
+4. **Urgent problems**, each with who acts next, beside **Next**: what happens
+   without a person, in time order;
+5. four numbers of today against their usual range (on a phone, above point 4);
+6. These merge without you, Watching and Resolved, folded.
+
+**The questions** of Waits for you (`apps/admin/src/pageQuestions.ts`,
+`docs/decisions/2026-12-31-one-list-with-all-the-questions.md`) are the one
+list of what waits for a person's answer. Each thing is in the list one time (`yqRead`):
 
 - a user issue or a research item that waits on a person (`issueWay`,
   `researchWay`), also one with no recommended answer or no proof, and one
@@ -847,11 +875,10 @@ Each thing is in the list one time (`yqRead`):
 
 Several issues of one pull request are one question (`yqByPr`): its card says
 "Also for:" and names the others. So the list and the menu count answers, and
-the tab "Waits on you" counts issues (`decisions` in `pageIssues.ts`).
+the filter You of the Issues page counts issues.
 
 What can hurt a team first goes first, then the one that waits longest
-(`yqSort`). A card has its title, which opens the full card window over the
-list; the drawing of the issue, the before and after pictures of the fix, or
+(`yqSort`). A question has its title and Open the full issue, which open the full card window; the drawing of the issue, the before and after pictures of the fix, or
 a line that says there is no picture yet; one question; why the question
 comes to a person (`yqWhy`, from the fix record's reason and paths); how long
 it waits; and what each name on it means that a person does not see in the
@@ -873,7 +900,7 @@ when the person leaves the page or hides its tab. The answered card says what
 happens now, and it leaves the list on the next visit. An answer the server
 refused says so and gives the words back.
 
-**These merge without you** stands under the questions. A pull request of the
+**These merge without you** is a folded list at the end of the Overview. A pull request of the
 fix team that merges by itself after a time has this line in the first 3
 lines of its body:
 
@@ -894,11 +921,9 @@ in the database").
 
 The map of every part where a problem
 can happen (`apps/admin/src/pageSysMap.ts`,
-`docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md`) is its
-own page, Map (`#map`). The errors over 14 days are on Phones and browsers,
-and the merges on Releases, where they already were. `GET /ops/api/glance`
-(`diag.ops_glance`) gives a row its 14-day picture: one number
-for each section (`GLANCE` in `sources/history.ts`). `#g/<section>` shows one
+`docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md`) is the
+second tab of Systems (`#map`). The errors over 14 days are on App health,
+and the merges on Releases, where they already were. `#g/<section>` shows one
 section: its summary, then the section's card as All the details
 (`apps/admin/src/pageSummary.ts`,
 `docs/decisions/2026-11-21-ops-dashboard-summary-and-details.md`). The
@@ -972,19 +997,17 @@ recordings. Keys and access: what expires next, a bar of a year each
 (`expiryRows`, red from `PROBLEM_DAYS`, amber from `WARN_DAYS`). pg_cron is
 called Database timers on the page.
 
-The Overview's sentence under its title counts its rows by who acts
-(`lineBucket`): Needs you (Act now, Fix soon), You decide (a
-choice at Watch: `person` kinds in `alertKinds.ts`, and the watch's issues
-where Claude stopped, gave no answer, or wrote a draft fix that waits to be
-read), On its way (only what moves without a person, in time order: what
+The Overview sorts its lines by who acts (`lineBucket`): the lines that only a
+person can end go to Waits for you; those at Act now or Fix soon are Urgent
+problems; Next has only what moves without a person, in time order (what
 Claude works on now, the issues the next run takes, Claude's fixes that merge
-alone, each merged fix by the time its check should clear it, a developer's
-issue In Progress in Linear, store reviews; each row's colour is who acts
-next) and Watching
-(`docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md`). It leads with four numbers of today (people active, phones and
-browsers, errors, crashes: each part's own last 24 hours) against the usual
-range of the days before of the same kind (`usualFor`). Every other number
-is on its own page.
+alone, each merged fix by the time its check should clear it, store reviews;
+each row has who acts next), and a line that Claude judged nothing to repair
+is under Watching
+(`docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md`). The four
+numbers of today (people active, phones and browsers, errors, crashes: each
+part's own last 24 hours) stand against the usual range of the days before of
+the same kind (`usualFor`). Every other number is on its own page.
 
 **How much of the Frontier Claude plan is used** (part `claudeplan`,
 `apps/admin/src/sources/claudePlan.ts`,
@@ -993,7 +1016,7 @@ Keys and access shows the share of this week's Frontier Claude plan used,
 the share of the week gone, and when the week starts again (`planOf`). The
 Overview says it only when it matters: used more than 10 points ahead of the
 week is a chip under Watching that says when the plan runs out at that
-speed; 90% used is a row under Needs you (`planRow`). It
+speed; 90% used is a row under Urgent problems (`planRow`). It
 raises no line, so the watch files nothing for it. The reading comes from
 `.github/workflows/claude-plan.yml`, every hour at :07:
 `scripts/claude-plan.mjs` asks Claude Code one tiny question (Haiku, no
@@ -1152,19 +1175,20 @@ title with Context, Issue and Solution lines, and at the right who acts next,
 its steps as dots with the step it waits at in words, the talk (what an admin
 said, then where Claude is with it) and the box to tell Claude what to do.
 
-- **User reports** (`apps/admin/src/pageReports.ts`): a first line that
-  says how many problems people sent are open, then tabs with counts (Open,
-  Not in Linear yet, Ideas, Fixed or closed, Not a problem, All), then one
-  card for each report in the user issue's card format: what the person said
-  and from which screen, its pictures at the left, and its Linear issue's
-  Wrong, Known and Next. Open problems lead in the fix team's order (Linear's
-  priority, then the one that waits longest). The card has the issue's talk
-  and box, the same as the issue's card on User issues, so each issue keeps
-  one talk with Claude, and a link to that card
+- **App reports** (Messages, `apps/admin/src/pageReports.ts`): the filters
+  Open, Ideas, Done and All with their counts, then one row for each report:
+  its issue, what the person said, when, from which kind of phone, and who
+  acts next. A row opens the report's card in the user issue's card format:
+  what the person said and from which screen, its pictures at the left, and
+  its issue's Wrong, Known and Next. Open problems lead in the fix team's
+  order (the issue's priority, then the one that waits longest). The card has
+  the issue's talk and box, so each issue keeps one talk with Claude, and a
+  link to the issue
   (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`,
   `docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md`).
-- **User issues**: tabs with counts (Waits on you, Claimed by you, No fix
-  yet, Fixed by Claude, Merged, Closed, All), then one card for each issue.
+- **The problems people hit** (the Timeline of Issues, `#g/userissues`): one
+  card for each issue, in groups (Waits for you, Claimed by you, No fix yet,
+  Fixed by Claude, Merged, Closed, All).
   Claimed by you holds each issue the admin claimed that is not closed, in
   whatever other tab it is (`claimedWay`); it shows once the claims are read,
   and the page never opens on it by itself. Where an issue is
@@ -1226,7 +1250,7 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   red, and a word at the end says who acts (Nothing for you to do now, Your
   turn, Failed). Under the dot of what happens now stands how long it has
   run. What to do, the card's pill and the timeline say the same: an issue that
-  waits on the admin names the action beside its bar ("Waits on you: choose a
+  waits on the admin names the action beside its bar ("You: choose a
   way", `issueNext`'s `short`), and the note under the pointer holds the whole
   What to do. The dots come from the pull
   request as GitHub says it (`sources/fixes.ts`: auto-merge, and the checks
@@ -1287,9 +1311,9 @@ The counts read `diag.install_updates` (each install and update it ran) and
 records since the last count. `server/opsCountsSmoke.sql` keeps the page's old
 SQL and fails when the counts answer differently; change both together.
 
-## Uploads: what every organization and language sends
+## Recordings: what every organization and language sends
 
-The Uploads page (The product) is for Global Viewers: it shows what every
+The tab Recordings of People (`#g/uploads`) is for Global Viewers: it shows what every
 organization and language uploads, and a language that stops
 (docs/decisions/2026-12-11-ops-dashboard-uploads-page.md). It reads
 `diag.ops_uploads()`, which reads small tables the database keeps up every 10
