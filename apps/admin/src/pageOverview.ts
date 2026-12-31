@@ -242,11 +242,11 @@ function wayItems(plan, work, store, now) {
   if (line.length) {
     const next = nextRunAt(now), rest = line.length - take.length, ordered = take.some((i) => i.whyFirst);
     out.push({ at: next, who: 'claude', when: [whenOf(next, now)[0], 'next run, about'],
-      title: 'Claude tries a fix for ' + (take.length === 1 ? '1 problem' : take.length + ' problems, ' + (ordered ? 'the most important first' : 'one after the other')),
+      title: 'Claude tries a fix for ' + (take.length === 1 ? '1 problem' : take.length + ' problems, ' + (ordered ? 'the most urgent first' : 'one after the other')),
       said: ordered ? '<span class="order">' + take.map((i) => '<span><b>' + i.place + '.</b> ' + issueLink(i) + (i.title ? ' ' + esc(i.title) : '') + '<small>' + esc(i.whyFirst) + '</small></span>').join('') + '</span>'
         : take.map(issueLink).join(' · ') + ', the oldest first. New problems the watch finds go first.',
       from: (rest > 0 ? num(rest) + ' more ' + (rest === 1 ? 'waits' : 'wait') + ' in line, ' + FIX_ROOM + ' in each run. ' : '') +
-        (ordered ? 'Your instructions on a card go first. Then the order is: the priority of the issue, people, kinds of failure, places with the same mistake, times, and the oldest.' : rest > 0 ? 'Claude has not tried ' + (rest === 1 ? 'it' : 'them') + ' yet.' : ''),
+        (ordered ? 'Your instructions on a card go first. Then the order is the priority of the issue: Urgent, High, Medium, Low. In each priority, what a person sent goes first.' : rest > 0 ? 'Claude has not tried ' + (rest === 1 ? 'it' : 'them') + ' yet.' : ''),
       href: take[0].issue ? cardHref('userissues', take[0].issue) : '#g/userissues' });
   }
   // The cause is not proven yet: Claude goes on with its plan at the time it chose (docs/agent-team.md "When the cause is not proven yet").

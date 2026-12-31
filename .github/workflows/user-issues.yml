@@ -167,7 +167,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      pull-requests: read
     outputs:
       fixes: ${{ steps.file.outputs.fixes }}
       # Each issue's manager: its model and effort, as the coordinator chose them (scripts/agent-team.mjs planOf).
@@ -277,8 +276,6 @@ jobs:
           # The plans that are full (the gate above and the job `plan`): no kind judged, nothing handed to the fix jobs.
           LOOK_HELD: ${{ steps.lookplan.outputs.full }}
           CLAUDE_PLAN_FULL: ${{ needs.plan.outputs.full }}
-          # Reads only: how many of the fix team's pull requests wait (no new fix while more than 10 do).
-          GITHUB_TOKEN: ${{ github.token }}
         run: node "$RUNNER_TEMP/watch/user-issues.mjs" file .user-issues
       # The strategist (docs/agent-team.md "The strategist's plan"): one call to Claude with no tools, no settings and
       # no MCP servers, when two or more issues wait and the plan is old or misses one. It groups the issues that look
