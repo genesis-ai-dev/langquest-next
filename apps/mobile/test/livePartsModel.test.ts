@@ -130,6 +130,23 @@ describe('editing a stopped session (livePartsModel.ts)', () => {
     return liveChunkDone(s, 'c1', 'file:///c1.wav', (s.count - s.chunks['c1']!.at) * MS);
   }
 
+  it('a file that ends early (a full phone) ends the part it cuts, and drops the part after it with its place free', () => {
+    let s = say(liveStart(1), 'c1', 20);
+    s = say(s, 'c1', 20, 22, 0);
+    const [a, b] = s.parts;
+    const inSecond = liveChunkDone(s, 'c1', 'file:///c1.wav', b!.fromMs! + 10 * MS);
+    expect(inSecond.parts[0]).toBe(a);
+    expect(inSecond.parts[1]).toMatchObject({ from: b!.from, toMs: b!.fromMs! + 10 * MS });
+    expect(inSecond.parts[1]!.to! - b!.from).toBeGreaterThanOrEqual(9);
+    expect(inSecond.parts[1]!.to! - b!.from).toBeLessThanOrEqual(10);
+
+    const before = liveChunkDone(s, 'c1', 'file:///c1.wav', b!.fromMs! - MS);
+    expect(before.parts.map((p) => !!p.dropped)).toEqual([false, true]);
+    expect(liveKept(before)).toHaveLength(1);
+    expect(liveNext(before)).toBe(2);
+    expect(liveKept(liveChunkDone(s, 'c1', 'file:///c1.wav', 0))).toEqual([]);
+  });
+
   it('moves an edge out into the room, never into the next part, and keeps a part at least a fifth of a second', () => {
     let s = twoParts();
     const [a, b] = s.parts;

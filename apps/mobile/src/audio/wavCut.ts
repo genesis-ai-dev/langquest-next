@@ -19,10 +19,15 @@ export async function cutWav(uri: string, fromMs: number, toMs: number): Promise
     const format = readWavHeader(read.readBytesSync(44));
     if (!format) throw new Error('not a recorder WAV');
     const { start, length } = wavRange(format, Math.max(0, total - 44), fromMs, toMs);
+    // Said after the phone filled: an empty file would be kept as a part that plays nothing.
+    if (length === 0) throw new Error('nothing of the part is in its file');
     if (!STAGING.exists) STAGING.create({ intermediates: true, idempotent: true });
     const out = new File(STAGING, `part_${Crypto.randomUUID()}.wav`);
     out.create();
+    // An iPhone with no room says nothing here, and then says that the file does not exist (LAN-686).
+    if (!out.exists) throw new Error('ENOSPC: no room for the part\'s file');
     const write = out.open(FileMode.WriteOnly);
+    let whole = false;
     try {
       write.writeBytesSync(wavHeader(length, format));
       read.offset = 44 + start;
@@ -32,7 +37,12 @@ export async function cutWav(uri: string, fromMs: number, toMs: number): Promise
         write.writeBytesSync(bytes);
         left -= bytes.length;
       }
-    } finally { write.close(); }
+      whole = true;
+    } finally {
+      write.close();
+      // Half a copy on a full phone only takes the room the next try needs.
+      if (!whole) out.delete();
+    }
     return out.uri;
   } finally { read.close(); }
 }

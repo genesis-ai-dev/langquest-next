@@ -51,6 +51,7 @@ export function BigVoice(props: {
           <Text style={[txt.sm, { fontWeight: '700' }]}>{t('recording.bigVoice.sayAgain')}</Text>
           <HelpBadge spot={again} />
         </Pressable>
+        {rec.error ? <Text style={[txt.xs, { color: TINT.redText }]} accessibilityRole="alert">{rec.error}</Text> : null}
       </View>
     );
   }
