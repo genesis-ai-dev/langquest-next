@@ -268,6 +268,8 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   the recordings at Backblaze (`second_copy`, every six hours: `objects`,
   `there`, `copied`, `copied_mb`, `left`, `failed`, `corrupt`, `read_back`,
   `read_back_bad`, `only_there`; `docs/blobs.md`, The second copy), the
+  repository's pull requests read from GitHub (`github_pulls`, at least every
+  five minutes: `read`, `changed`, `unread`; `docs/dashboard-truth.md`), the
   snapshot purge (`snapshot_purge`: `snapshots`, `rows` and `staged`
   removed, every 10 minutes in the database, `ops.purge_snapshots`, decision
   204), the ops dashboard's totals (`daily_totals`: `hours`, `days` and

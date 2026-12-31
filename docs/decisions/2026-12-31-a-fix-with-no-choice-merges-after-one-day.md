@@ -33,3 +33,8 @@ change of sync or a server to a developer.
 
 Reverse if: a fix that merged after its day made a team lose work, or people
 stop so many of them that the day saves nobody any time.
+
+Amended (2026-12-31, Caleb Koster): the line in the pull request stays, since the
+fix team writes it there, but nobody else reads it. One reader puts it in the
+database (`ops.pull_requests`, `server/pulls.ts`), and the dashboard reads that:
+[the ops dashboard keeps each fact once](./2026-12-31-one-list-and-one-rule-for-the-dashboard.md).
