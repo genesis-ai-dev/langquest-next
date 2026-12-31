@@ -28,7 +28,7 @@ import { useInstallFile } from '../nearby/useInstallFile';
 import { OFFERS_OFFLINE, syncTitle } from '../sync/offersOffline';
 import { SpaceList } from '../offlineSpace/SpaceList';
 import { formatBytes } from '../i18n/format';
-import { useStorageLow } from '../sync/storageLow';
+import { useStorageLow } from '../sync/useStorageLow';
 import { NoConnectionCard, ReadyForOffline } from '../sync/readyForOffline';
 import { foldsOpenAtFirst, joined, readyLine, refusedLine, refusedRows, refusedWhy, stripLink, uploadsLine } from '../sync/syncScreenModel';
 import { STANDING_COLOR, standingTitle, syncStanding, type SyncStanding } from '../sync/syncStanding';

@@ -1,7 +1,6 @@
 // Is this device almost out of room? The sync cloud, Ready for offline and the list of what takes the space all show the
 // same mark then, so a person can follow it to what to remove
 // (docs/decisions/2026-12-31-a-person-removes-offline-content-by-hand.md).
-import { useSyncExternalStore } from 'react';
 import { isTestBuild } from '../build/testBuild';
 import { getBlobStore, type BlobStore } from './blobs';
 import { LOW_STORAGE_BYTES } from './blobsModel';
@@ -31,7 +30,8 @@ function ask(): void {
   for (const l of [...listeners]) l();
 }
 
-function listen(l: () => void): () => void {
+/** Told when `storageLow` changes; the room is asked for while anyone listens. */
+export function onStorageLow(l: () => void): () => void {
   listeners.add(l);
   if (!stop) {
     const timer = setInterval(ask, ASK_MS);
@@ -45,10 +45,9 @@ function listen(l: () => void): () => void {
   };
 }
 
-/** The free space when it is low, else null. */
-export function useStorageLow(): number | null {
-  const now = useSyncExternalStore(listen, () => free, () => null);
-  return now !== null && now < LOW_STORAGE_BYTES ? now : null;
+/** The free space when it is low, else null, as last asked. */
+export function storageLow(): number | null {
+  return free !== null && free < LOW_STORAGE_BYTES ? free : null;
 }
 
 /** Ask again now: offline content was just removed. */

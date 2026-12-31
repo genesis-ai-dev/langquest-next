@@ -19,7 +19,7 @@ import { Text } from '../ui/text';
 import { OFFERS_OFFLINE, syncTitle } from './offersOffline';
 import { useSignInBlocked } from './useSignInBlocked';
 import { useDownloadsNow } from './useDownloadsNow';
-import { useStorageLow } from './storageLow';
+import { useStorageLow } from './useStorageLow';
 import { useSyncStatus } from './useSyncStatus';
 import { waitingWords } from './uploadsModel';
 import { useUploadState } from './useUploadState';
