@@ -1,3 +1,4 @@
+import { errorClassOf } from './jobRuns';
 import { CHANNELS, type ChannelLanguage } from './youtube';
 
 /**
@@ -224,10 +225,24 @@ export interface IntakeReport {
   stopped?: boolean;
   /** Held films and stills brought into R2 by this run, for the dashboard. */
   held?: number;
+  /** Connections lost in the middle of a step, each asked once more (lostConnection). */
+  lost?: number;
+  /** The first lost connection's code: the job run names it also when the second try worked. */
+  firstLost?: string;
 }
 
+/**
+ * Node's fetch throws a TypeError, `fetch failed` before an answer and `terminated` in the middle of one, when the
+ * connection is lost, and never asks again by itself. The intake lost 7 files in about 5,600 that way from
+ * 2026-12-18 to 23, and each waited for a later run, up to 34 minutes (LAN-544): such a step is asked once more.
+ */
+const lostConnection = (e: unknown) => e instanceof TypeError && (e.message === 'fetch failed' || e.message === 'terminated');
+
+/** What the intake was asking for when a step failed, for the job run's code. */
+type Step = 'manifest' | 'stored' | 'download' | 'put' | 'held_status' | 'held_stored' | 'held_download' | 'held_put';
+
 /** A code for the job run, from anything thrown. */
-export const intakeCode = (e: unknown) => (e instanceof Error ? e.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 80) || 'Error' : 'unknown');
+export const intakeCode = (e: unknown) => (e instanceof Error ? e.name.replace(/[^A-Za-z0-9_:]/g, '').slice(0, 80) || 'Error' : 'unknown');
 
 const named = (name: string, message = name) => Object.assign(new Error(message), { name });
 
@@ -242,11 +257,27 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
     report.failed += 1;
     report.firstError ??= intakeCode(e);
   };
+  /** A request, asked once more when its connection was lost; one lost again fails with its step, language and code. */
+  const ask = async <T>(step: Step, language: ChannelLanguage, request: () => Promise<T>): Promise<T> => {
+    const code = (e: unknown) => `${step}:${language}:${errorClassOf(e)}`.slice(0, 80);
+    try {
+      return await request();
+    } catch (e) {
+      if (!lostConnection(e)) throw e;
+      report.lost = (report.lost ?? 0) + 1;
+      report.firstLost ??= code(e);
+    }
+    try {
+      return await request();
+    } catch (e) {
+      throw lostConnection(e) ? named(code(e)) : e;
+    }
+  };
   languages: for (const language of Object.keys(CHANNELS) as ChannelLanguage[]) {
     if (deps.stopping()) break;
     let json: unknown;
     try {
-      json = await deps.manifest(language);
+      json = await ask('manifest', language, () => deps.manifest(language));
     } catch (e) {
       fail(e);
       continue;
@@ -259,10 +290,10 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
       if (deps.stopping()) break;
       report.films += 1;
       try {
-        if (!(await twice(deps, () => deps.stored(language, film)))) {
-          const bytes = await deps.download(language, film);
+        if (!(await twice(deps, () => ask('stored', language, () => deps.stored(language, film))))) {
+          const bytes = await ask('download', language, () => deps.download(language, film));
           if (bytes.length !== film.bytes || (await hex(bytes)) !== film.sha256) throw named('film_digest');
-          await twice(deps, () => deps.put(language, film, bytes));
+          await twice(deps, () => ask('put', language, () => deps.put(language, film, bytes)));
           report.brought += 1;
         }
         if (await deps.made(language, film)) report.listed += 1;
@@ -285,7 +316,7 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
   async function takeInHeld(deps: IntakeDeps, held: NonNullable<IntakeDeps['held']>, language: ChannelLanguage, fail: (e: unknown) => void): Promise<boolean> {
     let json: unknown;
     try {
-      json = await held.status(language);
+      json = await ask('held_status', language, () => held.status(language));
     } catch (e) {
       fail(e);
       return true;
@@ -305,10 +336,10 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
       if (deps.stopping()) return true;
       for (const [stored, download, size, hash, put] of steps) {
         try {
-          if (await twice(deps, stored)) continue;
-          const bytes = await download();
+          if (await twice(deps, () => ask('held_stored', language, stored))) continue;
+          const bytes = await ask('held_download', language, download);
           if (bytes.length !== size || (await hex(bytes)) !== hash) throw named('held_digest');
-          await twice(deps, () => put(bytes));
+          await twice(deps, () => ask('held_put', language, () => put(bytes)));
           report.held = (report.held ?? 0) + 1;
         } catch (e) {
           fail(e);

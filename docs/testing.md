@@ -227,11 +227,13 @@ These keep the suite fast enough to run and stable enough to trust.
   is still coming in can be lost, so after opening a screen a flow waits
   (`waitForAnimationToEnd`) before it taps there. A flow checks what lasts,
   not what shows for a moment: a tap can wait out a whole 9-second clip, so
-  Pause may be gone before the flow looks. On the iPhone, Maestro reading
-  the screen keeps SpringBoard busy, and a link the flow opened reaches the
-  app only when SpringBoard is free, so after the iPhone's Open box
-  `common/open-link.yaml` waits 5 seconds without looking: the phones' one
-  fixed wait, with its reason on the line, as decision 102 asks. The iPhone
+  Pause may be gone before the flow looks. The first link a new
+  iPhone simulator opens raises an Open box, and after Open iOS can hold the
+  link for seconds or longer before the app has it, while Maestro reading the
+  screen keeps SpringBoard busy. So `common/open-link.yaml` is told what the
+  link's screen shows (`SHOWS`) and looks for it up to 20 times, with 5
+  seconds between that do not read the screen: the phones' one fixed wait,
+  with its reason on the line, as decision 102 asks. The iPhone
   reaches its test server through a public tunnel, where a request can drop, so
   `common/sign-in.yaml` presses Sign In again, twice at most, when sign-in
   says it is not connected. On the iPhone, Maestro types without checking
