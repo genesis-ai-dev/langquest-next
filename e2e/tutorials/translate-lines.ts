@@ -114,7 +114,7 @@ for (const language of languages) {
   const target = flat(appWords(language.code));
   // Each video's lines, and what Ruth says into the microphone in them.
   const videos = [
-    ...Object.values(TUTORIALS).map((t) => ({ title: t.title, lines: [...new Set(t.steps.filter((s) => s.say).map((s) => s.say!))], titled: true, names: videosNamed(t).map((id) => TUTORIALS[id]!.title) })),
+    ...Object.values(TUTORIALS).map((t) => ({ title: t.title, lines: [...new Set(t.steps.flatMap((s) => [s.chapter, s.say].filter((l) => l !== undefined)))], titled: true, names: videosNamed(t).map((id) => TUTORIALS[id]!.title) })),
     { title: 'What a reviewer says into the microphone: her feedback, and passages said again in her own language', lines: RUTHS_WORDS, titled: false, names: [] }
   ];
   for (const tutorial of videos) {

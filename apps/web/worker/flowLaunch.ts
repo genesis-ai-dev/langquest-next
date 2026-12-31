@@ -5,6 +5,7 @@
  * Nothing here changes the process: the agents read scripts/flow.json on main, and only the merge changes that. The
  * Durable Object around it is in flowLaunches.ts, the machine's door in flowDoor.ts.
  */
+import type { ClaudeWords } from './claudeWords';
 
 /** What the page sends when a person presses Apply. */
 export interface FlowQuestion {
@@ -17,6 +18,14 @@ export interface FlowQuestion {
   /** The pull request of the last try for this draft, when its tests failed: Claude reads why. */
   before?: number;
 }
+type TitledQuestion = Omit<FlowQuestion, 'issues'> & { issues: (FlowQuestion['issues'][number] & { title?: string })[] };
+/** The question as Claude may read it: the names, the differences and the issues' titles without people's names, addresses and numbers. The map is the process itself, which is public once it is approved. */
+export async function questionForClaude(question: TitledQuestion, words: ClaudeWords): Promise<TitledQuestion> {
+  const [name, ...rest] = await words([question.name, ...question.what, ...question.issues.map((i) => i.title ?? '')]);
+  const titles = rest.slice(question.what.length);
+  return { ...question, name: name!, what: rest.slice(0, question.what.length), issues: question.issues.map((i, n) => (i.title === undefined ? i : { ...i, title: titles[n]! })) };
+}
+
 /** What happens to one open issue at the launch: it goes on as it is, Claude works on it again with these words, or it closes. */
 export interface FlowMove { issue: string; stage: string; does: 'stays' | 'again' | 'closes'; tell?: string; why: string; title?: string }
 

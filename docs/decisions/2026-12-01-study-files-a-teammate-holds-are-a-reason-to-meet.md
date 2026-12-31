@@ -45,3 +45,12 @@ a teammate said it holds (`doc-sizes`), are a want with the files, under the sam
 (`NearbyLibrary.wantsText`): over Bluetooth a session takes 256 KB of text, and a publisher's
 guides are tens of MB. A document no teammate said it holds is still no reason to meet: every
 phone lacks some that nobody near has. The same "Reverse if" stands.
+
+Amended (2026-12-29, Carl Sauder): a teammate that never said what it holds is a reason to meet too,
+once a run, while a kept passage here lacks a library file. Carl asked for Galatians on an Android
+beside an iPhone that had it, the two up to date; the iPhone had never said so, so nothing was known
+to be wanted of it, and the book never came. This is narrower than the meeting considered and left
+out above, which met every teammate every run with no list kept: one that has said its list is met
+only for what is on it, and since
+docs/decisions/2026-12-29-phones-say-what-they-hold-over-bluetooth-too.md nearly every meeting
+leaves a list, so a file nobody has costs one meeting with a phone not heard from before.

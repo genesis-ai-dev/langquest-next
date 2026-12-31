@@ -121,6 +121,8 @@ export class NearbyCopyStep {
           else if (m.t === 'done' && this.docsServedLate() && !this.wire.stash.some((x) => x.t === 'done')) this.wire.stash.push(m);
           // So may it say whether it wants files (review P3).
           else if (m.t === 'wants' && this.wantsAhead() && !this.wire.stash.some((x) => x.t === 'wants')) this.wire.stash.push(m);
+          // Or what it holds, which it says just before (`lib-list`, 2026-12-29).
+          else if (m.t === 'lib-print' && this.docsServedLate() && !this.wire.stash.some((x) => x.t === 'lib-print')) this.wire.stash.push(m);
           else if (m.t === 'copy-ask') await this.serveCopy(m);
           else throw new SayBye('protocol', `${m.t} during a copy`);
         }

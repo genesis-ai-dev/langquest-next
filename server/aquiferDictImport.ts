@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AquiferArticle, AquiferMetadata } from './fiaAquifer';
 import { AQUIFER_DICTIONARIES, BIBLICA_KEY_TERMS, biblicaKeyTerms, dictEntry, dictionaryDocs, DICT_REPOS, lexiconEntry, lexiconVerses, VIDEO_COPIES_RELEASE, videoCopiesOf, videoEntry, videoSource, type AquiferDictionary, type VideoCopies, type VideoCopy } from './aquiferDict';
 import { allArticles, catalog, folder, getJson, raw, releaseIds } from './aquiferSource';
-import { englishVersification, originalVersification, rpc, RunDocs, SourceBusy } from './importDocs';
+import { englishVersification, originalVersification, rpc, RunDocs, SourceBusy, sourceFetch } from './importDocs';
 import { languoidOf, withLanguoid } from './languoidLink';
 import type { Cursor, ImportDeps, ImportedItem, OpenRun } from './publisherImport';
 
@@ -98,7 +98,7 @@ async function copyVideos(deps: ImportDeps, orgId: string, copies: readonly Vide
     if (!missing.length) continue;
     if (copied >= VIDEOS_PER_STEP) { left++; continue; }
     for (const f of missing) {
-      const res = await deps.fetch(`${base}/${f.hash}.${f.format}`);
+      const res = await sourceFetch(deps, `${base}/${f.hash}.${f.format}`);
       if (res.status === 429) throw new SourceBusy('video copies: HTTP 429');
       if (!res.ok || !res.body) throw new Error(`a film's copy ${f.hash}.${f.format}: HTTP ${res.status}`);
       if (deps.meter) deps.meter.requests = (deps.meter.requests ?? 0) + 1;

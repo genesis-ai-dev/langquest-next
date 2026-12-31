@@ -134,7 +134,7 @@ export class BibleBrainClient {
     return v;
   }
 
-  /** Ask the Worker when connected and keep the answer; offline, the last answer kept. */
+  /** Ask the Worker when connected and keep the answer; offline, or when Bible Brain does not answer, the last answer kept. */
   private async fresh<T>(key: string, path: string, maxAgeMs = 0): Promise<T> {
     const raw = await this.cache.get(CACHE_PREFIX + key).catch(() => null);
     let held: { v: T; at: number } | null = null;
@@ -145,7 +145,8 @@ export class BibleBrainClient {
       await this.cache.set(CACHE_PREFIX + key, JSON.stringify({ v, at: this.now() })).catch(() => undefined);
       return v;
     } catch (e) {
-      if (held && e instanceof BibleError && (e.kind === 'offline' || e.kind === 'unavailable')) return held.v;
+      // `failed` too: Bible Brain did not answer in time, or the Worker failed, which says nothing of what was kept (LAN-581).
+      if (held && e instanceof BibleError && (e.kind === 'offline' || e.kind === 'unavailable' || e.kind === 'failed')) return held.v;
       throw e;
     }
   }

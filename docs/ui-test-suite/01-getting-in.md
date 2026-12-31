@@ -230,7 +230,7 @@ Steps:
 Expected:
 - "Terms & Privacy" opens.
 - It has four cards, in this order:
-  - "Terms of Use", with "Updated 2026-12-08". Its text says "You must be 18 or older." and "You are responsible for following the license of each one you use."
+  - "Terms of Use", with "Updated 2026-12-29". Its text says "You must be 18 or older.", "The license covers only the work that your organization submits or publishes." and "You are responsible for following the license of each one you use."
   - "Not allowed", with "Do not record, write or share:" and nine bullets. The first starts "Hate:" and the last starts "Trying to break into LangQuest".
   - "Reporting and blocking". It says "We act on them within 24 hours." and gives contact@langquest.org.
   - "Privacy Policy", with "Read the full privacy policy".

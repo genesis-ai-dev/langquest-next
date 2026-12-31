@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "Enregistrements à partager avec {{name}} : {{n}}",
+      "files": "Fichiers à partager avec {{name}}",
       "recordingsHere": "Ils ont besoin d’une connexion plus rapide. Touchez Partager les enregistrements pendant que {{name}} est près de vous.",
       "recordingsThere": "Ils ont besoin d’une connexion plus rapide. Demandez à {{name}} de toucher Partager les enregistrements sur son téléphone.",
       "recordingsWifi": "Ils ont besoin d’une connexion plus rapide. Vérifiez que le Wi-Fi est activé sur les deux téléphones, même sans réseau auquel se connecter, puis touchez Partager les enregistrements sur l’un des deux.",
@@ -542,18 +543,23 @@
     },
     "wait": {
       "near": "Le téléphone de {{name}} est à proximité mais ne les a pas",
+      "unsaid": "Le téléphone de {{name}} est à proximité mais n’a pas encore dit ce qu’il contient",
       "comingFrom": "Arrive du téléphone de {{name}}",
       "passageComing_one": "{{here, number}} fichier sur {{count, number}} ici · arrive du téléphone de {{name}}",
       "passageNear_one": "{{here, number}} fichier sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageUnsaid_one": "{{here, number}} fichier sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais n’a pas encore dit ce qu’il contient",
       "passageNobody_one": "{{here, number}} fichier sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
       "passageComing_many": "{{here, number}} fichiers sur {{count, number}} ici · arrive du téléphone de {{name}}",
       "passageNear_many": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageUnsaid_many": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais n’a pas encore dit ce qu’il contient",
       "passageNobody_many": "{{here, number}} fichiers sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
       "passageComing_other": "{{here, number}} fichiers sur {{count, number}} ici · arrive du téléphone de {{name}}",
       "passageNear_other": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageUnsaid_other": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais n’a pas encore dit ce qu’il contient",
       "passageNobody_other": "{{here, number}} fichiers sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
       "passageComingNone": "Arrive du téléphone de {{name}}",
       "passageNearNone": "Le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageUnsaidNone": "Le téléphone de {{name}} est à proximité mais n’a pas encore dit ce qu’il contient",
       "passageNobodyNone": "En attente d’un coéquipier qui l’a, ou d’une connexion"
     }
   },

@@ -3,7 +3,7 @@ import { emptyOrgState, type EventPayloads, type OrgEventType, type OrgState } f
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStore } from '../storage/store';
-import { keepSaves } from '../storage/savesBeforeRestart';
+import { countTap, keepSaves } from '../storage/savesBeforeRestart';
 import { trackSync } from './syncActivity';
 import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
@@ -13,8 +13,11 @@ import { diagnostics, flushDiagnostics } from '../diagnostics/diagnostics';
 import { noteExpected, reportError } from '../diagnostics/report';
 import { watchLocalStore } from './storeProbe';
 import { StatusStore, type OrgStatusStore } from './syncStatusStore';
+import type { MediaRow } from '../reference/openMediaModel';
 
 export interface OrgHandle {
+  /** Public editions for the current reader and language, outside the fold. */
+  media?: readonly MediaRow[];
   /**
    * A new object on every change, but its fields (members, library, ...) are
    * the fold's own, changed in place. Hooks depend on `state`, never on a
@@ -120,7 +123,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
 
   const sync = useCallback(async () => { await sessionRef.current?.sync(); }, []);
   const append = useCallback(async <T extends OrgEventType>(type: T, payload: EventPayloads[T]) => {
-    await sessionRef.current?.append(type, payload);
+    await countTap(sessionRef.current?.append(type, payload));
   }, []);
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
   const client = useCallback(() => sessionRef.current?.client ?? null, []);

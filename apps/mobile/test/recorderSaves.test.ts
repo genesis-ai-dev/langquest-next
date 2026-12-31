@@ -37,6 +37,13 @@ const react = vi.hoisted(() => {
         this.drawing = false;
       }
     }
+    /** The screen goes: every effect is cleaned up. */
+    close(): void {
+      for (const s of this.slots) {
+        const cleanup = (s as Effect | null | undefined)?.cleanup;
+        if (typeof cleanup === 'function') (cleanup as () => void)();
+      }
+    }
   }
   let current: Root | null = null;
   const slot = (): [Root, number] => { const r = current!; return [r, r.at++]; };
@@ -95,8 +102,19 @@ const fake = vi.hoisted(() => ({
   counts: new Map<string, number>(),
   listeners: new Map<string, (e: never) => void>(),
   takeUri: '',
-  noted: [] as string[]
+  /** What the module does as the detector stops: it marks the part being said and finishes the chunk. */
+  onStop: null as (() => void) | null,
+  noted: [] as string[],
+  /** What drafts/useDraft.ts keeps on the phone, and whether writing it fails. */
+  drafts: new Map<string, string>(),
+  draftsFull: false,
+  /** The phone's free space, and the file whose room the journal can still use when there is none (recordingJournal.ts). */
+  freeBytes: Infinity,
+  spareBytes: 0,
+  /** No room for the list, not even that of the spare file. */
+  listFull: false
 }));
+const SPARE = 'file:///doc/recording-journal.spare';
 
 vi.mock('react', () => ({ useState: react.useState, useRef: react.useRef, useEffect: react.useEffect, useInsertionEffect: react.useEffect, useMemo: react.useMemo, useCallback: react.useCallback }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove: () => {} }) } }));
@@ -108,11 +126,12 @@ vi.mock('expo-audio', () => ({
   useAudioRecorder: () => null
 }));
 vi.mock('expo-file-system', () => ({
-  Paths: { document: 'file:///doc' },
+  Paths: { document: 'file:///doc', get availableDiskSpace() { return fake.freeBytes; } },
   File: class {
     readonly uri: string;
     constructor(...parts: string[]) { this.uri = parts.join('/'); }
     get exists() { return fake.files.has(this.uri); }
+    writeSync(bytes: Uint8Array) { fake.files.add(this.uri); fake.spareBytes = bytes.length; }
     delete() { fake.files.delete(this.uri); }
   }
 }));
@@ -120,7 +139,7 @@ vi.mock('../modules/microphone-energy', () => {
   const ok = async () => {};
   return {
     default: {
-      prepareSpeech: ok, configureVAD: ok, enableVAD: ok, disableVAD: ok, startEnergyDetection: ok, stopEnergyDetection: ok,
+      prepareSpeech: ok, configureVAD: ok, enableVAD: ok, disableVAD: async () => { const stop = fake.onStop; fake.onStop = null; stop?.(); }, startEnergyDetection: ok, stopEnergyDetection: ok,
       startSegment: ok,
       stopSegment: async () => fake.takeUri,
       // The phone's AAC copy: a new file beside the WAV.
@@ -135,6 +154,13 @@ vi.mock('../modules/microphone-energy', () => {
     }
   };
 });
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: async (key: string) => fake.drafts.get(key) ?? null,
+    setItem: async (key: string, value: string) => { if (fake.draftsFull) throw new Error('database or disk is full'); fake.drafts.set(key, value); },
+    removeItem: async (key: string) => { fake.drafts.delete(key); }
+  }
+}));
 vi.mock('../src/audio/audioSession', () => ({ holdMicrophone: () => {}, setSessionAudioMode: async () => {}, stopAudioPlayback: () => {} }));
 vi.mock('../src/audio/wavCut', () => ({
   cutWav: async (uri: string, fromMs: number, toMs: number) => {
@@ -185,23 +211,36 @@ vi.mock('../src/web/webAudio', () => ({ storableRecording: async () => { throw n
 vi.mock('../src/web/tabBusy', () => ({ holdTab: () => () => {} }));
 
 const target = { orgId: 'org', languageId: 'lang', unitId: 'passage' };
+/** Part 3 of a back translation: its audio is no passage's take, and waits in a draft on this phone (decision 30). */
+const place = { key: 'bt-draft:v1:lang:me:passage:bt', takeId: 'version-1', atMs: 8000 };
 const ME = '11111111-1111-4111-8111-111111111111';
 const FULL = () => new Error('ENOSPC: no space left on device');
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** The phone is full: its database takes nothing more, but for the room that the journal's spare file gives back. */
+function fillPhone() {
+  fake.freeBytes = 0;
+  const store = fake.store as MemoryStore;
+  const write = store.setMeta.bind(store);
+  store.setMeta = async (key, value) => {
+    if (fake.listFull || (fake.freeBytes === 0 && fake.files.has(SPARE))) throw new Error('database or disk is full');
+    await write(key, value);
+  };
+}
+
 type Recorder = ReturnType<typeof import('../src/recording/useRecorder').useRecorder>;
 
-/** A recording screen with the recorder for one passage; `cards` are what its handler was given. */
-async function screen(handler?: (card: { id: string }) => Promise<void>) {
+/** A recording screen with the recorder for one passage, or for a draft (`at`); `cards` are what its handler was given. */
+async function screen(handler?: (card: { id: string }) => Promise<void>, at?: typeof place) {
   const { useRecorder } = await import('../src/recording/useRecorder');
-  const cards: { id: string; ref: { hash: string; format: string } }[] = [];
+  const cards: { id: string; ref: { hash: string; format: string }; place?: typeof place }[] = [];
   const onCard = async (card: (typeof cards)[number]) => { await handler?.(card); cards.push(card); };
   let shown: Recorder | null = null;
-  const root = new react.Root(() => { shown = useRecorder(onCard, target); });
+  const root = new react.Root(() => { shown = at ? useRecorder(onCard, undefined, target, at) : useRecorder(onCard, target); });
   root.draw();
   await settled();
   const now = () => shown!;
-  return { now, cards };
+  return { now, cards, close: () => root.close() };
 }
 
 /** Hold record, say something for a second, let go: the module's take is a WAV on disk. */
@@ -271,6 +310,11 @@ beforeEach(() => {
   fake.counts.clear();
   fake.listeners.clear();
   fake.noted.length = 0;
+  fake.onStop = null;
+  fake.drafts.clear();
+  fake.draftsFull = false;
+  fake.freeBytes = Infinity;
+  fake.listFull = false;
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -393,5 +437,339 @@ describe('leaving a session with a part that cannot be cut', () => {
     expect(now().error).toBe('');
     expect(fake.chunksDeleted).toEqual(['file:///rec/chunk-1.wav']);
     expect(await journalNow()).toEqual([]);
+  });
+});
+
+describe('a phone that fills while a session is recorded', () => {
+  const chunk = 'file:///rec/chunk-1.wav';
+  const full = { message: 'Could not save recording (chunk-1.wav): write failed: ENOSPC (No space left on device)' };
+
+  /** One part said, a second begun, and the phone full: the chunk's file holds `ms`, however much was heard after. */
+  async function fillsWhileSpeaking(now: () => Recorder, ms: number) {
+    await now().toggleVad();
+    let at = 0;
+    const frames = (n: number, energy: number) => { for (let i = 0; i < n; i++) emit('onEnergyResult', { energy, quiet: 0.01, timestamp: at += 50 }); };
+    frames(5, 0.01);
+    emit('onSegmentStart', { headMs: 0 });
+    frames(20, 0.5);
+    emit('onSegmentComplete', { chunk, fromMs: 250, toMs: 1250 });
+    frames(5, 0.01);
+    emit('onSegmentStart', { headMs: 0 });
+    frames(20, 0.5);
+    await settled();
+    fake.files.add(chunk);
+    fake.onStop = () => {
+      emit('onSegmentComplete', { chunk, fromMs: 1500, toMs: 2500 });
+      emit('onChunkComplete', { chunk, uri: chunk, duration: ms });
+    };
+    emit('onError', full);
+    await vi.waitFor(() => { expect(now().vadOn).toBe(false); });
+    await settled();
+  }
+
+  it('stops at once, says so, and keeps the part before and the start of the part being said', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    expect(now().error).toBe('offline.group.noRoom');
+    expect(fake.counts.get('saveFail')).toBe(1);
+    expect(now().sessionOpen).toBe(true);
+    expect(now().sessionKept).toBe(2);
+    // The app closed here finds both in the chunk, the second only as far as the file goes.
+    expect(await journalNow()).toMatchObject([{ uri: chunk, range: { fromMs: 250, toMs: 1250 } }, { uri: chunk, range: { fromMs: 1500, toMs: 2000 }, durationMs: 500 }]);
+
+    await now().endSession();
+    expect(cards).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(await journalNow()).toEqual([]);
+    expect(fake.chunksDeleted).toEqual([chunk]);
+  });
+
+  it('writes down the part being said though the phone has no room for the list, and the next launch saves both', async () => {
+    const { now, cards } = await screen();
+    await now().toggleVad();
+    await now().discardSession();
+    await journalNow();
+    expect(fake.files.has(SPARE)).toBe(true);
+    expect(fake.spareBytes).toBe(1024 * 1024);
+
+    fillPhone();
+    await fillsWhileSpeaking(now, 2000);
+    expect(fake.files.has(SPARE)).toBe(false);
+    expect(await journalNow()).toMatchObject([{ range: { fromMs: 250, toMs: 1250 } }, { range: { fromMs: 1500, toMs: 2000 } }]);
+    fake.cutFails.add(250).add(1500);
+    await now().endSession();
+    expect(cards).toEqual([]);
+
+    fake.cutFails.clear();
+    fake.freeBytes = Infinity;
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(after.waiting).toEqual([]);
+    // Room again: the file is back for the next time.
+    expect(fake.files.has(SPARE)).toBe(true);
+  });
+
+  it('leaves no cut copy behind when the list cannot say where it is, and cuts the part at the next launch', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    fillPhone();
+    fake.files.delete(SPARE);
+    fake.listFull = true;
+    await now().endSession();
+    expect(cards).toEqual([]);
+    expect([...fake.files]).toEqual([chunk]);
+
+    fake.listFull = false;
+    fake.freeBytes = Infinity;
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+  });
+
+  it('makes no spare file on a phone that is nearly full', async () => {
+    fake.freeBytes = 10 * 1024 * 1024;
+    await journalNow();
+    expect(fake.files.has(SPARE)).toBe(false);
+  });
+
+  it('keeps no empty part for what was said after the file ended', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 1400);
+    expect(now().sessionKept).toBe(1);
+    expect(await journalNow()).toMatchObject([{ range: { fromMs: 250, toMs: 1250 } }]);
+    await now().endSession();
+    expect(cards).toMatchObject([{ durationMs: 1000 }]);
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('stops a take held down too, and keeps what it holds', async () => {
+    const { now, cards } = await screen();
+    fake.takeUri = 'file:///rec/take.wav';
+    fake.files.add(fake.takeUri);
+    await now().manualDown();
+    vi.setSystemTime(Date.now() + 1000);
+    emit('onError', full);
+    await vi.waitFor(() => { expect(cards).toHaveLength(1); });
+    expect(now().manualOn).toBe(false);
+    expect(now().error).toBe('offline.group.noRoom');
+  });
+
+  it('still full when the session is left, saves the parts at the next launch', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    fake.cutFails.add(250).add(1500);
+    await now().endSession();
+    expect(cards).toEqual([]);
+    expect(fake.files.has(chunk)).toBe(true);
+
+    fake.cutFails.clear();
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(after.waiting).toEqual([]);
+    expect(fake.chunksDeleted).toEqual([chunk]);
+  });
+});
+
+describe('a back translation part whose save fails on a full phone', () => {
+  /** The draft's screen opened again, as useBackTranslation does once its draft is read. */
+  async function openAgain(at = place) {
+    const s = await screen(undefined, at);
+    await s.now().takeWaiting(at.key);
+    await vi.waitFor(() => { expect(s.now().busy).toBe(false); });
+    return s;
+  }
+
+  it('is back in its part when the draft opens after the app closed, and nowhere else', async () => {
+    const { now, cards } = await screen(undefined, place);
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(now, 'file:///rec/take.wav');
+    expect(now().failureCount).toBe(1);
+    expect(cards).toEqual([]);
+
+    // The next launch puts nothing on the record for it: it is the draft's.
+    const after = await restart();
+    expect(after.appended).toEqual([]);
+    expect(after.waiting).toMatchObject([{ uri: 'file:///rec/take.m4a', place }]);
+    expect((await openAgain({ ...place, key: 'bt-draft:v1:lang:someone-else:passage:bt' })).cards).toEqual([]);
+
+    const back = await openAgain();
+    expect(back.cards).toMatchObject([{ ref: { hash: 'h-take.m4a', format: 'm4a' }, durationMs: 1000, place }]);
+    expect(await journalNow()).toEqual([]);
+    expect((await openAgain()).cards).toEqual([]);
+  });
+
+  it('still full, is said and kept for Retry, and goes to the part it was said for', async () => {
+    const first = await screen(undefined, place);
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.now, 'file:///rec/take.wav');
+    await restart();
+
+    fake.ingestErrors.push(FULL());
+    // The screen is on part 1 now.
+    const back = await openAgain({ ...place, atMs: 0 });
+    expect(back.now().failureCount).toBe(1);
+    expect(back.now().error).not.toBe('');
+    await back.now().retryFailed();
+    expect(back.cards).toMatchObject([{ place }]);
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('is taken back when the screen was only left, but not while a screen still offers Retry', async () => {
+    const first = await screen(undefined, place);
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.now, 'file:///rec/take.wav');
+    expect((await openAgain()).cards).toEqual([]);
+    first.close();
+    expect((await openAgain()).cards).toHaveLength(1);
+  });
+
+  it('that could not be cut from its session is cut and back at the next launch, and the chunk goes', async () => {
+    const { now, cards } = await screen(undefined, place);
+    await sayTwoParts(now, 'file:///rec/chunk-1.wav');
+    fake.cutFails.add(1500);
+    await now().endSession();
+    expect(cards).toHaveLength(1);
+    expect(fake.chunksDeleted).toEqual([]);
+
+    fake.cutFails.clear();
+    await restart();
+    const back = await openAgain();
+    expect(back.cards).toMatchObject([{ durationMs: 1000, place }]);
+    expect(await journalNow()).toEqual([]);
+    expect(fake.chunksDeleted).toEqual(['file:///rec/chunk-1.wav']);
+  });
+
+  it('whose sound is gone stays in the journal and says nothing', async () => {
+    const { now } = await screen(undefined, place);
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(now, 'file:///rec/take.wav');
+    await restart();
+    fake.files.clear();
+    const back = await openAgain();
+    expect(back.cards).toEqual([]);
+    expect(back.now().error).toBe('');
+    expect(fake.noted).toContain('recording recovery entry');
+    expect(await journalNow()).toHaveLength(1);
+  });
+});
+
+describe('a voice note whose save fails on a full phone', () => {
+  const KEY = 'draft:v1:note:me:lang:passage:verse:1';
+
+  /** A form with a voice note in a draft on this phone, as the notes on a passage are (reviewing/review.tsx). */
+  async function form(key = KEY, about?: string) {
+    const { useDraft } = await import('../src/drafts/useDraft');
+    const { EMPTY_NOTE, isNoteDraft } = await import('../src/drafts/draftModel');
+    const { noteIn } = await import('../src/recording/notePlace');
+    const { useNoteRecorder } = await import('../src/recording/useNoteRecorder');
+    let shown: { rec: Recorder; hash: string | null; put: (hash: string | null) => void; clear: () => Promise<void> } | null = null;
+    const root = new react.Root(() => {
+      const draft = useDraft(key, EMPTY_NOTE, isNoteDraft);
+      const put = (hash: string | null) => draft.set((d) => ({ ...d, hash }));
+      const rec = useNoteRecorder((card) => put(card.ref.hash), target, { ...noteIn(draft), ...(about ? { takeId: about } : {}) }, !draft.value.hash);
+      shown = { rec: rec as Recorder, hash: draft.value.hash, put, clear: draft.clear };
+    });
+    root.draw();
+    const now = () => shown!;
+    const quiet = async () => { await settled(); await settled(); await vi.waitFor(() => { expect(now().rec.busy).toBe(false); }); await settled(); };
+    await quiet();
+    return { now, rec: () => now().rec, quiet, close: () => root.close() };
+  }
+
+  /** The app closed, and the same form opened at the next launch. */
+  async function nextLaunch(key = KEY, about?: string) {
+    const after = await restart();
+    expect(after.appended).toEqual([]);
+    return form(key, about);
+  }
+
+  it('offers Retry, and Retry keeps it', async () => {
+    const { now, rec, quiet } = await form();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(rec, 'file:///rec/said.wav');
+    expect(rec().failureCount).toBe(1);
+    expect(now().hash).toBeNull();
+    await rec().retryFailed();
+    await quiet();
+    expect(now().hash).toBe('h-said.m4a');
+    expect(rec().failureCount).toBe(0);
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('is back in its own draft when the form opens after the app closed, once', async () => {
+    const first = await form();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.rec, 'file:///rec/said.wav');
+
+    expect((await nextLaunch('draft:v1:note:someone-else:lang:passage:verse:1')).now().hash).toBeNull();
+    expect((await form('draft:v1:note:me:lang:passage:verse:12')).now().hash).toBeNull();
+    const back = await form();
+    expect(back.now().hash).toBe('h-said.m4a');
+    expect(await journalNow()).toEqual([]);
+    // Taken off, it stays off.
+    back.now().put(null);
+    await back.quiet();
+    expect(back.now().hash).toBeNull();
+  });
+
+  it('is back after the app closed on a phone with no room even for the list', async () => {
+    const first = await form();
+    fillPhone();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.rec, 'file:///rec/said.wav');
+    expect(await journalNow()).toMatchObject([{ stage: 'recorded', place: { key: `${KEY}#note` } }]);
+
+    fake.freeBytes = Infinity;
+    expect((await nextLaunch()).now().hash).toBe('h-said.m4a');
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('is on the phone before the journal lets it go: closing the app at once loses nothing', async () => {
+    const { rec } = await form();
+    await holdToRecord(rec, 'file:///rec/said.wav');
+    expect(await journalNow()).toEqual([]);
+    expect(fake.drafts.get(KEY)).toContain('h-said.m4a');
+  });
+
+  it('comes back when its draft could not be written, and only at the next launch', async () => {
+    const { now, rec, quiet } = await form();
+    fake.draftsFull = true;
+    await holdToRecord(rec, 'file:///rec/said.wav');
+    await quiet();
+    // The form has it, and says nothing failed but its draft's mark; saying it again is not undone by the first one.
+    expect(now().hash).toBe('h-said.m4a');
+    now().put(null);
+    await quiet();
+    expect(now().hash).toBeNull();
+    fake.draftsFull = false;
+    fake.drafts.clear();
+    expect((await nextLaunch()).now().hash).toBe('h-said.m4a');
+  });
+
+  it('is not kept beside one said again after it', async () => {
+    const { now, rec, quiet } = await form();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(rec, 'file:///rec/first.wav');
+    await holdToRecord(rec, 'file:///rec/second.wav');
+    await quiet();
+    expect(now().hash).toBe('h-second.m4a');
+    expect(rec().failureCount).toBe(0);
+    expect(await journalNow()).toEqual([]);
+    expect([...fake.files]).toEqual([SPARE]);
+  });
+
+  it('goes with the draft when the form is finished without it', async () => {
+    const { now, rec } = await form();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(rec, 'file:///rec/said.wav');
+    await now().clear();
+    expect(await journalNow()).toEqual([]);
+    expect((await nextLaunch()).now().hash).toBeNull();
+  });
+
+  it('about one version does not come back in the review of the next one', async () => {
+    const first = await form(KEY, 'version-1');
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.rec, 'file:///rec/said.wav');
+    expect((await nextLaunch(KEY, 'version-2')).now().hash).toBeNull();
+    expect((await form(KEY, 'version-1')).now().hash).toBe('h-said.m4a');
   });
 });

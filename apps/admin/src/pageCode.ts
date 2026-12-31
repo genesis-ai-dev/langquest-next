@@ -26,26 +26,29 @@ const JOB_SAID = {
   'claude-sessions.yml': ['Claude tokens per session', 'Keeps the tokens of each agent\'s Claude session, every hour, for the lanes on each issue card'],
   'map-chat.yml': ['Questions on the map', 'Answers a question in the chat of the videos and issues map, at once'],
   'stuck-look.yml': ['Claude\'s look for stuck work', 'Reads why issues and videos wait or go round, and writes the warnings on the map, every night'],
+  'card-pictures.yml': ['Pictures of the issue cards', 'Claude draws a picture for each issue card that has none for its words, every hour'],
   'flow.yml': ['Checks of the map\'s drafts', 'Checks a draft of the process, and puts an approved one live, at once'],
   'card-questions.yml': ['Questions to Claude', 'Answers the questions asked from the dashboard\'s cards, every 5 minutes'],
   'phone-tests.yml': ['Nightly phone tests', 'Tests the app on an Android and an iPhone each night'],
+  'phone-uploads.yml': ['Test of thousands of uploads', 'Sends a pile of waiting recordings from an Android phone, when someone starts it'],
   'release-branches.yml': ['Fixes to older store builds', 'Copies fixes to the builds in the stores'],
   'release-copy-conflict.yml': ['Copy conflicts', 'Asks for help when a fix does not copy'],
   'linear-sync.yml': ['Issue links', 'Moves the issues that a merge names or fixes'],
   'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey'],
   'timings.yml': ['Verse timings for Bible audio', 'Makes verse timings for Bible Brain audio that has none'],
   'video-copies.yml': ['Video copies for phones', 'Makes small phone copies of the dictionary videos each Monday'],
+  'app-agents.yml': ['Agents that use the app', 'Agents act as new people and as a team, follow real teams by counts, and invent hard situations, each Saturday'],
   'agent-sandbox.yml': ['Fix team machine check', 'Checks the walls of the fix team\'s machine when a change touches them']
 };
 const JOB_ORDER = ['fail', 'part', 'run', 'ok', 'off'];
 const JOB_RESULT = { fail: 'Failed', part: 'Failed', run: 'Running', ok: 'Passed', off: 'Cancelled or skipped' };
 const DEPLOY_GRACE_MS = ${DEPLOY_GRACE_H} * 3600000;
 
-/** A run's state: failed, failed where Nightly tests says why (part), running, passed, or cancelled or skipped. */
+/** A run's state: failed, failed where Nightly tests or Tutorial videos says why (part), running, passed, or cancelled or skipped. */
 function jobState(r) {
   if (r.status !== 'completed') return 'run';
   if (r.conclusion === 'success') return 'ok';
-  if (r.conclusion === 'failure' || r.conclusion === 'timed_out') return r.nightly ? 'part' : 'fail';
+  if (r.conclusion === 'failure' || r.conclusion === 'timed_out') return r.nightly || r.films ? 'part' : 'fail';
   return 'off';
 }
 
@@ -78,7 +81,7 @@ function codeView(d, now) {
     const st = jobState(r);
     const need = needs.find((n) => n.workflow === r.workflow);
     return { s: st, name: said ? said[0] : r.workflow, does: said ? said[1] : '', result: JOB_RESULT[st], at: r.at || null, link: r.url || null,
-      note: need ? 'Needs you: ' + need.what + '.' : st === 'part' ? 'Nightly tests says which tests failed, and why.' : '' };
+      note: need ? 'Needs you: ' + need.what + '.' : st !== 'part' ? '' : r.films ? 'Tutorial videos says which videos failed or were held, and why.' : 'Nightly tests says which tests failed, and why.' };
   }).sort((a, b) => JOB_ORDER.indexOf(a.s) - JOB_ORDER.indexOf(b.s));
   const counts = Object.fromEntries(JOB_ORDER.map((k) => [k, jobs.filter((j) => j.s === k).length]));
   return { host, web: { s, text, newest, runs, same: runs === newest }, jobs, counts };
@@ -88,7 +91,7 @@ function codeView(d, now) {
 /** Drawing the part: the web app's two boxes and its sentence, then the list of jobs; on a card, the sentence and the jobs that need a look. */
 export const CODE_SCRIPT = String.raw`
 const CODE_MARK = { fail: '✕', part: '●', run: '◌', ok: '✓', off: '–' };
-const CODE_PILL = { fail: 'failed', part: 'see Nightly tests', run: 'running', ok: 'passed', off: 'cancelled or skipped' };
+const CODE_PILL = { fail: 'failed', part: 'said in another part', run: 'running', ok: 'passed', off: 'cancelled or skipped' };
 function codeCommit(label, c) {
   const title = c.link && c.link.startsWith('https://') ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener">' + esc(c.title) + '</a>' : esc(c.title);
   return '<div class="cdc"><small>' + esc(label) + '</small><b>' + title + '</b><small>' + (c.pr ? 'PR ' + esc(c.pr) + ' · ' : '') + (c.at ? when(c.at) : '') + '</small></div>';

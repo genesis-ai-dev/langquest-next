@@ -291,7 +291,7 @@ export const WHY_STOPPED = {
   checksFailed: { label: 'The tests failed', says: 'Claude made the change, but the tests on the change failed. Claude closed the change.',
     youCan: 'Press "Try again". Claude then writes the change again.', act: 'retry' },
   filmHeld: { label: 'The test film failed', says: 'Claude made the change and filmed the video as a test. The fault was still there, or the change made a new one. Claude closed the change.',
-    youCan: 'Wait: Claude tries again with the new film, up to 3 times. After that, tell Claude what to do.', act: 'tell' },
+    youCan: 'Press "Try again", or tell Claude what to do. Claude does not try again by itself.', act: 'tell' },
   tooSlow: { label: 'The change did not merge in time', says: 'Claude made the change, but the change did not merge within a day. Claude closed the change.',
     youCan: 'Press "Try again".', act: 'retry' },
   safety: { label: 'A safety check stopped it', says: 'Claude made the change, but a safety check stopped the change before the merge.',

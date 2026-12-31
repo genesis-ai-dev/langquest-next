@@ -25,9 +25,13 @@ describe("the share of an update's code file that has come", () => {
   });
 
   it('finds the file by the key of the code file, and by nothing that leaves the folder', () => {
-    expect(codeFileInProgress({ launchAsset: { key: '60b3878e56d1846260416fbd4d7bc591' } })).toBe('.expo-internal/60b3878e56d1846260416fbd4d7bc591.tmp');
+    const update = { launchAsset: { key: '60b3878e56d1846260416fbd4d7bc591' } };
+    expect(codeFileInProgress(update, 'android')).toBe('.expo-internal/60b3878e56d1846260416fbd4d7bc591.tmp');
+    expect(codeFileInProgress(update, 'ios')).toBe('../Library/Application Support/.expo-internal/60b3878e56d1846260416fbd4d7bc591.bundle.tmp');
+    expect(codeFileInProgress(update, 'web')).toBeNull();
     for (const manifest of [undefined, null, {}, { launchAsset: {} }, { launchAsset: { key: '../x' } }, { launchAsset: { key: '' } }]) {
-      expect(codeFileInProgress(manifest)).toBeNull();
+      expect(codeFileInProgress(manifest, 'android')).toBeNull();
+      expect(codeFileInProgress(manifest, 'ios')).toBeNull();
     }
   });
 

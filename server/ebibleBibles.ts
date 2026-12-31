@@ -17,9 +17,9 @@
  */
 import { withDeps, type SourceBookDoc, type SourceDoc } from '@langquest-next/core';
 import { BOOKS } from './fiaAquifer';
-import { SKIP_CHAR, TEXT_PARA, verseRange } from './dblBibles';
-import { NEAR_VERSES, NUMBERINGS, type Numbering } from './aquiferBibles';
-import type { LastVerses } from './bibleNumberings';
+import { readBook } from '@langquest-next/own-content/usfm';
+
+export { numberingByOverruns } from './bibleNumberings';
 
 const EBIBLE = 'https://ebible.org';
 /** eBible's list of Bibles. */
@@ -198,115 +198,20 @@ export function ebibleLicence(html: string): EbibleLicence | null {
   return null;
 }
 
-/** USFM markers that start a paragraph; others start words inside one. */
-const PARA = /^(id|ide|h\d?|toc\d|toca\d|mt\d?|mte\d?|ms\d?|mr|s\d?|sr|r|d|sp|sd\d?|c|cl|cd|cp|p|m|po|pr|cls|pmo|pm|pmc|pmr|pi\d?|mi|nb|pc|ph\d?|lit|q\d?|qr|qc|qa|qm\d?|qd|lh|li\d?|lf|lim\d?|b|tr|th\d?|thr\d?|tc\d?|tcr\d?|imt\d?|imte\d?|is\d?|ip|ipi|im|imi|ipq|imq|ipr|iq\d?|ib|ili\d?|iot|io\d?|iex|ie|rem|sts|restore|periph|usfm|pb)$/;
-/** Footnotes, endnotes and cross references: not the text. */
-const NOTE = /^(f|fe|ef|x|ex)$/;
-
 /**
- * One book of a Bible from its USFM file: its verses by chapter, a bridge as
- * one row and a verse in parts (`4a`, `4b`) as one, and its name as the
- * Bible writes it (its running header, else its short contents line, else
- * its title), as `usxBook` reads a USX file. Notes, headings, the book's
+ * One book of a Bible from its USFM file, as the page where an organization
+ * brings in its own Bible reads it (`@langquest-next/own-content/usfm`): its
+ * verses by chapter, a bridge as one row and a verse in parts (`4a`, `4b`) as
+ * one, and its name as the Bible writes it (its running header, else its
+ * short contents line, else its title). Notes, headings, the book's
  * introduction and a word's attributes (`\w word|strong="H1"\w*`) are not the
  * text; the words and punctuation are kept as written. Null for a file with
  * no verse of the 66 books.
  */
 export function usfmBook(usfm: string): { doc: SourceBookDoc; name: string } | null {
-  let book: string | undefined;
-  const names: Record<string, string> = {};
-  const chapters = new Map<number, Map<number, { end: number; words: string[] }>>();
-  let chapter = 0;
-  let verse: { start: number; end: number } | null = null;
-  let para: string | null = null;
-  let paraWords: string[] | null = null;
-  let note: string | null = null;
-  let sidebar = false;
-  const chars: { name: string; skip: boolean }[] = [];
-  // What the next run of words is: a book's code, a chapter's number or a verse's, else words.
-  let expect: 'id' | 'c' | 'v' | null = null;
-  const skipping = () => note !== null || sidebar || chars.some((c) => c.skip);
-  const add = (words: string) => {
-    if (!verse || !chapter || skipping() || !para || !TEXT_PARA.test(para)) return;
-    const rows = chapters.get(chapter) ?? new Map<number, { end: number; words: string[] }>();
-    chapters.set(chapter, rows);
-    const row = rows.get(verse.start) ?? { end: verse.end, words: [] };
-    row.end = Math.max(row.end, verse.end);
-    row.words.push(words);
-    rows.set(verse.start, row);
-  };
-  const endPara = () => {
-    if (para && paraWords && /^(h|toc[123]|mt1?)$/.test(para) && !(para in names)) names[para] = paraWords.join('').replace(/\s+/g, ' ').trim();
-    if (verse) add(' ');
-    chars.length = 0;
-    para = null; paraWords = null;
-  };
-  const words = (raw: string) => {
-    let text = raw;
-    if (expect) {
-      const m = /^\s*(\S+)\s?([\s\S]*)$/.exec(text);
-      const what = expect;
-      expect = null;
-      if (!m) return;
-      text = m[2]!;
-      if (what === 'id') { const code = m[1]!.toUpperCase(); if (BOOKS.includes(code)) book = code; return; }
-      if (what === 'c') { const n = Number(m[1]); chapter = Number.isInteger(n) && n > 0 ? n : 0; verse = null; text = ''; }
-      if (what === 'v') {
-        const r = verseRange(m[1]!);
-        verse = r ? { start: r[0], end: r[1] } : null;
-        // A verse's second part ("4b") goes on after its first with a space between.
-        if (verse && chapters.get(chapter)?.has(verse.start)) add(' ');
-      }
-      if (!text) return;
-    }
-    if (skipping()) return;
-    // A word's attributes follow a bar ("\w grace|strong="G5485"\w*"): only the word is the text.
-    if (chars.length && text.includes('|')) text = text.slice(0, text.indexOf('|'));
-    text = text.replace(/~/g, ' ').replace(/\/\//g, ' ');
-    if (paraWords) paraWords.push(text);
-    add(text);
-  };
-  for (const m of usfm.matchAll(/\\(\+?)([A-Za-z][A-Za-z0-9]*)(\*|\s?)|([^\\]+)/g)) {
-    if (m[4] !== undefined) { words(m[4]); continue; }
-    const name = m[2]!.toLowerCase();
-    expect = null;
-    if (m[3] === '*') {
-      if (note) { if (name === note) note = null; continue; }
-      for (let i = chars.length - 1; i >= 0; i--) if (chars[i]!.name === name) { chars.splice(i); break; }
-      continue;
-    }
-    if (note) { if (!PARA.test(name)) continue; note = null; }
-    if (sidebar) { if (name === 'esbe') sidebar = false; continue; }
-    if (name === 'esb') { sidebar = true; continue; }
-    if (name === 'v') {
-      // A verse with no paragraph opened since its chapter began is in one.
-      if (!para || para === 'c' || para === 'cl' || para === 'cp') { para = 'p'; paraWords = null; }
-      chars.length = 0;
-      expect = 'v';
-    } else if (PARA.test(name)) {
-      endPara();
-      para = name;
-      paraWords = [];
-      if (name === 'id') expect = 'id';
-      else if (name === 'c') expect = 'c';
-    } else if (NOTE.test(name)) note = name;
-    else chars.push({ name, skip: SKIP_CHAR.test(name) });
-  }
-  endPara();
-  if (!book || !chapters.size) return null;
-  const doc: SourceBookDoc = {
-    format: 'sourceBook@1', book,
-    chapters: [...chapters].sort(([a], [b]) => a - b).map(([n, rows]) => ({
-      chapter: n,
-      verses: [...rows].sort(([a], [b]) => a - b)
-        // A no-break space (USFM's ~) stays one: it is how the Bible is written.
-        .map(([start, r]) => [start, r.end, r.words.join('').replace(/[^\S\u00a0]+/g, ' ').trim()] as [number, number, string])
-        .filter(([, , w]) => w.length > 0)
-    })).filter((c) => c.verses.length > 0),
-    deps: []
-  };
-  if (!doc.chapters.length) return null;
-  return { doc, name: names['h'] || names['toc2'] || names['toc1'] || names['mt1'] || names['mt'] || book };
+  const { code, names, chapters } = readBook(usfm);
+  if (!BOOKS.includes(code) || !chapters.length) return null;
+  return { doc: { format: 'sourceBook@1', book: code, chapters, deps: [] }, name: names.h || names.toc2 || names.toc1 || names.mt || code };
 }
 
 /**
@@ -339,36 +244,3 @@ export function ebibleSource(
   return { itemId: ebibleItemId(b), name, description: `${doc.description} ${licence.label}.`, doc };
 }
 
-/**
- * A Bible's numbering when the library's own test (`numberingOf`) finds
- * none: the library numbering whose chapters its verses never run past by
- * more than NEAR_VERSES, in no more chapters than one in a hundred (at least
- * two), and that has every chapter of each of its books. A chapter that
- * stops early is not a difference: many translations leave out a verse
- * (John 7:53) or give a few verses only a note, as eBible's New Testaments
- * often do. Fewest chapters run past first, then the library's order. Null
- * when none fits so; the Bible is left out.
- */
-export function numberingByOverruns(books: readonly SourceBookDoc[], systems: Record<Numbering, LastVerses>): Numbering | null {
-  const chapters = books.reduce((n, b) => n + b.chapters.length, 0);
-  const allowed = Math.max(2, Math.floor(chapters / 100));
-  let best: { n: Numbering; over: number } | null = null;
-  for (const n of NUMBERINGS) {
-    const system = systems[n];
-    if (!system || !Object.keys(system).length) continue;
-    let over = 0, fits = true;
-    for (const b of books) {
-      const last = system[b.book];
-      if (!last) { fits = false; break; }
-      for (const c of b.chapters) {
-        const end = last[c.chapter - 1];
-        const seen = Math.max(0, ...(c.verses ?? []).map((v) => v[1]));
-        if (end === undefined || seen - end > NEAR_VERSES) { fits = false; break; }
-        if (seen > end) over++;
-      }
-      if (!fits) break;
-    }
-    if (fits && over <= allowed && (!best || over < best.over)) best = { n, over };
-  }
-  return best?.n ?? null;
-}

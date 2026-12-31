@@ -1,7 +1,7 @@
 // Sync's Uploads fold: what waits to upload, by passage, and what went up, by day (decisions.md
 // 166; docs/decisions/2026-12-01-sync-counts-work-by-passage.md). Only the Sync screen shows them,
 // and it loads when first opened (screens/sync.tsx), so a first visit carries none of this.
-import { unitTitle, type AnyEvent } from '@langquest-next/core';
+import { unitTitle, unitOrder, type AnyEvent } from '@langquest-next/core';
 import { waitingWork, workOf } from '@langquest-next/sync';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -31,7 +31,7 @@ export function WaitingList(props: { ctx: Ctx; events: readonly AnyEvent[]; othe
   const state = ctx.language.state;
   const files = [...status.uploads.keys()].map((unitId) => ({ unitId, mine: true }));
   const units = workOf(state, props.events, files).own;
-  const rows = waitingRows(status.uploads, units, status.work.other + status.orgWork, (id) => state?.units[id]?.order ?? id);
+  const rows = waitingRows(status.uploads, units, status.work.other + status.orgWork, (id) => (state ? unitOrder(state, id) : undefined) ?? id);
   if (rows.length === 0 && elsewhere.length === 0 && others.length === 0) return null;
   const languageId = ctx.language.languageId;
   return (

@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import { MANAGED_DOMAIN } from '../_shared/accounts.ts';
+import { jsonUpTo } from '../_shared/requestBody.ts';
 import { headers, reply, serviceClient } from '../_shared/session.ts';
 
 /**
@@ -37,7 +38,7 @@ Deno.serve(async (request) => {
   const { data: auth, error: authError } = await client.auth.getUser();
   if (authError || !auth.user) return reply({ error: 'Sign in required', code: 'session_not_found' }, 401);
   let body: { email?: unknown };
-  try { body = await request.json(); } catch { return reply({ error: 'Invalid request', code: 'validation_failed' }, 400); }
+  try { body = await jsonUpTo(request); } catch { return reply({ error: 'Invalid request', code: 'validation_failed' }, 400); }
   const email = body?.email;
   if (typeof email !== 'string' || email.trim().length > 254 || !EMAIL.test(email.trim())) {
     return reply({ error: 'Type an email address.', code: 'validation_failed' }, 400);

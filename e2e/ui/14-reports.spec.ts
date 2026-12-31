@@ -162,6 +162,24 @@ test('RPT-004 Each chip opens its section @wide', async ({ page, context }) => {
   await openAlpha(page);
 });
 
+// Thai dates are of the Buddhist calendar and Bengali ones in Bengali digits: the range's year came from the ISO day (LAN-670).
+for (const code of ['th', 'bn']) {
+  test(`RPT-004 In ${code} the field report's year is the year of its other dates @wide`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD');
+    await tab(page, 'reports').click();
+    await chip(page, say(words, 'reports.sections.field')).click();
+    // Yesterday's year too, for a run over New Year's midnight.
+    const years = [0, 86_400_000].map((ago) => new Intl.DateTimeFormat(code, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+      .formatToParts(new Date(Date.now() - ago)).find((p) => p.type === 'year')!.value).join('|');
+    // "25 ธ.ค. – 31 ธ.ค., 2569 · ณ 31 ธ.ค. 2569, 14:05 UTC": the range's year, then the year of "as of".
+    await expect(text(page, new RegExp(` – .+, (${years}) · .*(${years}).*UTC`))).toBeVisible({ timeout: 60_000 });
+    await chip(page, say(words, 'reports.field.yearToDate')).click();
+    await expect(page.getByRole('heading', { name: new RegExp(`(${years})`) }).locator('visible=true').first()).toBeVisible();
+  });
+}
+
 const RPT006: [AccountKey, string[]][] = [['VIEW', ['Alpha', 'Bravo']], ['TRANS', ['Alpha']], ['LADMIN', ['Alpha']]];
 for (const [who, names] of RPT006) {
   test(`RPT-006 ${who} Each role sees the languages its role covers @wide`, async ({ browser }) => {
@@ -367,6 +385,23 @@ test('RPT-013 In Arabic the done mark on a coverage bar counts from the right, a
     expect(b.mark, JSON.stringify(b)).toBeLessThan(b.width / 4);
   }
 });
+
+// Chrome has no date words for these three and wrote "Dec 27" on a Hausa report (LAN-669).
+for (const code of ['ha', 'my', 'ne']) {
+  test(`RPT-023 Dates in ${code}, which the browser has no date words for @wide`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD');
+    await tab(page, 'reports').click();
+    // Node knows the languages; the browser writes the digits it has for them. Yesterday too, for a run over midnight.
+    const said = (options: Intl.DateTimeFormatOptions) => [0, 86_400_000]
+      .map((ago) => new Intl.DateTimeFormat(`${code}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(Date.now() - ago))).join('|');
+    // "Figures as of 27 Dis, 2026, 14:05 UTC", then a day's heading in Recent activity.
+    await expect(text(page, new RegExp(`(${said({ month: 'short', day: 'numeric', year: 'numeric' })}).+UTC`))).toBeVisible({ timeout: 60_000 });
+    await chip(page, say(words, 'reports.sections.activity')).click();
+    await expect(text(page, new RegExp(`^(${said({ weekday: 'long', month: 'short', day: 'numeric' })})$`))).toBeVisible();
+  });
+}
 
 test('RPT-016 A language whose report you cannot see @wide', async ({ page }) => {
   const w = world();

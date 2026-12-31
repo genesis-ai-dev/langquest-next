@@ -8,6 +8,11 @@ import type { StudyType } from './studyFiles';
 /** A guide file as the blob store names it, and the address the guide gives beside it, if any. */
 export type GuideFile = StoredFile & { url?: string; type?: StudyType };
 
+/** Where the phones keep each language's list of these files (guideFilesAhead.native.ts). */
+export const GUIDE_WANTS = 'guide-files:wants:';
+
+export function forgetGuideFiles(_units: ReadonlySet<string>): void {}
+
 export function guideStoredFiles(_guide: StudyGuide): GuideFile[] {
   return [];
 }

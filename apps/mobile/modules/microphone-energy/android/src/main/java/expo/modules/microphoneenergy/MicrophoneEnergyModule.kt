@@ -324,10 +324,7 @@ class MicrophoneEnergyModule : Module() {
     for (a in actions) when (a) {
       is Chunks.Action.Open -> {
         try {
-          val context = appContext.reactContext ?: throw Exception("Context not available")
-          // filesDir survives restarts, unlike cacheDir, so JS can cut the parts from it after a crash (its journal).
-          val dir = java.io.File(context.filesDir, "recording-staging").also { it.mkdirs() }
-          val writer = SegmentWriter(java.io.File(dir, "chunk_${java.util.UUID.randomUUID()}.wav"), sampleRate)
+          val writer = openWriter("chunk")
           synchronized(ringBuffer) { for (entry in ringBuffer.takeLast(a.frames)) writer.append(entry.buffer, 0) }
           chunkWriter = writer
         } catch (e: Exception) {
@@ -347,6 +344,21 @@ class MicrophoneEnergyModule : Module() {
         chunkWriter = null
         if (a.keep) finishChunk(writer) else writer.discard()
       }
+    }
+  }
+
+  /**
+   * A new file for a chunk or a take. filesDir survives restarts, unlike
+   * cacheDir, so JS can finish an interrupted save from its journal. A write
+   * that fails (a full phone) reaches JS as onError at once, not when the
+   * file ends, so nobody goes on speaking into a file that keeps nothing.
+   */
+  private fun openWriter(kind: String): SegmentWriter {
+    val context = appContext.reactContext ?: throw Exception("Context not available")
+    val dir = java.io.File(context.filesDir, "recording-staging").also { it.mkdirs() }
+    val file = java.io.File(dir, "${kind}_${java.util.UUID.randomUUID()}.wav")
+    return SegmentWriter(file, sampleRate) { e ->
+      main.post { sendEvent("onError", mapOf("message" to "Could not save recording (${file.name}): ${e.message}")) }
     }
   }
 
@@ -398,11 +410,7 @@ class MicrophoneEnergyModule : Module() {
     if (!isActive) { promise.reject("NOT_ACTIVE", "Energy detection not active", null); return }
     if (isRecordingSegment) { promise.resolve(null); return }
     try {
-      val context = appContext.reactContext ?: throw Exception("Context not available")
-      // filesDir survives restarts, unlike cacheDir, so JS can resume an
-      // interrupted save from its journal.
-      val dir = java.io.File(context.filesDir, "recording-staging").also { it.mkdirs() }
-      val writer = SegmentWriter(java.io.File(dir, "segment_${java.util.UUID.randomUUID()}.wav"), sampleRate)
+      val writer = openWriter("segment")
       segmentStartTime = System.currentTimeMillis()
       synchronized(ringBuffer) {
         val buffersToWrite = kotlin.math.min(ringBuffer.size, headFrames)
@@ -433,10 +441,11 @@ class MicrophoneEnergyModule : Module() {
 /**
  * Streams one segment's PCM to a WAV file as buffers arrive. Only the last
  * `keepSamples` stay in memory so a trailing trim is still possible; a long
- * utterance costs disk, not RAM. The first write error is kept and rethrown
- * by finish(), so a full disk is never a silent loss.
+ * utterance costs disk, not RAM. The first write error goes to `onFailure` at
+ * once and nothing more is written; what was written before it is kept, and
+ * `durationMs` says how much that is, so a full disk is never a silent loss.
  */
-class SegmentWriter(val file: java.io.File, private val sampleRate: Int) {
+class SegmentWriter(val file: java.io.File, private val sampleRate: Int, private val onFailure: (Exception) -> Unit) {
   private val out = java.io.RandomAccessFile(file, "rw")
   private val tail = ArrayDeque<ShortArray>()
   private var tailSamples = 0
@@ -467,10 +476,10 @@ class SegmentWriter(val file: java.io.File, private val sampleRate: Int) {
       val bytes = java.nio.ByteBuffer.allocate(samples * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
       for (i in 0 until samples) bytes.putShort(buffer[i])
       out.write(bytes.array()); samplesWritten += samples
-    } catch (e: Exception) { failure = e }
+    } catch (e: Exception) { failure = e; onFailure(e) }
   }
 
-  /** Flush the tail minus `trimSamples`, patch the header, close. */
+  /** Flush the tail minus `trimSamples`, patch the header, close. After a failed write: keep what was written, or delete a file that holds no sound. */
   @Synchronized fun finish(trimSamples: Int) {
     if (closed) return
     closed = true
@@ -482,11 +491,17 @@ class SegmentWriter(val file: java.io.File, private val sampleRate: Int) {
         write(buffer, n); remaining -= n
       }
       tail.clear()
-      failure?.let { file.delete(); throw it }
-      out.seek(0)
-      out.write(wavHeader(samplesWritten * 2L, sampleRate, 1, 16))
-      out.fd.sync()
+      if (failure == null) complete()
+      else if (samplesWritten == 0) file.delete()
+      // JS cuts parts by the file's length (wavModel.ts), so a header a full phone cannot patch loses nothing.
+      else try { out.setLength(44 + samplesWritten * 2L); complete() } catch (_: Exception) {}
     } finally { try { out.close() } catch (_: Exception) {} }
+  }
+
+  private fun complete() {
+    out.seek(0)
+    out.write(wavHeader(samplesWritten * 2L, sampleRate, 1, 16))
+    out.fd.sync()
   }
 
   @Synchronized fun discard() {

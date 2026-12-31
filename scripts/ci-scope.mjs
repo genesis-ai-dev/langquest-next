@@ -115,6 +115,9 @@ export const RULES = [
   // The chat on the ops dashboard's map, and the check of its drafts: only map-chat.yml and flow.yml run these scripts,
   // never a shared or browser job.
   { pattern: /^scripts\/(map-chat|flow-launch)\.(mjs|test\.ts)$/, jobs: [] },
+  // The drawing of the pictures on the issue cards: only card-pictures.yml runs it. What the Worker also reads
+  // (scripts/card-picture.mjs, the rules of a picture) keeps the shared rule below.
+  { pattern: /^scripts\/card-pictures\.mjs$/, jobs: [] },
   // What every shared job runs on: the shared packages, the database, the
   // dependencies, the CI and its scripts, the library that jobs seed.
   { pattern: /^(packages\/(core|sync)|supabase|library|scripts|\.github|\.githooks)\//, jobs: SHARED },
@@ -175,6 +178,8 @@ export const RULES = [
   // The v2 import's pass test runs against the local database in `server`
   // (npm run test:integration), beside its unit tests.
   { pattern: /^packages\/v2-import\//, jobs: ['server'] },
+  // The app reads an organization's files with it, and the eBible import its zip reader.
+  { pattern: /^packages\/own-content\//, jobs: ['server', ...APP] },
   // Lint's rules, the invite email Worker and the ops dashboard's Worker are
   // held by `checks` and `unit` alone (lint, typecheck, unit tests): nothing
   // that the other jobs run imports the ops dashboard (LAN-411).

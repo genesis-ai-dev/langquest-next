@@ -4,7 +4,7 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button, id } from './workspace';
+import { button, id, toastGone } from './workspace';
 import { askToJoin, newPerson } from '../ui/people-helpers';
 
 const MOSES = 'Moses Ochieng';
@@ -52,10 +52,38 @@ export const letPeopleIn: Tutorial = {
     {
       screen: 'edit_member',
       part: (page) => id(page, 'primary-action'),
-      say: 'To let them in, tap the button at the bottom.',
+      say: 'To let Moses in, tap the button at the bottom. Moses can start the work immediately.',
       tap: true,
       until: (page) => id(page, 'toast').waitFor({ timeout: 30_000 }),
-      stay: 2.5
+      stay: 1.5,
+      offCamera: toastGone
+    },
+    {
+      screen: 'my_work',
+      part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
+      tap: true,
+      until: (page) => button(page, /^Lumari /).waitFor({ timeout: 30_000 }),
+      stay: 0.4
+    },
+    {
+      screen: 'org_home',
+      part: (page) => button(page, /^Lumari /),
+      tap: true,
+      until: (page) => words(page, 'People').waitFor({ timeout: 30_000 }),
+      stay: 0.4
+    },
+    {
+      screen: 'language_home',
+      part: (page) => words(page, 'People'),
+      tap: true,
+      until: (page) => words(page, MOSES).waitFor({ timeout: 30_000 }),
+      stay: 0.6
+    },
+    {
+      screen: 'members_list',
+      part: (page) => words(page, MOSES),
+      say: 'Now you see Moses here, with the people of Lumari.',
+      stay: 2
     }
   ]
 };

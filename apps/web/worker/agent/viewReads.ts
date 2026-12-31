@@ -1,7 +1,7 @@
 import {
-  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, indexesOf, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
+  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, indexesOf, isBroughtIn, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
   LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork, privilegesFor, recordedCard, releasesOf, stepAllowsLinks,
-  type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
+  unitLabel, unitOrder, unitParent, type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
 } from '@langquest-next/core';
 import { canRead, canReadValues, coversLanguage, type Grant } from './tokens';
 import { canManage } from './adminView';
@@ -321,18 +321,24 @@ export function wantV2Version(arrivals: Arrivals, ver: Pick<Version, 'hlc' | 'ca
 
 /**
  * A version's `origin`, from the parts the import marked as uploads to v2
- * (`v2:upload:<hash>`); a part without that mark was recorded. Asked only in
- * a passage the import brought over.
+ * (`v2:upload:<hash>`); a part without that mark was recorded, or brought in
+ * here (`here`). Asked only in a passage the import brought over.
  */
-export function wantOrigin(arrivals: Arrivals, ver: Pick<Version, 'cardHashes'>, item: { origin: VersionOrigin }): void {
+export function wantOrigin(arrivals: Arrivals, ver: Pick<Version, 'cardHashes'>, item: { origin: VersionOrigin }, here: (hash: string) => boolean = () => false): void {
   const hashes = arrivals.parts(ver.cardHashes);
   for (const hash of hashes) arrivals.ask(`v2:upload:${hash}`);
   arrivals.after((at) => {
     const parts = new Set(hashes);
     let uploaded = 0;
-    for (const hash of parts) if (at.get(`v2:upload:${hash}`) !== undefined) uploaded += 1;
+    for (const hash of parts) if (here(hash) || at.get(`v2:upload:${hash}`) !== undefined) uploaded += 1;
     if (uploaded) item.origin = uploaded === parts.size ? 'web_upload' : 'mixed';
   });
+}
+
+/** A version's `origin` as our own record says it: which of its parts were files brought in from a computer (docs/own-content.md, Recordings). */
+function originHere(state: LanguageState, ver: Pick<Version, 'cardHashes'>): VersionOrigin {
+  const uploaded = ver.cardHashes.filter((h) => isBroughtIn(state, h)).length;
+  return !uploaded ? 'app_recording' : uploaded === ver.cardHashes.length ? 'web_upload' : 'mixed';
 }
 
 /**
@@ -429,13 +435,13 @@ export function languageAccess(grant: Grant, org: OrgState, languageId: string):
 export function pathOf(state: LanguageState, unitId: string): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  let parent = state.units[unitId]?.parentUnitId ?? null;
+  let parent = unitParent(state, unitId);
   while (parent && !seen.has(parent)) {
     seen.add(parent);
-    const u = state.units[parent];
-    if (!u) break;
-    out.unshift(u.label);
-    parent = u.parentUnitId;
+    const label = unitLabel(state, parent);
+    if (label === undefined) break;
+    out.unshift(label);
+    parent = unitParent(state, parent);
   }
   return out;
 }
@@ -461,14 +467,14 @@ function summarize(grant: Grant, state: LanguageState, s: PassageState): Passage
   for (const v of s.versions) for (const reg of Object.values(state.releases?.[v.takeId] ?? {})) if (!newest || reg.hlc > newest) newest = reg.hlc;
   return {
     unitId: s.unitId,
-    label: state.units[s.unitId]?.label ?? s.unitId,
+    label: unitLabel(state, s.unitId) ?? s.unitId,
     path: pathOf(state, s.unitId),
     kind: state.units[s.unitId]?.kind ?? 'passage',
-    order: state.units[s.unitId]?.order ?? '',
+    order: unitOrder(state, s.unitId) ?? '',
     reference: referenceOf(s.unitId),
     status: statusOf(s),
     version: v
-      ? { n: v.n, takeId: v.takeId, submittedAt: iso(v.hlc), uploadedAt: null, v2UploadedAt: null, origin: 'app_recording', durationMs: v.cardHashes.reduce((t, h) => t + (recordedCard(state, h)?.durationMs ?? 0), 0) }
+      ? { n: v.n, takeId: v.takeId, submittedAt: iso(v.hlc), uploadedAt: null, v2UploadedAt: null, origin: originHere(state, v), durationMs: v.cardHashes.reduce((t, h) => t + (recordedCard(state, h)?.durationMs ?? 0), 0) }
       : null,
     approvedVersion: approved ? { n: approved.n, takeId: approved.takeId } : null,
     releases: releases.map((r) => ({ channel: r.channel, versionN: r.versionN, takeId: r.takeId, at: iso(r.hlc), ...(r.url !== undefined ? { url: r.url } : {}), uploadedAt: null })),
@@ -606,7 +612,7 @@ async function passageOut(
   if (out.version && v) {
     arrivals.want(`submitted:${out.version.takeId}`, out.version);
     wantV2Version(arrivals, v, out.version);
-    if (fromV2) wantOrigin(arrivals, v, out.version);
+    if (fromV2) wantOrigin(arrivals, v, out.version, (h) => isBroughtIn(state, h));
   }
   for (const r of out.releases) {
     const reg = state.releases?.[r.takeId]?.[r.channel];
@@ -621,7 +627,7 @@ async function passageOut(
     for (const hash of ver?.cardHashes ?? []) {
       const card = recordedCard(state, hash);
       const format = card?.format ?? 'wav';
-      audio.push({ hash, format, durationMs: card?.durationMs ?? 0, ...(await link(hash, format)), uploadedAt: fileUploadedAt(state, hash), v2UploadedAt: null, origin: 'app_recording' });
+      audio.push({ hash, format, durationMs: card?.durationMs ?? 0, ...(await link(hash, format)), uploadedAt: fileUploadedAt(state, hash), v2UploadedAt: null, origin: isBroughtIn(state, hash) ? 'web_upload' : 'app_recording' });
     }
     if (fromV2) wantV2Audio(arrivals, audio);
     return audio;
@@ -699,10 +705,10 @@ async function passageOut(
   }
   if (include.has('versions')) {
     out.versions = s.versions.map((ver) => {
-      const version: NonNullable<PassageDetail['versions']>[number] = { n: ver.n, takeId: ver.takeId, submittedAt: iso(ver.hlc), uploadedAt: null, v2UploadedAt: null, origin: 'app_recording' };
+      const version: NonNullable<PassageDetail['versions']>[number] = { n: ver.n, takeId: ver.takeId, submittedAt: iso(ver.hlc), uploadedAt: null, v2UploadedAt: null, origin: originHere(state, ver) };
       arrivals.want(`submitted:${ver.takeId}`, version);
       wantV2Version(arrivals, ver, version);
-      if (fromV2) wantOrigin(arrivals, ver, version);
+      if (fromV2) wantOrigin(arrivals, ver, version, (h) => isBroughtIn(state, h));
       return version;
     });
   }

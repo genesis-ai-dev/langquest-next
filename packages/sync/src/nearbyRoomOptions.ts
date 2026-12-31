@@ -54,6 +54,13 @@ export interface NearbyRoomFacts {
    */
   libraryWanted?(): Promise<(key: string) => readonly string[]>;
   /**
+   * Read once a turn (2026-12-29): whether this phone keeps a list of the library files a teammate holds, while a passage
+   * kept here lacks some; null while none does. A known teammate without one is worth a session once a run, as for
+   * `unitsKnown`: nothing else brings two phones up to date with each other to say what they hold, so a book kept "when
+   * possible" waited beside a phone that had it. Left out, every teammate counts as known.
+   */
+  libraryKnown?(): Promise<((key: string) => boolean) | null>;
+  /**
    * Read once a turn (Carl, 2026-12-22): the library documents this phone's choice includes and it lacks that a teammate said
    * its phone holds (`doc-sizes`), by hash. Wanted as those files are, with them (`PartnerInRange.wantedHeld`): a type
    * switched on in a kept book's list left two phones up to date with each other, and its text, which names the files the

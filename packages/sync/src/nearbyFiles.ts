@@ -60,6 +60,8 @@ export interface NearbyFetchFile {
 export interface NearbyStudyLinks {
   /** Of these addresses, the ones whose file is here. */
   held(urls: readonly string[]): string[];
+  /** A fingerprint of every file here by address (`filesFingerprint`, 2026-12-29), so one gained makes teammates meet again and hear of it. Absent, none counts. */
+  fingerprint?(): string;
   /**
    * Of these addresses, the ones whose file is not here that a kept passage needs (2026-12-09). `join`: a newcomer's on
    * its join, from an inviter that offered only its work's (`join-work-set`): every one not here, which `stage` then
@@ -798,7 +800,11 @@ class LanguageNearbyFiles implements NearbyFilesPart {
         return present.filter((h) => plan.refs.has(h) && plan.verdict(h)?.stored !== true).sort();
       },
       // What this phone holds now, for the room: a file gained since two teammates finished makes them meet again (2026-11-25).
-      fingerprint: () => filesFingerprint(this.here()),
+      // Study files kept by address count too (2026-12-29): a book downloaded here was news no teammate heard.
+      fingerprint: () => {
+        const links = this.platform.studyLinks?.fingerprint?.();
+        return links === undefined ? filesFingerprint(this.here()) : `${filesFingerprint(this.here())}|${links}`;
+      },
       // The passages whose own recordings are all here, at least one, for a teammate's Map (`units-held`, 2026-11-30).
       unitsHeld: async () => {
         const units = Object.keys(port.client.getState().units);

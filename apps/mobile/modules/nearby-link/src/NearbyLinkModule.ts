@@ -56,6 +56,9 @@ interface NativeFindTunables {
 interface NativeLinkTunables {
   queueMessages?: number;
   fileChunk?: number;
+  /** Over a Bluetooth pipe, the largest piece of a file in one frame, and how far its sender may be ahead of what the other phone said came. */
+  pipeFileChunk?: number;
+  pipeFileAhead?: number;
   fileWaitMs?: number;
   pipeBytes?: number;
   byeWaitMs?: number;

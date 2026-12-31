@@ -99,21 +99,62 @@ do $$ declare v jsonb; begin
   assert public.ops_tutorial_list('es') = '[]'::jsonb, 'the Spanish page is empty';
 end $$;
 reset role;
--- A video whose last version went up less than 7 days ago waits while another waits (decision 180, amended
--- 2026-12-16 and 2026-12-17): Spanish's first version goes before English's new one, whose old one went up today,
--- and still goes first once English's last upload is 7 days old. Undone at the end, so the rest of the smoke sees
--- what was.
-do $$ declare v jsonb; begin
+-- The upload order is a score (docs/decisions/2026-12-28-the-upload-order-is-a-score.md): first what YouTube has no film
+-- of; then a film on YouTube that is untrue (3), then one with a small difference (1), each by 3 or 1 x the channel's
+-- views; never one with no difference (0). When this fails, read the decision before you change the test. Undone at the
+-- end, so the rest of the smoke sees what was.
+do $$ declare v jsonb; up_en text := 'dQw4w9WgXcQ'; up_es text := 'Esp4n0l_es0'; begin
   perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('b', 64))), '0d000000-0000-0000-0000-0000000000aa');
+  perform public.ops_youtube_viewed('UC8Ry8oFIPWzDygngMwvkBLQ', 1000);
+  perform public.ops_youtube_viewed('UCpZYy6RO9gLD__QuUDVaEYg', 20);
   v := public.ops_tutorials_due(10);
-  assert jsonb_array_length(v) = 2 and v->0->>'language' = 'es' and v->1->>'language' = 'en', 'Spanish first, English replaced today waits: %', v;
-  -- A video with nothing up goes first even before a new version of one up 7 days ago or more (amended 2026-12-17).
-  update ops.tutorial_videos set published_at = now() - interval '8 days' where youtube_id = 'dQw4w9WgXcQ';
+  assert jsonb_array_length(v) = 2 and v->0->>'language' = 'es' and v->1->>'language' = 'en', format('nothing on YouTube in Spanish, so it goes first, whatever the views: %s', v);
+
+  -- Now Spanish is up too, with a newer film that waits. Nobody compared yet and both were filmed after the mend: 1 each, so the views decide.
+  perform public.ops_tutorial_published('record-a-passage', 'es', repeat('b', 64), up_es, null);
+  perform public.ops_tutorial_made('record-a-passage', 'es', repeat('8', 64), 'Grabar un pasaje', 'Cómo grabar, otra vez.', 'Traductores', 29, 80, 13000000);
+  perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('8', 64))), '0d000000-0000-0000-0000-0000000000aa');
+  update ops.tutorial_videos set made_at = now() - interval '1 hour' where youtube_id = up_es;
   v := public.ops_tutorials_due(10);
-  assert v->0->>'language' = 'es' and v->1->>'language' = 'en', format('the missing Spanish video still first: %s', v);
-  raise exception 'undo-rested';
+  assert v->0->>'language' = 'en' and v->1->>'language' = 'es', format('more views first: %s', v);
+  assert (select score from ops.tutorial_queue() where language = 'en') = 1001 and (select score from ops.tutorial_queue() where language = 'es') = 21, 'score = wrong x (views + 1)';
+  v := public.ops_tutorials_unrated(10);
+  assert jsonb_array_length(v) = 2 and v->0->>'youtubeId' = up_en and v->0->>'sha256' = repeat('e', 64) and v->0->>'upSha256' = repeat('a', 64), format('both wait for Claude: %s', v);
+
+  -- Claude finds the Spanish film untrue: it goes before a small difference, though English has more views.
+  assert public.ops_tutorial_rated(up_es, repeat('8', 64), 3, 'The light is on the wrong button.', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1'), 'kept';
+  assert public.ops_tutorial_rated(up_en, repeat('e', 64), 1, 'An icon is new.', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1'), 'kept';
+  v := public.ops_tutorials_due(10);
+  assert v->0->>'language' = 'es' and v->1->>'language' = 'en', format('untrue before a small difference: %s', v);
+  update ops.tutorial_truth set rated_at = ops.tutorial_truth_from();
+  assert public.ops_tutorials_unrated(10) = '[]'::jsonb, 'nothing more to compare';
+  -- An answer to the question before the last change: the 1 is asked again, the 3 stays.
+  update ops.tutorial_truth set rated_at = ops.tutorial_truth_from() - interval '1 minute';
+  v := public.ops_tutorials_unrated(10);
+  assert jsonb_array_length(v) = 1 and v->0->>'youtubeId' = up_en, format('a small difference is compared again: %s', v);
+  -- Both untrue: the views decide.
+  assert public.ops_tutorial_rated(up_en, repeat('e', 64), 3, 'A step is gone.', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/2'), 'compared again';
+  v := public.ops_tutorials_due(10);
+  assert v->0->>'language' = 'en' and v->1->>'language' = 'es', format('both untrue, more views first: %s', v);
+  -- No difference: no upload, and the dashboard still says why.
+  assert public.ops_tutorial_rated(up_en, repeat('e', 64), 0, 'Both films show the same.', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/3'), 'compared again';
+  v := public.ops_tutorials_due(10);
+  assert jsonb_array_length(v) = 1 and v->0->>'language' = 'es', format('no difference, no upload: %s', v);
+  v := diag.ops_tutorial_queue();
+  assert jsonb_array_length(v) = 2 and v->1->>'language' = 'en' and v->1->'place' = 'null'::jsonb and (v->1->>'wrong')::int = 0, format('the dashboard has both: %s', v);
+  -- A film that is untrue stays so for each newer film, with nothing to compare again; one with no difference is compared again.
+  perform public.ops_tutorial_made('record-a-passage', 'es', repeat('7', 64), 'Grabar un pasaje', 'Cómo grabar, otra vez.', 'Traductores', 29, 80, 13000000);
+  perform public.ops_tutorial_made('record-a-passage', 'en', repeat('6', 64), 'Record a passage', 'How to record, again.', 'Translators', 29, 76, 12000000);
+  update ops.tutorial_videos set made_at = now() + interval '1 second' where sha256 in (repeat('7', 64), repeat('6', 64));
+  perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('7', 64)), jsonb_build_array('record-a-passage', 'en', repeat('6', 64))), '0d000000-0000-0000-0000-0000000000aa');
+  assert (select wrong = 3 and rated from ops.tutorial_queue() where language = 'es') and (select wrong = 1 and not rated from ops.tutorial_queue() where language = 'en'), 'a 3 stays, a 0 does not';
+  assert not public.ops_tutorial_rated(up_en, repeat('e', 64), 3, 'Too late.', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/4'), 'a pair that no longer waits is not kept';
+  -- A film from before the mended highlight counts as untrue until Claude compares it.
+  update ops.tutorial_videos set made_at = '2026-10-30' where youtube_id = up_en;
+  assert (select wrong = 3 and not rated from ops.tutorial_queue() where language = 'en'), 'the old highlight counts as untrue';
+  raise exception 'undo-score';
 exception when raise_exception then
-  if sqlerrm <> 'undo-rested' then raise; end if;
+  if sqlerrm <> 'undo-score' then raise; end if;
 end $$;
 
 -- diag_reader reads the summary, and nothing else.
@@ -600,8 +641,7 @@ do $$ begin
   assert (select every from diag.job_schedule where job = 'tutorial_review') = interval '1 day', 'so is Claude''s look';
 end $$;
 
--- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
--- then the other languages' videos in turn, by their place in the plan.
+-- Videos with nothing on YouTube: the channel with more views first, else by their place in the plan; no language first by its name.
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -610,8 +650,10 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage',
-    format('French, then the rest by place; English last, its last version went up today: %s', v);
+    = 'es key-words, es record-a-passage, fr record-a-passage, en record-a-passage',
+    format('by place; English last, as it is on YouTube already: %s', v);
+  perform public.ops_youtube_viewed('UCDdH4nGZOzkE4cAsk43qhog', 5);
+  assert public.ops_tutorials_due(10)->0->>'language' = 'fr', 'more views first among those not on YouTube';
 end $$;
 reset role;
 -- A channel's home page rows, kept so the run lays it out again only when they change (decision 191, amended 2026-12-16).
@@ -660,12 +702,12 @@ do $$ declare v jsonb; begin
   v := public.ops_tutorials_due(10);
   assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'find-your-way-around'), 'it goes up without a Publish: %', v;
   -- A tall film, listed by an intake before this one, waits; the next intake that finds it wide chooses it.
-  assert public.ops_tutorial_made('join-your-team', 'es', repeat('4', 64), 'Únete', 'Cómo unirte.', 'Todos', 2, 40, 4000000), 'new';
+  assert public.ops_tutorial_made('use-the-help', 'es', repeat('4', 64), 'Únete', 'Cómo unirte.', 'Todos', 2, 40, 4000000), 'new';
   v := public.ops_tutorials_due(10);
-  assert not exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'join-your-team'), 'a tall film waits for a person: %', v;
-  assert not public.ops_tutorial_made('join-your-team', 'es', repeat('4', 64), 'Únete', 'Cómo unirte.', 'Todos', 2, 40, 4000000, true), 'not new';
+  assert not exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'use-the-help'), 'a tall film waits for a person: %', v;
+  assert not public.ops_tutorial_made('use-the-help', 'es', repeat('4', 64), 'Únete', 'Cómo unirte.', 'Todos', 2, 40, 4000000, true), 'not new';
   v := public.ops_tutorials_due(10);
-  assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'join-your-team'), 'chosen when it comes in wide: %', v;
+  assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'use-the-help'), 'chosen when it comes in wide: %', v;
   perform public.ops_tutorial_published('find-your-way-around', 'es', repeat('3', 64), 'Ub1cat3_es0', null);
 end $$;
 reset role;
@@ -686,7 +728,7 @@ do $$ begin
   assert (select chosen_at is null from ops.tutorial_videos where sha256 = repeat('3', 64)), 'one up is not chosen again';
   begin
     set local role authenticated;
-    perform public.ops_tutorial_made('join-your-team', 'es', repeat('5', 64), 'Únete', 'x', 'Todos', 2, 40, 1, true);
+    perform public.ops_tutorial_made('use-the-help', 'es', repeat('5', 64), 'Únete', 'x', 'Todos', 2, 40, 1, true);
     raise exception 'a signed-in person listed a film';
   exception when insufficient_privilege then null;
   end;
@@ -741,6 +783,32 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 reset role;
+
+-- A video that was taken out (migration *_tutorials_replaced.sql) stays until the video with its steps is up in that
+-- language with a film that has them; from then it is one more older version of that video. It never waits for an upload.
+savepoint before_replaced;
+insert into ops.tutorial_videos (tutorial, language, sha256, title, description, playlist, position, seconds, bytes, made_at, chosen_at, youtube_id, published_at) values
+  ('join-your-team', 'fr', repeat('1', 64), 'Old', 'x', 'Start here', 3, 60, 1000, '2026-12-01', '2026-12-01', 'OldFrench01', now() - interval '9 days'),
+  ('join-your-team', 'fr', repeat('2', 64), 'Old', 'x', 'Start here', 3, 60, 1000, '2026-12-02', now(), null, null),
+  ('create-your-account-and-look-around', 'fr', repeat('3', 64), 'New', 'x', 'Start here', 2, 60, 1000, '2026-12-03', '2026-12-03', 'NewFrench01', now() - interval '8 days'),
+  ('create-your-account-and-look-around', 'fr', repeat('4', 64), 'New', 'x', 'Start here', 2, 60, 1000, '2026-12-30 10:00Z', now(), null, null);
+do $$ begin
+  assert not exists (select 1 from ops.tutorial_queue() q where q.tutorial = 'join-your-team'), 'a video taken out has no more uploads';
+  assert exists (select 1 from ops.tutorial_queue() q where q.tutorial = 'create-your-account-and-look-around' and q.language = 'fr'), 'the other one has';
+  assert not exists (select 1 from jsonb_array_elements(diag.ops_tutorials()->'waiting') w where w->>'tutorial' = 'join-your-team'), 'and it does not wait on the dashboard';
+  assert public.ops_tutorial_watch('join-your-team', 'fr') = 'OldFrench01', 'the film up has not the steps yet: the old video stays';
+  assert (select count(*) from jsonb_array_elements(public.ops_tutorial_list('fr')) e where e->>'tutorial' in ('join-your-team', 'create-your-account-and-look-around')) = 2, 'both are on the page';
+  assert (select e->'older' from jsonb_array_elements(public.ops_tutorials_up()) e where e->>'youtubeId' = 'NewFrench01') = '[]'::jsonb, 'nothing is unlisted yet';
+  update ops.tutorial_videos set youtube_id = 'NewFrench02', published_at = now() where language = 'fr' and sha256 = repeat('4', 64);
+  assert public.ops_tutorial_watch('join-your-team', 'fr') = 'NewFrench02', 'its link goes to the video with its steps';
+  assert public.ops_tutorial_download('join-your-team', 'fr') = repeat('4', 64), 'and its download';
+  assert (select array_agg(e->>'tutorial') from jsonb_array_elements(public.ops_tutorial_list('fr')) e where e->>'tutorial' in ('join-your-team', 'create-your-account-and-look-around'))
+    = array['create-your-account-and-look-around'], 'the page leaves it out';
+  assert not exists (select 1 from jsonb_array_elements(public.ops_tutorials_up()) e where e->>'tutorial' = 'join-your-team'), 'it is not up as a video of its own';
+  assert (select e->'older' from jsonb_array_elements(public.ops_tutorials_up()) e where e->>'youtubeId' = 'NewFrench02') = '["OldFrench01", "NewFrench01"]'::jsonb, 'the job unlists it with the older version';
+  assert ops.tutorial_instead('join-your-team', 'es') is null and ops.tutorial_instead('record-a-passage', 'fr') is null, 'no other language, no other video';
+end $$;
+rollback to savepoint before_replaced;
 
 -- The uploads of the last 24 hours, for the job to wait for room on a full channel (migration
 -- *_youtube_uploads_recent.sql, LAN-300): every version up in that time, also one a newer version replaced.

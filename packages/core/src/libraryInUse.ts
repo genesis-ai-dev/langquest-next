@@ -99,12 +99,16 @@ export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
       }
       break;
     case 'dictionaryPart@1':
-      for (const e of doc.entries ?? []) film(e.video);
+      for (const e of doc.entries ?? []) {
+        film(e.video);
+        if (e.audio) add({ hash: e.audio.hash, format: e.audio.format, kind: 'words' }, true);
+      }
       break;
     case 'helpBook@1':
       // A picture on verses (UBS's) that LangQuest keeps a copy of (2026-12-11): as a key-word list's audio, it comes
       // within the spare room or as a kept passage's file.
       for (const r of doc.rows ?? []) if (r.pictureFile) add({ hash: r.pictureFile.hash, format: r.pictureFile.format === 'jpeg' ? 'jpg' : r.pictureFile.format, kind: 'words' });
+      for (const r of doc.rows ?? []) if (r.audio) add({ hash: r.audio.hash, format: r.audio.format, kind: 'words' }, true);
       break;
     case 'sourceBook@1':
       // As the app keeps a chapter it downloads (sources/offlineModel.ts `audioFormatOf`): MP3 unless the document says m4a or wav.
@@ -180,8 +184,9 @@ export function libraryLinksOf(doc: LibraryDoc): string[] {
  * 4: `always`, what comes whatever a person leaves out of a download (2026-12-11). 5: films' phone copies and still
  * pictures, a key-word list's audio that has an address beside its hash and a picture on verses' copy are files too,
  * and an address beside a file named by hash is no longer a link (2026-12-11).
+ * 6: a recorded note or article also brings its audio.
  */
-export const NEARBY_HEAD_VERSION = 5;
+export const NEARBY_HEAD_VERSION = 6;
 
 export function nearbyDocHeadOf(doc: LibraryDoc): DocHead {
   let files: LibraryFile[];

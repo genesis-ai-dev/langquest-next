@@ -19,6 +19,7 @@
  */
 import { mapRange, parseRef, type VerseRange, type VersificationDoc } from './versification';
 import type { LanguoidRef, MediaRef } from './libraryDocs';
+import { isDiscussionAudio, type DiscussionAudio } from './helpDocs';
 
 /** What a dictionary holds: articles on things and names, the original words, or videos. */
 type DictionaryKind = 'articles' | 'lexicon' | 'videos';
@@ -48,6 +49,8 @@ export interface DictionaryEntry {
   body: string;
   /** The video it is about (a dictionary of videos). */
   video?: DictionaryVideo;
+  /** A discussion of the article's subject. */
+  audio?: DiscussionAudio;
   /** The verses it names, in the dictionary's versification ("LUK 13:10-17"). */
   refs?: string[];
 }
@@ -284,6 +287,7 @@ export function dictionaryDocError(d: Record<string, unknown>): string | null {
       if (!isObj(e) || !str(e['id']) || !str(e['headword']) || typeof e['body'] !== 'string') return 'each article needs an id, a headword and its text';
       if (!strList(e['forms']) || !strList(e['refs'])) return `article ${e['id']} lists its other spellings and verses as text`;
       if (!optStr(e['strong']) || !optStr(e['gloss'])) return `article ${e['id']}'s number and short meaning are text`;
+      if (e['audio'] !== undefined && !isDiscussionAudio(e['audio'])) return 'a recorded article needs its audio file and duration';
       if (e['video'] !== undefined) {
         const v = videoError(e['video']);
         if (v) return `article ${e['id']}: ${v}`;

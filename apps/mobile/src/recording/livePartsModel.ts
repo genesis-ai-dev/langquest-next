@@ -226,11 +226,23 @@ export function livePartEnd(s: LiveState, kept: { id?: string; chunk: string; fr
   };
 }
 
-/** A chunk's file is written: its parts can be heard, cut, and their edges moved within it. */
+/**
+ * A chunk's file is written: its parts can be heard, cut, and their edges
+ * moved within it. On a phone that filled, the file ends before the last of
+ * what was said: a part it holds the start of ends there, and a part said
+ * after it is dropped, its place free for what is said next.
+ */
 export function liveChunkDone(s: LiveState, chunk: string, uri: string, ms: number): LiveState {
   const c = s.chunks[chunk];
   if (!c) return s;
-  return { ...s, chunks: { ...s.chunks, [chunk]: { ...c, uri, ms } } };
+  const done = { ...s, chunks: { ...s.chunks, [chunk]: { ...c, uri, ms } } };
+  // The part's end and the file's length are the same samples, but for a rounding.
+  const past = (p: LivePart) => p.chunk === chunk && !p.dropped && p.to !== null && (p.toMs ?? 0) > ms + 1;
+  if (!s.parts.some(past)) return done;
+  const end = Math.floor(c.at + ms / s.frameMs);
+  const parts = s.parts.map((p) => (!past(p) ? p : end - p.from < MIN_PART_FRAMES ? { ...p, dropped: true } : { ...p, to: end, toMs: ms }));
+  const lost = parts.find((p, i) => p.dropped && !s.parts[i]!.dropped);
+  return { ...done, parts, ...(lost ? { hole: lost.order, insert: null } : {}) };
 }
 
 /** The kept parts and a dropped part's free place, in passage order. */

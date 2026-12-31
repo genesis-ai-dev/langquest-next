@@ -83,7 +83,7 @@ function WhoSheet(props: Props) {
         <Field help={t('help.stock.typePerson')} value={givenBy} onChangeText={(givenBy) => change({ givenBy })} autoCapitalize="words" placeholder={makes ? t('review.screen.whoMadeIt') : t('review.screen.whoReviewedIt')} />
       ) : <PeopleCounter value={people} onChange={(people) => change({ people })} />}
       {/* Said aloud, it goes with the review as one of its recordings, and where names it (LAN-374). */}
-      {makes ? null : <VoiceNote ctx={ctx} label={!logged ? t('review.screen.sayWhoListens') : group ? t('review.screen.sayWhoListened') : t('review.screen.sayWhoReviewed')} hash={whoSaid?.hash ?? null}
+      {makes ? null : <VoiceNote ctx={ctx} label={!logged ? t('review.screen.sayWhoListens') : group ? t('review.screen.sayWhoListened') : t('review.screen.sayWhoReviewed')} hash={whoSaid?.hash ?? null} at={r.noteAt('who')}
         onChange={(h, card) => change({ whoSaid: clipOf(h, card) })} />}
       {/* Already happened keeps where under Add details, with which version. */}
       {logged ? null : <Field value={place} onChangeText={(place) => change({ place })} placeholder={t('review.screen.wherePlaceholder')} help={t('review.screen.whereHelp')} />}
@@ -102,7 +102,7 @@ function DetailsSheet(props: Props) {
       <Field value={place} onChangeText={(place) => change({ place })} placeholder={t('review.screen.wherePlaceholder')} help={t('review.screen.whereHelp')} />
       {!makes ? (
         <Block label={t('review.screen.evidence')} hint={t('review.screen.evidenceHint')}>
-          <VoiceNote ctx={ctx} label={t('review.screen.recordARetelling')} hash={evidence?.hash ?? null}
+          <VoiceNote ctx={ctx} label={t('review.screen.recordARetelling')} hash={evidence?.hash ?? null} at={r.noteAt('retelling')}
             onChange={(h, card) => change({ evidence: clipOf(h, card) })} />
         </Block>
       ) : null}
@@ -119,7 +119,7 @@ function SaySheet(props: Props) {
     <Sheet visible title={logged ? t('review.screen.whatHappened') : t('review.screen.saySomething')}
       sub={makes ? t('review.screen.saySubMakes') : logged ? t('review.screen.saySubLogged') : mine ? t('review.screen.saySubMine') : t('review.screen.saySub', { name: translator })}
       onClose={() => setSheet(null)} footer={<PrimaryBtn label={t('common.done')} help={t('review.screen.sheetDoneHelp')} onPress={() => setSheet(null)} />}>
-      <VoiceNote ctx={ctx} label={logged ? t('review.screen.recordSummary') : t('common.sayIt')} hash={feedback?.hash ?? null}
+      <VoiceNote ctx={ctx} label={logged ? t('review.screen.recordSummary') : t('common.sayIt')} hash={feedback?.hash ?? null} at={r.noteAt('say')}
         onChange={(h, card) => change({ saidForChange: false, feedback: clipOf(h, card) })} />
       <Field help={t('help.stock.typeNote')} value={comment} onChangeText={(text) => change({ saidForChange: false, comment: text })} placeholder={t('common.orTypeIt')} multiline />
     </Sheet>
@@ -144,7 +144,7 @@ function RetellSheet(props: Props) {
   return (
     <Sheet visible title={t('review.screen.recordListenerRetelling')} sub={t('review.screen.retellSub')} onClose={() => setSheet(null)}>
       <View style={styles.retell}>
-        <BigMic language={ctx.language} label={t('review.screen.tapRecordRetelling')} size={96} onClip={(clip) => { change({ evidence: clip }); setSheet(null); }} />
+        <BigMic language={ctx.language} label={t('review.screen.tapRecordRetelling')} size={96} at={r.noteAt('retelling')} onClip={(clip) => { change({ evidence: clip }); setSheet(null); }} />
       </View>
     </Sheet>
   );

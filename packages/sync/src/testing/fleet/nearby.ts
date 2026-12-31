@@ -50,7 +50,7 @@ export interface FleetNearbyOptions {
   taps?: boolean;
   /** How long Wi-Fi Direct takes to come up once both sides agree to it. */
   wifiUpMs?: number;
-  /** False keeps every session on Bluetooth, which moves no files. */
+  /** False keeps every session on Bluetooth, which moves short recordings at most (`short-files`). */
   wifi?: boolean;
   bluetooth?: NetworkShape;
   wifiShape?: NetworkShape;

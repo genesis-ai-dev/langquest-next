@@ -6,6 +6,7 @@
  */
 import { BASE_CSS } from './pageBase';
 import { OPS_SCRIPT } from './pageOps';
+import { SCORE_CSS, SCORE_SCRIPT } from './pageScore';
 import { VIDEO_CSS, VIDEO_LOGIC, VIDEO_SCRIPT } from './pageVideos';
 import { CODE_CSS, CODE_LOGIC, CODE_SCRIPT } from './pageCode';
 import { EXPO_LOGIC, EXPO_SCRIPT } from './pageExpo';
@@ -20,10 +21,13 @@ import { OVERVIEW_CSS, OVERVIEW_LOGIC, OVERVIEW_SCRIPT } from './pageOverview';
 import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
 import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
 import { RESOLVE_CSS, RESOLVE_LOGIC, RESOLVE_SCRIPT } from './pageResolve';
+import { PICTURE_CSS } from './pageCardPicture';
 import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
 import { REPORT_CSS, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from './pageReports';
+import { TEAM_EMAILS_CSS, TEAM_EMAILS_LOGIC, TEAM_EMAILS_SCRIPT } from './pageTeamEmails';
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
+import { AGENT_SESSIONS_CSS, AGENT_SESSIONS_LOGIC, AGENT_SESSIONS_SCRIPT } from './pageAgentSessions';
 import { IX_CSS, IX_LOGIC, IX_SCRIPT } from './pageIssueList';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
@@ -63,8 +67,8 @@ import { GLANCE, METRICS } from './sources/history';
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, DAY_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS, IX_CSS,
-  CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, GROWTH_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, DAY_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, PICTURE_CSS, MERGE_CHECK_CSS, REPORT_CSS, TEAM_EMAILS_CSS, RESEARCH_CSS, ROADMAP_CSS, AGENT_SESSIONS_CSS, IX_CSS,
+  CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, GROWTH_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, SCORE_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, WORK_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
 ];
@@ -86,7 +90,7 @@ export const SCRIPT_PARTS: readonly string[] = [
   SEND_LOGIC, SEND_SCRIPT,
   OPS_SCRIPT,
   heading('the Tutorial videos page\'s tabs, cards\' buttons and rows (pageVideos.ts)'),
-  VIDEO_LOGIC, VIDEO_SCRIPT,
+  VIDEO_LOGIC, SCORE_SCRIPT, VIDEO_SCRIPT,
   '',
   heading('the start page, each section\'s numbers over a range, and the detail panel (pageStart.ts)'),
   constant('METRIC', METRICS, true), constant('GLANCE', GLANCE),
@@ -109,6 +113,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT,
   heading('the cards of the User issues page and of a tutorial video\'s questions (pageIssues.ts)'),
   ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT,
+  heading('the grid of the page Emails to the team, and a history in a window (pageTeamEmails.ts)'),
+  TEAM_EMAILS_LOGIC, TEAM_EMAILS_SCRIPT,
   heading('the User issues page\'s timeline, and an issue\'s card over it (pageIssueLine.ts)'),
   IL_LOGIC, IL_SCRIPT,
   heading('the agents\' lanes on a user issue\'s card, with each step\'s tokens (pageFlow.ts)'),
@@ -124,6 +130,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   RESEARCH_LOGIC, RESEARCH_SCRIPT, ROADMAP_LOGIC, ROADMAP_SCRIPT,
   heading('the Issues page (pageIssueList.ts): every issue, and one open at the side'),
   IX_LOGIC, IX_SCRIPT,
+  heading('the page Agent sessions: each session of the agents that use the app (pageAgentSessions.ts)'),
+  AGENT_SESSIONS_LOGIC, AGENT_SESSIONS_SCRIPT,
   heading('each line as a card on its section\'s page, and the way from the Overview to it (pageCards.ts)'),
   CARD_LOGIC, CARD_SCRIPT,
   heading('Ask Claude on every card and page (pageAsk.ts)'),

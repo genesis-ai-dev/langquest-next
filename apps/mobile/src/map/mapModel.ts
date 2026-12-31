@@ -8,6 +8,7 @@ import {
   bookMatches, canonBook, canonBooks, chapterTone, matchesFilter, parseQuery, placeMatchesParsed,
   type CanonBook, type ChapterTone, type MapFilter, type Testament
 } from '../reference/canon';
+import { flowName } from '../flows/kindsModel';
 import { deriveKinds, stepName } from '../i18n/coreText';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
@@ -148,8 +149,7 @@ export function nextPassage(state: LanguageState | null, lines: PassageLines, ac
 }
 
 export function flowLabel(state: LanguageState): string {
-  const flow = deriveFlow(state);
-  return flow.steps.length ? flow.name : t('map.noFlow');
+  return deriveFlow(state).steps.length ? flowName(state) : t('map.noFlow');
 }
 
 function languageCode(org: OrgState | null, languageId: string): string {
@@ -268,6 +268,33 @@ export function funnelLayers(rows: readonly FunnelRow[]): (FunnelRow & { i: numb
   return rows.map((r, i) => ({ ...r, i })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n || a.i - b.i);
 }
 
+/** The narrowest a funnel's bar is, and how far each longer one shows past the next shorter: enough to see its colour. */
+const FUNNEL_MIN = 14;
+const FUNNEL_STEP = 6;
+
+/**
+ * How wide each layer is on a track `width` wide, in the layers' order
+ * (longest first). A layer is as wide as its share of the passages, but where
+ * a few passages of many are recorded the shares are too small to tell
+ * apart, and the shortest bar, done in green, covered the rest. So a longer
+ * layer always shows past the next shorter one; equal ones are as wide.
+ */
+export function funnelWidths(layers: readonly { n: number }[], total: number, width: number): number[] {
+  const out = layers.map((l) => Math.min(width, (l.n / total) * width));
+  for (let i = out.length - 1; i >= 0; i--) {
+    const shorter = layers[i + 1];
+    out[i] = !shorter ? Math.max(FUNNEL_MIN, out[i]!)
+      : shorter.n === layers[i]!.n ? out[i + 1]! : Math.max(out[i]!, out[i + 1]! + FUNNEL_STEP);
+  }
+  // Pushed past the end of the track, they step back from it instead.
+  let limit = width;
+  for (let i = 0; i < out.length; i++) {
+    if (i > 0 && layers[i]!.n !== layers[i - 1]!.n) limit -= FUNNEL_STEP;
+    out[i] = limit = Math.min(out[i]!, limit);
+  }
+  return out;
+}
+
 // ---- a language's map (MAP-1..4, MAP-6, MAP-7) ------------------------------------------
 
 export interface BookSummary {
@@ -334,17 +361,6 @@ export function bookRowWords(b: BookSummary, filter: MapFilter): { sub: string; 
 /** An outline language (lessons, stories): passages in no book, none waiting to be broken up (MAP-6). */
 export function isOutline(entries: readonly Entry[], waiting: readonly string[]): boolean {
   return entries.length > 0 && waiting.length === 0 && entries.every((e) => !e.place.bookId);
-}
-
-/** An outline language's folders, each with its items, in the order they first appear. */
-export function outlineSections(entries: readonly Entry[]): [string, Entry[]][] {
-  const by = new Map<string, Entry[]>();
-  for (const e of entries) {
-    const list = by.get(e.place.bookLabel);
-    if (list) list.push(e);
-    else by.set(e.place.bookLabel, [e]);
-  }
-  return [...by.entries()];
 }
 
 /** What the map's search finds: books by name, or, once a chapter is typed, the passages there. */

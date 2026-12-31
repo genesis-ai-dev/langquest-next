@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { type AnyEvent } from '@langquest-next/core';
 import { NEARBY_BATCH_MAX_EVENTS, utf8Encode, type ChainLink } from '@langquest-next/core/nearby';
 import { NEARBY_MESSAGE_MAX } from '../src/nearbyLink';
-import { NEARBY_COPY_PART_MAX_CHARS, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MESSAGE, encodeMessage, parseMessage, utf8Decode, type Message } from '../src/nearby';
+import { NEARBY_COPY_PART_MAX_CHARS, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LIBRARY_LIST_MESSAGE, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MESSAGE, encodeMessage, parseMessage, utf8Decode, type Message } from '../src/nearby';
 
 const KEY = 'iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w';
 const SIG = `${'A'.repeat(85)}A`;
@@ -41,6 +41,10 @@ const EVERY: Message[] = [
   { t: 'lib-held', files: [], more: true, refused: [[HASH, 1764600000000]] },
   // 2026-12-16: and beside each file its size, 0 where not known, only between phones that both say lib-held-sizes.
   { t: 'lib-held', files: [HASH, HASH], more: false, sizes: [2_000_000, 0] },
+  // 2026-12-29: the library files a phone holds, on any link, only between phones that both say lib-list.
+  { t: 'lib-print', mine: '0123456789abcdef', yours: '' },
+  { t: 'lib-list', files: ['0123456789abcdef', 'fedcba9876543210'], sizes: [300_000, 0], more: true },
+  { t: 'lib-list', files: [], sizes: [], more: false },
   // 2026-11-30: the passages a phone holds whole, only between phones that both say units-held.
   { t: 'units-held', units: ['GEN.1', 'MAT.5'], more: true },
   { t: 'units-held', units: [], more: false },
@@ -49,6 +53,10 @@ const EVERY: Message[] = [
   { t: 'batch', manifest: '{}', sig: SIG, chain: CHAIN, events: [EVENT] },
   { t: 'claims', text: '{}', kid: 'k1', sig: SIG, events: [EVENT] },
   { t: 'events-done', older: true },
+  // 2026-12-29: a few short recordings over the pipe, only between phones that both say short-files.
+  { t: 'short-ask', files: [[HASH, 'm4a']], more: false },
+  { t: 'short-ask', files: [], more: true },
+  { t: 'short-held', sizes: [132_000, 0] },
   { t: 'file-ask', transferId: 'tr_1-a', hash: HASH, format: 'm4a' },
   { t: 'file-no', transferId: 'tr_1-a', reason: 'not-here' },
   { t: 'files-done' },
@@ -94,7 +102,7 @@ describe('nearby messages', () => {
   });
 
   it('holds a message of every type the plan names', () => {
-    expect(new Set(EVERY.map((m) => m.t)).size).toBe(29);
+    expect(new Set(EVERY.map((m) => m.t)).size).toBe(33);
   });
 
   it('a have travels with its maps as JSON objects', () => {
@@ -193,6 +201,15 @@ describe('nearby messages', () => {
     malformed({ t: 'file-ask', transferId: 'a', hash: HASH, format: '../m4a' });
     malformed({ t: 'file-ask', transferId: 'a', hash: 'A'.repeat(64), format: 'm4a' });
     malformed({ t: 'file-no', transferId: 'a/b', reason: 'not-here' });
+    malformed({ t: 'short-ask', files: [[HASH, '../m4a']], more: false });
+  });
+
+  it('short recordings are named with a hash and a format, a hundred at most, and each answered with a size', () => {
+    const ask = (n: number) => ({ t: 'short-ask', files: Array.from({ length: n }, () => [HASH, 'm4a']), more: false });
+    expect(parse(ask(100)).kind).toBe('message');
+    for (const bad of [ask(101), { t: 'short-ask', files: [HASH], more: false }, { t: 'short-ask', files: [] }]) malformed(bad);
+    expect(parse({ t: 'short-held', sizes: Array(100).fill(1) }).kind).toBe('message');
+    for (const sizes of [Array(101).fill(1), [-1], [1.5], ['1'], 1]) malformed({ t: 'short-held', sizes });
   });
 
   it('a host says a real port', () => {
@@ -270,6 +287,19 @@ describe('every list is capped', () => {
   });
 
   // 2026-11-30: a teammate's list is only ids, at most a part's worth, and a phone that sends a list of another kind ends the session.
+  it('keys, sizes and fingerprints in the messages that say what a phone holds of the library', () => {
+    const part = (n: number) => ({ t: 'lib-list', more: true, files: Array.from({ length: n }, () => '0123456789abcdef'), sizes: Array.from({ length: n }, () => 1) });
+    expect(parse(part(NEARBY_LIBRARY_LIST_MESSAGE)).kind).toBe('message');
+    malformed(part(NEARBY_LIBRARY_LIST_MESSAGE + 1));
+    // A whole key, a size too few, and a size that is none.
+    malformed({ ...part(1), files: [HASH] });
+    malformed({ ...part(2), sizes: [1] });
+    malformed({ ...part(1), sizes: [-1] });
+    malformed({ ...part(1), more: undefined });
+    malformed({ t: 'lib-print', mine: '0123456789abcdef' });
+    malformed({ t: 'lib-print', mine: 'x', yours: '' });
+  });
+
   it('passage ids in a units-held message', () => {
     const part = (n: number) => ({ t: 'units-held', more: true, units: Array.from({ length: n }, (_, i) => `MAT.${i}`) });
     expect(parse(part(NEARBY_UNITS_HELD_MESSAGE)).kind).toBe('message');

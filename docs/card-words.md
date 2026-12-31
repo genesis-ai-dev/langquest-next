@@ -174,12 +174,60 @@ until a person taps Details:
   a button under the line sends them, and the line names the button: "Tap
   Write the fix again." Only a line that needs the person's own words points
   to the box (`docs/decisions/2026-12-22-what-to-do-has-a-button-for-known-words.md`).
+  A question with numbered ways ("1. Wait. 2. Skip.") has a button for each
+  way, and a change Claude offered in its last answer has "Make this change".
+- What you see starts with "Does not show now." when the dashboard does not
+  show the problem at this moment. The pill never says that: it says who acts
+  next.
 - Details is closed at first. It holds the long lines, the steps, the talk
   with Claude, the code detail and the records. The box to tell Claude what
   to do stays in view under Details.
 - `FACE_LIMITS` in `scripts/card-words.mjs` and in
   `apps/admin/src/pageFace.ts` hold the numbers; `apps/admin/test/face.test.ts`
   keeps the two the same.
+
+## The picture on a card
+
+Caleb Koster, 2026-12-31, on a page of waiting fixes with one drawing each:
+"this artifact and its illustrations are amazing and should be employed in
+the issue cards on the dashboard". So the face of a card starts with a
+picture, above the five lines
+(`docs/decisions/2026-12-31-each-issue-card-has-a-picture.md`):
+
+1. One sentence that starts with "Let's say" and names a person in
+   LangQuest and what they do.
+2. **Today**: 1 to 3 pieces that show what goes wrong, and one caption.
+3. **With the fix**: 1 to 3 pieces that show what the person gets, and one
+   caption. A card with no pull request yet says **What should happen**, so
+   a drawing never says that a fix exists. When the issue is closed, or its
+   problem does not show now, the first side says **Before**.
+
+The five lines stay as they are. The pictures at the left (a screen, a still
+of a video) stay as they are too: they are photographs of the real app, and
+this one is a drawing.
+
+- **A picture is data, never markup.** Claude writes JSON from a closed list
+  of pieces: a phone, a computer, a box, a person, an arrow and spoken
+  words. In a phone, a computer or a box go rows, buttons, a note, a
+  question, a code, a recording, a film, the microphone, lines of text and a
+  bar. `scripts/card-picture.mjs` holds the list, the limits and every
+  check. `apps/admin/src/pageCardPicture.ts` turns the data into HTML and
+  escapes each text.
+- **It says what the card says, and nothing more.** No number and no name
+  that the card does not have, no email address, link or phone number, and
+  no words from the code (`scripts/card-picture-words.mjs`, with the word
+  rules of `scripts/card-words.mjs`).
+- **It belongs to its words.** The picture is kept with the hash of the words
+  that it was drawn from (`ops.issue_card_words()`). When the words change,
+  the card shows no picture until Claude draws a new one.
+- **A second Claude looks at it.** That session gets only the image and the
+  card's words, and says if the picture is true, clear and not misleading.
+  After two bad drawings the card stays without a picture. Claude tries
+  again when the words change, or after 7 days.
+- A screen reader says the sentence, the two labels and the two captions. The
+  drawing itself is hidden from it.
+
+`docs/agent-team.md`, "The drawing on each card", says who draws and when.
 
 ## A fresh reader reads the face
 

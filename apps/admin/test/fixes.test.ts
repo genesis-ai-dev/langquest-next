@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { alertId, intervalMinutes, KINDS, lineIssues, settleMinutes, watchKeyOf, watchLines, WATCH_LINES_MAX, WORKFLOW_RECHECK, type AlertKind } from '../src/alertKinds';
+import { alertId, intervalMinutes, KINDS, lineIssues, mailedLines, settleMinutes, watchKeyOf, watchLines, WATCH_LINES_MAX, WORKFLOW_RECHECK, type AlertKind } from '../src/alertKinds';
 import { page } from '../src/page';
 import { FIX_LOGIC } from '../src/pageFixes';
 import { GROUPS } from '../src/pageOps';
@@ -367,5 +367,21 @@ describe('an open issue whose problem the page does not show now', () => {
     expect(marked.issues.filter((r) => r.gone).map((r) => r.issue)).toEqual(['LAN-312']);
     expect(issues[0]).not.toHaveProperty('gone');
     expect(logic.withGoneIssues(ud, new Set())).toBe(ud);
+  });
+});
+
+describe('the lines that go to the team by email as urgent faults', () => {
+  it('are the urgent ones, the stopped second copy and a content report near its day, each once, and nothing the page could not read', () => {
+    const item = (key: string, level: string, subject?: string, link?: string) => ({ key, level, id: alertId({ key, subject }), text: `${key} text`, ...(link ? { link } : {}) });
+    const out = mailedLines([
+      item('backup-old', 'urgent', undefined, 'https://example.org/b'), item('backup-old', 'urgent'), item('job-stopped', 'problem', 'second_copy'), item('job-stopped', 'problem', 'projection'),
+      item('content-report-due', 'problem'), item('roadmap-suggestions', 'watch'), item('unreadable', 'urgent', 'storage'), item('r2-missing', 'urgent', undefined, 'javascript:x')
+    ]);
+    expect(out).toEqual([
+      { line: 'backup-old', title: KINDS['backup-old'].title, text: 'backup-old text', link: 'https://example.org/b' },
+      { line: 'job-stopped:second_copy', title: KINDS['job-stopped'].title, text: 'job-stopped text' },
+      { line: 'content-report-due', title: KINDS['content-report-due'].title, text: 'content-report-due text' },
+      { line: 'r2-missing', title: KINDS['r2-missing'].title, text: 'r2-missing text' }
+    ]);
   });
 });

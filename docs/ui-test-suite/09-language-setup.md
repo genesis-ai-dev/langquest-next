@@ -1487,8 +1487,9 @@ Expected:
 - The header is "Review flows" with the sub "Alpha" and the action "New
   flow" (decision 138: it was reached from More's "Every way to check";
   "Flow" until the UI audit, finding 103).
-- The card says "Alpha uses" and "Custom flow" (its checks were copied from
-  Standard Bible Flow, decision 91), its steps (Peer Review, Back
+- The card says "Alpha uses" and "Standard Bible Flow" (its checks were
+  copied from it, decision 91), as the lists of languages do. Once someone
+  changes a check, all of them say "Custom flow". The card also has its steps (Peer Review, Back
   Translation, Community Check, Consultant Check, Final Approval), "Edit
   checks and people" (opens Alpha's own checks, where who checks is chosen:
   finding 102) and "Add to your flows".
@@ -1884,7 +1885,9 @@ Preconditions (in addition to the global ones):
 - Resets: changes recommendations and changes them back.
 
 Steps:
-1. Org home → Setup → "Reference material" → "Bibles". Tap "Recommend" on
+1. Org home → Setup → **Reference material**. Check **Open Bible Media**
+   starts on. Turn it off, sync, then turn it back on and sync.
+   Open **Bibles**. Tap **Recommend** on
    {Bible 2}. Tap "Stop recommending" on it.
 2. Alpha's page → "Reference material" → "All reference material" →
    "Bibles".
@@ -2539,7 +2542,7 @@ Expected:
 - The licence reads "All rights reserved"; a screen reader hears "License:
   All rights reserved. Only your organization". It is no longer a row in
   Setup (decision 138).
-- COORD: view mode, "Only an organization admin can change this.".
+- COORD: view mode, "The license for the work that your organization submits or publishes. Drafts, reviews and voice notes are not included." and "Only an organization admin can change this.".
 - ADMIN: "Who may use your work" with "Opening up is permanent: anyone who
   copies your work keeps these terms." Picking shows "Open to CC BY 4.0";
   for an open licence, "People outside can hear your team" with "Anyone
@@ -2738,3 +2741,278 @@ Expected:
   open that." or "That can't be opened from here." and does not crash
   (G10.6).
 - No "Get ‹language› ready" card on My Work.
+
+---
+
+### SETUP-094 Bring in our own content: files become guides, notes and key words, and the page shows what is not in the app
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Caleb 2026-12-28).
+
+Preconditions (in addition to the global ones):
+- A Word guide on Luke 10:25-37 with 2 steps, a picture, a table and a
+  question; a Word file about no passage; a spreadsheet of notes; a
+  spreadsheet of key words; a PDF.
+
+Steps:
+1. Reference material of the organization → "Bring in our own content" →
+   "Upload files". Choose the files.
+2. "See a preview".
+3. Click "Question: Who was the neighbor?" in the file. Choose "Text".
+4. "Is all our content in the app?".
+5. On the paragraphs whose passage is not known, "Choose a passage". Write
+   "Luke 15:1-10" and use it. On the PDF, "Leave out".
+6. "Go to publish", then "Publish 3 items".
+
+Expected:
+- Step 1: the files by kind, each kind with ×, and the PDF under what the app
+  can't show.
+- Step 2: the file beside the app, with the same number on the same part, and
+  "Not published". The table shows as a list.
+- Step 3: the question shows as plain text in the app.
+- Step 4: the colors with their numbers: in the app, changed to fit, not
+  included. The parts that are not included say why.
+- Step 5: the numbers change at once, and nothing is left under "Not
+  included".
+- Step 6: "Your content is in the app". Reference material lists the 3 items.
+  Nothing was in the library before.
+
+---
+
+### SETUP-095 New files with the same rules need no choices
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- SETUP-094 published its content.
+
+Steps:
+1. "Bring in our own content". Under "Upload files with the same rules", choose
+   the rules.
+2. Choose another Word guide, on Luke 15:11-32, made the same way.
+3. Go on to publish.
+
+Expected:
+- Step 2: the question shows as text, as chosen the first time.
+- Step 3: the guides say "New version", "Keep what is already published" is on,
+  and the library's set has both guides after it.
+
+---
+
+### SETUP-096 On a phone, Bring in our own content says to use a computer
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. On a phone, or a window as narrow, Reference material of the organization →
+   "Bring in our own content".
+
+Expected:
+- "Use a computer for this", and how to get there. No upload.
+
+---
+
+### SETUP-097 Ask the LangQuest team: the files go, the day and the messages show, and what LangQuest made is published
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Caleb 2026-12-28).
+
+Preconditions (in addition to the global ones):
+- A Word guide on Luke 8:4-15 whose steps start with "Task:".
+
+Steps:
+1. "Bring in our own content" → "Ask the LangQuest team to do it". Choose the
+   file, say what to make, "Send to LangQuest".
+2. LangQuest gives a day and asks "Is each task a step?" with the answers Yes and
+   No. Open the request. Tap "Yes".
+3. LangQuest sends rules. Open the bell, and tap "LangQuest answered about your
+   content".
+4. "See the preview", "Is all our content in the app?", then publish.
+
+Expected:
+- Step 1: "We answer by" and a day, and the five steps with the first done.
+- Step 2: "Your content is ready to check on" and the day; after the tap, the
+  answer is among the messages and the buttons are gone.
+- Step 3: the request opens, ready to check.
+- Step 4: every part of the file is in the app, and after publishing the request
+  says "You published this content".
+
+---
+
+### SETUP-098 Content from our API: another person enters the key on a safe page, and what is chosen there becomes content
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, From a website, app or API).
+
+Preconditions (in addition to the global ones):
+- A website with an API that needs a key: two guides and one key word; and a
+  page that links to two studies, with no key.
+
+Steps:
+1. "Bring in our own content" → "Get it from our website, app or API". Enter
+   "hope", then the API's address.
+2. "Another person has it". Open the message's link in another browser. Enter a
+   wrong key, then the right one.
+3. Open the bell, and tap "The key for … is here".
+4. Tick Guides and Words, turn on "Look for new content each day", see the
+   preview, "Is all our content in the app?", then publish.
+5. "Upload files with the same rules", then the address.
+6. Enter the address of the website's page of studies.
+
+Expected:
+- Step 1: "hope" is not an address; the API needs a key, and the page asks who
+  has it.
+- Step 2: the wrong key is refused; the right one is saved.
+- Step 4: two study guides and one key word, and all of it is in the app.
+- Step 5: Guides and Words are ticked.
+- Step 6: "Studies · 2 pages", with no key, and the preview has two guides.
+
+### SETUP-099 The assistant: it helps with the first try, changes the content as the admin asks, and stops at the day's limit
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, The assistant). There is an assistant
+only while LangQuest has set its key; the test answers in the assistant's place.
+
+Steps:
+1. "Bring in our own content" → "Upload files". Give a guide whose steps start
+   with "SESSION", and an introduction that names no passage. See the preview.
+2. Tell the assistant to make boxes of the culture lines and to place the
+   introduction. Click "All guides" when it asks.
+3. "Undo this change".
+4. "Is all our content in the app?" → "Ask the assistant about these" → send.
+5. Click "By hand".
+
+Expected:
+- Step 1: "The assistant helps with the first try" is on. The preview has a step
+  for each session, and the assistant says what it did.
+- Step 2: the page shows how much of the content is in the app before and after
+  the change, and says that the organization is near today's limit.
+- Step 3: the content is as it was before.
+- Step 4: the limit is reached. The page says when the assistant starts again,
+  offers the LangQuest team, and has no button to send.
+- Step 5: the rules can still be changed by hand.
+
+### SETUP-100 A Paratext project becomes a Bible: the page shows each verse, what to look at, and what the app does not show
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, A Bible).
+
+Preconditions (in addition to the global ones):
+- A Paratext project of two books, Mark and Luke. In Luke, verse 1 stands right
+  after a heading and there is no verse 3. In Mark, words stand before verse 1.
+
+Steps:
+1. "Bring in our own content" → "Upload files". Choose the files. See the
+   preview.
+2. Click "Luke". Then "Next chapter".
+3. "Is all our content in the app?".
+4. Publish. Open the Bible from Reference material.
+
+Expected:
+- Step 1: "2 Bible books". The chapter as the file has it is beside the verses
+  of the app, and "Look at these first" names the words in no verse.
+- Step 2: verse 1 is in the app, and "Verse 3 is not in the file." is in the
+  list.
+- Step 3: the words in no verse are red. Headings and footnotes are gray: the
+  app shows the verses only.
+- Step 4: the name, the short name and the copyright line are the Paratext
+  project's own. The Bible is in the library with that short name.
+
+### SETUP-101 A PDF, a dictionary from FLEx and a Bible in USX: words, headings and pictures of the PDF become a study guide
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, A PDF, and A dictionary or a word list).
+
+Preconditions (in addition to the global ones):
+- A PDF of one guide with a title, a heading, a numbered list and two pictures,
+  one of them a photo. A PDF that is a scan. A LIFT file with two words that
+  have English meanings. A USX file of Matthew.
+
+Steps:
+1. "Bring in our own content" → "Upload files". Choose the files. See the
+   preview.
+2. Click "Study guides · 1".
+3. "Is all our content in the app?".
+
+Expected:
+- Step 1: "2 documents", "1 spreadsheet" and "1 Bible book". The preview has a
+  Bible, a study guide and two key words.
+- Step 2: the PDF's own words are beside the guide, whose step is the heading.
+- Step 3: only the scan is not included, and the page says why. Both pictures
+  are in the app.
+
+### SETUP-102 Recordings a team made before go to their passages: the page shows where each goes, and which are left out
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Recordings).
+
+Preconditions (in addition to the global ones):
+- Two sound files for the two halves of a passage with no recording, one for a
+  passage that has a published recording, one whose name says nothing, and one
+  that does not play. No key for the assistant is set.
+
+Steps:
+1. "Bring in our own content" → "Recordings our teams made before". Choose the
+   files and the language. "See where they go".
+2. "Play the passage".
+3. "Not included". Give the file whose name says nothing its passage. "Add them
+   as the newest version".
+4. "Go to publish". Publish.
+
+Expected:
+- Step 1: the two halves are one passage, with the verses and the length of
+  each. Three files are not included, each with the reason.
+- Step 3: three passages have recordings; the file that does not play has none.
+- Step 4: the page counts 4 of 5 recordings and says that a published recording
+  cannot be deleted. Then the passages have the recordings, as M4A, and the
+  record says that they were brought in.
+
+### SETUP-103 Recordings with names only the team knows: the assistant matches them by what the admin says and a table, and the admin corrects it
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Recordings).
+
+Preconditions (in addition to the global ones):
+- The assistant's answers are the test's own.
+- Two sound files of one story, one of them "first try", in a folder with the
+  language's name, and a table that says the passage of each story.
+
+Steps:
+1. "Recordings our teams made before". Choose the files. Write what the table is
+   for. "See where they go".
+2. Tell the assistant that "first try" is an older version.
+3. "Undo this change".
+
+Expected:
+- Step 1: the assistant gets the names, the table and the admin's words. Both
+  files are at the passage, which is in "Look at these first" since both have
+  the same verses.
+- Step 2: the passage has two versions, and "first try" is Version 1.
+- Step 3: the passage is as after step 1.
+
+### SETUP-104 Files in the wrong upload: a Bible and a PDF among the recordings go to Upload files, and recordings among the content go to the recordings
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Files in the wrong upload).
+
+Preconditions (in addition to the global ones):
+- Two sound files of one passage, a table that names one of them, a book of a
+  Bible in USFM and a PDF about a passage. No key for the assistant is set.
+- For the second part, a Word file about a passage and a sound file for another
+  passage.
+
+Steps:
+1. "Recordings our teams made before". Choose the files and the language. "See
+   where they go".
+2. Move the files to "Upload files". See the preview.
+3. Go back two times.
+4. Open the page again. "Upload files". Choose the Word file and the sound file.
+   See the preview.
+5. Move the sound file to the recordings. Go back.
+
+Expected:
+- Step 1: the page says that the book and the PDF belong in "Upload files". It
+  does not name the table.
+- Step 2: the preview has the Bible and a study guide.
+- Step 3: the passage with its two recordings is as it was, and no file waits to
+  be moved.
+- Step 4: the page asks if the teams recorded the sound file.
+- Step 5: the recordings have the file. Back shows the study guide as it was.

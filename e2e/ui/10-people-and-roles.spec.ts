@@ -1,4 +1,4 @@
-// PEOPLE-001 to PEOPLE-031 (docs/ui-test-suite/10-people-and-roles.md):
+// PEOPLE-001 to PEOPLE-031 and PEOPLE-050 (docs/ui-test-suite/10-people-and-roles.md):
 // members, inviting, looked-after people, join requests, editing a member
 // and the limits on granting. The tests share one world and run in order;
 // each says what it leaves behind. Roles, a check's people and what reaches
@@ -364,6 +364,67 @@ test('PEOPLE-007 Invite by QR from the start: role first, then a group', async (
   await text(page, 'Invite someone as Translator').click();
   await expect(text(page, 'Step 2 of 3 — Name')).toBeVisible();
   await expect(field(page, 'Name')).toHaveValue('');
+});
+
+test('PEOPLE-050 Invite by QR: a code still being made for another role never shows', async ({ page }) => {
+  const w = world();
+  await openAs(page, w, 'ADMIN');
+  await openRole(page, 'Translator');
+  await text(page, 'Invite someone as Translator').click();
+  await back(page).click();
+  await page.getByRole('radio', { name: /^Organization Admin/ }).click();
+  await primary(page).click();
+  const first = `First ${run()}`;
+  await field(page, 'Name').fill(first);
+  // The server's answer waits, as on a slow line, so the person moves before the code is there (LAN-627).
+  const INVITE = '**/rest/v1/rpc/issue_invite_v3';
+  let release = (): void => {};
+  const hold = async () => {
+    const held = new Promise<void>((r) => { release = r; });
+    await page.route(INVITE, async (route) => { await held; await route.continue(); });
+  };
+  /** Continue, up to the moment the server is asked. */
+  const askForCode = async () => {
+    const asked = page.waitForRequest(INVITE);
+    await primary(page).click();
+    await asked;
+  };
+  /** The held answer arrives, and the screen has had time to draw it. */
+  const answer = async () => {
+    const answered = page.waitForResponse(INVITE);
+    release();
+    expect((await answered).ok()).toBe(true);
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
+  };
+
+  // Back to the role, and another one, while the Organization Admin code is made.
+  await hold();
+  await askForCode();
+  await back(page).click();
+  await page.getByRole('radio', { name: /^Translator \d/ }).click();
+  await answer();
+  await expect(text(page, 'Step 1 of 3 — Role')).toBeVisible();
+  await expect(text(page, /^[0-9a-f]{64}$/)).toHaveCount(0);
+
+  // Another name, while the code for the first one is made.
+  await primary(page).click();
+  await hold();
+  await askForCode();
+  const second = `Second ${run()}`;
+  await field(page, 'Name').fill(second);
+  await answer();
+  await expect(text(page, 'Step 2 of 3 — Name')).toBeVisible();
+  await expect(text(page, /^[0-9a-f]{64}$/)).toHaveCount(0);
+
+  // The code that shows is for the role and the name on the screen.
+  await primary(page).click();
+  await expect(text(page, 'Step 3 of 3 — QR code')).toBeVisible();
+  await expect(text(page, second)).toBeVisible();
+  await expect(text(page, /^Translator · /)).toBeVisible();
+  const row = await inviteRow((await text(page, /^[0-9a-f]{64}$/).textContent())!.trim());
+  expect(row['role_id']).toBe('translator');
+  expect(row['label']).toBe(second);
 });
 
 test('PEOPLE-008 Invite by QR targets the language chosen on Invite someone', async ({ page }) => {

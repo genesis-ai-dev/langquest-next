@@ -20,7 +20,7 @@ export const shareTemplatesAndFlows: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to share a review flow with other organizations, and use one they share. Tap Manage.",
+      say: "Here's how to share a review flow with other organizations, and use one they share. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => button(page, /^Lumari /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -28,6 +28,7 @@ export const shareTemplatesAndFlows: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Lumari /),
+      say: 'To see the settings of this language, tap the language.',
       tap: true,
       until: (page) => button(page, /^Review flow/).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -35,7 +36,7 @@ export const shareTemplatesAndFlows: Tutorial = {
     {
       screen: 'language_home',
       part: (page) => button(page, /^Review flow/),
-      say: 'Open the language, then Review flow.',
+      say: 'Then tap Review flow.',
       tap: true,
       until: (page) => button(page, 'All review flows').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -43,7 +44,7 @@ export const shareTemplatesAndFlows: Tutorial = {
     {
       screen: 'flows_home',
       part: (page) => button(page, 'All review flows'),
-      say: 'Tap All review flows.',
+      say: 'To see the review flows of your organization, tap All review flows.',
       tap: true,
       until: (page) => button(page, 'Add to your flows').waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -51,7 +52,7 @@ export const shareTemplatesAndFlows: Tutorial = {
     {
       screen: 'flows_home',
       part: (page) => button(page, 'Add to your flows'),
-      say: "Lumari's flow is its own. To share it, first add it to your organization's flows.",
+      say: 'Only Lumari uses this review flow now. To share it, first add it to the review flows of your organization.',
       tap: true,
       until: (page) => page.getByRole('textbox', { name: 'Name' }).locator('visible=true').first().waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -91,7 +92,7 @@ export const shareTemplatesAndFlows: Tutorial = {
     {
       screen: 'flow_editor',
       part: (page) => page.getByRole('switch', { name: /^Let them follow updates/ }).locator('visible=true').first(),
-      say: 'Let them follow it too, and they get each new version you make.',
+      say: 'If you want to, let them follow it too. Then they get each new version that you make.',
       tap: true,
       stay: 1
     },
@@ -110,8 +111,13 @@ export const shareTemplatesAndFlows: Tutorial = {
     {
       screen: 'flows_home',
       // Oral Review Path is the third flow shared with them.
-      part: (page) => [shared(page, 'Follow'), shared(page, 'Copy')],
-      say: 'Follow one to get its updates, or copy it to change it as your own. Content templates are shared the same way.',
+      part: (page) => shared(page, 'Follow'),
+      say: 'Tap Follow to use it and get its updates.'
+    },
+    {
+      screen: 'flows_home',
+      part: (page) => shared(page, 'Copy'),
+      say: 'Or tap Copy, to make your own from it. You can share content templates in the same way.',
       stay: 2
     }
   ]

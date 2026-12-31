@@ -81,7 +81,7 @@ function svNow(stage) {
   if (key === 'look') { h += ends('look', 'looks') + svSetting(st, 'lookFilms', 'films at each look'); link(vsLooks(st) ? st.lookRun.url : ((st.looks || [])[0] || {}).runUrl, vsLooks(st) ? 'Watch it work' : 'The last look'); }
   if (key === 'change') h += ends('start', 'starts') + svSetting(st, 'fixChanges', 'videos at each start');
   if ((key === 'change' || key === 'test') && st.changeRun) link(st.changeRun.url, st.changeRun.status === 'completed' ? 'The last run' : 'Watch it work');
-  if (key === 'tube') { h += ends('day', 'days') + p('Google sets the limit: 100 uploads and 10,000 units each day.'); links.push('<button data-video="tab yt">See the use of each day</button>'); }
+  if (key === 'tube') { h += ends('day', 'days') + p('Google sets the limit: 100 uploads and 10,000 units each day.') + scoreExplain(); links.push('<button data-video="tab yt">See the use of each day</button>'); }
   return h + (links.length ? '<p class="v-links">' + links.join('') + '</p>' : '');
 }
 /** A stage's last 14 days: a bar for each day, what failed in red on top. On YouTube: also its videos by language. */
@@ -113,10 +113,15 @@ function svLangs(d, videos, cls) {
 }
 /**
  * The picture and the words of the problem of a video that waits: for Claude's look, what stopped its film; then the
- * card that a person must answer, or the change that Claude makes. Null in the lines with no problem, the filming and YouTube.
+ * card that a person must answer, or the change that Claude makes. In the line for YouTube: its upload score and why.
+ * Null in the filming, the line with no problem.
  */
 function svProblem(stage, id) {
   const key = stageKey(stage), d = VIDEOS;
+  if (d && d.stages && key === 'tube') {
+    const s = (d.videos.find((v) => v.tutorial + '/' + v.language === id) || {}).score;
+    return s ? { words: (s.place === null ? '' : 'Place ' + num(s.place) + '. ') + (s.first ? '' : 'Score: ' + scoreSum(s) + '. ') + scoreWhy(s), picture: '' } : null;
+  }
   if (!d || !d.stages || !['look', 'person', 'change', 'test'].includes(key)) return null;
   const i = d.videos.findIndex((v) => v.tutorial + '/' + v.language === id), v = d.videos[i];
   if (!v) return null;
@@ -157,7 +162,7 @@ function svTab(tab) {
  */
 async function svPress(button) {
   const [does, of, way] = button.dataset.video.split(' ');
-  // The map covers the page's own notice, so the answer shows in the map.
+  // The answer shows in the map itself, so that the map does not move.
   const tell = { tell: (text) => smOn.editor.say(text) };
   if (does === 'open') lnOpen('vsvideo', of);
   if (does === 'tab') svTab(of);

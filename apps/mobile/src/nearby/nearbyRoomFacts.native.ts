@@ -49,6 +49,11 @@ export function roomFactsOf(o: RoomFactsFrom): NearbyRoomFacts {
   let lacking: { at: number; files: string | null; units: readonly string[] } | null = null;
   // The library files each teammate said its phone holds (`nearbyLibHeld`, 2026-12-01), read at most every half minute.
   let libraryLists: { at: number; held: readonly NearbyLibraryHeld[] } | null = null;
+  const libraryListsNow = async () => {
+    const now = clock();
+    if (!libraryLists || now - libraryLists.at >= UNITS_KNOWN_FRESH_MS) libraryLists = { at: now, held: await keep.libraryHeld!() };
+    return libraryLists.held;
+  };
   const listsNow = async () => {
     const now = clock();
     if (!lists || now - lists.at >= UNITS_KNOWN_FRESH_MS) {
@@ -106,13 +111,18 @@ export function roomFactsOf(o: RoomFactsFrom): NearbyRoomFacts {
     // says (2026-12-01). What is lacking is worked out each turn, so a file just come does not draw another session.
     ...(moves?.libraryLacking && keep.libraryHeld ? {
       async libraryWanted() {
-        const now = clock();
-        if (!libraryLists || now - libraryLists.at >= UNITS_KNOWN_FRESH_MS) libraryLists = { at: now, held: await keep.libraryHeld!() };
-        const { held } = libraryLists;
+        const held = await libraryListsNow();
         if (held.length === 0) return () => [];
         const { files, links } = await moves!.libraryLacking!();
         const keys = [...files, ...await Promise.all(links.map((url) => libraryLinkKey(crypto.sha256, url)))];
         return libraryWantedOf(held, keys, nearbyLibraryKeyOf);
+      },
+      // And while they lack any, a teammate that never said what its phone holds is met once a run to learn it (2026-12-29).
+      async libraryKnown() {
+        const { files, links } = await moves!.libraryLacking!();
+        if (files.length + links.length === 0) return null;
+        const keys = new Set((await libraryListsNow()).map((l) => l.key));
+        return (key: string) => keys.has(key);
       }
     } : {}),
     // Text this phone lacks that a teammate said its phone holds: worth a session with it, as no summary says (2026-12-22).

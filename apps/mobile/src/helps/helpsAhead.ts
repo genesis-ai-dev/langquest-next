@@ -56,7 +56,7 @@ async function onePass(language: LanguageHandle, org: OrgHandle, session: Sessio
         // The type is off for these passages unless an item of it has its own switch on.
         if (!Object.entries(g.choice.items ?? {}).some(([k, on]) => on && k.startsWith('helps/'))) continue;
       }
-      const items = await readAskedItems({ org: org.state, state, unitIds: g.unitIds, bibles: [], guides: new Map() }, { orgId, online: true });
+      const items = await readAskedItems({ org: org.state, media: org.media, state, unitIds: g.unitIds, bibles: [], guides: new Map() }, { orgId, online: true });
       for (const item of items) {
         if (item.kind === 'helps' && choiceIncludes(g.choice, 'helps', item.itemId)) for (const d of item.docs) want.add(d.hash);
       }

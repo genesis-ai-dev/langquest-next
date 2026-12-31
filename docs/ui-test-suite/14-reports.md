@@ -107,6 +107,10 @@ Expected:
 - "Field report" has "Copy as text" on the web, "Share as text" on a
   tablet, and the periods "Weekly", "Monthly", "Year to date". On the web,
   copying says "Copied. Paste it into an email or a message."
+- With the app in Thai or Bengali, "Field report" writes one year: the year
+  of its range and of "Year to date"'s title is the year in "as of" (2569
+  for 2026 in Thai, ২০২৬ in Bengali). The copied text keeps ISO days
+  ("2026-12-25") and their year.
 
 ### RPT-005 The figures match the fixture
 Roles: COORD · Priority: P1 · Platforms: Wide · Run: Manual
@@ -487,3 +491,19 @@ Expected:
 - Step 2: "Not saved: the server did not confirm it. Try again."
 - Step 3: "Not saved: the server did not answer."
 - In each case the page's figures and badges are unchanged.
+
+### RPT-023 Dates in a language the browser has no date words for
+Roles: COORD · Priority: P2 · Platforms: Web (1280 px) · Run: Auto
+
+Preconditions:
+- The app's language is Hausa, then Burmese, then Nepali. Chrome has no
+  month or weekday names for these three.
+
+Steps:
+1. Open Reports.
+2. Open "Recent activity".
+
+Expected:
+- Step 1: the day in "Figures as of" is in the app's language ("27 Dis,
+  2026" in Hausa), never in English ("Dec 27, 2026").
+- Step 2: each day's heading is too ("Lahadi, Dis 27").

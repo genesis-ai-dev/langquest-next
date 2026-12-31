@@ -1,4 +1,9 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
+  allCommits,
   askedChanges,
   deploying,
   isRevert,
@@ -131,6 +136,28 @@ describe('a push, lane by lane', () => {
     await reportLane(api, { name: 'ios', sha: LATER, status: 'ok' }, (earlier, later) => SHA.startsWith(earlier) && later === LATER);
     expect(issues[0].state).toBe('Live');
     expect(issues[0].comments.at(-1)).toBe(`Lane ios ok · ${SHA.slice(0, 7)} · in fffffff`);
+  });
+
+  it('sees an earlier push from a checkout of the newest commit alone, which is what a store job has', () => {
+    const at = mkdtempSync(join(tmpdir(), 'commits-'));
+    const git = (cwd: string) => (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    try {
+      const all = join(at, 'all');
+      const one = join(at, 'one');
+      git(at)('init', '-q', all);
+      for (const m of ['first', 'second', 'third']) git(all)('commit', '-q', '--allow-empty', '-m', m);
+      const first = git(all)('rev-parse', 'HEAD~2').trim();
+      git(at)('clone', '-q', '--depth', '1', `file://${all}`, one);
+      const holds = () => { try { git(one)('merge-base', '--is-ancestor', first, 'HEAD'); return true; } catch { return false; } };
+      expect(holds()).toBe(false);
+      expect(allCommits(git(one), `file://${all}`)).toBe(true);
+      expect(holds()).toBe(true);
+      // A checkout with every commit asks for nothing.
+      expect(allCommits(git(all), 'file:///nowhere')).toBe(false);
+    } finally {
+      rmSync(at, { recursive: true, force: true });
+    }
   });
 
   it('goes to Outage on a failed lane without waiting for the others', async () => {

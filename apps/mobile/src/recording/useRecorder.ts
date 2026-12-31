@@ -14,15 +14,16 @@ import { keepRoomNow, liveKeptCount, liveNext } from './livePartsModel';
 import { keepSilenceParts, loadSilenceParts, silencePartsOn } from './silenceSetting';
 import { noteExpected } from '../diagnostics/report';
 import { cachedHeardLevels, keepHeardLevels, loadHeardLevels } from '../mic/heardLevels';
-import type { JournalTarget } from './recordingJournalModel';
+import type { JournalPlace, JournalTarget } from './recordingJournalModel';
 import { claimVad, MicrophoneRefused, vadOwner } from './recorderState';
-import type { RecorderStage } from '../diagnostics/recorderFaultModel';
+import { recorderFaultCode, soundLost, type RecorderStage } from '../diagnostics/recorderFaultModel';
 import type { AudioLanguage } from '../audio/audioTally';
 import { askForMicrophone, microphonePromptOpen } from './askForMicrophone';
 import { useTakeDelivery, type RecorderCardHandler } from './useTakeDelivery';
 import { useMicrophoneUpkeep } from './useMicrophoneUpkeep';
 import { useSessionParts } from './useSessionParts';
 import { useHeldTake } from './useHeldTake';
+import { useWaitingTakes } from './useWaitingTakes';
 
 const WEB = Platform.OS === 'web';
 
@@ -31,13 +32,15 @@ const WEB = Platform.OS === 'web';
  * `target` names the passage a delivered card belongs to; with it, a save
  * interrupted at any stage is journaled and finished on the next launch
  * (see recordingJournalModel.ts). Without it the journal still protects the
- * file until the handler returns. Takes and failures are counted for field
+ * file until the handler returns, and with `place`, the draft it belongs to,
+ * the screen of that draft takes it back when it opens (`takeWaiting`). Takes and failures are counted for field
  * diagnostics under the target's language, else under `language` when the
  * screen has one open.
  */
-export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget, language?: AudioLanguage | null) {
+export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget, language?: AudioLanguage | null, place?: JournalPlace) {
   const readOnly = useReadOnly();
-  const delivery = useTakeDelivery(onCard, target, language);
+  const delivery = useTakeDelivery(onCard, target, language, place);
+  const { takeWaiting, letGo } = useWaitingTakes(delivery);
   const { mounted, queue, fail, count, work, deliver, said, clearProblem, busy, error, micRefused, failureCount, retryFailed } = delivery;
   const [vadOn, setVadOn] = useState(false);
   const [vadPaused, setVadPaused] = useState(false);
@@ -197,7 +200,7 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
     return start;
   }, [clearProblem, closeSession, fail, mounted, readOnly, said, self, stopVad, takeActive, takeStarting, takeStopping, vadConfig, work]);
 
-  const { notePart, dropSilence, addPart, dropPart, endSession, discardSession } = useSessionParts({ session, closed: closeSession, stopVad, delivery });
+  const { notePart, chunkDone, dropSilence, addPart, dropPart, endSession, discardSession } = useSessionParts({ session, closed: closeSession, stopVad, delivery });
 
   // The switch as this phone left it: read once, before record is likely tapped.
   useEffect(() => {
@@ -212,13 +215,17 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
     mounted.current = true;
     // The speech model (decision 135) loads while the screen is looked at, not when record is tapped.
     MicrophoneEnergy.prepareSpeech().catch((e: unknown) => noteExpected('recorder: speech model', e));
+    const stopAll = () => { void manualUp(); void stopVad(); };
     const subscriptions = [
       // The module's own report, from its threads (a part's file that could not be written).
       // Every recorder hears it; only the one whose session it is says, counts and reports it
       // (a browser's hold-to-record take claims no session: the recorder recording it then).
       MicrophoneEnergy.addListener('onError', (e) => {
         if (vadOwner !== self && !(vadOwner === null && takeActive.current)) return;
-        fail('native', new Error(e.message), 'native');
+        const problem = new Error(e.message);
+        fail('native', problem, 'native');
+        // The file takes no more sound (a full phone): stop, so nobody goes on speaking for nothing. What it holds is kept.
+        if (soundLost(recorderFaultCode(problem))) stopAll();
       }),
       MicrophoneEnergy.addListener('onSegmentStart', (e) => {
         if (vadOwner !== self) return;
@@ -251,13 +258,12 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
         // An empty uri was a tap or a bump, not speech (splitter.ts): nothing said is lost, so nothing is said; it is still counted.
         if (!e.uri && vadActive.current && mounted.current) count('tooShort');
       }),
-      MicrophoneEnergy.addListener('onChunkComplete', (e) => { if (vadOwner === self) session.current?.chunkDone(e.chunk, e.uri, e.duration); })
+      MicrophoneEnergy.addListener('onChunkComplete', (e) => { if (vadOwner === self) chunkDone(e.chunk, e.uri, e.duration); })
     ];
     // A phone stops recording when the app leaves the screen. A browser tab
     // keeps the microphone while another tab is in front, so the web stops
     // only when the page itself goes. The microphone permission prompt is
     // not leaving the screen.
-    const stopAll = () => { void manualUp(); void stopVad(); };
     const appState = AppState.addEventListener('change', (state) => {
       if (state !== 'active' && !WEB && !microphonePromptOpen()) {
         // Once per recording cut short (iOS passes `inactive` on its way to `background`).
@@ -275,14 +281,14 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
         subscriptions.forEach((subscription) => subscription.remove());
       });
     };
-  }, [count, deliver, endSession, fail, keepRoom, manualUp, mounted, notePart, self, stopVad, takeActive, takeSegment, takeStopping]);
+  }, [chunkDone, count, deliver, endSession, fail, keepRoom, manualUp, mounted, notePart, self, stopVad, takeActive, takeSegment, takeStopping]);
 
   useMicrophoneUpkeep({ listening: manualOn || vadOn, sessionOpen, delivery });
 
   const snap = shownSession?.snapshot();
   return {
     vadOn, vadPaused, vadCapturing, manualOn, error, micRefused,
-    busy, failureCount, retryFailed,
+    busy, failureCount, retryFailed, takeWaiting, letGo,
     toggleVad, stopVad, pauseVad, resumeVad, manualDown, manualUp,
     /** A session is open: recording, or stopped with its parts still boxes to hear, move or drop. */
     sessionOpen,

@@ -260,7 +260,10 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   recordings the log holds and R2 lacks once the run has repaired what it
   can, `orphaned`, files R2 had that the log did not, `repaired`, files the
   run copied to the file type the log names, `unreadable`, copies that still
-  failed after two more tries, `server/reconcileJob.ts`), the
+  failed after two more tries, `server/reconcileJob.ts`), the second copy of
+  the recordings at Backblaze (`second_copy`, every six hours: `objects`,
+  `there`, `copied`, `copied_mb`, `left`, `failed`, `corrupt`, `read_back`,
+  `read_back_bad`, `only_there`; `docs/blobs.md`, The second copy), the
   snapshot purge (`snapshot_purge`: `snapshots`, `rows` and `staged`
   removed, every 10 minutes in the database, `ops.purge_snapshots`, decision
   204), the ops dashboard's totals (`daily_totals`: `hours`, `days` and
@@ -510,14 +513,16 @@ one lookup away. A screenshot and the person's name and email come only when
 they turn those switches on, and a picture of their own only when they add
 one (LAN-198). `public.feedback_submit` is the one way in
 (signed in, 20 a day per account); `diag.feedback()` and
-`diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()` are for `diag_reader`:
+`diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()` are for the ops
+dashboard, whose User reports page shows staff the report whole. The
+command line reads `masked.feedback`, since Claude runs it too: who sent a
+report is not there, a word we do not know is `[hidden]`, and a screenshot, a
+picture or a voice note is only named
+(`docs/production-reads.md`, "What people write"):
 
 ```sh
 npm run diag -- feedback --days 30                # newest first, with each install id
 npm run diag -- feedback --install <installId>    # one phone's
-npm run diag -- feedback --shot <feedbackId>      # saves its screenshot as feedback-<id>.jpg
-npm run diag -- feedback --picture <feedbackId>   # saves the picture they chose as feedback-<id>-picture.jpg
-npm run diag -- feedback --voice <feedbackId>     # saves its voice note as feedback-<id>.m4a (or .wav)
 npm run diag -- timeline <installId> --days 2     # then what that phone recorded
 ```
 
@@ -676,18 +681,19 @@ the POST), for the card. A run takes an instruction at most twice: when two
 runs stop before they answer, the card says so and the admin sends it
 again. The admin's words go to Claude and stay out of GitHub and Linear.
 
-**Claude sees what came with each problem** (decisions.md 202, amended
-2026-11-04). Before Claude looks, the step before it asks the Worker for
-two more things and keeps them in `.user-issues/evidence` on the runner:
+**Claude sees the records of each problem's phones** (decisions.md 202).
+Before Claude looks, the step before it asks the Worker for them and keeps
+them in `.user-issues/evidence` on the runner:
 
 | Asked for | Answered by | What it is |
 | --- | --- | --- |
-| `GET /api/user-issues?media=<feedback id>` | `public.ops_user_issue_media` | the screenshot and the chosen picture of a problem sent from help mode (bugs only, sent in the last 30 days or already judged), as JPEG files |
 | `GET /api/user-issues?phone=<install>&at=<time>` | `public.ops_user_issue_phone` | that phone's build, model and OS, and its records from three days before the time to an hour after, newest first, at most 400, without organization or stream ids |
 
 The phones are each problem's own and up to two of every other kind's, at
 most 12 a run (`scripts/user-issues-evidence.mjs` `evidencePlan`). Claude opens the
-pictures and the records before it judges, and says what they show. For a
+records before it judges, and says what they show. It gets no screenshot,
+picture or voice note a person sent, only that there is one
+(`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`). For a
 problem sent from help mode the script also writes that phone's half hour
 before the report into the issue, from the records alone (`phoneFacts`):
 downloads and uploads with their count, size and seconds per file, plays and
@@ -700,8 +706,8 @@ public; a draft fix may add no picture or recording.
 
 An issue says what went wrong in plain words, what the watch counted
 (people, installs, platforms, builds, first and last seen), the
-person's own words for a problem from help mode (an email address taken
-out) with that phone's numbers, and, in its Agent notes, the kinds' keys (how later runs find it),
+person's own words for a problem from help mode (each word we do not know as
+`[hidden]`) with that phone's numbers, and, in its Agent notes, the kinds' keys (how later runs find it),
 a few install ids for `npm run diag -- --hosted timeline <installId>`, the
 newest stack, and where Claude thinks it comes from in the code. The
 repository is public, so the workflow's log says only counts, keys and

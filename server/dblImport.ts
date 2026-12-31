@@ -11,7 +11,7 @@ import { BOOKS } from './fiaAquifer';
 import { lastVersesOfDoc, numberingOf, NUMBERINGS, type Numbering } from './aquiferBibles';
 import { DblBusy, DblPreparing, DblRefused, entryDetails, entryFiles, type DblDeps, type DblDetails, type DblKey } from './dblApi';
 import { audioFiles, dblLanguage, dblPart, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses, withAudio, type AudioChapterFile, type KeptChapter } from './dblBibles';
-import { docsOfBook, ImportProblem, keepVersification, libraryVersification, rpc, RunDocs, runDocs, SourceBusy } from './importDocs';
+import { docsOfBook, ImportProblem, keepVersification, libraryVersification, rpc, RunDocs, runDocs, SourceBusy, sourceFetch } from './importDocs';
 import { languoidOf, withLanguoid } from './languoidLink';
 import type { BookDoc, CheckJob, Found, ImportDeps, ImportedItem, OpenRun } from './publisherImport';
 
@@ -23,7 +23,7 @@ async function dblKeyOf(sb: SupabaseClient, org: string): Promise<DblKey | null>
 
 /** A file of a DBL release by its short-lived link, counted as the source's text is. */
 async function dblFile(deps: ImportDeps, url: string): Promise<string> {
-  const res = await deps.fetch(url);
+  const res = await sourceFetch(deps, url);
   if (res.status === 429) throw new SourceBusy('DBL: HTTP 429');
   if (!res.ok) throw new Error(`a DBL file: HTTP ${res.status}`);
   const text = await res.text();
@@ -125,7 +125,7 @@ async function copyDblChapters(deps: ImportDeps, run: OpenRun, chapters: AudioCh
   const left = chapters.filter((c) => !kept[`${c.book} ${c.chapter}`]);
   for (const c of left) {
     if (copied >= DBL_CHAPTERS_PER_STEP) break;
-    const res = await deps.fetch(c.file.presignedURL);
+    const res = await sourceFetch(deps, c.file.presignedURL);
     if (res.status === 429) throw new SourceBusy('DBL: HTTP 429');
     if (!res.ok) throw new Error(`a DBL recording: HTTP ${res.status}`);
     const length = Number(res.headers.get('content-length') ?? c.file.size ?? 0);

@@ -22,6 +22,26 @@ export interface JournalTarget {
   unitId: string;
 }
 
+/**
+ * Where a recording that is not on the record yet belongs (decision 30): a
+ * back translation's draft on this phone, or a voice note in a draft
+ * (`noteKeyOf`), by its key, which names the person making it. Its screen
+ * takes the recording back when it opens (useWaitingTakes.ts); no language's
+ * recovery does.
+ */
+export interface JournalPlace {
+  key: string;
+  /** The version it was made from, or said about. */
+  takeId?: string;
+  /** A back translation's: the moment in that version where the part it is about starts (core Card). */
+  atMs?: number;
+}
+
+/** The key of one voice note in a draft: a review holds several (its answers, what should change). */
+export function noteKeyOf(draftKey: string, note: string): string {
+  return `${draftKey}#${note}`;
+}
+
 export interface JournalEntry {
   id: string;
   uri: string;
@@ -32,6 +52,8 @@ export interface JournalEntry {
   size?: number;
   /** Absent for recordings the user still has to place (key terms). */
   target?: JournalTarget;
+  /** The draft it belongs to, for a recording with no `target`. */
+  place?: JournalPlace;
   /** A session's part not yet cut from its chunk (`uri`): where its box was when last saved. */
   range?: { fromMs: number; toMs: number };
 }
@@ -56,6 +78,16 @@ export function upsertEntry(entries: JournalEntry[], entry: JournalEntry): Journ
 
 export function removeEntry(entries: JournalEntry[], id: string): JournalEntry[] {
   return entries.filter((e) => e.id !== id);
+}
+
+/** The recordings that wait for one place, in the order they were made; with `takeId`, only those about that version. */
+export function waitingAt(entries: readonly JournalEntry[], key: string, takeId?: string): JournalEntry[] {
+  return entries.filter((e) => !e.target && e.place?.key === key && (takeId === undefined || e.place.takeId === takeId));
+}
+
+/** The recordings that wait for any voice note of a draft. */
+export function waitingInDraft(entries: readonly JournalEntry[], draftKey: string): JournalEntry[] {
+  return entries.filter((e) => !e.target && !!e.place?.key.startsWith(noteKeyOf(draftKey, '')));
 }
 
 /**

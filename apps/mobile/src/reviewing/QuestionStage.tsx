@@ -37,7 +37,7 @@ export function QuestionStage(props: { ctx: Ctx; r: Reviewing; q: SourcedQuestio
                 <AgainBtn label={t('review.screen.recordAgain')} onPress={() => change((s) => { const { [q.q.id]: _gone, ...voice } = s.voice; return { voice }; })} />
               </>
             ) : (
-              <BigMic language={ctx.language} label={t('review.screen.tapRecordAnswer')} size={96} onClip={(clip) => change((s) => ({ voice: { ...s.voice, [q.q.id]: clip } }))} />
+              <BigMic language={ctx.language} label={t('review.screen.tapRecordAnswer')} size={96} at={r.noteAt(`answer:${q.q.id}`)} onClip={(clip) => change((s) => ({ voice: { ...s.voice, [q.q.id]: clip } }))} />
             )}
             {makes || typing[q.q.id] || answers[q.q.id] ? (
               <View style={{ alignSelf: 'stretch' }}>

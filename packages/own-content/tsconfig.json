@@ -1,0 +1,10 @@
+{
+  "extends": "../core/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@langquest-next/core": ["../core/src/index.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

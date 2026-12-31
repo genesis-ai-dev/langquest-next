@@ -19,7 +19,8 @@ import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
 import { languageLabel } from '../reference/languages';
 import { bookRows, choiceLine, choiceName, libraryChoices, partWords, recordedCount, setAsideCount, STARTER_TEMPLATE, templateOf, withWaitingBooks, type LibraryChoice } from './contentTemplatesModel';
-import { choiceInUse, languageSummary, languageVersionView, lower, pickerLists, pickerNote } from './model';
+import { choiceInUse, languageSummary, languageVersionView, pickerLists, pickerNote } from './model';
+import { lower } from './outlineModel';
 import { usePickTemplate } from './usePickTemplate';
 import { useRunner } from './useRunner';
 

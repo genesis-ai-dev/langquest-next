@@ -18,6 +18,7 @@ import { AskCheckCard } from '../passage/askParts';
 import type { DoneAsk, DoneNext } from './publish';
 import { C, radius, space, TINT } from '../ui/theme';
 import { VoiceNote } from './voiceNote';
+import type { NotePlace } from './notePlace';
 import type { SaveStatus } from '../ui/savedModel';
 import { capitalize } from './backTranslationText';
 
@@ -28,7 +29,7 @@ import { capitalize } from './backTranslationText';
  */
 export function PublishSheet(props: {
   ctx: Ctx; v: PassageView; what: string; of: Version; parts: BackPart[]; notes: MomentNote[]; busy: boolean;
-  hash: string | null; spokenTaken: boolean; onHash: (h: string | null) => void; extra: string; onExtra: (x: string) => void;
+  hash: string | null; spokenTaken: boolean; at: NotePlace; onHash: (h: string | null) => void; extra: string; onExtra: (x: string) => void;
   next: DoneNext | null; saved: SaveStatus;
   onClose: () => void; onPublish: (extra: string, ask: DoneAsk) => void;
 }) {
@@ -79,7 +80,7 @@ export function PublishSheet(props: {
       <Text style={[txt.sm, { fontWeight: '700' }]}>{t('backTranslation.hardToSayBack')} <Text style={[txt.sm, { color: C.muted, fontWeight: '400' }]}>{t('backTranslation.optional')}</Text></Text>
       {props.spokenTaken
         ? <Text style={txt.smMuted}>{t('backTranslation.oneSpokenNote')}</Text>
-        : <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={props.hash} onChange={(h) => props.onHash(h)} />}
+        : <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={props.hash} at={props.at} onChange={(h) => props.onHash(h)} />}
       <Field help={t('help.stock.typeOwnWords')} value={props.extra} onChangeText={props.onExtra} placeholder={t('backTranslation.typeNoMatch')} multiline />
       {next ? (
         <View style={{ gap: space.sm }}>

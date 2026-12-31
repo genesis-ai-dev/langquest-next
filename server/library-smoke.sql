@@ -142,7 +142,9 @@ do $$ declare r record; begin
 end $$;
 
 -- The fold is order-independent: an older definition arriving late keeps the
--- newer name, and a later copy of the same version keeps the earliest.
+-- newer name, and a later copy of the same version keeps the earliest. (As the
+-- server: from a person, another kind for an item is refused, 3b.)
+select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.push(jsonb_build_array(
   pg_temp.ev('a-tpl-0', 'libA', 'alice', 'v1.LibraryItemDefined', '{"itemId":"tpl","kind":"flow","name":"Old name","description":""}', '000000000000001:000000:d-alice'),
   pg_temp.ev('a-tpl-dup', 'libA', 'alice', 'v1.LibraryVersionPublished', jsonb_build_object('itemId', 'tpl', 'kind', 'template', 'docHash', pg_temp.h('T1')))));
@@ -154,6 +156,49 @@ do $$ declare r record; begin
 end $$;
 -- Back to a template (the earliest event decides kind), for what follows.
 select pg_temp.push1(pg_temp.ev('a-tpl-00', 'libA', 'alice', 'v1.LibraryItemDefined', '{"itemId":"tpl","kind":"template","name":"Old name","description":""}', '000000000000000:000000:d-alice'));
+
+-- 3b. A helper changes only the kinds of item their role manages: an event
+--     that names another kind than the item's is refused, whatever its clock.
+select pg_temp.push(jsonb_build_array(
+  pg_temp.ev('a-help-1', 'libA', 'alice', 'v1.RoleDefined', '{"roleId":"bibles","name":"Chooses Bibles","privileges":["manage_reference","view_status"]}'),
+  pg_temp.ev('a-help-2', 'libA', 'alice', 'v1.MemberAdded', '{"profileId":"hana","roleId":"bibles","scope":{"level":"org"}}'),
+  pg_temp.ev('a-help-3', 'libA', 'alice', 'v1.LibraryItemDefined', '{"itemId":"steps","kind":"flow","name":"Elders first","description":""}')));
+select set_config('request.jwt.claim.sub', 'hana', false);
+do $$
+declare v_before jsonb; v_item text; v_kind text; r record; n int := 0;
+begin
+  select jsonb_agg(to_jsonb(i) order by i.item_id) into v_before from public.library_items i where i.org_id = 'libA';
+  foreach v_item in array array['tpl', 'steps'] loop
+    for r in select * from public.append_events(jsonb_build_array(
+      pg_temp.ev('h-1-' || v_item, 'libA', 'hana', 'v1.LibraryItemDefined', jsonb_build_object('itemId', v_item, 'kind', 'material', 'name', 'Mine', 'description', '')),
+      pg_temp.ev('h-2-' || v_item, 'libA', 'hana', 'v1.LibraryItemDefined', jsonb_build_object('itemId', v_item, 'kind', 'material', 'name', 'Mine', 'description', ''), '000000000000000:000000:a'),
+      pg_temp.ev('h-3-' || v_item, 'libA', 'hana', 'v1.LibraryVersionPublished', jsonb_build_object('itemId', v_item, 'kind', 'material', 'docHash', pg_temp.h('T2'))),
+      pg_temp.ev('h-4-' || v_item, 'libA', 'hana', 'v1.LibrarySharingSet', jsonb_build_object('itemId', v_item, 'kind', 'material', 'shared', true, 'subscribable', true)),
+      pg_temp.ev('h-5-' || v_item, 'libA', 'hana', 'v1.LibraryItemArchived', jsonb_build_object('itemId', v_item, 'kind', 'material', 'archived', true)),
+      pg_temp.ev('h-6-' || v_item, 'libA', 'hana', 'v1.LibrarySubscribed', jsonb_build_object('itemId', v_item, 'kind', 'material', 'sourceOrgId', 'libB',
+        'sourceOrgName', 'Beta Mission', 'sourceItemId', 'x', 'name', 'Mine', 'autoUpdate', true, 'active', true)),
+      pg_temp.ev('h-7-' || v_item, 'libA', 'hana', 'v1.LibraryPinned', jsonb_build_object('itemId', v_item, 'kind', 'material', 'docHash', pg_temp.h('T2'))))) loop
+      n := n + 1;
+      if r.accepted then raise exception 'a helper who chooses Bibles changed the % by calling it a material (%)', v_item, r.id; end if;
+      if r.reason not like 'invalid payload: % is a %, not a material' then raise exception 'refused for another reason: %', r.reason; end if;
+    end loop;
+    -- By its own kind, the role is what refuses.
+    v_kind := case v_item when 'tpl' then 'template' else 'flow' end;
+    select * into r from public.append_events(jsonb_build_array(
+      pg_temp.ev('h-8-' || v_item, 'libA', 'hana', 'v1.LibraryItemArchived', jsonb_build_object('itemId', v_item, 'kind', v_kind, 'archived', true))));
+    if r.accepted or r.reason <> 'may not emit v1.LibraryItemArchived' then raise exception 'a helper who chooses Bibles archived a %: %', v_kind, r; end if;
+  end loop;
+  if n <> 14 then raise exception 'expected 14 answers, got %', n; end if;
+  if v_before is distinct from (select jsonb_agg(to_jsonb(i) order by i.item_id) from public.library_items i where i.org_id = 'libA')
+     or exists (select 1 from public.library_versions v where v.org_id = 'libA' and v.actor_id = 'hana')
+     or exists (select 1 from public.library_subscriptions s where s.org_id = 'libA') then
+    raise exception 'a refused library event changed an item';
+  end if;
+  -- Their own kind is theirs, a new item's second event in the same push too.
+  perform pg_temp.push(jsonb_build_array(
+    pg_temp.ev('h-own-1', 'libA', 'hana', 'v1.LibraryItemDefined', '{"itemId":"hana-notes","kind":"material","name":"Notes","description":""}'),
+    pg_temp.ev('h-own-2', 'libA', 'hana', 'v1.LibraryItemArchived', '{"itemId":"hana-notes","kind":"material","archived":true}')));
+end $$;
 
 select set_config('request.jwt.claim.sub', 'bob', false);
 do $$ begin
@@ -387,8 +432,18 @@ select pg_temp.body('K', format('{"deps":[],"format":"material@1","kind":"key_te
 select set_config('request.jwt.claim.sub', 'alice', false);
 select pg_temp.put('libA', 'G');
 select pg_temp.put('libA', 'K');
+select pg_temp.body('verse-media', format('{"book":"RUT","deps":[],"format":"helpBook@1","rows":[{"id":"barley","picture":"https://example.org/barley.webp","pictureFile":{"format":"webp","hash":"%s"},"ref":"2:17","text":"Barley"},{"audio":{"bytes":100,"format":"m4a","hash":"%s","seconds":5},"id":"discussion","ref":"2:1-23","text":"Discussion"}]}',
+  repeat('6', 64), repeat('7', 64)));
+select pg_temp.put('libA', 'verse-media');
 select set_config('request.jwt.claim.sub', '', false);
 do $$ declare f text := 'libA/_org/'; begin
+  if public._library_media_readable(f || repeat('6', 64) || '.webp', 'carol') then raise exception 'a picture before adoption'; end if;
+  perform public._library_grant('libC', pg_temp.h('verse-media'));
+  if not public._library_media_readable(f || repeat('6', 64) || '.webp', 'carol')
+     or not public._library_media_readable(f || repeat('7', 64) || '.m4a', 'carol')
+     or public._library_media_readable(f || repeat('7', 64) || '.m4a', 'bob')
+     or has_function_privilege('authenticated', 'public._help_files_named(text)', 'execute')
+     then raise exception 'only a reader of the book gets its files'; end if;
   if public._library_media_readable(f || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a guide file before the guide was given'; end if;
   perform public._library_grant('libC', pg_temp.h('G'));
   perform public._library_grant('libC', pg_temp.h('K'));
@@ -397,6 +452,16 @@ do $$ declare f text := 'libA/_org/'; begin
      or not public._library_media_readable(f || repeat('2', 64) || '.jpg', 'carol') then raise exception 'a picture and its phone copy'; end if;
   if not public._library_media_readable('langquest/_org/' || repeat('4', 64) || '.mp3', 'carol') then raise exception 'a key word''s recording'; end if;
   if public._library_media_readable(f || repeat('5', 64) || '.mp3', 'carol') then raise exception 'a file no document names'; end if;
+  -- Who stored it (library_file_home): carol's organization follows, and asks under its own name.
+  if public.library_file_home('libC/_org/' || repeat('3', 64) || '.mp3', 'carol') is not null then raise exception 'a home for a file nobody stored'; end if;
+  perform public.record_blob('libA', '_org', repeat('3', 64), 10);
+  perform public.record_blob('libA', '_org', repeat('5', 64), 10);
+  perform public.record_blob('libA', 'L1', repeat('1', 64), 10);
+  if public.library_file_home('libC/_org/' || repeat('3', 64) || '.mp3', 'carol') is distinct from 'libA' then raise exception 'the publisher''s copy was not found'; end if;
+  if public.library_file_home('libA/_org/' || repeat('3', 64) || '.mp3', 'carol') is not null then raise exception 'the organization asked under is not another home'; end if;
+  if public.library_file_home('libC/_org/' || repeat('5', 64) || '.mp3', 'carol') is not null then raise exception 'a stored file no document names was given away'; end if;
+  if public.library_file_home('libB/_org/' || repeat('3', 64) || '.mp3', 'bob') is not null then raise exception 'a file of a guide bob may not read'; end if;
+  if public.library_file_home('libC/_org/' || repeat('1', 64) || '.jpg', 'carol') is not null then raise exception 'a language''s file is no guide file'; end if;
   if public._library_media_readable(f || pg_temp.h('V') || '.mp3', 'carol') then raise exception 'a dependency read as a file'; end if;
   if public._library_media_readable('libA/L1/' || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a file outside guide files'; end if;
   if public._library_media_readable(f || repeat('3', 64) || '.mp3', 'bob') then raise exception 'an organization the guide was not given to'; end if;
@@ -459,5 +524,47 @@ do $$ begin
     raise exception 'the sizes are not granted as they should be';
   end if;
 end $$;
+
+-- A reader without admin rights gets only official, public editions.
+-- Neither the team's recommendations nor its subscriptions change.
+begin;
+do $$ declare h text; n int; r record; begin
+  h := public.library_seed_document('langquest',
+    '{"format":"material@1","kind":"key_terms","title":"Words","language":"eng","deps":[]}');
+  perform public.library_seed_events('langquest', jsonb_build_array(
+    pg_temp.ev('obm-def', 'langquest', 'server', 'v1.LibraryItemDefined',
+      '{"itemId":"open-media.words.eng","kind":"material","name":"Words","description":""}'),
+    pg_temp.ev('obm-pub', 'langquest', 'server', 'v1.LibraryVersionPublished',
+      jsonb_build_object('itemId','open-media.words.eng','kind','material','docHash',h))));
+  perform set_config('request.jwt.claim.sub', 'vic', true);
+  if exists (select from public.library_open_media('libB', array['eng'])) then
+    raise exception 'private material returned';
+  end if;
+  perform public.library_seed_events('langquest', jsonb_build_array(
+    pg_temp.ev('obm-shared', 'langquest', 'server', 'v1.LibrarySharingSet',
+      '{"itemId":"open-media.words.eng","kind":"material","shared":true,"subscribable":true}')));
+  begin
+    perform public.library_open_media('libC', array['eng']);
+    raise exception 'reader outside the organization';
+  exception when insufficient_privilege then null; end;
+  if exists (select from public.library_open_media('libB', array['fra'])) then
+    raise exception 'another edition returned';
+  end if;
+  select count(*) into n from public.events where org_id = 'libB';
+  for i in 1..2 loop
+    select * into strict r from public.library_open_media('libB', array['eng']);
+    if r.item_id <> 'open-media.words.eng' or r.doc_hash <> h
+      or not exists (select from public.library_document_access where org_id = 'libB' and hash = h)
+      or n <> (select count(*) from public.events where org_id = 'libB')
+    then raise exception 'default access wrong'; end if;
+  end loop;
+  perform set_config('request.jwt.claim.sub', 'bob', true);
+  perform pg_temp.push1(pg_temp.ev('obm-off', 'libB', 'bob', 'v1.OrgContentTypeOffered',
+    '{"type":"open-bible-media","offered":false}'));
+  if exists (select from public.library_open_media('libB', array['eng'])) then
+    raise exception 'admin disabled defaults';
+  end if;
+end $$;
+rollback;
 
 select 'library smoke ok' as result;

@@ -15,6 +15,27 @@ export class ImportProblem extends Error {}
 /** The source said "too many requests" (HTTP 429): try again later, as if no try was made. */
 export class SourceBusy extends Error {}
 
+/** The waits before a source is asked again for the same file, when it failed for a moment. */
+export const SOURCE_WAITS_MS = [1_000, 4_000, 15_000] as const;
+const waitFor = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/**
+ * A file asked of a source, and asked again when the source failed for a moment: an answer of 500 or more, or a
+ * connection that broke. GitHub answers some of the hundreds of files of one import with HTTP 503, and one such answer
+ * stopped the whole import (decision 2026-12-28-one-late-answer-stops-nothing). The last answer comes back as it is; any other status is the caller's.
+ */
+export async function sourceFetch(deps: ImportDeps, url: string, init?: RequestInit): Promise<Response> {
+  for (const ms of SOURCE_WAITS_MS) {
+    const res = await deps.fetch(url, init).catch(() => null);
+    if (res && res.status < 500) return res;
+    await res?.body?.cancel().catch(() => undefined);
+    // Each try is a request of the schedule's share too.
+    if (deps.meter) deps.meter.requests = (deps.meter.requests ?? 0) + 1;
+    await (deps.wait ?? waitFor)(ms);
+  }
+  return deps.fetch(url, init);
+}
+
 /** Documents per call (import_run_put_documents takes 500; a guide is 10–40 KB). */
 const BATCH = 40;
 /** Or this many bytes, whichever comes first: a big book's parts are about 600 KB each. */

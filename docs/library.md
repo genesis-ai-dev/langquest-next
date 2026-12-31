@@ -23,6 +23,12 @@ An item is one of six kinds:
 | `names` | `names@1` (a language's names for the Bible's books, decision 193) | Manage Content Templates |
 | `labels` | `labels@1` (what an organization's items are called in one language, decision 195) | Manage Org Structure |
 
+An item keeps the kind of its first event. Every library event names the
+item's kind, which decides the privilege it needs, so `append_events` refuses
+one that names another kind than the item's (`invalid payload: <item> is a
+<kind>, not a <kind>`): whoever manages one kind cannot change, archive or
+share an item of another by calling it theirs.
+
 A version is an immutable JSON **document** named by the SHA-256 of its
 canonical text (`canonicalJson` in `packages/core/src/libraryDocs.ts`: keys
 sorted, no whitespace). The log never carries a document, only its hash.
@@ -124,14 +130,48 @@ offline agree:
 
 - Template: `v1.TemplateSelected {itemId, docHash, unitPrefix, books?}`,
   `v1.UnitAdded` for parts not yet in the log (id `<itemId>/<node>`: `GEN`,
-  `GEN.1`, `GEN.1.1-2.3`, or an outline id), and `v1.UnitHidden` for
-  parts the version no longer has (hidden, never deleted; TPL-7).
+  `GEN.1`, `GEN.1.1-2.3`, or an outline id), `v1.UnitHidden` for parts the
+  version no longer has (hidden, never deleted; TPL-7), `v1.UnitRenamed`
+  for an outline part the version names another way, and `v1.UnitPlaced`
+  for one it has in another folder or place (the first `UnitAdded` keeps
+  its label, parent and order). An outline node with `children`, even none,
+  is a folder, never a passage.
 - Flow: `v1.ReviewKindDefined` for kinds the language lacks,
   `v1.FlowStepSet` under the version's flow id (`libraryFlowId`, steps
   `<flowId>/<step>`), and `v1.FlowSelected {flowId, itemId, docHash, name}`.
 
 When an item a language uses moves to a new version (an edit here, or a
 subscription update), the next device of someone who may apply it does so.
+
+### Changing folders, lessons and books on the map
+
+Someone who may edit templates changes an outline language where they use it
+(`apps/mobile/src/map/OutlineEdit.tsx`): they add a lesson at the end of a
+folder, add a folder at the end of the map and rename a folder on the map
+itself, and "Move or remove" lists all of it to rename, move up or down or
+into another folder, or remove, saved as one change
+(`ArrangeOutline.tsx`). The buttons say the team's own words: the template's
+first level names a folder and its last level what is recorded. On a Bible
+language they add a book at the end of the book list.
+
+Each change is for the open language only. It is published as a book divided
+from the map is, with only that language chosen: the first change copies the
+template for it ("Village stories (Tessa)"), so the library's template and
+every other language keep what they had, and later changes are versions of
+that copy
+([decision](decisions/2026-11-20-add-folders-and-stories-on-the-map.md)).
+What was recorded for a removed lesson stays in the log, hidden.
+
+### Titles in the team's language
+
+"Translate titles" on an outline language's map lists its folders and
+lessons, and whoever holds `fill_reference` (translators, coordinators,
+administrators) gives each a title, typed (`v1.UnitTitleSet`), recorded
+(`v1.UnitTitleRecordingSet`, up to 30 seconds) or both. The typed title is
+what `unitTitle` reads everywhere, over the template's; a recorded one plays
+from a button beside the title on the map, and its file comes with any
+passage a phone keeps for offline. A later version of the template changes neither
+([decision](decisions/2026-12-26-a-team-titles-its-lessons-by-text-or-by-voice.md)).
 
 ### Breaking up the Bible book by book (decision 74)
 
@@ -221,6 +261,7 @@ by `_apply_org_event`), `library_documents` (hash, format, body, deps),
 | `library_put_document(p_org, p_body) → hash` | a member of `p_org` who manages templates, flows or reference | stores a document; its deps must already be readable by `p_org` |
 | `library_get_documents(p_org, p_hashes) → (hash, body)` | a member of `p_org` | documents `p_org` may read, plus current versions of shared items (for browsing) |
 | `library_shared_items(p_kind, p_query, p_limit, p_offset)` | anyone signed in | shared, unarchived items of every organization, with their latest version |
+| `library_open_media(p_org, p_languages)` | a member of `p_org` | names and hashes for current shared Open Bible Media editions, with access to their documents and files unless the organization turns them off |
 | `library_adopt(p_org, p_source_org, p_source_item, p_hash)` | a member of `p_org` who manages that kind | gives `p_org` access to one version of a shared item and its deps |
 | `library_updates(p_org)` | a member of `p_org` | each active subscription's newest available version |
 | `library_move_targets`, `library_move_offer`, `library_moves_for`, `library_move_withdraw`, `library_move_decline`, `library_move_accept` | someone who manages the item's kind at that organization | moving an item to another organization (decisions.md 175) |

@@ -139,3 +139,14 @@ Amended (2026-12-08, Carl Sauder): a tap on one of Share nearby's cards (Share
 recordings, Keep sharing) renews the 14-day window for the teammates it names,
 on the phone that tapped, in place of a meeting; every other teammate is held
 to the window as before (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
+
+Amended (2026-12-29, Carl Sauder): as LangQuest leaves the screen, a phone
+may take up to two seconds to say goodbye to the phones it is connected to,
+and an iPhone asks iOS for that time (`performExpiringActivity`). Without
+the goodbye the other phone waited about a minute, since a phone that was
+called cannot end a Bluetooth connection itself, and iOS may freeze an app
+before the goodbye is out. It is not sharing in the background: finding
+stops at once, so nobody new hears the phone, no message still waiting is
+sent, and with no connection open it takes no time. "Never in the
+background" stands for everything else; there is still no background mode
+(docs/nearby-sync-plan.md 5.12, `stopAll`).

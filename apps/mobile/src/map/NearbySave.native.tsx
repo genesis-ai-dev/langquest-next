@@ -5,7 +5,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatAgo } from '../i18n/format';
 import {
-  bibleAudioLater, partsFromTeammate, saveDownloadWords, saveRest, saveTextWaits, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer
+  bibleAudioLater, partsFromTeammate, saveCounts, saveDownloadWords, saveNeedsWait, saveRest, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer
 } from '../nearby/nearbySaveModel';
 import { useComingAlready, useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer, useTeammateHolds } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
@@ -74,12 +74,13 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const { ctx, save } = props;
   const counted = useKeptOffline(ctx);
   const holds = useTeammateHolds(save.key);
-  // Until the text it needs was asked for, the files its passages are known to need are not all of them: it is counting.
-  const textWaits = saveTextWaits(save);
-  const parts = useMemo(() => {
-    const all = textWaits ? 'checking' : downloadPartsOf(save.unitIds, counted, materialOf);
+  const bringing = useMemo(() => {
+    const all = downloadPartsOf(save.unitIds, counted, materialOf);
     return all === 'checking' ? all : partsFromTeammate(all, save.unitIds, counted, holds);
-  }, [textWaits, save.unitIds, counted, holds]);
+  }, [save.unitIds, counted, holds]);
+  // Counted once there is a total to count towards; time alone can end the wait for one.
+  const now = useTicking(saveNeedsWait(save, holds.workedOut, Date.now()));
+  const parts = bringing === 'checking' ? bringing : saveCounts(save, bringing, holds, now);
   // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.
   const sheet = useBookDownloadState().sheet;
   const start = useNearbySaveStart(ctx);

@@ -50,6 +50,12 @@ describe('server notifications in the Inbox (remoteRowView)', () => {
     expect(remoteRowView(row({}), here)).toBeNull();
     expect(remoteRowView(row({ language_id: 'nus' }), here)).toBe('otherLanguage');
   });
+  it('LangQuest\'s answer about the organization\'s content comes only from the server, so it shows', () => {
+    expect(remoteRowView(row({ kind: 'content_request', language_id: null }), here)).toBe('openOwnContent');
+    expect(remoteRowView(row({ kind: 'content_key', language_id: null }), here)).toBe('openOwnContent');
+    expect(remoteRowView(row({ kind: 'content_new', language_id: null }), here)).toBe('openOwnContent');
+    expect(remoteRowView(row({ kind: 'content_request', language_id: null, org_id: 'org2' }), here)).toBe('otherOrg');
+  });
   it('join requests and reports show from the server only until they are listed here', () => {
     expect(remoteRowView(row({ kind: 'join_request', language_id: null }), here)).toBe('openMembers');
     expect(remoteRowView(row({ kind: 'join_request', language_id: null }), { ...here, requestsListed: true })).toBeNull();

@@ -2,9 +2,11 @@ import { REDUCER_VERSION } from '@langquest-next/core';
 import { SNAPSHOT_SCHEDULE } from '@langquest-next/sync/server';
 import { isMissing, type Query } from '../db';
 import { failed, many, ok, off, type Alert, type Section } from '../section';
+import { isEmailKind, type EmailKind } from '../../../../server/teamEmails';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
 import type { Growth } from './growth';
 import type { FeedbackInput, Suggestion } from '../../../../server/tutorialFeedback';
+import { shapeProblems, type CardPicture } from '../../../../scripts/card-picture.mjs';
 
 /**
  * The sections the ops dashboard plan added (docs/ops-dashboard-plan.md,
@@ -571,6 +573,29 @@ export interface Support {
    * migration 20261208231500.
    */
   languageRequests?: LanguageRequestRow[] | null;
+  /**
+   * Organizations that sent their own files for the LangQuest team to bring in, open or ended in the last 30 days
+   * (docs/own-content.md): the organization, its words and ours, never who by name. Missing before migration 20261229001500.
+   */
+  contentRequests?: ContentRequestRow[] | null;
+  /** What the assistant of Bring in our own content cost each organization today, in dollars (docs/own-content.md). Missing before migration 20261229040000. */
+  assistant?: AssistantUse | null;
+}
+
+/** From this share of its limit an organization is near it: the app's bar turns amber there too (apps/mobile/src/ownContent/assistantModel.ts). */
+export const ASSISTANT_NEAR = 0.8;
+
+export interface AssistantUse {
+  limit: number; again: string;
+  /** Answers that failed today, by kind: the service's status, `timeout`, `rules`. */
+  faults: Record<string, number>;
+  orgs: { orgId: string; orgName: string | null; used: number; limit: number; month: number; answers: number; own: boolean }[];
+}
+
+export interface ContentRequestRow {
+  id: string; orgId: string; orgName: string | null; what: string; files: number; bytes: number; status: 'sent' | 'making' | 'ready' | 'done' | 'closed';
+  dueOn: string; sentAt: string; endedAt: string | null; hasRules: boolean; filesGone: boolean;
+  messages: { fromTeam: boolean; body: string; step: string | null; dueOn: string | null; answers: string[]; at: string }[];
 }
 
 interface LanguageRequestRow {
@@ -593,6 +618,19 @@ export function supportAlerts(s: Support, now = Date.now()): Alert[] {
   if (waiting) out.push({ level: 'watch', key: 'blue-check-waiting', ...many(waiting), text: `${plural(waiting, 'organization')} waiting for a blue check (Support, Blue check requests).` });
   const languages = (s.languageRequests ?? []).filter((r) => r.status === 'waiting').length;
   if (languages) out.push({ level: 'watch', key: 'language-request-waiting', ...many(languages), text: `${plural(languages, 'pending language')} waiting for a check (Support, Language requests).` });
+  // Ours to do: a request with no answer, one past its day, and one whose last words are the organization's.
+  const asked = (s.contentRequests ?? []).filter((r) => !r.endedAt);
+  const late = asked.filter((r) => (r.status === 'sent' || r.status === 'making') && now > Date.parse(`${r.dueOn}T23:59:59Z`)).length;
+  const waits = asked.filter((r) => r.status === 'sent' || r.messages.at(-1)?.fromTeam === false).length;
+  if (late) out.push({ level: 'problem', key: 'content-request-late', ...many(late), text: `${plural(late, 'content request')} past the day we gave the organization (Support, Content requests).` });
+  else if (waits) out.push({ level: 'watch', key: 'content-request-waiting', ...many(waits), text: `${plural(waits, 'organization')} waiting for our answer about their content (Support, Content requests).` });
+  if (s.assistant) {
+    const { faults, orgs } = s.assistant;
+    const noKey = num(faults['401']) + num(faults['403']), noMoney = num(faults['402']);
+    if (noKey || noMoney) out.push({ level: 'problem', key: 'assistant-key', text: noMoney ? 'The content assistant has no credit left at OpenRouter: add credit there.' : 'OpenRouter refused the key of the content assistant (OPENROUTER_API_KEY).' });
+    const near = orgs.filter((o) => num(o.used) >= ASSISTANT_NEAR * num(o.limit) && num(o.used) > 0).length;
+    if (near) out.push({ level: 'watch', key: 'assistant-limit', ...many(near), text: `${plural(near, 'organization')} near or at the assistant's limit for today (Support, Assistant use today).` });
+  }
   if (s.reports.open > 0 && hours >= REPORT_DUE_HOURS) {
     out.push({ level: 'problem', key: 'content-report-due', text: `A content report has waited ${Math.round(hours)} hours; the Terms promise action within 24 (npm run moderation -- --hosted).` });
   } else if (s.reports.staffOnly > 0) {
@@ -918,6 +956,14 @@ export interface CardRecord {
 /** One step on a user issue (ops.user_issue_steps): its kind, the record's facts and Claude's words in detail, a pull request and the run. */
 interface IssueStep { at: string; kind: string; detail: Record<string, unknown>; pr: number | null; run: string | null }
 
+/** An issue's picture (docs/card-words.md "The picture on a card"), and whether the issue is open, so that its first scene is still so today. */
+interface IssuePicture { picture: CardPicture; open: boolean }
+/** Pure: the pictures the page can draw, from diag.ops_issue_pictures(): one that breaks a rule of scripts/card-picture.mjs is left out. */
+export function picturesOf(value: unknown): Record<string, IssuePicture> {
+  const entries = value && typeof value === 'object' ? Object.entries(value as Record<string, Partial<IssuePicture> | null>) : [];
+  return Object.fromEntries(entries.flatMap(([issue, p]) => (p?.picture && !shapeProblems(p.picture).length ? [[issue, { picture: p.picture, open: p.open === true }]] : [])));
+}
+
 /** diag.ops_user_issues(): the last 90 days, open issues first; counts; the last look; each dashboard line's decision. */
 /** One rule the issue manager learned from an admin's answer (diag.ops_agent_lessons). */
 interface AgentLesson { id: string; at: string; issue: string | null; text: string }
@@ -937,6 +983,8 @@ export interface UserIssues {
   fixes?: Record<string, UserIssueFix>;
   /** diag.ops_user_issue_diagrams(): each issue's diagram. Absent before migration 20261119234541_user_issue_diagrams.sql. */
   diagrams?: Record<string, DiagramStep[]>;
+  /** The picture of each issue whose card still has the words it was drawn from (picturesOf). Absent before migration 20261231054500_issue_pictures.sql. */
+  pictures?: Record<string, IssuePicture>;
   /** Absent before migration 20261117213500_ops_lines_linear.sql. */
   lines?: UserIssueLine[];
   /** diag.ops_user_issue_tries(): when a run last handed each issue to the fix jobs. Absent before migration 20261121221500_user_issue_tries.sql. */
@@ -1050,19 +1098,35 @@ export function contactEmailAlerts(c: ContactEmails, now = Date.now()): Alert[] 
 }
 
 /**
- * diag.ops_forwarding(): the addresses that get a copy of each report and contact email by email, and the copies of
- * the last 7 days (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md). A failed copy
+ * diag.ops_forwarding(): the addresses that get emails to the team, each with its kinds (server/teamEmails.ts), and the
+ * emails of the last 7 days (docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md). A failed one
  * missed every address 3 times, or (partly) went to some and missed the others; error is Cloudflare's code.
  */
 export interface Forwarding {
-  to: { email: string; addedAt: string }[];
+  to: { email: string; addedAt: string; kinds: EmailKind[] }[];
   sent: number;
-  failed: { kind: 'feedback' | 'email'; at: string; error: string | null; tries: number; partly: boolean }[];
+  failed: { kind: EmailKind; at: string; error: string | null; tries: number; partly: boolean }[];
 }
+/**
+ * diag.ops_forward_history(): the emails to one address, or of one kind, the newest 200 of the last year
+ * (docs/decisions/2026-12-30-each-email-to-the-team-is-kept-for-its-history.md). title: what it was about, null when
+ * the thing itself is deleted; error: why it did not go.
+ */
+export interface EmailHistory { total: number; sends: { kind: EmailKind; to: string; at: string; error: string | null; title: string | null }[] }
+/** What a history asks for: one address or one kind; null for anything else. */
+export function historyAsk(params: URLSearchParams): { to: string | null; kind: EmailKind | null } | null {
+  const to = params.get('to'), kind = params.get('kind');
+  if (to !== null) return kind === null && to.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(to) ? { to, kind: null } : null;
+  return isEmailKind(kind) ? { to: null, kind } : null;
+}
+export const emailHistory = (query: Query, ask: { to: string | null; kind: EmailKind | null }) =>
+  query<EmailHistory>("select diag.ops_forward_history(nullif($1::text, ''), nullif($2::text, '')) as v", [ask.to ?? '', ask.kind ?? '']);
+/** What an address got before it had checkmarks (migration 20261229213000_team_emails.sql). */
+const KINDS_BEFORE: EmailKind[] = ['feedback', 'email'];
 export function forwardingAlerts(f: Forwarding): Alert[] {
   if (!f.failed.length) return [];
   const n = f.failed.length;
-  return [{ level: 'problem', key: 'forward-failed', text: `${n} ${n === 1 ? 'copy' : 'copies'} of reports or contact emails did not reach every address on the list in the last 7 days: ${f.failed[0]!.error ?? 'no reason'} (User reports).` }];
+  return [{ level: 'problem', key: 'forward-failed', text: `${n} ${n === 1 ? 'email' : 'emails'} to the team did not reach every address on the list in the last 7 days: ${f.failed[0]!.error ?? 'no reason'} (Emails to the team).` }];
 }
 
 const CONTACT_EMAILS_MIGRATION = 'Needs migration 20261218190000_contact_emails.sql on this database.';
@@ -1084,7 +1148,7 @@ export interface OpsSections {
 
 /** What the User issues part is made of, each read on its own. */
 async function userIssueReads(query: Query) {
-  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks] = await Promise.all([
+  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures] = await Promise.all([
     part<UserIssues>(query, `select diag.ops_user_issues() as v`),
     part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
     part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
@@ -1096,15 +1160,17 @@ async function userIssueReads(query: Query) {
     part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
     part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`),
     // What the after-merge check found for each item of the dashboard (pageMergeChecks.ts). Before its migration, nothing.
-    part<Record<string, MergeCheck[]>>(query, `select diag.ops_merge_checks() as v`)
+    part<Record<string, MergeCheck[]>>(query, `select diag.ops_merge_checks() as v`),
+    // The picture on each issue's card (pageCardPicture.ts). Before its migration, or when it fails, the cards show without one.
+    part<unknown>(query, `select diag.ops_issue_pictures() as v`)
   ]);
-  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks };
+  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures };
 }
 
-function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks }: Awaited<ReturnType<typeof userIssueReads>>): Section {
+function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures }: Awaited<ReturnType<typeof userIssueReads>>): Section {
   return build([userissues], USER_ISSUES_MIGRATION, () => {
     // Before its migration the cards show without the box, and without the agent team's record.
-    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}) };
+    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}), ...(pictures.ok ? { pictures: picturesOf(pictures.value) } : {}) };
     if (u.fixes) u.issues = withCards(u.issues, u.fixes);
     return ok(u, userIssueAlerts(u));
   });
@@ -1117,7 +1183,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, floors, uploads, growth] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, assistant, floors, uploads, growth] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1149,6 +1215,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<Forwarding>(query, `select diag.ops_forwarding() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
+    part<ContentRequestRow[]>(query, `select diag.ops_content_requests() as v`),
+    part<AssistantUse>(query, `select diag.ops_content_assistant() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
     part<Uploads>(query, `select diag.ops_uploads() as v`),
     part<Growth>(query, `select diag.ops_growth() as v`)
@@ -1200,7 +1268,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     support: build([support], MIGRATION, () => {
       const s: Support = { ...val(support), deletions: deletions.ok ? deletions.value : [], feedbackOpen: feedbackOpen.ok ? { open: num(feedbackOpen.value.open), oldestAt: feedbackOpen.value.oldestAt } : null, actions: actions.ok ? actions.value : [],
-        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null };
+        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null, contentRequests: contentRequests.ok ? contentRequests.value : null, assistant: assistant.ok ? assistant.value : null };
       return ok(s, supportAlerts(s));
     }),
     security: build([limits], MIGRATION, () => {
@@ -1235,7 +1303,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     forwarding: build([forwarding], FORWARDING_MIGRATION, () => {
       const f = val(forwarding);
-      const v: Forwarding = { to: Array.isArray(f.to) ? f.to : [], sent: num(f.sent), failed: Array.isArray(f.failed) ? f.failed : [] };
+      const v: Forwarding = { to: (Array.isArray(f.to) ? f.to : []).map((a) => ({ ...a, kinds: Array.isArray(a.kinds) ? a.kinds.filter(isEmailKind) : KINDS_BEFORE })), sent: num(f.sent), failed: Array.isArray(f.failed) ? f.failed : [] };
       return ok(v, forwardingAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {

@@ -34,7 +34,7 @@ const NEARLY_WHOLE = 1.25;
 const MARGIN = 28;
 const MOVE = 0.8;
 /** A move starts this long before its part is lit, so the camera is there as the voice starts (film.ts says each line 0.35 s after lighting). */
-const LEAD = 0.35;
+export const LEAD = 0.35;
 /** The whole page, with the title, is held this long at the start. */
 const OPEN = 1.2;
 /** A shot that would last less than this is left out. */
@@ -131,6 +131,23 @@ export function titleShows(moves: Move[], page: Size): { from: number; in: numbe
     else if (!out(m.to) && last.to === null) last.to = m.at;
   }
   return shown;
+}
+
+/** A stretch the title shows, and whose title it is: 0 the video's own, then each chapter's. */
+export interface Shown { from: number; in: number; to: number | null; title: number }
+
+/**
+ * Whose title each stretch shows: the video's own until the first chapter starts, then each chapter's. A stretch that
+ * goes on into a chapter is cut there: the old title fades out over the half second after it, the new one fades in.
+ */
+export function chapterShows(shows: { from: number; in: number; to: number | null }[], chapters: { t: number }[]): Shown[] {
+  const starts = [-Infinity, ...chapters.map((c) => c.t)];
+  return shows.flatMap((w) => starts.flatMap((start, title): Shown[] => {
+    const next = starts[title + 1] ?? Infinity;
+    const [from, to] = [Math.max(w.from, start), Math.min(w.to ?? Infinity, next)];
+    if (from >= to) return [];
+    return [{ from: from === start ? from + 0.5 : from, in: from === w.from ? w.in : 0.5, to: to === Infinity ? null : to, title }];
+  }).filter((s) => s.to === null || s.to > s.from));
 }
 
 const n = (v: number) => (Math.round(v * 1000) / 1000).toString();

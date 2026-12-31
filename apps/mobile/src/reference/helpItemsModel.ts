@@ -54,6 +54,7 @@ export interface HelpItemsInput {
   offered: { has(itemId: string): boolean };
   /** The language the team reads, and the one the reader reads. */
   reads: string;
+  languages?: readonly string[];
   reader: string;
   /** Shared documents are still arriving. */
   guidesIncoming: boolean;
@@ -144,7 +145,7 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
     if (setKeys.has(setKeyOf(s.org_id, doc) ?? '')) continue;
     if (i.guidesIncoming && patterned(doc)) continue;
     // Another organization's guides, key words and sets of notes in a language the team may read: the language's own or the reader's.
-    if (kind !== 'source' && !docInLanguages(doc, [i.reads, i.reader])) continue;
+    if (kind !== 'source' && !docInLanguages(doc, [...(i.languages ?? [i.reads]), i.reader])) continue;
     const family = familyOf(s.org_id, doc);
     out.push({ key: `shared:${s.org_id}/${s.item_id}`, itemId: null, shared: s, name: s.name, kind, doc, on: false, owner: t('getReady.helps.fromOrg', { org: s.org_name }), from: s.org_name, ...(family ? { family } : {}) });
   }

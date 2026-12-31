@@ -4,6 +4,7 @@ import { MAX_MARKED_PASSAGES } from './keyTermChanges';
 import { LIBRARY_KINDS } from './libraryDocs';
 import { ORG_STREAM, PRIVILEGES, TARGET_SCOPES } from './orgTerms';
 import { isLicense, LICENSES } from './license';
+import { MAX_TITLE_RECORDING_MS } from './library';
 import { MAX_KEY_TERM_AUDIO_MS } from './materials';
 import { MAX_SHARED_RECORDING_MS, SHARED_LANGUAGE_CODE, SHARED_RECORDING_FORMATS } from './sharedKeyTerms';
 import { KEY_TERM_FIELD_ID, KEY_TERM_FIELD_KINDS, RESERVED_KEY_TERM_FIELD_IDS } from './keyTermFields';
@@ -223,6 +224,17 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('unitId') ?? bool('hidden');
     case 'v1.BookNameSet':
       return str('book', 'name') ?? (/^[A-Z0-9]{3}$/.test(p['book'] as string) ? null : 'book must be a USFM book code');
+    case 'v1.UnitRenamed':
+      return str('unitId', 'label');
+    case 'v1.UnitPlaced':
+      return str('unitId', 'order') ?? (p['parentUnitId'] === null ? null : str('parentUnitId'));
+    case 'v1.UnitTitleSet':
+      return str('unitId') ?? (typeof p['title'] === 'string' ? null : 'title must be a string');
+    case 'v1.UnitTitleRecordingSet':
+      // A recording, or none, as v1.OrgKeyTermRecordingSet has it.
+      return str('unitId') ?? (p['blobHash'] === '' || hash(p['blobHash']) ? null : 'blobHash must be a SHA-256 hex digest or empty') ??
+        (typeof p['durationMs'] === 'number' && Number.isInteger(p['durationMs']) && p['durationMs'] >= 0 && p['durationMs'] <= MAX_TITLE_RECORDING_MS &&
+          (p['blobHash'] === '') === (p['durationMs'] === 0) ? null : 'durationMs must be a whole number of milliseconds up to 30000, and 0 only with no recording');
     case 'v1.BookNamesSelected':
       return str('itemId', 'language') ?? (hash(p['docHash']) ? null : 'docHash must be a SHA-256 hex digest') ??
         (/^[a-z0-9-]{2,40}$/.test(p['language'] as string) ? null : 'language must be a language code') ??

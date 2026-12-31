@@ -13,7 +13,8 @@ import {
  * code rejects with a `NearbyNativeError` naming it, so diagnostics and the screen can tell a
  * refused group from a full disk. Events come up field for field. Links are kept by id with
  * what `onLinkDown` said of them, so a call on a link that went rejects at once and never
- * reaches native. Nothing here logs a key, salt or address.
+ * reaches native, but for `receive`: what the other phone said before it left is still read.
+ * Nothing here logs a key, salt or address.
  */
 
 /** A native rejection that is not a drop, by its code (`modules/nearby-link/src/codes.ts`). */
@@ -243,7 +244,16 @@ export function nearbyRadioOver(native: NearbyBinding, options: Partial<NearbyRa
       kind,
       canMoveFiles: kind !== 'bluetooth',
       send: (message) => on(() => native.send(linkId, bytes(message))),
-      receive: () => on(async () => received(await native.receive(linkId))),
+      receive: async () => {
+        const { down } = held;
+        if (down === null || links.get(linkId) !== held) return on(async () => received(await native.receive(linkId)));
+        // Native keeps what came before the other phone ended the link, such as its `busy`, until this phone closes it (2026-12-29).
+        try {
+          return received(await native.receive(linkId));
+        } catch {
+          throw new OfflineError(down);
+        }
+      },
       sendOpening: (b) => on(() => native.sendOpening(linkId, bytes(b))),
       receiveOpening: (size, deadlineMs) => on(async () => received(await native.receiveOpening(linkId, size, deadlineMs))),
       // Copies, because native zeroes what it is given once the keys are in.

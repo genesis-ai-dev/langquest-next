@@ -60,7 +60,7 @@ export async function timeRequest(
  * the cards' check of resolved lines wait for the whole ops dashboard (apps/admin/src/lines.ts), 7 to 20 s
  * since 2026-11-17; timed with people's requests in `other`, they made it look slow (LAN-328).
  */
-const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/stuck-look', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions', '/api/backup-files', '/api/contact-emails'];
+const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/card-pictures', '/api/stuck-look', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions', '/api/agent-runs', '/api/backup-files', '/api/contact-emails'];
 
 /** Which kind of request this is; null for what is not counted (the web app and its files). */
 export function routeClass(method: string, path: string): RouteClass | null {
@@ -90,7 +90,7 @@ export function routeClass(method: string, path: string): RouteClass | null {
   // person keeping a book's audio offline or looking through Bibles made people's pages look slow (LAN-328).
   // A request that does call Bible Brain becomes `bible_brain` once it has (waitedOnBibleBrain, LAN-382).
   if (path.startsWith('/api/bible/')) return 'bible';
-  if (path.startsWith('/api/') || path === '/connect' || path.startsWith('/r/') || path.startsWith('/v/') || path.startsWith('/apk/') || path === '/videos' || path === '/roadmap' || path.startsWith('/roadmap/')) return 'other';
+  if (path.startsWith('/api/') || path === '/connect' || path.startsWith('/content-key/') || path.startsWith('/r/') || path.startsWith('/v/') || path.startsWith('/apk/') || path === '/videos' || path === '/roadmap' || path.startsWith('/roadmap/')) return 'other';
   return null;
 }
 

@@ -521,6 +521,47 @@ Expected:
   them. Where passages share a file: "A file that several passages use
   counts in the size of each, and once in the total."
 
+### SYNC-039 The space used by organization, language, book and passage: remove some, and never work not uploaded
+Roles: TRANS · Priority: P0 · Platforms: iOS, Android · Run: Auto
+
+"Space used on this device" under Ready for offline. The web test is in
+`e2e/ui/12-offline-content.spec.ts`. The test gives the device 620 MB
+of free space; the marks on the lines need a full phone, and are checked by
+hand.
+
+Preconditions:
+- P-DONE is on this device. The device cannot upload recordings.
+
+Steps:
+1. TRANS: record and publish P-NEW. It stays on this device alone.
+2. Me → Sync and offline. Open "Ready for offline". Open the language, then
+   Luke.
+3. Tap the trash button of P-DONE, then Cancel. Tap it again and confirm.
+4. Tap the trash button of P-NEW.
+5. Tap the trash button of the organization and confirm.
+6. Close the app and open it again. Open "Ready for offline".
+7. Let the device upload. Tap "Sync now".
+8. By hand: fill the phone until less than 1 GB is free. Open the app.
+
+Expected:
+- Step 2: the organization, its languages, their books (or the template's
+  folders) and passages, each with its size, the largest organization and
+  language first. The lines above P-NEW say "1 passage has work that isn't
+  uploaded yet".
+- Step 3: the sheet says how much goes, and that the server keeps
+  everything. Cancel removes nothing. After confirming, P-DONE is gone from
+  the list, and "{size} removed from this device." shows.
+- Step 4: "Nothing can be removed now.", with no red button.
+- Step 5: the sheet names P-NEW as staying. Only P-NEW is left.
+- Step 6: nothing that was removed came back.
+- Step 7: P-NEW's recordings reach the server.
+- Step 8: an amber mark on the sync cloud, on "Ready for offline" with the
+  free space, and on the organization, language and book that use the most.
+  Where LangQuest uses little, it says to remove photos, videos or other
+  apps, and marks no line.
+- On a phone, a bar shows the whole storage: LangQuest, other and free, each
+  with its size.
+
 ---
 
 ### SYNC-018 Work refused after removal is kept and shown
@@ -827,9 +868,10 @@ Expected:
   belongs: the sync icon, with its number when anything waits.
 - Step 2: the app checks again; a download shows "Downloading update…",
   then "Update ready — tap to restart".
-- On Android the line adds a percentage that follows the bytes that came
-  ("Downloading update… 42%"), never more than 99%. An iPhone shows no
-  number: it cannot know it (`updateDownloadModel.ts`).
+- The line adds a percentage that follows the bytes that came
+  ("Downloading update… 42%"), never more than 99%
+  (`updateDownloadModel.ts`). An iPhone build from before 2026-12-26 shows no
+  number.
 
 ### SYNC-031 A failed update says nothing on screen
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
