@@ -156,10 +156,13 @@ vi.mock('../src/diagnostics/diagnostics', () => ({
   registerDeviceProbe: (name: string, probe: () => unknown) => { diag.probes.set(name, probe); return () => diag.probes.delete(name); }
 }));
 vi.mock('expo-file-system', () => ({
-  Paths: { document: 'file:///documents' },
+  Paths: { document: 'file:///documents', availableDiskSpace: Infinity },
+  // The old list's file, and the spare one that gives the list room on a full phone (recorderSaves.test.ts).
   File: class {
-    get exists() { return disk.legacy !== undefined; }
+    constructor(_dir: string, readonly name: string) {}
+    get exists() { return this.name.endsWith('.json') && disk.legacy !== undefined; }
     async text() { return disk.legacy; }
+    write() {}
   }
 }));
 

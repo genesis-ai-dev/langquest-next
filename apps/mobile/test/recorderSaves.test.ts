@@ -107,8 +107,12 @@ const fake = vi.hoisted(() => ({
   noted: [] as string[],
   /** What drafts/useDraft.ts keeps on the phone, and whether writing it fails. */
   drafts: new Map<string, string>(),
-  draftsFull: false
+  draftsFull: false,
+  /** The phone's free space, and the file whose room the journal can still use when there is none (recordingJournal.ts). */
+  freeBytes: Infinity,
+  spareBytes: 0
 }));
+const SPARE = 'file:///doc/recording-journal.spare';
 
 vi.mock('react', () => ({ useState: react.useState, useRef: react.useRef, useEffect: react.useEffect, useInsertionEffect: react.useEffect, useMemo: react.useMemo, useCallback: react.useCallback }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove: () => {} }) } }));
@@ -120,11 +124,12 @@ vi.mock('expo-audio', () => ({
   useAudioRecorder: () => null
 }));
 vi.mock('expo-file-system', () => ({
-  Paths: { document: 'file:///doc' },
+  Paths: { document: 'file:///doc', get availableDiskSpace() { return fake.freeBytes; } },
   File: class {
     readonly uri: string;
     constructor(...parts: string[]) { this.uri = parts.join('/'); }
     get exists() { return fake.files.has(this.uri); }
+    write(bytes: Uint8Array) { fake.files.add(this.uri); fake.spareBytes = bytes.length; }
     delete() { fake.files.delete(this.uri); }
   }
 }));
@@ -209,6 +214,17 @@ const place = { key: 'bt-draft:v1:lang:me:passage:bt', takeId: 'version-1', atMs
 const ME = '11111111-1111-4111-8111-111111111111';
 const FULL = () => new Error('ENOSPC: no space left on device');
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** The phone is full: its database takes nothing more, but for the room that the journal's spare file gives back. */
+function fillPhone() {
+  fake.freeBytes = 0;
+  const store = fake.store as MemoryStore;
+  const write = store.setMeta.bind(store);
+  store.setMeta = async (key, value) => {
+    if (fake.freeBytes === 0 && fake.files.has(SPARE)) throw new Error('database or disk is full');
+    await write(key, value);
+  };
+}
 
 type Recorder = ReturnType<typeof import('../src/recording/useRecorder').useRecorder>;
 
@@ -295,6 +311,7 @@ beforeEach(() => {
   fake.onStop = null;
   fake.drafts.clear();
   fake.draftsFull = false;
+  fake.freeBytes = Infinity;
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -461,6 +478,37 @@ describe('a phone that fills while a session is recorded', () => {
     expect(cards).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
     expect(await journalNow()).toEqual([]);
     expect(fake.chunksDeleted).toEqual([chunk]);
+  });
+
+  it('writes down the part being said though the phone has no room for the list, and the next launch saves both', async () => {
+    const { now, cards } = await screen();
+    await now().toggleVad();
+    await now().discardSession();
+    await journalNow();
+    expect(fake.files.has(SPARE)).toBe(true);
+    expect(fake.spareBytes).toBe(1024 * 1024);
+
+    fillPhone();
+    await fillsWhileSpeaking(now, 2000);
+    expect(fake.files.has(SPARE)).toBe(false);
+    expect(await journalNow()).toMatchObject([{ range: { fromMs: 250, toMs: 1250 } }, { range: { fromMs: 1500, toMs: 2000 } }]);
+    fake.cutFails.add(250).add(1500);
+    await now().endSession();
+    expect(cards).toEqual([]);
+
+    fake.cutFails.clear();
+    fake.freeBytes = Infinity;
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(after.waiting).toEqual([]);
+    // Room again: the file is back for the next time.
+    expect(fake.files.has(SPARE)).toBe(true);
+  });
+
+  it('makes no spare file on a phone that is nearly full', async () => {
+    fake.freeBytes = 10 * 1024 * 1024;
+    await journalNow();
+    expect(fake.files.has(SPARE)).toBe(false);
   });
 
   it('keeps no empty part for what was said after the file ended', async () => {
@@ -643,6 +691,18 @@ describe('a voice note whose save fails on a full phone', () => {
     expect(back.now().hash).toBeNull();
   });
 
+  it('is back after the app closed on a phone with no room even for the list', async () => {
+    const first = await form();
+    fillPhone();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.rec, 'file:///rec/said.wav');
+    expect(await journalNow()).toMatchObject([{ stage: 'recorded', place: { key: `${KEY}#note` } }]);
+
+    fake.freeBytes = Infinity;
+    expect((await nextLaunch()).now().hash).toBe('h-said.m4a');
+    expect(await journalNow()).toEqual([]);
+  });
+
   it('is on the phone before the journal lets it go: closing the app at once loses nothing', async () => {
     const { rec } = await form();
     await holdToRecord(rec, 'file:///rec/said.wav');
@@ -674,7 +734,7 @@ describe('a voice note whose save fails on a full phone', () => {
     expect(now().hash).toBe('h-second.m4a');
     expect(rec().failureCount).toBe(0);
     expect(await journalNow()).toEqual([]);
-    expect([...fake.files]).toEqual([]);
+    expect([...fake.files]).toEqual([SPARE]);
   });
 
   it('goes with the draft when the form is finished without it', async () => {

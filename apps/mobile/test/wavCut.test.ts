@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { wavHeader } from '../src/audio/wavModel';
 
-const disk = vi.hoisted(() => ({ files: new Map<string, Uint8Array>(), room: Infinity }));
+const disk = vi.hoisted(() => ({ files: new Map<string, Uint8Array>(), room: Infinity, makesNoFile: false }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => randomUUID() }));
 vi.mock('expo-file-system', () => {
   class Directory {
@@ -14,7 +14,9 @@ vi.mock('expo-file-system', () => {
     uri: string;
     constructor(...parts: (string | Directory)[]) { this.uri = parts.map((p) => (typeof p === 'string' ? p : p.uri)).join('/'); }
     get size() { return disk.files.get(this.uri)?.length ?? 0; }
-    create() { disk.files.set(this.uri, new Uint8Array()); }
+    get exists() { return disk.files.has(this.uri); }
+    // An iPhone with no room makes no file and does not say so.
+    create() { if (!disk.makesNoFile) disk.files.set(this.uri, new Uint8Array()); }
     delete() { disk.files.delete(this.uri); }
     open() {
       const uri = this.uri;
@@ -40,6 +42,7 @@ const MONO = { rate: 1000, channels: 1, bits: 16 };
 beforeEach(() => {
   disk.files.clear();
   disk.room = Infinity;
+  disk.makesNoFile = false;
   disk.files.set(CHUNK, new Uint8Array([...wavHeader(0, MONO), ...new Uint8Array(2000).fill(7)]));
 });
 
@@ -61,5 +64,13 @@ describe('cutting a part from a chunk that a full phone cut short', () => {
     disk.room = 100;
     await expect(cutWav(CHUNK, 0, 1000)).rejects.toThrow('ENOSPC');
     expect([...disk.files.keys()]).toEqual([CHUNK]);
+  });
+
+  it('says that the phone is full when the file for the part was not made', async () => {
+    const { cutWav } = await import('../src/audio/wavCut');
+    const { recorderFaultCode } = await import('../src/diagnostics/recorderFaultModel');
+    disk.makesNoFile = true;
+    const failed = await cutWav(CHUNK, 0, 1000).catch((e: unknown) => e);
+    expect(recorderFaultCode(failed)).toBe('nospace');
   });
 });

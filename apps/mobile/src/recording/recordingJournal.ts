@@ -17,6 +17,18 @@ import { noteExpected } from '../diagnostics/report';
  * Changes serialize before reading and commit atomically.
  */
 const FILE_NAME = 'recording-journal.json';
+/**
+ * Room this list can always have on a phone (LAN-686). A phone that fills
+ * while someone speaks stops the recorder, and the last part is written down
+ * only then: a list that had no room for it left the part out, and the next
+ * launch deleted its sound with the session's. So a file this big waits
+ * beside the list, goes when the list cannot be written, and is made again
+ * once the phone has room.
+ */
+const SPARE_NAME = 'recording-journal.spare';
+const SPARE_BYTES = 1 << 20;
+/** The file is made only on a phone that has this much free: it must not be what fills the phone. */
+const SPARE_WHEN_FREE = 50 * SPARE_BYTES;
 
 /**
  * Is a recorder's file still on disk? On the web a recording's blob: URL does
@@ -34,6 +46,7 @@ export class RecordingJournal {
   private entries: JournalEntry[] | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   private loading: Promise<JournalEntry[]> | undefined;
+  private readonly spare = Platform.OS === 'web' ? null : new File(Paths.document, SPARE_NAME);
   /** Entries the last pass for their language could not finish; they stay for the next. */
   private readonly failedIds = new Set<string>();
 
@@ -52,16 +65,49 @@ export class RecordingJournal {
     const raw = saved ?? (this.file?.exists ? await this.file.text() : undefined);
     if (raw) JSON.parse(raw); // Never silently erase a damaged journal.
     const entries = parseJournal(raw);
-    if (saved === undefined) await store.setMeta(FILE_NAME, JSON.stringify(entries));
+    if (saved === undefined) await this.write(entries);
     this.entries = entries;
+    this.keepSpare();
     return entries;
+  }
+
+  /** On a phone with no room for it, once more in the room of the spare file. */
+  private async write(entries: JournalEntry[]): Promise<void> {
+    const store = await getStore();
+    const text = JSON.stringify(entries);
+    try { await store.setMeta(FILE_NAME, text); }
+    catch (e) {
+      if (!this.giveSpare()) throw e;
+      await store.setMeta(FILE_NAME, text);
+    }
+  }
+
+  private giveSpare(): boolean {
+    try {
+      if (!this.spare?.exists) return false;
+      this.spare.delete();
+      return true;
+    } catch { return false; }
+  }
+
+  private keepSpare(): void {
+    const { spare } = this;
+    if (!spare) return;
+    try {
+      if (spare.exists || Paths.availableDiskSpace < SPARE_WHEN_FREE) return;
+      spare.write(new Uint8Array(SPARE_BYTES));
+    } catch (e) {
+      noteExpected('recording journal: spare room', e);
+      deleteQuietly(spare.uri);
+    }
   }
 
   private change(update: (entries: JournalEntry[]) => JournalEntry[]): Promise<void> {
     const run = this.chain.then(async () => {
       const next = update(await this.load());
-      await (await getStore()).setMeta(FILE_NAME, JSON.stringify(next));
+      await this.write(next);
       this.entries = next;
+      this.keepSpare();
     });
     this.chain = run.catch(() => {});
     return run;

@@ -24,6 +24,8 @@ export async function cutWav(uri: string, fromMs: number, toMs: number): Promise
     if (!STAGING.exists) STAGING.create({ intermediates: true, idempotent: true });
     const out = new File(STAGING, `part_${Crypto.randomUUID()}.wav`);
     out.create();
+    // An iPhone with no room says nothing here, and then says that the file does not exist (LAN-686).
+    if (!out.exists) throw new Error('ENOSPC: no room for the part\'s file');
     const write = out.open(FileMode.WriteOnly);
     let whole = false;
     try {
