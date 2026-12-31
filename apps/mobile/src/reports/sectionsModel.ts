@@ -1,7 +1,8 @@
 // The Reports sections and the alerts still open (reports/sections.tsx).
 import { alertsFor, type fieldReport, type LanguageRow } from '@langquest-next/core';
 import { t } from '../i18n';
-import { ago, num, pctText, signed } from './format';
+import { formatYear } from '../i18n/format';
+import { ago, dateTime, num, pctText, shortDate, signed } from './format';
 import { milestoneText, scopeLabel } from './labels';
 
 export type SectionId = 'overview' | 'activity' | 'languages' | 'geography' | 'field' | 'ledger' | 'pace' | 'alerts';
@@ -54,20 +55,25 @@ export function sectionHelp(id: SectionId): string {
 
 type Report = ReturnType<typeof fieldReport>;
 
-/** The report's title ("This week in the field"), by its window. */
-export function fieldTitle(fr: Report): string {
+/** The report's title ("This week in the field"), by its window. `year` as the dates beside the title write it. */
+export function fieldTitle(fr: Report, year = formatYear(fr.to)): string {
   switch (fr.window) {
     case 'week': return t('reports.field.titleWeek');
     case 'month': return t('reports.field.titleMonth');
-    case 'ytd': return t('reports.field.titleYear', { year: fr.to.slice(0, 4) });
+    case 'ytd': return t('reports.field.titleYear', { year });
   }
 }
 
-/** The report as plain text, for pasting into an email or a message. */
+/** The days the screen's report covers and when its figures were read: "Dec 25 – Dec 31, 2026 · as of Dec 31, 2026, 14:05 UTC". */
+export function fieldRange(fr: Report, now: number): string {
+  return t('reports.field.range', { from: shortDate(fr.from), to: shortDate(fr.to), year: formatYear(fr.to), asOf: dateTime(new Date(now).toISOString()) });
+}
+
+/** The report as plain text, for pasting into an email or a message. Its days are ISO days, so its title has their year. */
 export function fieldReportText(fr: Report, orgName: string): string {
   const languages = { part: num(fr.languagesRecording), count: fr.languages, recordings: t('reports.counts.recordings', { count: fr.cards }) };
   const lines = [
-    t('reports.fieldText.heading', { org: orgName, title: fieldTitle(fr) }),
+    t('reports.fieldText.heading', { org: orgName, title: fieldTitle(fr, fr.to.slice(0, 4)) }),
     t('reports.fieldText.range', { from: fr.from, to: fr.to }),
     '',
     fr.previousCards !== null
