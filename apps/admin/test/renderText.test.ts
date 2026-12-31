@@ -7,6 +7,7 @@ import { RENDER_SCRIPT } from '../src/pageRender';
 import { REPORT_LOGIC, REPORT_MARKS_SCRIPT } from '../src/pageReports';
 import { TEAM_EMAILS_LOGIC } from '../src/pageTeamEmails';
 import { AGENT_SESSIONS_LOGIC } from '../src/pageAgentSessions';
+import { HELP_RECORDINGS_LOGIC } from '../src/pageHelpRecordings';
 
 // Every part of the dashboard draws what came from outside as text, never as page code (LAN-503): feedback, store
 // reviews, crash causes, error names, organization and language names, a job's error. Each part is drawn here with a
@@ -61,6 +62,7 @@ const draw = new Function(`
   ${ASSISTANT_USE_LOGIC}
   ${TEAM_EMAILS_LOGIC}
   ${AGENT_SESSIONS_LOGIC}
+  ${HELP_RECORDINGS_LOGIC}
   ${OPS_RENDER_SCRIPT}
   return { RENDER, plan: (p) => { planned = p; } };
 `)() as { RENDER: Record<string, (d: unknown, now?: unknown) => string>; plan: (p: unknown) => void };
@@ -301,6 +303,11 @@ const cases = (): Case[] => [
     to: [{ email: t('forwarding.to.email'), addedAt: AT, kinds: ['feedback', 'urgent'] }, { email: 'none@example.org', addedAt: AT, kinds: [] }], sent: 3,
     failed: [{ kind: 'feedback', at: AT, error: t('forwarding.failed.error'), tries: 3, partly: false }, { kind: 'email', at: AT, error: null, tries: 1, partly: true }]
   }],
+  ['helprecordings', [
+    { run: 7, startedAt: AT, savedAt: AT, finishedAt: AT, usd: 1.5, problem: t('helprecordings.problem'),
+      languages: [{ language: 'fr', name: t('helprecordings.language.name'), lines: 9, missing: 3, made: 2, failed: 1, bytes: 9, examples: [['0123456789abcdef', t('helprecordings.words')]] }, { language: t('helprecordings.language.noname'), lines: 9, missing: 0, made: 0, failed: 0, bytes: 0 }] },
+    { run: 6, startedAt: AT, savedAt: AT, finishedAt: null, usd: 0, problem: t('helprecordings.earlier.problem'), languages: [] }
+  ]],
   ['timings', {
     jobs: { total: 4, waiting: 1, running: 1, finished: 1, failed: 2 }, bibles: 3, languages: 2, languagesDone: 1,
     chapters: { passed: 10, failed: 1 }, remaining: 40, perHour: 2, lastHour: 0, lastSavedAt: AT,
