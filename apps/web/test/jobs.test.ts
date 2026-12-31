@@ -48,7 +48,7 @@ describe('job runner', () => {
     expect(jobsDue(Date.UTC(2026, 10, 2, 7, 5))).toEqual([{ key: 'projection' }]);
     expect(jobsDue(Date.UTC(2026, 9, 19, 23, 10))).toEqual([{ key: 'projection' }]);
     expect(jobsDue(Date.UTC(2026, 9, 19, 23, 40))).toEqual([{ key: 'projection' }]);
-    expect(JOBS['tutorial-publish']).toMatchObject({ job: 'tutorial_publish', entrypoint: ['node', 'publish.mjs'], timeLimitMs: 150 * 60_000 });
+    expect(JOBS['tutorial-publish']).toMatchObject({ job: 'tutorial_publish', entrypoint: ['node', 'publish.mjs'], timeLimitMs: 240 * 60_000 });
     expect(JOBS['tutorial-intake']).toMatchObject({ job: 'tutorial_intake', entrypoint: ['node', 'intake.mjs'], timeLimitMs: 120 * 60_000 });
     // The day's comments on the videos, first as YouTube's day begins, before the intake and the uploads after it use
     // up the day's units (decision 186, amended 2026-11-13: read at 23:50 UTC, 4 to 9 November found none left).

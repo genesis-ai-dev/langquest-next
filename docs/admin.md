@@ -610,8 +610,8 @@ their ids are in `server/youtube.ts`.
 - **Publish** puts up the ones ticked: a tall film from before decision 191
   that the intake did not choose, or one to put up again. The publish job
   starts at once, after each intake, and at five past midnight in California
-  while chosen videos wait: YouTube takes 100 uploads a day for all channels
-  together, and fewer from one new channel (Arabic's stopped at 10), so a
+  while chosen videos wait: the job goes on until YouTube refuses for the day
+  (100 uploads for all channels together, until Google gives more), and fewer from one new channel (Arabic's stopped at 10), so a
   channel at its own limit waits while the others go on. YouTube counts that
   limit over the last 24 hours, so as soon as an upload of the morning before
   leaves those 24 hours, the run goes back to that channel and tries its

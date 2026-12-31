@@ -915,7 +915,7 @@ one language, and stands at the stage it waits for:
 | A person answers | a suggestion, or a change Claude could not make, that has a card on "Waits on you"; a question about a video in every language waits on its English square only | no limit | always |
 | Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 videos, 1 to 6 (`fixChanges`), one after the other, each with all its accepted problems | :20 and :50, and Run now |
 | Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at :20 and :50, and Run now |
-| YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Run now |
+| YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day, more when Google gives more: the job has no maximum of its own | after midnight in California, and Run now |
 
 A video is in one line of the repair path (look, person, change, test), and
 can also be in the line for the filming and the line for YouTube. After the

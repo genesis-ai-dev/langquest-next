@@ -22,9 +22,10 @@ import {
  * playlists are put in order too (`tidyChannel`): what an upload left undone,
  * its playlist place or its old version unlisted, is done on the next run.
  *
- * YouTube allows 100 uploads a day for the whole Google Cloud project, all
- * channels together, and 10,000 units for everything else (a video and its
- * playlist place cost about 100). Out of either, the run stops and the rest
+ * YouTube allows the whole Google Cloud project a number of uploads a day, all
+ * channels together, and of units for everything else (100 and 10,000 until
+ * Google gives more; a video and its playlist place cost about 100). The run
+ * knows neither number: when YouTube refuses for the day, it stops and the rest
  * wait for the next day's run. Each channel has its own limit too, lower for
  * a new channel (Arabic's first morning stopped at 10): a channel that
  * reaches it waits, and the others go on.
@@ -157,8 +158,6 @@ export function publishOutcome(report: PublishReport, failed: boolean, stopping:
   return report.failed + report.incomplete + report.brandFailed - report.dayEnded > 0 ? 'partial' : 'ok';
 }
 
-/** Most a run takes on: YouTube's day of uploads. */
-const DAY_UPLOADS = 100;
 /** How many due versions are asked for at once: enough to reach every language past the channels that are full. */
 const ASKED = 500;
 /** A channel's own limit counts its uploads of the last 24 hours (youtube.ts `channelFull`). */
@@ -177,8 +176,9 @@ export const failureCode = (e: unknown) => (e instanceof YouTubeError ? e.code :
 
 /**
  * Puts up what is due, then asks again, so videos chosen while it ran go up
- * in the same run; each version is tried once a run, and no more than a
- * day's uploads are tried. As soon as a full channel's room comes
+ * in the same run; each version is tried once a run. The run has no most of
+ * its own: it goes on until YouTube refuses, so a larger allowance from Google
+ * is used in full the day it comes. As soon as a full channel's room comes
  * (`roomCame`), the run asks for the list again and tries that channel's
  * videos first, wherever the order put them (`hasRoom`). When only full
  * channels have videos left, the run waits for room on the one whose room
@@ -190,7 +190,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Map(), newPlaylists: new Map(), upOn: new Map(), freedAt: new Map(), noRoom: new Set(), waited: 0 };
   const now = deps.now ?? Date.now;
   await tendChannels(deps, run, report);
-  while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
+  while (!report.outOfQuota && !deps.stopping()) {
     const asked = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)));
     for (const channelId of [...run.full.keys()]) hasRoom(run, channelId, now());
     const due = asked.filter((v) => !run.full.has(v.channelId));
@@ -476,7 +476,7 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
   };
 
   for (const video of due) {
-    if (deps.stopping() || run.tried.size >= DAY_UPLOADS) break;
+    if (deps.stopping()) break;
     // Back to the list, so the channel's videos are tried first wherever the order put them.
     if (roomCame(run, (deps.now ?? Date.now)())) return;
     if (run.full.has(video.channelId)) continue;

@@ -31,8 +31,9 @@ export const JOBS = {
   // The R2 reconciliation without hashing every object (server/reconcileJob.ts, plan 5.6).
   'blob-reconcile': { job: 'blob_reconcile', entrypoint: ['node', 'reconcile.mjs'], timeLimitMs: 120 * 60_000 },
   // The tutorial videos the ops dashboard's Publish chose, put up on YouTube (server/tutorialPublish.ts, decisions.md 180):
-  // at most YouTube's 100 uploads a day, each a download and an upload of about 15 MB.
-  'tutorial-publish': { job: 'tutorial_publish', entrypoint: ['node', 'publish.mjs'], timeLimitMs: 150 * 60_000 },
+  // until YouTube refuses for the day, about 5 seconds a video (December 2026). The 1,500 a day we asked Google for take
+  // about two hours; a run stopped at the limit leaves the rest for the next.
+  'tutorial-publish': { job: 'tutorial_publish', entrypoint: ['node', 'publish.mjs'], timeLimitMs: 240 * 60_000 },
   // The films the nightly filming made on GitHub, brought into R2 and listed for Publish (server/tutorialIntake.ts):
   // most nights a few, the first full set about 705 of about 10 MB, each a download and an upload.
   'tutorial-intake': { job: 'tutorial_intake', entrypoint: ['node', 'intake.mjs'], timeLimitMs: 120 * 60_000 },
