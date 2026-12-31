@@ -121,8 +121,17 @@ const KINDS: Record<string, FileKind> = {
   mp4: 'video', webm: 'video'
 };
 
+/** The endings of each kind of file, as `KINDS` has them. */
+export const ENDINGS = Object.entries(KINDS).reduce<Record<FileKind, string[]>>((all, [ending, kind]) => { all[kind].push(ending); return all; }, { bible: [], document: [], table: [], picture: [], recording: [], video: [], other: [] });
+
 /** What a file is, by its name. */
 export const kindOfFile = (path: string): FileKind => KINDS[extOf(path)] ?? 'other';
+
+/** Sound that a phone does not play, and that the browser makes into what it plays when it is a team's own recording (WhatsApp's voice notes are .opus). */
+const MORE_SOUND = ['flac', 'opus', 'oga', 'mka'];
+/** The endings of the files that can be a team's own recording. */
+export const SOUND_ENDINGS = [...ENDINGS.recording, ...MORE_SOUND];
+export const isSoundFile = (path: string): boolean => SOUND_ENDINGS.includes(extOf(path));
 
 /** Why a file of a type the reader does not take is not read. */
 export function problemOfType(path: string): FileProblem {

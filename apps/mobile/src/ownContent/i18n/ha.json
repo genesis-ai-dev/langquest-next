@@ -552,6 +552,15 @@
       "doneBody_one": "Nassi {{count, number}} yana da naɗe-naɗensa yanzu.",
       "doneBody_other": "Nassosi {{count, number}} suna da naɗe-naɗensu yanzu.",
       "refused": "Ba a iya amfani da waɗannan fayilolin ba, don haka ba a wallafa nassosinsu ba:"
+    },
+    "move": {
+      "forContent": "Waɗannan na \"{{name}}\" ne: {{what}}",
+      "noRecordings": "Babu naɗe-naɗe a nan",
+      "perhaps": "Babu jagora ko muhimmiyar kalma da ke amfani da waɗannan: {{what}}. Ƙungiyoyinku ne suka naɗa su?",
+      "to": "Matsar zuwa \"{{name}}\"",
+      "toHelp": "Yana kai waɗannan fayilolin wurin lodawa da yake karanta su. Sauran fayilolinku suna nan yadda suke.",
+      "goOn": "Ci gaba da sauran fayilolinku",
+      "goOnHelp": "Yana buɗe ɗayan wurin lodawa, tare da fayilolin da ke jira a can."
     }
   }
 }

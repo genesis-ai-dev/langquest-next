@@ -574,6 +574,15 @@
       "doneBody_other": "{{count, number}} passagens já têm suas gravações.",
       "refused": "Não foi possível usar estes arquivos, então as passagens deles não foram publicadas:"
     },
-    "files_many": "{{count, number}} de arquivos"
+    "files_many": "{{count, number}} de arquivos",
+    "move": {
+      "forContent": "Isto vai em “{{name}}”: {{what}}",
+      "noRecordings": "Não há gravações aqui",
+      "perhaps": "Nenhum guia e nenhuma palavra-chave usa isto: {{what}}. Suas equipes gravaram?",
+      "to": "Mover para “{{name}}”",
+      "toHelp": "Leva estes arquivos para o envio que os lê. Seus outros arquivos ficam aqui como estão.",
+      "goOn": "Continuar com seus outros arquivos",
+      "goOnHelp": "Abre o outro envio, com os arquivos que esperam lá."
+    }
   }
 }

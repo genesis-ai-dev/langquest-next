@@ -27,6 +27,9 @@ sees what is in the app and what is not (`docs/own-content.md`).
 - `assistant.ts` is what the assistant reads (`outline`) and what its answer may change
   (`withChange`): the rules, never the content. An outline has samples of an
   organization's work, so it goes nowhere but to the Worker that asks the model.
+- `about.ts` is all that the assistant knows of LangQuest: the data model and the ways to bring
+  something in. A new part of the state, document format or kind of file does not compile until it
+  has an entry there. `otherUpload.ts` finds files that were given to the wrong upload.
 - `countContent` looks for the words in the documents that were made, not in
   what the build says it did: a fault in the build shows as red. Do not make it
   trust the trace.

@@ -1,4 +1,5 @@
 import { fieldsOf, SHOWN, type RulesChange, type TableRule } from '@langquest-next/own-content';
+import { ABOUT_LANGQUEST } from '@langquest-next/own-content/about';
 
 /**
  * What the content assistant is told and the shape it answers in (contentAssistant.ts, docs/own-content.md). The
@@ -25,6 +26,7 @@ export const SAYS = {
   say: text('What you tell the admin, in their language: 1 to 3 short, plain sentences'),
   answers: list({ type: 'string' }, 'When `say` is a question: 2 to 4 short answers to tap. Else empty.'),
   ask_team: { type: 'boolean', description: 'true when the rules cannot do what the admin wants, so a person at LangQuest must help' },
+  other_upload: list({ type: 'string' }, 'Files that belong in the other upload: paths, or patterns with *. The page has a button that moves them there. Else empty.'),
   changed: { type: 'boolean', description: 'true when the rules below differ from the rules now. When false, everything below is ignored and may be empty.' }
 };
 
@@ -47,6 +49,10 @@ export const ANSWER_SCHEMA = obj({
 
 export const INSTRUCTIONS = `You help an admin of a Bible translation organization bring the organization's own content into LangQuest, an app for teams that translate the Bible. The admin gave files. LangQuest's code turns files into content by a small set of saved rules. You never write or change content. You write the rules, and the code runs them on every file, now and each time new files come. So prefer a rule over placing things one by one.
 
+${ABOUT_LANGQUEST}
+
+You work in "Upload files" now.
+
 What the app can show:
 - A study guide is about one passage and has steps. Each document becomes one guide; its passage comes from its title, its file name, or a place you give it. In a guide, a paragraph shows as one of: text; heading (a smaller heading inside a step); item (a list item); note, question, action, culture, warning (a colored box of that kind); leave_out (not shown).
 - Notes and questions, one for each row of a table. They need the columns ref and text.
@@ -60,6 +66,9 @@ Your aims, in this order:
 1. Do what the admin asks. If it is not clear, and two readings give different content, ask one short question with answers to tap, and change nothing.
 2. Get all of the content into the app. Look at what is not in the app and why. no_rule: no rule makes anything of it. no_passage: the code does not know the passage; give it a place with a ref when the words make the passage certain, and never guess one. no_place: a picture, recording or video that no guide or key word has.
 3. Steps that are the real parts of the lesson, usually 3 to 10 in a guide, and boxes that match what the author's styles mean.
+4. The right upload. A sound file with no place in a guide or on a key word can be a team's own recording of a passage: when its name, its folder or the admin says so, put it in other_upload. A recording of somebody who reads a guide or a word aloud stays here.
+
+When the admin asks what LangQuest can do or where something goes, answer from what you know above, and change nothing. Never say that LangQuest has something that is not above.
 
 When you change the rules, give the whole lists documents and tables: a rule you do not repeat is gone. Keep every rule that is still right. Use style names, column names, paths and ids exactly as they are in the outline.
 
@@ -76,7 +85,7 @@ const stepsOf = (v: unknown) => {
 };
 const paragraphsOf = (v: unknown) => objs(v).flatMap((p) => (str(p.style) || str(p.starts) ? [{ ...(str(p.style) ? { style: str(p.style) } : {}), ...(str(p.starts) ? { starts: str(p.starts) } : {}), as: p.as }] : []));
 
-export interface Answer<C = RulesChange> { say: string; answers: string[]; askTeam: boolean; change: C | null }
+export interface Answer<C = RulesChange> { say: string; answers: string[]; askTeam: boolean; /** Files for the other upload: paths or patterns. */ move: string[]; change: C | null }
 
 /** The model's answer without its empty parts; null when it is not one. Whether its rules are rules is `rulesError`'s to say. */
 export function answerOf(v: unknown): Answer | null {
@@ -101,4 +110,4 @@ export function answerOf(v: unknown): Answer | null {
 }
 
 /** What it tells the admin, whatever its rules are for. */
-export const saidOf = (v: Record<string, unknown>) => ({ say: str(v.say).slice(0, 2000), answers: strs(v.answers).slice(0, 4).map((a) => a.slice(0, 80)), askTeam: v.ask_team === true });
+export const saidOf = (v: Record<string, unknown>) => ({ say: str(v.say).slice(0, 2000), answers: strs(v.answers).slice(0, 4).map((a) => a.slice(0, 80)), askTeam: v.ask_team === true, move: strs(v.other_upload).slice(0, 200) });

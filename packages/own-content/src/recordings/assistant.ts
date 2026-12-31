@@ -6,12 +6,13 @@
  */
 import { plainWords } from '../inline';
 import { OUTLINE_CHARS } from '../assistant';
+import { forContent, type OtherFile } from '../otherUpload';
 import type { SourceFile } from '../source';
 import { isPattern } from './names';
 import { grouped, type RecordingLanguage, type RecordingPlan, type PlacedRecording } from './plan';
 import type { RecordingPlace, RecordingRule, RecordingRules } from './rules';
 
-const NAMES = 160, UNITS = 25, LANGUAGES = 80, WORDS = 9000;
+const NAMES = 160, OTHERS = 30, UNITS = 25, LANGUAGES = 80, WORDS = 9000;
 
 /** A language's short name in the outline: ids are long, and the assistant gives them back. */
 const shortIds = (languages: readonly RecordingLanguage[]) => new Map(languages.map((l, i) => [l.languageId, `L${i + 1}`]));
@@ -24,8 +25,11 @@ function spread(files: readonly PlacedRecording[], max: number): PlacedRecording
   return out;
 }
 
-/** The names, where our code put each, the languages and passages there are, and the text files' words. `open`: the file in front of the admin. */
-export function recordingsOutline(plan: RecordingPlan, rules: RecordingRules, languages: readonly RecordingLanguage[], texts: readonly SourceFile[], open?: string): string {
+/**
+ * The names, where our code put each, the languages and passages there are, and the text files' words. `open`: the file in front of the admin;
+ * `others`: the files that are no recordings; `has`: what the organization has already (`whatOrgHas`). */
+export function recordingsOutline(plan: RecordingPlan, rules: RecordingRules, languages: readonly RecordingLanguage[], texts: readonly SourceFile[], more: { open?: string | undefined; others?: readonly OtherFile[]; has?: readonly string[] } = {}): string {
+  const { open, others = [], has = [] } = more;
   const short = shortIds(languages), out: string[] = [];
   let left = OUTLINE_CHARS;
   const say = (s: string) => { if (s.length + 1 <= left) { out.push(s); left -= s.length + 1; } };
@@ -46,11 +50,20 @@ export function recordingsOutline(plan: RecordingPlan, rules: RecordingRules, la
   for (const l of [...languages].sort((a, b) => Number(used.has(b.languageId)) - Number(used.has(a.languageId))).slice(0, LANGUAGES)) {
     const units = used.has(l.languageId) || languages.length === 1 ? l.units ?? [] : [];
     const some = units.filter((_u, i) => i % Math.max(1, Math.ceil(units.length / UNITS)) === 0);
-    say(`${short.get(l.languageId)}: ${JSON.stringify(l.name)} code ${l.code}${l.may ? '' : ' (this person may not record in it)'}${units.length ? `; ${units.length} passages, as ${some.map((u) => u.title).join('; ')}` : ''}`);
+    say(`${short.get(l.languageId)}: ${JSON.stringify(l.name)} code ${l.code}${l.may ? '' : ' (this person may not record in it)'}${units.length ? `; ${units.length} passages, ${units.filter((u) => u.recorded).length} with a published recording, as ${some.map((u) => u.title).join('; ')}` : ''}`);
   }
   const line = (f: PlacedRecording) => `${JSON.stringify(f.path)} -> ${f.out ? `NOT IN (${f.out})` : 'in'} ${[id(f.languageId ?? undefined), f.says, f.verses ? `verses ${f.verses.from}-${f.verses.to}` : '', `version ${f.version}`, f.part ? `part ${f.part}` : ''].filter(Boolean).join(', ')}`;
   const front = plan.files.find((f) => f.path === open);
   if (front) { say('# In front of the admin now'); say(line(front)); }
+  if (others.length) {
+    say(`# Other files here, which are no recordings: ${others.length}`);
+    // Some of each kind, so sixty books of a Bible do not hide one table.
+    for (const [, list] of grouped(others, (f) => `${f.kind} ${f.explains}`)) {
+      for (const f of list.slice(0, OTHERS / 5)) say(`${JSON.stringify(f.path)}: ${f.kind}${f.found ? `, ${f.found}` : ''} -> ${f.explains ? 'says what the names mean' : forContent(f) ? 'our code thinks it is for the other upload' : 'our code does not know what it is'}`);
+      if (list.length > OTHERS / 5) say(`and ${list.length - OTHERS / 5} more of these`);
+    }
+  }
+  if (has.length) { say('# What the organization has in LangQuest now'); for (const h of has) say(h); }
   if (texts.length) {
     say('# The words of the text files beside them');
     let words = WORDS;

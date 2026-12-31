@@ -113,7 +113,7 @@ describe('the assistant of the recordings', () => {
   const paths = ['Isizulu/lk 8 4-15.mp3', 'Isizulu/xx1.mp3', 'read me.txt'];
   it('reads names, languages and the words beside them, never the long ids', () => {
     const p = plan(paths);
-    const text = recordingsOutline(p, emptyRecordingRules(), [zulu, yao], [{ path: 'read me.txt', kind: 'document', bytes: 9, parts: [{ kind: 'text', id: 'x', text: 'xx1 is Ruth 1' }] }], paths[1]);
+    const text = recordingsOutline(p, emptyRecordingRules(), [zulu, yao], [{ path: 'read me.txt', kind: 'document', bytes: 9, parts: [{ kind: 'text', id: 'x', text: 'xx1 is Ruth 1' }] }], { open: paths[1] });
     expect(text).toContain('L1: "Zulu" code zul');
     expect(text).toContain('xx1 is Ruth 1');
     expect(text).toContain('"Isizulu/xx1.mp3" -> NOT IN (no_language)');

@@ -3,8 +3,8 @@
 // Everything runs in the browser; no recording leaves it until the admin
 // publishes. The assistant reads names and folders, never the sound.
 import {
-  emptyRecordingRules, kindOfFile, planRecordings, readGiven, unpack,
-  type GivenFile, type RecordingLanguage, type RecordingPlan, type RecordingRules, type RecordingsChange, type SourceFile
+  emptyRecordingRules, fits, forContent, isSoundFile, kindOfFile, otherFile, planRecordings, saysNotWhatItIs, readGiven, unpack,
+  type GivenFile, type OtherFile, type RecordingLanguage, type RecordingPlan, type RecordingRules, type RecordingsChange, type SourceFile
 } from '@langquest-next/own-content';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -30,14 +30,18 @@ const TEXTS = 10;
 
 interface Heard { path: string; sound: boolean; broken?: boolean; ms?: number }
 
-export function useOwnRecordings(ctx: Ctx, from: SavedRules | null, assistant: RecordingsAssistant) {
+/** `from`, given to `start`: the rules of an upload before this one. */
+export function useOwnRecordings(ctx: Ctx, assistant: RecordingsAssistant) {
   const { orgId } = ctx.language;
   const actorId = ctx.session.actorId;
   const [stage, setStage] = useState<RecordingStage>('files');
+  const [from, setFrom] = useState<SavedRules | null>(null);
   const [given, setGiven] = useState<GivenFile[]>([]);
-  const [rules, setRules] = useState<RecordingRules>(() => from?.rules.recordings ?? emptyRecordingRules());
+  const [rules, setRules] = useState<RecordingRules>(emptyRecordingRules);
   const [heard, setHeard] = useState<Heard[]>([]);
   const [texts, setTexts] = useState<SourceFile[]>([]);
+  // The files that are no recordings, and what they are.
+  const [others, setOthers] = useState<OtherFile[]>([]);
   const [read, setRead] = useState<ReadonlyMap<string, LanguagePassages>>(new Map());
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [assisted, setAssisted] = useState(false);
@@ -53,7 +57,17 @@ export function useOwnRecordings(ctx: Ctx, from: SavedRules | null, assistant: R
   const lengths = useMemo(() => new Map(heard.map((h) => [h.path, h.ms ?? 0])), [heard]);
 
   const add = useCallback(async (more: GivenFile[]) => { const opened = await unpack(more); setGiven((was) => addGiven(was, opened)); }, []);
-  const drop = useCallback((gone: ReadonlySet<string>) => setGiven((was) => was.filter((g) => !gone.has(g.path))), []);
+  const drop = useCallback((gone: ReadonlySet<string>) => {
+    const stay = <T extends { path: string }>(was: T[]) => was.filter((x) => !gone.has(x.path));
+    setGiven(stay); setHeard(stay); setOthers(stay); setTexts(stay);
+  }, []);
+  /** An upload from its first step. */
+  const start = useCallback((by: SavedRules | null) => {
+    run.current++;
+    setFrom(by); setRules(by?.rules.recordings ?? emptyRecordingRules());
+    setGiven([]); setHeard([]); setOthers([]); setTexts([]); setRead(new Map()); setResult(null); setOffline(false); setAssisted(false);
+    setStage('files');
+  }, []);
 
   /** The passages of these languages, each read once. */
   const passagesOf = useCallback(async (ids: readonly string[], had: ReadonlyMap<string, LanguagePassages>) => {
@@ -72,7 +86,7 @@ export function useOwnRecordings(ctx: Ctx, from: SavedRules | null, assistant: R
   }, [wanted, read, passagesOf]);
 
   const latest = useRef<RecordingWork>(null as unknown as RecordingWork);
-  useEffect(() => { latest.current = { rules, plan: (r) => planBy(heard, languages, read, r), languages, texts, paths }; });
+  useEffect(() => { latest.current = { rules, plan: (r) => planBy(heard, languages, read, r), languages, texts, paths, others, org }; });
   const work = useCallback(() => latest.current, []);
 
   /** Open every file, read the passages of the languages they name, and make the first match. */
@@ -82,14 +96,19 @@ export function useOwnRecordings(ctx: Ctx, from: SavedRules | null, assistant: R
     setStage('reading'); setOffline(false); setProgress({ done: 0, total: given.length });
     try {
       const all: Heard[] = [];
-      const told: SourceFile[] = [];
+      const told: SourceFile[] = [], found: OtherFile[] = [];
+      const sounds = given.filter((g) => isSoundFile(g.path)).map((g) => g.path);
       let next = 0, done = 0;
       await Promise.all(Array.from({ length: AT_ONCE }, async () => {
         while (here() && next < given.length) {
           const i = next++, g = given[i]!, kind = kindOfFile(g.path);
-          if (kind === 'recording') { const ms = await soundLength(g); all[i] = { path: g.path, sound: true, ...(ms === null ? { broken: true } : { ms }) }; } else {
+          if (isSoundFile(g.path)) { const ms = await soundLength(g); all[i] = { path: g.path, sound: true, ...(ms === null ? { broken: true } : { ms }) }; } else {
             all[i] = { path: g.path, sound: false };
-            if ((kind === 'document' || kind === 'table') && told.length < TEXTS) told.push(...(await readGiven(g, { openPdf })).files.filter((f) => !f.problem && f.parts.length));
+            const opened = saysNotWhatItIs(g.path) || ((kind === 'document' || kind === 'table') && told.length < TEXTS) ? (await readGiven(g, { openPdf })).files : null;
+            const other = otherFile(g.path, opened, sounds);
+            found.push(other);
+            // Pages of a Bible say nothing of the names, and are many.
+            if (opened && (other.kind === 'document' || other.kind === 'table') && told.length < TEXTS) told.push(...opened.filter((f) => !f.problem && f.parts.length));
           }
           if (here()) setProgress({ done: ++done, total: given.length });
         }
@@ -101,14 +120,15 @@ export function useOwnRecordings(ctx: Ctx, from: SavedRules | null, assistant: R
       const settle = async () => { passages = await passagesOf(toRead(planBy(all, with_(), passages, by), new Set(passages.keys())), passages); };
       await settle();
       if (!here()) return;
-      if (!from) {
+      // With no recording at all there is nothing to match: the page says what the files are.
+      if (!from && sounds.length) {
         setAssisted(true);
-        const better = await assistant.firstTry({ rules: by, plan: (r) => planBy(all, with_(), passages, r), languages: with_(), texts: told, paths }, words.trim() || undefined);
+        const better = await assistant.firstTry({ rules: by, plan: (r) => planBy(all, with_(), passages, r), languages: with_(), texts: told, paths, others: found, org }, words.trim() || undefined);
         if (here()) setAssisted(false);
         if (better) { by = better; await settle(); }
       }
       if (!here()) return;
-      setHeard(all); setTexts(told); setRead(passages); setRules(by);
+      setHeard(all); setTexts(told); setOthers(found); setRead(passages); setRules(by);
       setStage('preview');
     } catch (e) {
       if (!here()) return;
@@ -143,9 +163,15 @@ export function useOwnRecordings(ctx: Ctx, from: SavedRules | null, assistant: R
   }, [plan, orgId, actorId, files, from, rules, ctx.languages]);
   const stopSending = useCallback(() => { stopping.current = true; }, []);
 
+  /** The files for the other upload: what our code knows them for, and what the assistant says. */
+  const move = useMemo(() => {
+    const known = new Set(others.filter(forContent).map((f) => f.path));
+    return given.filter((g) => known.has(g.path) || assistant.move.some((p) => fits(p, g.path)));
+  }, [others, given, assistant.move]);
+
   const setLanguage = useCallback((id: string | null) => setRules((r) => setAllLanguage(r, id)), []);
   return {
-    stage, setStage, given, files, lengths, add, drop, rules, setRules, setLanguage, languages, plan, work, progress, assisted, offline, begin, stop, publish, sending, stopSending, result, from
+    stage, setStage, start, move, given, files, lengths, add, drop, rules, setRules, setLanguage, languages, plan, work, progress, assisted, offline, begin, stop, publish, sending, stopSending, result, from
   };
 }
 export type OwnRecordings = ReturnType<typeof useOwnRecordings>;
