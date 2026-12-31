@@ -98,12 +98,12 @@ revoke all on function ops.issue_pull_differences from public;
 create or replace function public.ops_github_compared(p jsonb) returns int
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  delete from ops.github_differences;
+  delete from ops.github_differences d where d.found_at is not null;
   insert into ops.github_differences (what, pull, ours, theirs, found_at)
     select d->>'what', (d->>'pull')::int, left(d->>'ours', 200), left(d->>'theirs', 200), (p->>'at')::timestamptz from jsonb_array_elements(coalesce(p->'differences', '[]'::jsonb)) d;
   insert into ops.github_differences (what, pull, issue, ours, theirs, found_at)
     select d.what, d.pull, d.issue, left(d.ours, 200), left(d.theirs, 200), (p->>'at')::timestamptz from ops.issue_pull_differences() d;
-  update ops.github_reads r set compared_at = (p->>'at')::timestamptz;
+  update ops.github_reads r set compared_at = (p->>'at')::timestamptz where r.one;
   return (select count(*) from ops.github_differences);
 end $$;
 revoke all on function public.ops_github_compared from public, anon, authenticated;
