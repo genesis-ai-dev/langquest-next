@@ -31,16 +31,23 @@ export const JOBS = {
   // The R2 reconciliation without hashing every object (server/reconcileJob.ts, plan 5.6).
   'blob-reconcile': { job: 'blob_reconcile', entrypoint: ['node', 'reconcile.mjs'], timeLimitMs: 120 * 60_000 },
   // The tutorial videos the ops dashboard's Publish chose, put up on YouTube (server/tutorialPublish.ts, decisions.md 180):
-  // at most YouTube's 100 uploads a day, each a download and an upload of about 15 MB.
-  'tutorial-publish': { job: 'tutorial_publish', entrypoint: ['node', 'publish.mjs'], timeLimitMs: 150 * 60_000 },
+  // until YouTube refuses for the day, about 5 seconds a video (December 2026). The 1,500 a day we asked Google for take
+  // about two hours; a run stopped at the limit leaves the rest for the next.
+  'tutorial-publish': { job: 'tutorial_publish', entrypoint: ['node', 'publish.mjs'], timeLimitMs: 240 * 60_000 },
   // The films the nightly filming made on GitHub, brought into R2 and listed for Publish (server/tutorialIntake.ts):
   // most nights a few, the first full set about 705 of about 10 MB, each a download and an upload.
   'tutorial-intake': { job: 'tutorial_intake', entrypoint: ['node', 'intake.mjs'], timeLimitMs: 120 * 60_000 },
   // The comments on the tutorial videos, kept for Claude's nightly look (server/tutorialComments.ts, decisions.md 186):
-  // a day's comments, a page of 100 a call (1 of YouTube's units), and at most 20 Linear issues.
+  // a day's comments, a page of 100 a call (1 of YouTube's units), and at most 20 new issues.
   'tutorial-comments': { job: 'tutorial_comments', entrypoint: ['node', 'comments.mjs'], timeLimitMs: 60 * 60_000 },
   // The organization export (server/orgExport.ts, decisions.md 206): started when an admin asks, builds one zip a request.
-  'org-export': { job: 'org_export', entrypoint: ['node', 'orgexport.mjs'], timeLimitMs: 240 * 60_000 }
+  'org-export': { job: 'org_export', entrypoint: ['node', 'orgexport.mjs'], timeLimitMs: 240 * 60_000 },
+  // Backups uploaded through the web app (server/backupOpen.ts, docs/backup-files-plan.md 6.2): started when an
+  // upload is complete, opens each with the server's backup key and delivers its work. A part is at most about 2 GB.
+  'backup-open': { job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 },
+  // The second copy of the recordings, at Backblaze (server/secondCopy.ts, docs/blobs.md). It stops taking new files
+  // after five hours by itself; the limit is under the six hours between two runs.
+  'second-copy': { job: 'second_copy', entrypoint: ['node', 'secondcopy.mjs'], timeLimitMs: 340 * 60_000 }
 } as const satisfies Record<string, JobSpec>;
 
 export type JobKey = keyof typeof JOBS;
@@ -70,7 +77,10 @@ export const JOB_TICK = '*/5 * * * *';
  * for. The day's comments on the videos are read first, at midnight in
  * California, before that intake: the uploads that follow use up YouTube's
  * day of units, and a reading at 23:50 UTC found none left on 4 to 9
- * November 2026 (186, amended 2026-11-13).
+ * November 2026 (186, amended 2026-11-13). The copy of the Linear issues runs
+ * each half hour at :25 and :55, apart from the import's quarter hours
+ * (docs/issues-plan.md). The second copy of the recordings runs every six hours, at 05:20, 11:20, 17:20 and 23:20
+ * UTC, after the night's reconciliation: a new recording waits at most about six hours for it.
  */
 export function jobsDue(scheduledTime: number): { key: JobKey; all?: true }[] {
   const t = new Date(scheduledTime);
@@ -79,6 +89,7 @@ export function jobsDue(scheduledTime: number): { key: JobKey; all?: true }[] {
   if (minute % 15 === 0) due.push(t.getUTCHours() === 3 && minute === 15 ? { key: 'v2-import', all: true } : { key: 'v2-import' });
   if (t.getUTCHours() === 4 && minute === 5) due.push({ key: 'fold-canary' });
   if (t.getUTCHours() === 4 && minute === 35) due.push({ key: 'blob-reconcile' });
+  if (t.getUTCHours() % 6 === 5 && minute === 20) due.push({ key: 'second-copy' });
   if (pacificHour(t) === 0 && minute === 0) due.push({ key: 'tutorial-comments' });
   if (pacificHour(t) === 0 && minute === 5) due.push({ key: 'tutorial-intake' });
   return due;
@@ -123,6 +134,15 @@ export const STOPPED_EARLY = 75;
 export function stillOwesWholeRead(mark: RunMark | undefined, exit: Exit): boolean {
   return !!mark?.all && (exit === null || exit === STOPPED_EARLY || exit >= 128);
 }
+
+/**
+ * Does a run that ended so go on five minutes later, not at its next scheduled time, up to six hours on? The second
+ * copy, stopped by the platform's SIGTERM: a copy of everything takes hours, longer than Cloudflare leaves a container
+ * alone. That end is a drained exit, or no code at all when the object was made again meanwhile and only found the
+ * container stopped: so the first copy ended on 2026-12-29 at 08:22 UTC, after 966,461 files, and it waited three
+ * hours. A run that was killed or failed waits for its time, as it could do so again every five minutes.
+ */
+export const goesOnSoon = (key: JobKey, exit: Exit): boolean => key === 'second-copy' && (exit === STOPPED_EARLY || exit === null);
 
 /**
  * How often the object wakes while a run lasts. A Durable Object is held
@@ -329,7 +349,10 @@ export function callFailure(error: unknown): { text: string; askAgain: boolean }
   };
 }
 
-/** What the Worker hands a job's container: the database for every job, v2's keys and the Worker's address for the import, and the OAuth client for publishing. */
+/**
+ * What the Worker hands a job's container: the database for every job, v2's keys and the Worker's
+ * address for the import, the OAuth client for publishing, and the server's backup key for opening backups.
+ */
 interface JobSettings {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -340,7 +363,8 @@ interface JobSettings {
   V2_DATABASE_URL?: string | undefined;
   YOUTUBE_CLIENT_ID?: string | undefined;
   YOUTUBE_CLIENT_SECRET?: string | undefined;
-  LINEAR_API_KEY?: string | undefined;
+  BACKUP_SERVER_KEYS?: string | undefined;
+  SECOND_COPY_B2_KEY?: string | undefined;
 }
 
 /**
@@ -366,17 +390,29 @@ export function jobEnv(key: JobKey, s: JobSettings): { env: Record<string, strin
     if (!s.API_URL) return { refuse: 'tutorial publish: API_URL not set on the Worker' };
     return { env: { ...env, API_URL: s.API_URL, YOUTUBE_CLIENT_ID: s.YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET: s.YOUTUBE_CLIENT_SECRET } };
   }
-  // The comments job reads the channels with the OAuth client: off until it is set. Linear is optional:
-  // without it accepted code changes wait on the dashboard.
+  // The comments job reads the channels with the OAuth client: off until it is set. It files issues in the
+  // database with the service role it has already (server/issues.ts).
   if (key === 'tutorial-comments') {
     if (!s.YOUTUBE_CLIENT_ID || !s.YOUTUBE_CLIENT_SECRET) return { skip: 'disabled' };
-    return { env: { ...env, YOUTUBE_CLIENT_ID: s.YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET: s.YOUTUBE_CLIENT_SECRET,
-      ...(s.LINEAR_API_KEY ? { LINEAR_API_KEY: s.LINEAR_API_KEY } : {}) } };
+    return { env: { ...env, YOUTUBE_CLIENT_ID: s.YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET: s.YOUTUBE_CLIENT_SECRET } };
   }
   // The export reads files and puts its zip in R2 through the Worker.
   if (key === 'org-export') return s.API_URL ? { env: { ...env, API_URL: s.API_URL } } : { refuse: 'org export: API_URL not set on the Worker' };
   // The intake reads the public release itself and puts the films through the Worker.
   if (key === 'tutorial-intake') return s.API_URL ? { env: { ...env, API_URL: s.API_URL } } : { refuse: 'tutorial intake: API_URL not set on the Worker' };
+  // Opening a backup needs the server's backup key, which a person applies (decision 51): until then uploads wait
+  // as queued. It reads each file and delivers its work through the Worker.
+  if (key === 'backup-open') {
+    if (!s.BACKUP_SERVER_KEYS) return { skip: 'disabled' };
+    if (!s.API_URL) return { refuse: 'backup open: API_URL not set on the Worker' };
+    return { env: { ...env, API_URL: s.API_URL, BACKUP_SERVER_KEYS: s.BACKUP_SERVER_KEYS } };
+  }
+  // The second copy reads R2 through the Worker and writes to Backblaze: off until a person applies the key.
+  if (key === 'second-copy') {
+    if (!s.SECOND_COPY_B2_KEY) return { skip: 'disabled' };
+    if (!s.API_URL) return { refuse: 'second copy: API_URL not set on the Worker' };
+    return { env: { ...env, API_URL: s.API_URL, SECOND_COPY_B2_KEY: s.SECOND_COPY_B2_KEY } };
+  }
   if (s.V2_IMPORT_ENABLED !== 'true') return { skip: 'disabled' };
   const missing = (['API_URL', 'V2_SUPABASE_ANON_KEY'] as const).filter((k) => !s[k]);
   if (missing.length) return { refuse: `v2 import: ${missing.join(', ')} not set on the Worker (npm run secrets)` };

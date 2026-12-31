@@ -2,7 +2,7 @@
 
 The passage record and everything one tap from it:
 - each fixture passage's main button, per role
-- the step sheet ("Then the team") and "Something else?"
+- the step sheet (a team check row on the path) and "Something else?"
 - Ask someone, and asking for a check from Done
 - Already happened, set aside, checkpoints, and taking them back from
   History
@@ -20,10 +20,15 @@ fixture world and the role matrix hold for every test here.
   the peer check", "Ask for the back translation". The version and review
   pages say it too. The History entries and Already happened still say the
   library's kind names ("Peer Review", "Back Translation"); see PASS-062.
-- "Then the team" lists each check as a card, with the people on it
-  (decision 91): a round state tile, the check's name, its status on its
-  own line, then its people, with space between the cards (decision 127).
-  A card is still spoken "{name}, {status}". The Peer check and Back
+- The team's checks follow the recording's own steps on the same numbered
+  line, one card per check, with the people on it (decision 91): a round
+  state tile, the check's name, its status on its own line when something is
+  happening with it, then its people, with space between the cards (decision
+  127). The numbers go on from the recording's steps; checks that happen at
+  the same time sit in one border with one number beside it (Caleb Koster,
+  2026-12-18). No words say the order: no "Then the team", no "once you're
+  done", no "after the … check". A card is spoken "{n}. {name}, {status}",
+  or "{n}. {name}" while nothing is happening with it. The Peer check and Back
   translation have {REV} and {TREV}.
 - Since decision 127 the recorder's "Publish" is "Done". Done opens a last
   look at the version whose main button asks the next check's usual people
@@ -45,14 +50,14 @@ fixture world and the role matrix hold for every test here.
   command (`e2e/ui/05-passage-helpers.ts` `actAs`).
 - Out of scope: `guest_review` (the "Review by Link" preview). Nothing in the
   app navigates to it (`flow.ts` declares `ask_someone → guest_review` but no
-  screen calls it), and replies by link need a server endpoint that is not
-  built. Add tests when Ask someone links to it.
+  screen calls it). Someone without the app answers on the Worker's page
+  (PASS-042).
 
 Automated in `e2e/ui/05-passage-record.spec.ts` (reading the fixture
 as one role per test), `05-passage-asking.spec.ts` and `05-passage-checks.spec.ts`
 (each with a world of its own, and spare Luke passages for tests that need a
 fresh one), and Maestro flows `PASS-035`, `PASS-036` and `PASS-068`. The
-role-by-passage tables (what each role's main button, path, "Then the team",
+role-by-passage tables (what each role's main button, path, the team's checks,
 step sheets, "Something else?" and Versions page show) are held at the
 screen-model layer (docs/testing.md, decision 102) in
 `apps/mobile/test/passageRecordMatrix.test.ts`, on the fixture world built in
@@ -78,7 +83,7 @@ Roles: TRANS, REV, TREV, COORD, LADMIN, VIEW · Priority: P0 · Platforms: iOS, 
 
 Steps:
 1. Open Luke 13:1-9 from the Map (Luke → 13 → "Luke 13:1-9").
-2. Read the header, the path, "Then the team" and the footer.
+2. Read the header, the path, the team's checks and the footer.
 3. Tap the main button if there is one. Note the screen it opens, then tap
    ✕.
 
@@ -88,15 +93,14 @@ Expected:
   - TRANS: "{COORD} asked you. Tell it in your language."
   - COORD: "You asked {TRANS}. Tell it…"
   - Everyone else: "{COORD} asked {TRANS}. Tell it…"
-- Then "Done", with the sub "Then ask for the peer check" (in a language
-  with no flow, "Then the team can hear it").
-- "Then the team" lists one card per check (decision 91), each with its
-  state tile, name, status and people: "Peer check" "once you're done",
-  "Back translation" "same time", "Community check" "after the peer check",
-  "Consultant check" "after the community check" (a lock), "Final approval"
-  "after the consultant check" (a lock). The Peer check and Back translation
-  cards show their people, "{REV}, {TREV}". Each card is spoken "{name},
-  {status}" ("Peer check, once you're done").
+- There is no "Done" step: Done is the button in the recording (Caleb Koster,
+  2026-12-18).
+- The team's checks go on down the line, one card per check (decision 91),
+  each with its number, state tile, name and people, and no status: "Peer
+  check" and "Back translation" sit in one border with one number, then "Community
+  check", "Consultant check" (a lock) and "Final approval" (a lock), each one
+  number more. The Peer check and Back translation cards show their people,
+  "{REV}, {TREV}". Each card is spoken "{n}. {name}" ("3. Peer check").
 - Nothing is recorded yet, so no card opens: none has a chevron, and a tap
   does nothing. Each status already says when its check comes (LAN-127).
 - The main button:
@@ -144,13 +148,15 @@ Expected:
 - When FIA's study guide for this passage is offered, "Study" shows first,
   as passed ("–"), with the sub "{pattern} guide · {done} of {n} steps". It
   is passed because recording has started.
-- "Record" is done, with the sub "Version 1 · {m:ss}", and Version 1's
-  player under it (LAN-128). The "Done" step is
-  done too, with the sub "Published {when} · asked {REV}" ("Published just
-  now" when it is new; it read "Published Just now", REC-012).
-- "Then the team": "Peer check" reads "asked {REV}", "Back translation"
-  "same time", "Community check" "after the peer check", "Consultant check"
-  "after the community check" with a lock.
+- "Record" is done, with the sub "Version 1 · Published {when} · asked {REV}"
+  ("Published just now" when it is new; it read "Published Just now",
+  REC-012), and Version 1's player, with its length, under it (LAN-128).
+  There is no "Done" step.
+- The team's checks: "Peer check" reads "asked {REV}"; "Back translation"
+  sits in its border and reads nothing; "Community check" and "Consultant
+  check" (a lock) read nothing, each one number more.
+- On the Map the passage's disc counts these same numbers: "2/6" with the
+  guide (Study and Record are behind it), "1/5" without one.
 - The main button:
 
   | Role | Main button | Opens |
@@ -168,15 +174,14 @@ Steps:
 2. Read the path, any amber line, and the footer.
 
 Expected:
-- TRANS's path adds two steps after "Done":
+- TRANS's path adds two steps after "Record":
   - "Hear the feedback" (lit), with the sub "Peer check · needs changes".
     Inside it are "{REV}" (with "· 0:05" when the voice note's length is
     known on this device) and the quote "Verse 18 is too fast".
-  - "Fix it, or keep it and say why", with the sub "Then it goes back to
-    the check".
+  - "Fix it, or keep it and say why", with no sub.
 - Everyone else sees no such steps. They see the amber line "Waiting on
   {TRANS} to answer the Peer check feedback.".
-- The "Peer check" card of "Then the team" reads "needs changes" in amber.
+- The "Peer check" card reads "needs changes" in amber.
 - The main button:
 
   | Role | Main button | Opens |
@@ -196,7 +201,7 @@ Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P0 · Platforms:
 
 Steps:
 1. Open Luke 14:25-35.
-2. Read the first two "Then the team" cards and the footer.
+2. Read the first two team check cards and the footer.
 
 Expected:
 - "Peer check" reads "looks good"; "Back translation" reads "asked {REV}".
@@ -214,7 +219,7 @@ Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P0 · Platforms:
 
 Steps:
 1. Open Luke 15:1-10.
-2. Read "Then the team" and the footer.
+2. Read the team's checks and the footer.
 
 Expected:
 - "Peer check", "Back translation" and "Community check" read "looks good".
@@ -235,7 +240,7 @@ Roles: TRANS, REV, COORD, LADMIN, VIEW · Priority: P0 · Platforms: iOS, Androi
 
 Steps:
 1. Open Luke 16:1-15.
-2. Tap the "Community check" card ("Then the team").
+2. Tap the "Community check" card (on the path).
 3. Close the sheet and read the footer.
 
 Expected:
@@ -255,7 +260,7 @@ Roles: TRANS, REV, COORD, LADMIN, VIEW · Priority: P0 · Platforms: iOS, Androi
 
 Steps:
 1. Open Luke 16:19-31.
-2. Read "Then the team" and the footer.
+2. Read the team's checks and the footer.
 3. Tap "Something else?".
 
 Expected:
@@ -271,7 +276,7 @@ Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
 1. Open P-SUBMITTED, then P-NEEDS, then P-ASIDE.
-2. Tap each path step and each "Then the team" card.
+2. Tap each path step and each team check card.
 3. Tap "Something else?", then ✕. Tap "Versions and history".
 
 Expected:
@@ -279,9 +284,8 @@ Expected:
 - The "Record" step holds a player for the latest version ("Play Version 1"),
   so the passage is heard on the passage itself, without Record (LAN-128).
   Everyone who can see the passage has it, once a version is published.
-- "Record" and "Done", once ticked, open the version page. Steps not done
-  do nothing.
-- "Then the team" cards do nothing.
+- "Record", once ticked, opens the version page. Steps not done do nothing.
+- team check cards do nothing.
 - "Something else?" shows only the "What helps here" tile and the offline
   card. It has no "Add a note" tile and no "Say it instead" footer.
 - "Versions" has no "New version" button, no "Edit", and no "Your draft".
@@ -289,23 +293,21 @@ Expected:
 
 ## The path
 
-### PASS-010 Steps, "Then the team", and what each tap opens
+### PASS-010 Steps, the team's checks, and what each tap opens
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
 1. Open P-SUBMITTED. Tap "Study" (when it shows, PASS-003).
 2. Go back and tap "Record" (done).
-3. Go back and tap the "Done" step (ticked).
-4. Go back and tap the "Peer check" card.
+3. Go back and tap the "Peer check" card.
 
 Expected:
 - "Study" opens the study (08 STUDY).
-- "Record" and "Done", once ticked, both open "Version 1" (PASS-064).
+- "Record", once ticked, opens "Version 1" (PASS-064). There is no "Done" step.
 - The card opens a sheet titled with the step's checks, "Peer check and back
   translation". An ordinary step has no sub: it is just its checks
   (decision 91).
-- On P-NEW, "Record" (not done) opens the workspace. "Done" (not done,
-  with no draft) does nothing.
+- On P-NEW, "Record" (not done) opens the workspace.
 - On P-NEEDS, "Hear the feedback" and "Fix it, or keep it and say why" both
   open the review page.
 
@@ -324,8 +326,7 @@ Expected:
 - "Done, don't ask anyone" publishes Version 1 and asks nobody: the toast reads
   "Version 1 published.", and the app returns to the record's path. There
   is no "Version 1 published" page (decision 127).
-- The path's "Record" is done ("Version 1 · {m:ss}"), and so is "Done"
-  ("Published just now").
+- The path's "Record" is done ("Version 1 · Published just now").
 - My Work no longer lists Luke 13:10-17 for TRANS. COORD's "Waiting on
   others" drops by one.
 
@@ -543,7 +544,7 @@ Expected:
 
 Changed (2026-10-16, decision 134): no toast offers Undo; History's Undo on the kept entry brings the feedback back.
 
-## The step sheet ("Then the team")
+## The step sheet (a team check on the path)
 
 ### PASS-021 What a step offers, per role
 Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -691,7 +692,7 @@ Expected:
 - Tiles: "Add a note" (everyone but VIEW) and "What helps here" (everyone).
 - No offline card: whether the passage comes along offline is the line at
   the top of the passage (PASS-035, decision 166).
-- No footnote "Each check under "Then the team" has its own options too":
+- No footnote "Each check on the path has its own options too":
   with nothing recorded, the checks do not open yet (LAN-127).
 - The footer "Say it instead", with "A voice note on this passage. Your team
   hears it here.", shows for everyone but VIEW.
@@ -884,7 +885,7 @@ Expected:
   button (decision 166). "Something else?" has no offline card.
 - Tapping shows "Kept on this device. It downloads while you are
   connected." There is no Undo. The line shows "Downloading for offline ·
-  {here} of {total}" with an arrow wave, then a green "On this device".
+  {here} of {total} files" with an arrow wave, then a green "On this device".
 - Tapping the green line (kept by choice) shows "No longer kept. Its audio
   may be removed to make room." and the line goes back to "Download for
   offline".
@@ -893,8 +894,7 @@ Expected:
   stopped).
 - P-DONE is not a "not kept" passage for TRANS: TRANS recorded it, so
   tapping its line says "Kept because you've worked on it.".
-- Web: record what the line says. The web app keeps no audio offline
-  (decision 58).
+- Web: there is no line (WEB-029).
 
 ### PASS-036 Offline indicators on the record
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Auto
@@ -911,7 +911,7 @@ Expected:
   this device" (decision 166).
 - The record opens and its text, status and history show while offline.
 - Just under the header, the record says "On this device" /
-  "Downloading for offline · {here} of {total}" / "Download for offline"
+  "Downloading for offline · {here} of {total} files" / "Download for offline"
   (decision 166: the line is the passage's download button).
 - Fixed (2026-10-12): the one-line indicator (`PassageOfflineLine` in
   `offline.tsx`) was imported by `passage.tsx` but never drawn; it now shows
@@ -1022,43 +1022,53 @@ Expected:
 - ✕ removes only that question.
 
 ### PASS-042 Ask someone without the app
-Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: TRANS, and someone with no account · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions (in addition to the global ones):
-- On P-DRAFT, open the "Back translation" card and tap "Send to someone else"
-  (or "Ask someone" when nobody is on the check). The page is titled "Ask for
-  Back translation".
+- A Luke passage whose Version 1 TRANS published and the server has.
 
 Steps:
-1. Tap "Someone without the app".
-2. Type "Pastor Garang" in "Their name — e.g. Pastor Garang". Tap "SMS".
-   Type "123" in "Phone number".
-3. Type "+211 555 0100".
-4. Tap "Save the request".
+1. Open the "Peer check" card and tap "Send to someone else". Tap "Someone
+   without the app".
+2. Under "Message · optional", type "Thank you for helping us".
+3. Tap "Make a link", then "Share the link".
+4. In another browser, with no account, open the link. Tap play, then
+   "Good", type "Pastor Garang" and tap "Send".
+5. TRANS: open the passage again.
 
 Expected:
-- A card "Send them this yourself, by SMS" reads "Hi Pastor Garang — could
-  you listen to Luke 14:1-14 in Alpha and tell us what you understood?",
-  with "Share the message" (the share sheet; a browser copies it).
-- "Phone number · needed" labels the phone field. With "123" the footer
-  stays disabled (more than 3 characters are needed).
-- After saving, the toast reads "Saved on the record, not sent. Send it to
-  Pastor Garang yourself.", with no Undo. History's "Withdraw" takes it
-  back (PASS-044).
-- The Back translation's sub reads "Waiting on Pastor Garang · not sent by
-  the app · SMS".
-- Changed (UI audit, finding 87): the page showed an "SMS preview", the
-  button said "Ask Pastor" and the toast "Asked Pastor Garang", though the
-  app sends nothing; every word now says the person sends it.
-- Known issue (2026-10-12): nothing is sent to the phone, and the link page
-  (`guest_review`) is not reachable. In passage summaries (map rows,
-  "Opened lately") the guest's name becomes an anonymous colour-and-shape
-  name (`coreText.ts` passes it to `ctx.name`). Expected: "Waiting on Pastor
-  Garang · Back Translation".
+- Nothing has to be filled in first, and nothing asks for a phone number.
+  "More options" reads "Counts toward the step · 14 days".
+- After "Make a link", a card "Link ready" shows the whole message: "Hi there
+  — could you listen to {passage} in Alpha and tell us what you
+  understood?", the typed words, and the link. The footer reads "Share the
+  link" (the share sheet; a browser copies the message).
+- The link's page plays the version and thanks the person after "Send".
+- The Peer check is done, under the name "Pastor Garang".
+- Offline, "Make a link" says "You're offline. Connect to the internet to
+  make a link." While the version's sound is not on the server yet, it says
+  "This recording has not reached the server yet. …".
 
-Resets: withdraw the request (PASS-044).
+Changed (2026-12-26, LAN-112): the page asked for a name and a phone number
+and only saved a request; now it makes a review link.
 
-Changed (2026-10-16, decision 134): no toast offers Undo; History's Withdraw takes the request back.
+### PASS-074 A link for a back translation is feedback only
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. On P-DRAFT, open the "Back translation" card and tap "Send to someone
+   else" (or "Ask someone"). Tap "Someone without the app".
+2. Open "More options". Type "Pastor Garang" in "Who it is for · optional"
+   and tap "30 days". Tap "Make a link".
+3. Tap "7 days".
+
+Expected:
+- The page reads "Answers from this link are feedback. They do not finish
+  this step.", and "More options" has no "Counts toward the step". The same
+  holds at the check that hears the back translation, at a check that must
+  pass, and at a step closed to links.
+- After "7 days" the link is gone and "Make a link" is back: a link keeps
+  the choices it was made with.
 
 ### PASS-043 Who may ask
 Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (model)
@@ -1076,7 +1086,8 @@ Expected:
 Roles: TRANS, TREV, COORD, LADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions (in addition to the global ones):
-- An open request made by TRANS (PASS-042's, to Pastor Garang), and COORD's
+- An open request made by TRANS to Pastor Garang, by name and number (older
+  builds made these; the test makes one through the server), and COORD's
   open request to record P-Q4.
 
 Steps:
@@ -1109,7 +1120,7 @@ Preconditions (in addition to the global ones):
 - P-DRAFT is Version 1 with Peer Review asked of TREV (PASS-038).
 
 Steps:
-1. Open P-DRAFT's first "Then the team" card. On Peer Review, tap "Already
+1. Open P-DRAFT's first team check card. On Peer Review, tap "Already
    happened".
 2. Read the first stage. In "Who reviewed it?", type "Peter Lual".
 3. Tap "Next: questions" (or "Next: decide"), answer or skip each question,
@@ -1140,7 +1151,7 @@ Changed (2026-10-16, decision 134): no toast offers Undo; History's Undo on the 
 Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
-1. Open P-DRAFT. Tap the "Community Check" card ("Then the team"), then
+1. Open P-DRAFT. Tap the "Community Check" card (on the path), then
    "Already happened".
 2. Set "How many listened?" to 12.
 3. Go to "Decide". Tap "Needs changes".
@@ -1179,7 +1190,7 @@ Expected:
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
-1. Open P-SUBMITTED's first "Then the team" card. On Back Translation, tap
+1. Open P-SUBMITTED's first team check card. On Back Translation, tap
    "Already happened".
 2. Go to the "Record it" stage. Try "Done".
 3. Record one part (G8). Tap "Done".
@@ -1200,7 +1211,7 @@ Expected:
 Roles: TRANS, REV, TREV, KEPT · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto
 
 Steps:
-1. Open P-CHECK. Tap "Final approval" ("Then the team").
+1. Open P-CHECK. Tap "Final approval" (on the path).
 2. Close it. Tap "Consultant check".
 3. Tap "Something else?".
 
@@ -1221,7 +1232,7 @@ Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 Steps:
 1. Open P-CHECK. Tap "Consultant check", then "Already happened".
 2. Give the verdict "Looks good".
-3. Read "Then the team", then open "Consultant check".
+3. Read the team's checks, then open "Consultant check".
 
 Expected:
 - "Consultant Check added to the record" shows.
@@ -1260,7 +1271,7 @@ Expected:
 - "Move past checkpoint" is disabled until there is a reason.
 - The toast reads "Moved past the checkpoint · reason saved", with no Undo.
   History's "Undo" takes it back (PASS-056).
-- "Then the team" reads "Consultant check" "moved past · {reason}", in an
+- The team's checks read "Consultant check" "moved past · {reason}", in an
   amber tile with a flag (not a pass's green tick), and "Final approval"
   "next". A check set aside is a grey tile with the skip mark (UI audit,
   finding 86).
@@ -1269,7 +1280,7 @@ Expected:
 - "Final approval"'s sheet is no longer locked, and offers its buttons.
 - TRANS's main button on P-CHECK becomes "Ask for the final approval".
 - History shows "Moved past a checkpoint" with the reason and COORD's name.
-- Fixed (2026-10-12): "Then the team" never showed "moved past"
+- Fixed (2026-10-12): the team's checks never showed "moved past"
   (`pathModel.ts` `teamSteps` now reads the override).
 - Changed (2026-10-16, decision 134): no toast offers Undo; History's Undo
   brings the checkpoint back.
@@ -1559,7 +1570,7 @@ Expected:
 - Each act shows its usual toast at once, with no Undo. None of them waits
   for the network.
 - The record shows each change straight away.
-- My Work's chip reads "{n} to send" while offline.
+- My Work's sync icon reads "Offline, {n} passages waiting to upload".
 - Online, the chip goes away. A second device sees every change (G10.3,
   G10.4).
 - Sync and offline shows no "Refused by the server" (G10.2).
@@ -1644,7 +1655,7 @@ Steps:
 
 Expected:
 - Step 1: the Record step shows "Ask someone" under its words, with an
-  empty face, as each check under "Then the team" shows its people.
+  empty face, as each check on the path shows its people.
 - Step 2: "Ask someone to record" opens.
 - Step 3: the app returns to the path. The Record step's line shows Kept
   Person's face and name, and a tap on it opens "Ask someone to record"
@@ -1652,5 +1663,22 @@ Expected:
 - VIEW, who may not ask, does not see the line (unit test).
 
 Added (2026-12-16): docs/decisions/2026-12-16-the-record-step-shows-who-records-it.md.
+
+Resets: none (a spare passage).
+
+### PASS-073 A check's team is named in the app's language
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. With the app in French, open a spare passage whose Version 1 is
+   published. COORD put the Peer check's people there in English.
+2. Tap the main button, then the main button of the page it opens.
+
+Expected:
+- Step 2: the button, the message after it and the Peer check's row on the
+  path name the team "Vérification par un pair", as the row's title does,
+  never "Peer check".
+- A check the organization made, and an older team, keep the name someone
+  typed (unit test).
 
 Resets: none (a spare passage).

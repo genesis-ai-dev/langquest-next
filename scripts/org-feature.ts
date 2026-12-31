@@ -48,7 +48,8 @@ export function parseArgs(argv: readonly string[]): Args {
 /** The features staff grant. `org_features`' check also names the two that `nearby` took in. */
 export const FEATURES: Record<string, string> = {
   nearby: 'Share nearby: phones in the organization share work with no internet, and share while LangQuest is open',
-  nearby_join: 'joining offline: a teammate\'s phone lets a new person in, while nearby is on too'
+  nearby_join: 'joining offline: a teammate\'s phone lets a new person in, while nearby is on too',
+  backup: 'backups: phones save their unsent work to a file, and the web app takes one in (docs/backups.md)'
 };
 
 /** The feature that was a switch of its own until 2026-11-29, and what is said instead. */
@@ -95,6 +96,13 @@ export function listText(rows: readonly ListRow[]): string {
 
 /** What a grant or revoke answers, in words; throws for a refusal. */
 export function answerText(command: 'grant' | 'revoke', feature: string, answer: string | undefined): string {
+  if (command === 'grant' && answer === 'granted' && feature === 'backup') {
+    return 'Turned on: members\' phones show Backup under Sync and offline the next time they reach the server, and the web app takes their backups in. ' +
+      'Where nearby is off too, a backup\'s work goes unsigned, and only its author can deliver it.';
+  }
+  if (command === 'revoke' && answer === 'revoked' && feature === 'backup') {
+    return 'Turned off: phones stop offering Backup the next time they reach the server, and the web app takes no new upload. Files already saved still restore on their owner\'s phone.';
+  }
   if (command === 'grant' && answer === 'granted') {
     return feature === 'nearby'
       ? 'Turned on: each member\'s phone gets its certificate the next time it reaches the server, and Share nearby appears for the languages it holds, ' +

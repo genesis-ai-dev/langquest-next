@@ -4,10 +4,14 @@ import { HOLD_CSS, HOLD_LOGIC, HOLD_SCRIPT } from '../src/pageHold';
 import { START_SCRIPT } from '../src/pageStart';
 import { ISSUE_SCRIPT } from '../src/pageIssues';
 import { CARD_SCRIPT } from '../src/pageCards';
+import { IL_SCRIPT } from '../src/pageIssueLine';
+import { LN_SCRIPT } from '../src/pageLine';
 
-const logic = new Function(`${HOLD_LOGIC}; return { holdOrder, holdStays };`)() as {
+const logic = new Function(`${HOLD_LOGIC}; return { holdOrder, holdStays, keepName, keepNamed };`)() as {
   holdOrder: (keys: string[], was?: string[]) => string[];
   holdStays: (cards: { key: string; hidden: boolean }[], seen: Set<string>) => string[];
+  keepName: (card: string, words: string) => string;
+  keepNamed: <T>(list: T[], nameOf: (x: T) => string) => [string, T][];
 };
 
 /** The page's script between two markers. */
@@ -38,13 +42,36 @@ describe('the page moves only when the person scrolls', async () => {
 
   it('draws a box again around the card the person reads, before the details and typed words come back', () => {
     const redraw = between(html, 'function redraw(el, html) {', '\nfunction show(id, s)');
-    const before = redraw.indexOf('holdBefore(el)'), set = redraw.indexOf('el.innerHTML = html'), after = redraw.indexOf('holdAfter(el, seen)'), restore = redraw.indexOf('d.open = opened.get(k)');
+    const before = redraw.indexOf('holdBefore(el)'), set = redraw.indexOf('el.innerHTML = html'), after = redraw.indexOf('holdAfter(el, seen)'), restore = redraw.indexOf('keepBack(el, kept)');
     expect(before).toBeGreaterThan(0);
     expect(set).toBeGreaterThan(before);
     expect(after).toBeGreaterThan(set);
     expect(restore).toBeGreaterThan(after);
     expect(html).toContain(HOLD_SCRIPT);
     expect(html).toContain(HOLD_CSS);
+  });
+
+  it('knows a card\'s Details by the card, not by its place in the list, and through a new count in its words', () => {
+    // Before, Details was "the first Details on the page": a card that came first opened, and the one the person read closed.
+    const was = logic.keepNamed([['LAN-1', 'Details'], ['LAN-2', 'Details'], ['LAN-2', 'Show 1 earlier step']], ([c, w]) => logic.keepName(c!, w!)).map(([k]) => k);
+    const now = logic.keepNamed([['LAN-9', 'Details'], ['LAN-2', 'Details'], ['LAN-2', 'Show 12 earlier steps'], ['LAN-1', 'Details']], ([c, w]) => logic.keepName(c!, w!)).map(([k]) => k);
+    expect(now[1]).toBe(was[1]);
+    expect(now[2]).toBe(was[2]);
+    expect(now[3]).toBe(was[0]);
+    expect(was).not.toContain(now[0]);
+    // Two parts with the same words in one card stay two.
+    expect(logic.keepNamed(['a', 'a'], (x) => x).map(([k]) => k)).toEqual(['a#1', 'a#2']);
+  });
+
+  it('keeps what is open in a card in a window over a timeline, when the page behind it is drawn again', () => {
+    for (const [script, from] of [[IL_SCRIPT, 'function ilCardAgain() {'], [LN_SCRIPT, 'function lnCardAgain(key) {']] as const) {
+      const again = between(script, from, "document.addEventListener('click'");
+      // The new card takes back what was open before the window gets its place: a closed card is too short for it.
+      const back = again.indexOf(', kept);');
+      expect(again).toMatch(/kept = keepOf\(/);
+      expect(back).toBeGreaterThan(again.indexOf('kept = keepOf('));
+      expect(again.indexOf('d.scrollTop = top')).toBeGreaterThan(back);
+    }
   });
 
   it('holds the anchor after every change to the page, and lets go for the person and for the page\'s own scroll', () => {

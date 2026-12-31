@@ -19,6 +19,22 @@ in App Store Connect before that change merges.
 
 First filled in: 2026-11-16, Carl Sauder, with Claude.
 
+## Open Bible Media
+
+Before release, review **App Information → Age Ratings** for weapons,
+violence and mature themes in the illustrations and discussions. Check
+**Content Rights** for the published illustrations, adapted links and
+localized ACAI names and descriptions under CC BY-SA 4.0. The phone
+uses existing settings to request edition codes from LangQuest by default.
+It sends no language choices
+to the public media API.
+Check [regional requirements for religious and AI content](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information)
+if distributing in China mainland. The library offers fixed AI-assisted
+media. It adds no generator, advertising or account fields. Downloads use
+existing storage and playback. A public picture fallback requests a file
+by hash. The app sends no credentials or work to the public catalog.
+No new permission or App Privacy data type is expected.
+
 ## Permissions the app asks for
 
 The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`.
@@ -27,18 +43,20 @@ The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`
 | --- | --- | --- |
 | `NSMicrophoneUsageDescription` | the first build | Recording passages. |
 | `NSBluetoothAlwaysUsageDescription` | phase 5 | Share nearby finds teammates' phones over Bluetooth while its screen is open, and, from phase 10, while LangQuest is open and offline; since 2026-11-29 only with the Share nearby switch on and only offline (`docs/nearby-sync-plan.md` 15.6, 15.15). Asked once, after a line saying why, on Share nearby or under the switch's row (`askPermission`); the quiet room never asks and runs only once it was allowed. |
-| `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; since 2026-12-08 the app asks ahead, when the person turns Share nearby on, by looking for its own one-time Bonjour service (`LocalNetwork.swift`; `docs/nearby-sync-plan.md` 15.24). |
+| `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; since 2026-12-08 the app asks ahead, when the person turns Share nearby on (or, where that was missed, as sharing first starts), by looking for its own one-time Bonjour service (`LocalNetwork.swift`; `docs/nearby-sync-plan.md` 15.24). |
 | `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up; since 2026-12-08 also for up to a minute when Share nearby is turned on, and five seconds as its room starts, to ask and read the Local Network answer (the listener refuses every connection). Since 2026-12-11 that check looks over Apple's direct Wi-Fi as well as the Wi-Fi network the phone is on, and its service has the same kind of random name as a link's (`docs/nearby-sync-plan.md` 15.25). |
 
-No background modes: the radios run only while LangQuest is open and in
-front and the phone is offline, with the Share nearby switch on (since
+No background modes (since 2026-12-29 a connection open as LangQuest leaves the
+screen has up to two seconds to say goodbye, for which the app asks iOS not to
+freeze it yet): the radios run only while LangQuest is open and in front and the phone is offline, with the Share nearby switch on (since
 2026-11-29, off until the person turns it on): on Share nearby, or quietly
 elsewhere (`docs/nearby-sync-plan.md` 15.6, 15.15). Since 2026-12-04 the
 switch is named Automatically, and a second switch on Share nearby, Meeting,
 runs at full speed until ten minutes after the last transfer, as Share nearby's
 page did while open (15.23); a meeting runs only in front too, and its radios
 stop when the screen goes off. Quietly, an iPhone joins no
-Android's Wi-Fi and moves only the team's changes over Bluetooth with one, so
+Android's Wi-Fi and moves only the team's changes over Bluetooth with one (and,
+since 2026-12-29, a few short recordings; 15.34), so
 the hotspot join never comes up. Since 2026-12-04 two iPhones quietly use
 Apple's own direct Wi-Fi once such a link has come up on the phone before
 (15.22), so the local network question was already answered yes and does not
@@ -78,6 +96,11 @@ merges:
 
 ## App Privacy
 
+The server keeps the caller's IP address for about an hour to limit password
+resets and v2 sign-ins (the privacy policy says so since 2026-12-12,
+LAN-433). It is never used to tell where someone is, so it is not Coarse
+Location, and App Privacy has no other type for it: no answer changes.
+
 Share nearby sends the team's work straight to teammates' phones, and a phone
 that reaches the internet uploads teammates' unsent work for them (delivery,
 phase 4), as the work the app already sends to our server. What phase 5 adds
@@ -114,7 +137,17 @@ energy use under **Diagnostics → Performance Data**. This file does not record
 the app's general diagnostics answers, so check that App Privacy lists
 Diagnostics → Performance Data as Play lists App info and performance →
 Diagnostics (collected, used for App Functionality and Analytics, not for
-tracking) before the first iPhone build with it goes to review.
+tracking) before the first iPhone build with it goes to review. From 2026-12-23
+a session's record also says how long its steps took and how many kilobytes
+moved, which is Performance Data too, so no further answer changes.
+
+From 2026-12-23 the server also keeps, beside an iPhone's push token, the
+language the app shows there, so its alerts come in it, and deletes it with
+the token
+(docs/decisions/2026-12-23-an-alert-comes-in-the-language-the-app-shows.md).
+It is part of the **Identifiers → Device ID** entry the push token has
+(linked to the user, App Functionality, not for tracking): no App Privacy
+answer changes.
 
 From 2026-12-04 the account also keeps the languages a person says they know
 (Me → Languages I know), so their reviews show helps and Bibles in those
@@ -125,6 +158,18 @@ declared. Apple counts it under **User Content → Other User Content**: check
 that App Privacy lists it (collected, linked to the user, used for App
 Functionality, not for tracking), as it does for reviews and notes, before the
 first iPhone build with it goes to review.
+
+Two more kinds of data were in the app before the privacy policy named them
+(LAN-431; the policy names them from 2026-12-12). An organization's admin who
+asks for a blue check types an email address at the organization's website
+(decisions.md 173): Apple counts it under **Contact Info → Email Address**,
+the type of the account's own email. Someone who asks to add a language the
+language list lacks types its name, its other names and where people speak it
+(docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md),
+which the public language list shows at once without who asked: Apple counts
+it under **User Content → Other User Content**, as for reviews and notes.
+Neither adds a type: check that App Privacy lists both types (collected,
+linked to the user, used for App Functionality, not for tracking).
 
 ## Encryption (export compliance)
 
@@ -143,6 +188,24 @@ developer decides Apple's export compliance answers from that
 classification and sets `ITSAppUsesNonExemptEncryption` to match**; until
 then it is left as it was, because the value is a declaration only the
 developer can make.
+
+Backups (2026-12-18, `docs/backups.md`) bring an iPhone one more use of the
+same kind: a backup file the person saves is sealed with AES-256-GCM
+(expo-crypto, on Apple's CryptoKit), its key wrapped with X25519MLKEM768 for
+our server and with scrypt over the person's password (`@noble/curves`,
+`@noble/post-quantum`, `@noble/hashes`, scrypt's mixing in the app's own code
+since 2026-12-21, in JavaScript and in Swift). These are published standard
+algorithms protecting the team's own data, as Share nearby's are, so the
+export compliance answer the developer chooses covers them too; **check it
+when the first iPhone build with backups goes to review**. The file goes only
+to a place the person picks with the Files picker; a backup kept in a folder
+there is updated when the person taps Update the backup, its key kept in the
+Keychain for this device only. So no usage description and no App Privacy
+answer changes: nothing new is collected or sent. Since 2026-12-21 a person can also
+send a backup their phone cannot open to our server from Restore from a backup: the same
+events and recordings a sync sends, so already declared, and deleted within 7 days. And
+diagnostics' new `backup` kind is more of "Diagnostics → Other diagnostic
+data", with no content.
 
 ## App Review notes
 

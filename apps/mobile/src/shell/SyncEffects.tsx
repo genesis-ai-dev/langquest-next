@@ -13,7 +13,7 @@ import { useSyncStatus } from '../sync/useSyncStatus';
  */
 export function SyncEffects(props: {
   orgId: string; orgPulled: boolean; refused: string | null;
-  actorId: string; signedIn: boolean; org: OrgState | null; languageId: string | null;
+  actorId: string; signedIn: boolean; org: OrgState | null; languageId: string | null; online: boolean | null;
 }) {
   const status = useSyncStatus();
   // Web: warn before the tab closes with work still to send (storageGate.tsx).
@@ -24,6 +24,6 @@ export function SyncEffects(props: {
   // Shared key words said on this phone, sent to the organization's files (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
   useSharedRecordingUploads(props.orgId, props.org, props.orgPulled);
   // Nearby sync's key, certificates and discovery keys, after each organization pull (Android only; docs/nearby-sync-plan.md 5.10).
-  useNearbyIdentity({ actorId: props.actorId, signedIn: props.signedIn, orgId: props.orgId, orgPulled: props.orgPulled, org: props.org, languageId: props.languageId });
+  useNearbyIdentity({ actorId: props.actorId, signedIn: props.signedIn, orgId: props.orgId, orgPulled: props.orgPulled, org: props.org, languageId: props.languageId, online: props.online });
   return null;
 }

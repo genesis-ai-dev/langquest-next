@@ -13,13 +13,13 @@
 // (the test voice) and a glossary word in its second, and a small Bible of
 // its own. Bible Brain is not set up locally: the two tests that need a real
 // Bible Brain key (STUDY-030, STUDY-031's Bible Brain half) say so and skip.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { commands, derivePassage } from '@langquest-next/core';
 import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, languageOnDevice, primary, screenText, test, text } from './support';
 import { projectionPass } from './pass-helpers';
 import { recordButton, publishButton, recordParts } from './06-recording-helpers';
-import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE } from './study-helpers';
+import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE, republishStudy, studyDefault } from './study-helpers';
 import { act, device, langAs, open, openLabel, openRecord, recordedFor, sawToast, uploadVoice, useRunWorld, visible } from './reviewing-helpers';
 
 // One world for the run, kept when a failed test restarts the worker (reviewing-helpers.ts useRunWorld).
@@ -47,7 +47,7 @@ async function openWorkspace(page: Page): Promise<void> {
   await openRecord(page, world(), 'P-SUBMITTED');
   // A fresh device draws the record before the language arrives ("Record", no versions):
   // read the main button once Version 1 shows and the footer holds still.
-  await expect(text(page, /^Version 1 · \d+:\d\d$/)).toBeVisible();
+  await expect(text(page, /^Version 1 · (.+ · )?Published /)).toBeVisible();
   await expectSyncIdle(page);
   await expectStill(primary(page));
   const main = (await primary(page).innerText().catch(() => '')).trim();
@@ -384,6 +384,20 @@ test('STUDY-015 No guide for this passage', async ({ page }) => {
   await open(page, world(), 'TRANS');
   await openRecord(page, world(), 'P-NEW');
   await expect(studyRow(page)).toHaveCount(0);
+});
+
+test('STUDY-015 Study opens the default discussion in a gap', async ({ page }) => {
+  // Only the public catalog is local to this browser. Both documents
+  // travel through the library. No team recommendations are written.
+  const edition = await studyDefault(world());
+  await page.route('**/rpc/library_open_media', route => route.fulfill({ json: [edition] }));
+  await open(page, world(), 'TRANS');
+  await openRecord(page, world(), 'P-NEW');
+  await byId(page, 'passage-study-material').click();
+  await expect(text(page, edition.name)).toBeVisible();
+  await expect(byId(page, 'what-helps-no-guide')).toHaveCount(0);
+  await button(page, 'Read the note').click();
+  await expect(text(page, 'The fig tree in the vineyard.').last()).toBeVisible();
 });
 
 // ---- key words and key terms ------------------------------------------------------------------
@@ -823,4 +837,83 @@ test('STUDY-038 Two taps on Study open the study once, with no message', async (
   await tapTwice(primary(page));
   await expect(button(page, /^Step 1 of \d+: /)).toBeVisible();
   expect(await toasts()).not.toContain(CANNOT_OPEN);
+});
+
+/**
+ * Scrolls the pane that holds `row` until only the row's first lines show at its foot (above the divider's touch area), then taps the first where it is:
+ * Playwright's own click would first scroll the whole row into view, which a finger does not do.
+ */
+async function tapAtTheFoot(page: Page, row: Locator): Promise<void> {
+  await expect(row).toBeVisible();
+  await expectStill(row);
+  await row.evaluate((el) => {
+    let pane = el.parentElement!;
+    while (!/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement!;
+    pane.scrollTop += el.getBoundingClientRect().top - (pane.getBoundingClientRect().bottom - 48);
+  });
+  await expectStill(row);
+  const box = (await row.boundingBox())!;
+  await page.mouse.click(box.x + 60, box.y + 12);
+}
+
+test('STUDY-039 The note button under a part tapped at the foot of the pane shows whole', async ({ page }) => {
+  await open(page, world(), 'TRANS');
+  const whole = (part: Locator) => expect.soft(part).toBeInViewport({ ratio: 1 });
+  // The recorder's half-height pane: a verse, then a part of the guide.
+  await openRecord(page, world(), 'P-SUBMITTED');
+  await button(page, 'Versions and history').click();
+  await button(page, 'Edit').click();
+  await expect(recordButton(page)).toBeVisible();
+  await tabChip(page, 'Bible').click();
+  await tapAtTheFoot(page, button(page, /^Verse 15:14\. /));
+  await whole(button(page, 'Add a note on 15:14'));
+  await tabChip(page, 'Guide').click();
+  await button(page, /^Step \d of 6: .*\. All steps$/).click();
+  await button(page, /^Step 2: Setting the Stage/).click();
+  await tapAtTheFoot(page, button(page, /^In that culture, a father divided his property/));
+  await whole(button(page, 'Add a note'));
+  // The study's page: its Bible.
+  await button(page, 'Open the study').click();
+  await tabChip(page, 'Bible').click();
+  await tapAtTheFoot(page, button(page, /^Verse 15:25\. /));
+  await whole(button(page, 'Add a note on 15:25'));
+});
+
+// Last in the file: it changes the guide the others read.
+test('STUDY-040 An answer stays with its question when the guide is published again', async ({ page }) => {
+  await open(page, world(), 'TRANS');
+  const firstStep = async () => {
+    await openStudy(page);
+    await visible(page.getByRole('button', { name: /^Step \d of 6: .* All steps$/ })).first().click();
+    await button(page, /^Step 1: Hear and Heart/).click();
+  };
+  const answer = async (question: RegExp, words: string) => {
+    await button(page, question).click();
+    await field(page, 'Or type it').fill(words);
+    await button(page, 'Add your answer').click();
+    await expect(text(page, words)).toBeVisible();
+  };
+  const top = async (l: Locator) => (await l.boundingBox())!.y;
+  const underJesus = async () => {
+    const at = await top(text(page, 'He looks for lost people'));
+    expect(at).toBeGreaterThan(await top(button(page, /What does this story tell us about Jesus\?/)));
+    expect(at).toBeLessThan(await top(button(page, /What does this story tell us about people\?/)));
+  };
+  await firstStep();
+  await answer(/^3\.\s*What does this story tell us about Jesus\?$/, 'He looks for lost people');
+  await answer(/^6\.\s*Who do you know who needs to hear this story\?$/, 'My older brother');
+  await underJesus();
+  await expectSent(page, world());
+
+  // Two paragraphs come first, and the last question is another one.
+  await republishStudy(world(), (t) => `Pray together first.\n\nSit in a circle.\n\n${t.replace('Who do you know who needs to hear this story?', 'What will you tell your family?')}`);
+  await page.reload();
+  await firstStep();
+  await expect(text(page, 'Sit in a circle.')).toBeVisible();
+  await underJesus();
+  // Its question is gone: the answer says which one it was, and stands under no other.
+  const gone = text(page, 'No longer in the guide: “Who do you know who needs to hear this story?”');
+  await expect(gone).toBeVisible();
+  expect(await top(gone)).toBeGreaterThan(await top(button(page, /What will you tell your family\?$/)));
+  await expect(text(page, 'My older brother')).toBeVisible();
 });

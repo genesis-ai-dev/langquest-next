@@ -46,6 +46,13 @@ export interface PartnerInRange {
    */
   asked?: boolean;
   /**
+   * A share the person tapped is for it (`NearbyRoom`'s `callFor`), and the two have not finished a session in it, or
+   * finished one that left recordings waiting for a Wi-Fi link (2026-12-21): worth one, whatever the two last finished with. Recordings that waited for Wi-Fi leave the pair finished,
+   * and turning Wi-Fi on changes no summary. The teammate counts the pair finished, so it waits to be connected to; the
+   * tags say who connects, as for `cutAgain`, since both people may have tapped.
+   */
+  shareDue?: boolean;
+  /**
    * This phone's last session with it was cut partway (`cutPartway`, 2026-11-30): the link went or the teammate stopped
    * while their work was under way, files among it, which no summary says. Worth another session in the same run, after
    * the back-off, whatever the summaries say, until such sessions move nothing a few times running
@@ -67,7 +74,8 @@ export interface PartnerInRange {
   stale?: boolean;
   /**
    * This phone keeps no list of the passages the teammate holds whole (`units-held`, 2026-11-30): worth one session, so
-   * the Map can say what it could save from that phone, unless the two met a moment ago. The room asks it once a run.
+   * the Map can say what it could save from that phone, unless the two met a moment ago. The room asks it once a run. Or
+   * passages kept here lack library files, and it keeps no list of those the teammate holds (`lib-list`, 2026-12-29).
    */
   unitsUnknown?: boolean;
   /**
@@ -97,6 +105,8 @@ const lower = (a: PartnerInRange, b: PartnerInRange): number => {
 export function worthBesidesGreeting(me: { summary: string }, p: PartnerInRange): boolean {
   // The person asked for passages from this phone now (2026-11-30).
   if (p.asked === true) return true;
+  // The person tapped a share for this teammate, and the two have not met in it (2026-12-21).
+  if (p.shareDue === true) return true;
   // Documents still to ask for after the last session's events: the summaries cannot say so, and nor can a finished record.
   if (p.docsAgain === true) return true;
   // The last session was cut partway: its work, files among it, is not finished, and nothing else says so (2026-11-30).

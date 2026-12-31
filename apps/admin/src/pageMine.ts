@@ -79,7 +79,7 @@ function replyPlain(text, max) {
 function replySaid(r) {
   if (r.kind === 'video') {
     if (r.result === 'open') return 'Opened pull request ' + r.pr + ' with the change to the video.';
-    if (r.result === 'merged') return 'Pull request ' + r.pr + ' merged. The video is filmed again.';
+    if (r.result === 'merged') return 'Pull request ' + r.pr + ' merged. Its test film is the new film.';
     if (r.result === 'closed') return 'Pull request ' + r.pr + ' was closed without a merge.';
     return 'Could not make the change.' + (r.answer ? ' ' + replyPlain(r.answer) : '');
   }
@@ -182,10 +182,10 @@ function claimButton(issue, closed) {
 function closeButton(issue, closed) {
   if (!issue || closed) return '';
   const id = esc(issue);
-  return '<details class="iclose"><summary>Close</summary><div class="closemenu" role="group" aria-label="Close ' + id + ' in Linear">' +
+  return '<details class="iclose"><summary>Close</summary><div class="closemenu" role="group" aria-label="Close ' + id + '">' +
     '<button type="button" data-close="' + id + '" data-close-as="completed">Done: it is fixed or finished</button>' +
     '<button type="button" data-close="' + id + '" data-close-as="canceled">Canceled: no fix is needed</button>' +
-    '<small>Linear and this card change now.</small></div></details>';
+    '<small>The issue and this card change now.</small></div></details>';
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-close]');

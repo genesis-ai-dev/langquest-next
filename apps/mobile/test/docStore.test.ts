@@ -14,6 +14,10 @@ const fake = vi.hoisted(() => ({
   disk: new Map<string, string>(),
   /** Files read whole, by name. */
   reads: [] as string[],
+  /** Files looked for one by one, by name, and how often the folder was listed; `lists` false refuses the listing. */
+  looks: [] as string[],
+  listings: 0,
+  lists: true,
   /** Free space on the phone; not known when undefined. */
   free: undefined as number | undefined,
   put: vi.fn<(orgId: string, text: string) => Promise<{ data: string | null; error: { message: string } | null }>>(),
@@ -34,16 +38,19 @@ vi.mock('expo-crypto', () => ({
 }));
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'doc', get availableDiskSpace() { if (fake.free === undefined) throw new Error('not known'); return fake.free; } },
-  Directory: class { exists = true; constructor(..._p: unknown[]) {} create() {} },
+  Directory: class { exists = true; uri = 'doc/library'; constructor(..._p: unknown[]) {} create() {} },
   File: class {
     readonly path: string;
     constructor(_dir: unknown, name: string) { this.path = name; }
-    get exists() { return fake.disk.has(this.path); }
+    get exists() { fake.looks.push(this.path); return fake.disk.has(this.path); }
     async text() { fake.reads.push(this.path); return fake.disk.get(this.path)!; }
     textSync() { return fake.disk.get(this.path)!; }
     writeSync(text: string) { fake.disk.set(this.path, text); }
     delete() { fake.disk.delete(this.path); }
   }
+}));
+vi.mock('expo-file-system/legacy', () => ({
+  readDirectoryAsync: async () => { fake.listings += 1; if (!fake.lists) throw new Error('not now'); return [...fake.disk.keys()]; }
 }));
 vi.mock('../src/web/webFiles', () => ({
   // Safari before 26 opens the origin file system but has no createWritable; a private window may refuse it all.
@@ -54,8 +61,6 @@ vi.mock('../src/web/webFiles', () => ({
   })
 }));
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: vi.fn() }));
-// A phone's heads kept on disk (the web keeps none).
-vi.mock('../src/library/docHeads', () => import('../src/library/docHeads.native'));
 vi.mock('../src/server/library', () => ({ putDocument: fake.put, getDocuments: fake.get }));
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -63,6 +68,8 @@ const versification = { format: 'versification@1' as const, code: 'eng', name: '
 
 async function store() {
   vi.resetModules();
+  // A phone's heads kept on disk (the web keeps none), as fresh as the rest of a launch: a mock outlives `resetModules`.
+  vi.doMock('../src/library/docHeads', () => import('../src/library/docHeads.native'));
   return import('../src/library/docStore');
 }
 
@@ -83,6 +90,9 @@ beforeEach(() => {
   fake.web = { files: new Map(), writes: true, reads: true };
   fake.storage.clear();
   fake.disk.clear();
+  fake.looks = [];
+  fake.listings = 0;
+  fake.lists = true;
   fake.put.mockReset();
   fake.get.mockReset();
   // The server names a document by the hash of the text it was sent.
@@ -440,6 +450,73 @@ describe('documents from a teammate\'s phone', () => {
     expect(fake.reads).toEqual(['heads-nearby2.json']);
     // Another shape of head is read again from the documents.
     expect(await s.heldDocHead(sha(gText), undefined, 'nearby3')).toEqual({ format: 'study@2', refs: [] });
+  });
+
+  // The three-phone test of 2026-12-23: two phones that both lacked 1,440 guides looked for each of them on disk four or
+  // five times a meeting, about 7,000 looks that found nothing.
+  it('looks for the documents this phone lacks in one listing of its folder, however many walks ask', async () => {
+    const s = await store();
+    const gText = canonicalJson(guide);
+    fake.disk.set(`${sha(gText)}.json`, gText);
+    const lacking = ['a', 'b', 'c'].map((c) => c.repeat(64));
+    for (let walk = 0; walk < 5; walk++) {
+      expect(await Promise.all(lacking.map((h) => s.heldDocHead(h, undefined, 'nearby2')))).toEqual([null, null, null]);
+      expect(await s.heldDocHead(sha(gText), undefined, 'nearby2')).toEqual({ format: 'study@2', refs: [] });
+    }
+    expect(fake.listings).toBe(1);
+    // The heads' own file is looked for once too, and the one document here once, to read it.
+    expect(fake.looks).toEqual(['heads-nearby2.json', `${sha(gText)}.json`]);
+  });
+
+  it('finds a document that came after the listing: from a teammate, or made here', async () => {
+    const s = await store();
+    const gText = canonicalJson(guide);
+    const made = await s.prepareDoc({ ...guide, title: 'Made here' });
+    expect(await s.heldDocHead(sha(gText))).toBeNull();
+    expect(await s.heldDocHead(made.hash)).toBeNull();
+    expect(s.docHere(sha(gText))).toBe(false);
+    expect(await s.keepFetchedDoc(sha(gText), gText, true)).toBe(true);
+    await s.keepNewDoc('org1', made.text, made.hash);
+    expect(await s.heldDocHead(sha(gText))).toEqual({ format: 'study@2', refs: [] });
+    expect(await s.heldDocHead(made.hash)).toEqual({ format: 'study@2', refs: [] });
+    expect(s.docHere(sha(gText))).toBe(true);
+    expect(fake.listings).toBe(1);
+  });
+
+  it('finds a document that comes while the folder is being listed', async () => {
+    const s = await store();
+    const gText = canonicalJson(guide);
+    const walk = s.heldDocHead('a'.repeat(64));
+    const kept = s.keepFetchedDoc(sha(gText), gText, true);
+    expect(await walk).toBeNull();
+    expect(await kept).toBe(true);
+    expect(await s.heldDocHead(sha(gText))).toEqual({ format: 'study@2', refs: [] });
+  });
+
+  it('a file gone since the listing, or damaged, is a document this phone lacks', async () => {
+    const s = await store();
+    const gText = canonicalJson(guide);
+    fake.disk.set(`${sha(gText)}.json`, gText);
+    fake.disk.set(`${'d'.repeat(64)}.json`, 'damaged');
+    expect(await s.heldDocHead('a'.repeat(64))).toBeNull();
+    fake.disk.delete(`${sha(gText)}.json`);
+    expect(await s.heldDocHead(sha(gText))).toBeNull();
+    expect(s.docHere(sha(gText))).toBe(false);
+    expect(await s.heldDocHead('d'.repeat(64))).toBeNull();
+    expect(fake.disk.has(`${'d'.repeat(64)}.json`)).toBe(false);
+  });
+
+  it('where the folder cannot be listed, looks for each document as before', async () => {
+    fake.lists = false;
+    const s = await store();
+    const gText = canonicalJson(guide);
+    fake.disk.set(`${sha(gText)}.json`, gText);
+    expect(await s.heldDocHead('a'.repeat(64))).toBeNull();
+    expect(await s.heldDocHead(sha(gText))).toEqual({ format: 'study@2', refs: [] });
+    expect(s.docHere(sha(gText))).toBe(true);
+    // Not listed again at every look.
+    expect(await s.heldDocHead('b'.repeat(64))).toBeNull();
+    expect(fake.listings).toBe(1);
   });
 
   // The 2026-11-24 review (T5): the summary cache was keyed by hash alone, so a plain head read first would stand in for nearby's.

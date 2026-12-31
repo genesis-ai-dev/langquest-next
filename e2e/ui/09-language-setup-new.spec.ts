@@ -4,16 +4,23 @@
 // run tag, so they leave each other's alone; the world is this file's own.
 import type { Page, Request } from '@playwright/test';
 import {
-  back, button, byId, deviceFor, expect, expectToast, field, openAs, primary, screenText, syncNow, tab, test, text, useWorld, type UiWorld
+  back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, primary, screenText, syncNow, tab, test, text, useWorld, type UiWorld
 } from './support';
-import { closeSheet, expectNotOnScreen, expectOnScreen, languagePage, orgHome } from './setup-helpers';
+import { addResourceLanguage, closeSheet, expectNotOnScreen, expectOnScreen, languagePage, openKind, orgHome, referenceMaterial } from './setup-helpers';
 
 const world = useWorld();
 const tag = () => world().run.slice(-4);
 
-/** Open New language: its six steps, then Start (decision 146). */
+/**
+ * Open New language: its six steps, then Start (decision 146). A tap made while the app still routes after opening can
+ * open nothing (Org home stayed, SETUP-010 on CI 2026-12-22), so it is tapped until Back shows, as setup-helpers.ts
+ * `languagePage` does.
+ */
 async function startNewLanguage(page: Page): Promise<void> {
-  await text(page, 'New language').click();
+  await expect(async () => {
+    if (!(await back(page).isVisible())) await text(page, 'New language').click({ timeout: 5_000 });
+    await expect(back(page)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
   await expectOnScreen(page, '6 steps', 'Language', 'Content', 'Divide into sections', 'Reference material', 'Review flow', 'People');
   await primary(page).click();
 }
@@ -101,7 +108,7 @@ test('SETUP-010 Create a language end to end @p0', async ({ page }) => {
   await expectOnScreen(page, '2 of 6 · Content');
   await bibleStep(page);
   // Reference material comes before the review flow (decision 146), in those languages.
-  await expectOnScreen(page, '4 of 6 · Reference material', `What will help ${name}’s team?`, 'Bibles and guides in English', 'Study guides', /FIA's study guides in English/);
+  await expectOnScreen(page, '4 of 6 · Reference material', `What will help ${name}’s team?`, 'Resource languages', 'English', 'Study guides', /FIA's study guides in English/);
   await primary(page).click();
   await expectOnScreen(page, '5 of 6 · Review flow', 'How will recordings get checked?', 'Standard Bible Flow', /Suggested · from /);
   await primary(page).click();
@@ -143,7 +150,7 @@ test('SETUP-011 Pick the language from the language list', async ({ page }) => {
   await page.waitForTimeout(1000); // sleep: the language search's typing debounce; absence of a search has no signal
   await expectNotOnScreen(page, 'Searching the language list…', 'Is it one of these?');
   await field(page, 'Its name').fill('Hadiyya');
-  // The local language list is not seeded, so nothing is found: picking an entry needs the preview environment.
+  // The local language list is not seeded, so nothing is found, and picking an entry is not covered.
   // A section label is capitals on screen (innerText), so the match ignores case.
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toMatch(/Is it one of these\?|Nothing in the language list goes by that name\./i);
   if (/Nothing in the language list goes by that name\./.test(await screenText(page))) {
@@ -409,7 +416,7 @@ test('SETUP-019 The languages a new team\'s translators use, right after its nam
   await primary(page).click();
   await bibleStep(page);
   // Then what the team will have in its languages, the suggestion ticked (decision 146).
-  await expectOnScreen(page, `What will help ${name}’s team?`, 'Bibles and guides in English');
+  await expectOnScreen(page, `What will help ${name}’s team?`, 'Resource languages', 'English');
   // Each kind is one closed row that says what is ticked (decision 146, amended 2026-11-30); it opens to its list.
   await expectOnScreen(page, 'Study guides', /FIA's study guides in English · 1 of \d+/, 'Key words');
   await byId(page, 'material-guide').click();
@@ -634,10 +641,8 @@ test('SETUP-085 New language draws its six steps before it reads the library, th
   await expectOnScreen(page, '1 of 6 · Language');
 });
 
-test('SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart', async ({ page }) => {
-  const w = world();
-  const name = `Mike ${tag()}`;
-  // Bible Brain's lists, by language: many English Bibles, two French ones.
+/** Bible Brain answers 18 English Bibles and two French ones. */
+async function manyBibles(page: Page): Promise<void> {
   const bible = (i: number, n: string, language: string, languageName: string) => ({
     bibleId: `${language.toUpperCase()}${i}`, name: n, abbreviation: `${language}${i}`, language, languageName,
     text: { OT: true, NT: true }, audio: { OT: false, NT: false }, timestamps: { OT: false, NT: false }
@@ -650,6 +655,12 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
     const lang = new URL(route.request().url()).searchParams.get('lang') ?? '';
     return route.fulfill({ json: { bibles: lists[lang] ?? [] } });
   });
+}
+
+test('SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart', async ({ page }) => {
+  const w = world();
+  const name = `Mike ${tag()}`;
+  await manyBibles(page);
   await openAs(page, w, 'ADMIN');
   await orgHome(page, w);
   await startNewLanguage(page);
@@ -659,7 +670,13 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
   await text(page, 'French').click();
   await primary(page).click();
   await bibleStep(page);
-  await expectOnScreen(page, `What will help ${name}’s team?`, 'Bibles and guides in English and French');
+  await expectOnScreen(page, `What will help ${name}’s team?`, 'Resource languages', 'English', 'French');
+  // Each language is a pill: × takes it off, + adds it again, on this screen.
+  await button(page, 'Remove French').click();
+  await expect(byId(page, 'material-source')).toContainText('0 of 18');
+  await expect(button(page, 'Remove English')).toHaveCount(0);
+  await addResourceLanguage(page, 'French');
+  await expect(byId(page, 'material-source')).toContainText('0 of 20');
   await byId(page, 'material-source').click();
   // One part for each language, closed, each saying how many of its rows are ticked.
   await expect(byId(page, 'material-source-eng')).toHaveAccessibleName(/^English\. 0 of 18/);
@@ -690,4 +707,53 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
   await kind.click();
   await expectNotOnScreen(page, 'English Bible 18');
   await byId(page, 'header-close').click();
+});
+
+test('SETUP-090 Reference material of a ready language: a long list of Bibles stays closed, so every kind is in sight', async ({ page }) => {
+  const w = world();
+  await manyBibles(page);
+  await openAs(page, w, 'ADMIN');
+  await languagePage(page, w, 'Alpha');
+  await referenceMaterial(page);
+  // Closed, each kind says how many of its rows are on, and all four fit on the screen.
+  await expect(byId(page, 'material-source')).toHaveAccessibleName(/^Bibles\. 0 of 18/);
+  for (const kind of ['guide', 'words', 'note']) await expect(byId(page, `material-${kind}`)).toBeInViewport();
+  await expectNotOnScreen(page, 'English Bible 1');
+  await openKind(page, 'source');
+  await expectOnScreen(page, 'English Bible 1', 'English Bible 18');
+  // Scrolled down, the heading stays in view, and one tap on it closes the list.
+  await page.mouse.move(200, 600);
+  await page.mouse.wheel(0, 1000);
+  await expect(page.getByText('English Bible 1', { exact: true }).locator('visible=true').first()).not.toBeInViewport();
+  await expect(byId(page, 'material-source')).toBeInViewport();
+  await byId(page, 'material-source').click();
+  await expectNotOnScreen(page, 'English Bible 18');
+  // The page's own search shows what it finds at once, with nothing to open.
+  await field(page, 'Search Bibles, guides, key words…').fill('Segond');
+  await expectNotOnScreen(page, 'Louis Segond 1910');
+  await field(page, 'Search Bibles, guides, key words…').fill('English Bible 7');
+  await expectOnScreen(page, 'English Bible 7');
+});
+
+test('SETUP-093 Resource languages of a ready language: × takes one off and + adds one, on the same screen', async ({ page }) => {
+  const w = world();
+  await manyBibles(page);
+  await openAs(page, w, 'ADMIN');
+  await languagePage(page, w, 'Alpha');
+  await referenceMaterial(page);
+  await expectOnScreen(page, 'Resource languages', 'English');
+  // The only language has no ×: a team always has one.
+  await expect(button(page, /^Remove /)).toHaveCount(0);
+  await addResourceLanguage(page, 'French');
+  await expectToast(page, "Alpha's Bibles and guides are now in English and French");
+  await expect(byId(page, 'material-source')).toContainText('0 of 20');
+  // Any other language is found by typing it; one already chosen is not offered again.
+  await byId(page, 'add-resource-language').click();
+  await expect(byId(page, 'sheet').getByRole('button', { name: /^(English|French)\b/ })).toHaveCount(0);
+  await byId(page, 'sheet-close').click();
+  await button(page, 'Remove French').click();
+  await expectToast(page, "Alpha's Bibles and guides are now in English");
+  await expect(byId(page, 'material-source')).toContainText('0 of 18');
+  await expectSent(page, w);
+  await expectNothingRefused(page, w);
 });

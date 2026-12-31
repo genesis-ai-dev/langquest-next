@@ -79,25 +79,26 @@ function refSays(ref, prs, ud, fixes, now) {
       const [store, phone] = STORE[p.copyFor];
       const of = p.copyOf ? prs[p.copyOf] : null;
       return {
-        kind: 'Copy PR ' + n, url, state,
+        kind: 'Copy pull request ' + n, url, state,
         title: p.title,
-        summary: 'The same change' + (p.copyOf ? ' as PR ' + p.copyOf : '') + ', sent as an update to the ' + phone + ' app people have from the ' + store + '.' + (of && of.summary ? '\n' + of.summary : '')
+        summary: 'The same change' + (p.copyOf ? ' as pull request ' + p.copyOf : '') + ', sent as an update to the ' + phone + ' app people have from the ' + store + '.' + (of && of.summary ? '\n' + of.summary : '')
       };
     }
     return { kind: 'Pull request ' + n, title: p.title, summary: p.summary || '', state, url };
   }
   const issue = id;
-  const url = 'https://linear.app/frontierrandd/issue/' + encodeURIComponent(issue);
+  // The issue's page on this dashboard (pageIssueList.ts), since the issues left Linear.
+  const url = '#g/issues/' + encodeURIComponent(issue);
   const row = ((ud && ud.issues) || []).find((x) => x.issue === issue) || ((ud && ud.lines) || []).find((x) => x.issue === issue) || null;
   const naming = (fixes || []).filter((p) => (p.issues || []).includes(issue)).sort((a, b) => (a.state === b.state ? 0 : a.state === 'merged' ? -1 : 1));
   const fix = naming[0] || null;
   const words = row && (row.problem || row.context) ? [row.problem || row.context, row.solution ? 'Fix: ' + row.solution : ''].filter(Boolean).join('\n') : '';
-  const title = row && row.title ? refTitle(row.title) : fix ? refTitle(fix.title) : 'Open it in Linear for its title.';
+  const title = row && row.title ? refTitle(row.title) : fix ? refTitle(fix.title) : 'Open the issue for its title.';
   const fixTitle = fix ? refTitle(fix.title) : '';
-  const fixLine = fix ? (fix.state === 'merged' ? 'Fixed in PR ' : 'Fix waits on merge: PR ') + fix.number + (fixTitle && fixTitle !== title ? ' "' + fixTitle + '"' : '') : '';
+  const fixLine = fix ? (fix.state === 'merged' ? 'Fixed in pull request ' : 'Fix waits on merge: pull request ') + fix.number + (fixTitle && fixTitle !== title ? ' "' + fixTitle + '"' : '') : '';
   const closed = row && row.closedAt;
-  const state = row && row.state ? { dot: closed ? 'done' : 'open', text: 'Linear: ' + row.state + (closed ? ', closed ' + refAgo(row.closedAt, now) : '') } : null;
-  return { kind: 'Linear issue ' + issue, title, summary: [words, fixLine].filter(Boolean).join('\n'), state, url };
+  const state = row && row.state ? { dot: closed ? 'done' : 'open', text: 'Issue: ' + row.state + (closed ? ', closed ' + refAgo(row.closedAt, now) : '') } : null;
+  return { kind: 'Issue ' + issue, title, summary: [words, fixLine].filter(Boolean).join('\n'), state, url };
 }
 `;
 
@@ -177,7 +178,8 @@ function refShow(el, touch) {
   box.innerHTML = '<div class="k">' + esc(s.kind) + '</div><b>' + esc(s.title) + '</b>' +
     (s.summary ? '<div class="s">' + esc(s.summary) + '</div>' : '') +
     (s.state ? '<div class="m"><i class="' + esc(s.state.dot) + '"></i>' + esc(s.state.text) + '</div>' : '') +
-    '<a class="go" href="' + esc(s.url) + '" target="_blank" rel="noopener">Open ' + (s.kind.startsWith('Linear') ? 'in Linear' : 'on GitHub') + ' ↗</a>';
+    (s.kind.startsWith('Issue') ? '<a class="go" href="' + esc(s.url) + '">Open the issue</a>'
+      : '<a class="go" href="' + esc(s.url) + '" target="_blank" rel="noopener">Open on GitHub ↗</a>');
   box.hidden = false;
   const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), w = document.documentElement.clientWidth;
   box.style.left = Math.max(8, Math.min(w - b.width - 8, r.left)) + 'px';

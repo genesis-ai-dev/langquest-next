@@ -1,26 +1,28 @@
 // Which sources are offered and which one this person chose, shared by the
 // Bible card (helps/useBible.ts), key words and Break up book.
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
+import { savedValue, TEXT, type SavedValue } from '../storage/savedValue';
 import { filesetsFor, sourceUsed } from './model';
 import type { Usage } from './useUsage';
 import { useSources, type PassageSources } from './useSources';
 
-const choices = new Map<string, string>();
+const choices = new Map<string, SavedValue<string | null>>();
+
+function choiceOf(key: string): SavedValue<string | null> {
+  let held = choices.get(key);
+  if (!held) choices.set(key, held = savedValue(key, TEXT));
+  return held;
+}
 
 /** The version chosen last for this language on this phone, shared by the recorder, the study and the review. */
 export function useChoice(key: string): [string | null, (itemId: string) => void] {
-  const [chosen, setChosen] = useState<string | null>(choices.get(key) ?? null);
-  useEffect(() => {
-    if (choices.has(key)) return;
-    void AsyncStorage.getItem(key).then((v) => { if (v) { choices.set(key, v); setChosen(v); } }).catch(() => undefined);
-  }, [key]);
-  return [chosen, (itemId: string) => {
-    choices.set(key, itemId);
-    setChosen(itemId);
-    void AsyncStorage.setItem(key, itemId).catch(() => undefined);
-  }];
+  // Read through the key each time: a page that stays open while its language changes shows that language's own choice.
+  const saved = choiceOf(key);
+  useEffect(() => saved.load(), [saved]);
+  const chosen = () => saved.get().value;
+  const choose = useCallback((itemId: string) => saved.change(() => itemId), [saved]);
+  return [useSyncExternalStore(saved.subscribe, chosen, chosen), choose];
 }
 
 /** Put every source offered for this passage in the screen's record of what was used. */

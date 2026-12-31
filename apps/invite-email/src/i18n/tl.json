@@ -24,6 +24,7 @@
     "subject": "Ang iyong code sa LangQuest: {{code}}",
     "heading": "Kumpirmahin ang iyong email address",
     "intro": "Humiling ang {{org}} sa LangQuest ng asul na tsek para sa website na {{domain}}.",
+    "meaning": "Ibig sabihin ng asul na tsek ay beripikado ng pangkat ng LangQuest ang organisasyong ito. Hindi ito pag-apruba o pag-endorso sa inilalathala ng organisasyon.",
     "enter": "Para kumpirmahin ang address na ito, ilagay ang code na ito sa LangQuest:",
     "expires": "Gumagana ang code sa loob ng {{minutes}} minuto.",
     "ignore": "Kung hindi mo ito hiniling, balewalain ang email na ito. Walang magbabago."

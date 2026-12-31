@@ -5,9 +5,12 @@
  * Merges when checks pass, Merged; it ends where the issue closed. Each issue has a row of its own, and a row
  * takes a later issue only after its issue closed. A tap on a bar opens the issue's own card over the page, as
  * the card list shows it; a tap outside the card, or Escape, closes it. Each issue's name starts with its state now,
- * in the card pill's words and the bar's colour, and the arrow at the open bar's end has that colour too. The box
+ * in the card pill's words and the bar's colour, and the arrow at the open bar's end has that colour too. An issue that
+ * waits on the admin also says what to do there ("Waits on you: choose a way"), in the card's own words (pageFace.ts
+ * issueNext), and the note under the pointer says the card's whole What to do. The box
  * over the timeline finds issues: the timeline then shows, from every tab, only the issues whose LAN number, title or
- * card has all the words typed.
+ * card has all the words typed. The Claimed by row under the box shows only the issues that the admin, one other
+ * developer, or no one claimed (pageMine.ts), on the open tab or among the issues found.
  *
  * The states come from the issue's steps (ops.user_issue_steps, read by sources/issueLine.ts): the page keeps
  * no record of each pill. The open bar ends in the state the card's pill says now (pageIssues.ts issueWay).
@@ -35,6 +38,10 @@ export const IL_CSS = String.raw`
 .il-find svg { width: 15px; height: 15px; flex: none; }
 .il-findn { font-size: 13px; white-space: nowrap; }
 @media (pointer: coarse) { .il-find { min-height: 48px; } .il-find input { min-height: 46px; } }
+.il-claims { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; }
+.il-claims[hidden] { display: none; }
+.il-claims .itabs { margin: 0; }
+@media (pointer: coarse) { .il-claims .itabs button { min-height: 48px; } }
 .il-zoom { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 8px; }
 .il-sq { min-height: 40px; min-width: 44px; font-size: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
 .il-zlab { color: var(--ink2); font-size: 14px; }
@@ -56,24 +63,26 @@ export const IL_CSS = String.raw`
 .il-bar:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
 .il-lab { position: absolute; left: 0; top: 4px; font-size: 12px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink2); pointer-events: none; }
 .il-lab b { font-weight: 600; color: var(--ink); margin-right: 5px; }
-.il-now { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 7px; font-size: 11px; line-height: 15px; font-weight: 700; vertical-align: top; color: #fff; }
+/* Inline, so a long state is cut with … where the name has little room, and never left out whole. */
+.il-now { margin-right: 6px; padding: 1px 6px; border-radius: 7px; font-size: 11px; line-height: 15px; font-weight: 700; color: #fff; }
 .il-now.il-n-nofix { background: var(--il-nofix); color: #1d1f24; } .il-now.il-n-claude { background: var(--il-claude); } .il-now.il-n-proves { background: var(--il-proves); color: #1d1f24; }
-.il-now.il-n-you, .il-now.il-n-gone { background: var(--il-you); color: #1d1f24; } .il-now.il-n-merging { background: var(--il-merging); color: #1d1f24; } .il-now.il-n-merged { background: var(--il-merged); }
+.il-now.il-n-you { background: var(--il-you); color: #1d1f24; } .il-now.il-n-merging { background: var(--il-merging); color: #1d1f24; } .il-now.il-n-merged { background: var(--il-merged); }
 .il-now.il-n-closed { background: var(--green); } .il-now.il-n-canceled { background: var(--grey); }
-@media (prefers-color-scheme: dark) { .il-now.il-n-nofix, .il-now.il-n-merging { color: #fff; } }
+@media (prefers-color-scheme: dark) { .il-now.il-n-nofix, .il-now.il-n-merging, .il-now.il-n-proves { color: #fff; } }
 .il-track { position: absolute; left: 0; right: 0; top: 22px; height: 12px; }
 .il-s { position: absolute; top: 0; height: 12px; overflow: hidden; font-size: 10.5px; line-height: 12px; font-weight: 700; white-space: nowrap; padding-left: 5px; color: #fff; }
 .il-s.il-first { border-radius: 6px 0 0 6px; } .il-s.il-last { border-radius: 0 6px 6px 0; } .il-s.il-first.il-last { border-radius: 6px; }
 .il-nofix { background: var(--il-nofix); color: #1d1f24; } .il-claude { background: var(--il-claude); }
 .il-proves { background: repeating-linear-gradient(135deg, var(--il-proves) 0 4px, var(--il-proves2) 4px 7px); color: #1d1f24; }
-.il-you, .il-gone { background: var(--il-you); color: #1d1f24; } .il-gone { background: repeating-linear-gradient(135deg, var(--il-you) 0 4px, transparent 4px 7px); }
+.il-you { background: var(--il-you); color: #1d1f24; }
 .il-merging { background: repeating-linear-gradient(135deg, var(--il-merging) 0 4px, var(--il-merging2) 4px 7px); color: #1d1f24; } .il-merged { background: var(--il-merged); }
+@media (prefers-color-scheme: dark) { .il-s.il-proves, .il-s.il-merging { color: #fff; } }
 .il-s.il-closed, .il-s.il-canceled { top: 5px; height: 2px; padding: 0; background: repeating-linear-gradient(90deg, var(--green) 0 4px, transparent 4px 8px); }
 .il-end { position: absolute; top: -2px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; }
 .il-end.il-closed { background: var(--green); } .il-end.il-canceled { background: var(--grey); }
 .il-go { position: absolute; top: -1px; width: 0; height: 0; border: 7px solid transparent; border-left: 8px solid var(--ink2); }
 .il-go.il-n-nofix { border-left-color: var(--il-nofix); } .il-go.il-n-claude { border-left-color: var(--il-claude); } .il-go.il-n-proves { border-left-color: var(--il-proves); }
-.il-go.il-n-you, .il-go.il-n-gone { border-left-color: var(--il-you); } .il-go.il-n-merging { border-left-color: var(--il-merging); } .il-go.il-n-merged { border-left-color: var(--il-merged); }
+.il-go.il-n-you { border-left-color: var(--il-you); } .il-go.il-n-merging { border-left-color: var(--il-merging); } .il-go.il-n-merged { border-left-color: var(--il-merged); }
 .il-view.il-dim .il-bar { opacity: .25; } .il-view.il-dim .il-bar.il-on { opacity: 1; }
 .il-bar.il-on .il-track { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 7px; }
 .il-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 0; font-size: 13.5px; color: var(--ink2); align-items: center; }
@@ -85,7 +94,7 @@ export const IL_CSS = String.raw`
 #il-dlg { width: min(1040px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .3); }
 #il-dlg::backdrop { background: rgb(15 15 20 / .5); }
 .il-dlgin { padding: 14px 18px 18px; }
-.il-dlgtop { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 2; margin-bottom: -8px; }
+.il-dlgtop { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 2; margin-bottom: 10px; }
 .il-dlgtop button { min-height: 44px; min-width: 44px; font-size: 22px; line-height: 1; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink); }
 #il-dlg .icard { margin: 0; }
 `;
@@ -94,7 +103,7 @@ export const IL_CSS = String.raw`
 export const IL_LOGIC = String.raw`
 const IL_H = 3600000;
 /** Each state's words: the card's pill for the same state (pageIssues.ts issueWay), and the legend's order. */
-const IL_SAID = { nofix: 'No fix yet', claude: 'Claude acts next', proves: 'Claude proves the cause', you: 'Waits on you', gone: 'Gone from the page',
+const IL_SAID = { nofix: 'No fix yet', claude: 'Claude acts next', proves: 'Claude proves the cause', you: 'Waits on you',
   merging: 'Merges when checks pass', merged: 'Merged', closed: 'Closed', canceled: 'Canceled' };
 /** Steps at one time in the order they happened: a merge, then Linear's state, then the close. */
 const IL_ORDER = { merged: 1, state: 2, closed: 3 };
@@ -125,14 +134,15 @@ function ilAfter(cur, s, next) {
 function ilWayState(way) {
   if (!way) return null;
   if (way.tab === 'closed') return /^(cancell?ed|duplicate)$/i.test(String(way.pill || '')) ? 'canceled' : 'closed';
-  return { 'Waits on you': 'you', 'Gone from the page': 'gone', 'No fix yet': 'nofix', 'Claude proves the cause': 'proves', 'Claude acts next': 'claude',
+  return { 'Waits on you': 'you', 'No fix yet': 'nofix', 'Claude proves the cause': 'proves', 'Claude acts next': 'claude',
     'Claude looks again': 'claude', 'Merges when checks pass': 'merging', 'Merged': 'merged', 'Merged by Claude': 'merged' }[way.pill] || null;
 }
 /**
  * One issue's bar: its parts [{ s, e, st }] (times in ms), when it starts, when it ends (null while open) and how
  * (closed or canceled). steps: the issue's steps from sources/issueLine.ts; r: its row on the User issues page
  * (firstAt, closedAt, state); way: where the card says it is now; notes: the instructions sent from its card
- * (pageSends.ts notesWithSends), so that the bar changes where the card changed: at the instruction.
+ * (pageSends.ts notesWithSends), so that the bar changes where the card changed: at the instruction, and at the start
+ * of the merge or the merge itself (way.pr, sources/fixes.ts), which no step holds yet.
  */
 function ilLife(steps, r, way, now, notes) {
   const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
@@ -162,6 +172,8 @@ function ilLife(steps, r, way, now, notes) {
     // The card says Claude acts next since an instruction it has not answered: the bar keeps its state up to it.
     const asked = (notes || []).filter((n) => n && (n.state === 'waiting' || n.state === 'working')).map((n) => Date.parse(n.at)).filter((t) => Number.isFinite(t) && t > at);
     if (wayNow === 'claude' && cur !== 'claude' && asked.length) { const t = Math.min(...asked, now); segs.push({ s: at, e: t, st: cur }); at = t; }
+    const pr = (way && way.pr) || {}, turned = Date.parse((wayNow === 'merging' ? pr.mergeStartedAt : wayNow === 'merged' ? pr.mergedAt : '') || '');
+    if (wayNow !== cur && turned > at && turned <= now) { segs.push({ s: at, e: turned, st: cur }); at = turned; }
     segs.push({ s: at, e: Math.max(now, at), st: wayNow || cur });
   }
   // Parts that touch in the same state are one part.
@@ -195,6 +207,41 @@ function ilFound(typed, text) {
   const hay = String(text || '').toLowerCase();
   return words.every((w) => hay.includes(w));
 }
+/**
+ * Who claimed an issue, as a choice of the Claimed by row: 'you', 'who:' and the developer's display name, or 'none'.
+ * claims: pageMine.ts MINE.claims, by issue.
+ */
+function ilClaimOf(issue, claims) {
+  const c = claims && Object.hasOwn(claims, issue) ? claims[issue] : null;
+  return !c ? 'none' : c.mine ? 'you' : 'who:' + c.who;
+}
+/**
+ * The choices of the Claimed by row, [key, words]: All, You, each other developer with a claim by name, and No one.
+ * The one chosen stays when that developer released the last claim, so the row still says what the timeline shows.
+ */
+function ilClaimChoices(claims, chosen) {
+  const others = new Set(Object.keys(claims || {}).map((issue) => ilClaimOf(issue, claims)).filter((k) => k.startsWith('who:')));
+  if (String(chosen || '').startsWith('who:')) others.add(chosen);
+  return [['', 'All'], ['you', 'You'], ...[...others].sort((a, b) => a.localeCompare(b)).map((k) => [k, k.slice(4)]), ['none', 'No one']];
+}
+/** An issue's state now, for its pill, and the action when a person must act (a failed check of a fix that merges alone, too). next: pageFace.ts issueNext, or null. */
+function ilNowSaid(st, next) {
+  return (IL_SAID[st] || '') + (next && next.short ? ': ' + next.short : '');
+}
+/** The note on an open bar's last part and on its name: the state and since when, then what to do, as the card says it. */
+function ilTip(st, since, next, gone) {
+  return (IL_SAID[st] || st) + ' since ' + since + '.' + (next && next.todo ? '\nWhat to do: ' + next.todo : '') + (gone ? '\nThe dashboard does not show this problem now, but no fix is live yet.' : '');
+}
+/** What the line under the timeline says when issues show: how many wait on the admin, and where to act. */
+function ilSaid(waiting) {
+  return (waiting ? (waiting === 1 ? '1 issue here waits on you: its gold label says what to do. ' : waiting + ' issues here wait on you: each gold label says what to do. ') : 'No issue here waits on you. ') + 'Tap an issue to open its card.';
+}
+/** What the line under the timeline says when no issue shows. */
+function ilNoneSaid(find, chosen) {
+  const by = !chosen ? '' : chosen === 'none' ? 'that no one claimed' : 'that ' + (chosen === 'you' ? 'you' : chosen.slice(4)) + ' claimed';
+  if (find) return by ? 'No issue ' + by + ' has these words.' : 'No issue on any tab has these words.';
+  return by ? 'This tab has no issue ' + by + '.' : '';
+}
 /** How much time shows, in words, as on the Releases page. */
 function ilSpanSaid(hours) {
   if (hours >= 36) return 'About ' + Math.round(hours / 24) + ' days on screen';
@@ -202,7 +249,7 @@ function ilSpanSaid(hours) {
 }
 `;
 
-/** Uses page.ts's $, esc, api, redraw, drawBody, groupOf, drawnHtml; pageIssues.ts foldSet, issueTab and onTab. */
+/** Uses page.ts's $, esc, api, redraw, drawBody, groupOf, drawnHtml; pageIssues.ts foldSet, issueTab and onTab; pageMine.ts mineClaims. */
 export const IL_SCRIPT = String.raw`
 // ---- the User issues page's timeline (pageIssueLine.ts) ----
 /**
@@ -220,6 +267,8 @@ let ilMarked = 0;
 let ilHours = 168, ilMid = null, ilSel = '';
 /** The words in the find box over the timeline: while it holds a word, the timeline shows the issues that have them, on every tab. */
 let ilFind = '';
+/** The choice of the Claimed by row (ilClaimChoices): '' shows every issue. */
+let ilClaim = '';
 let ilT0 = 0, ilT1 = 0, ilPx = 1, ilNow = Date.now();
 /** The items and rows of the last drawing, for the strip while the line scrolls. */
 let ilLast = { items: [], rows: 0 };
@@ -236,6 +285,7 @@ function ilFrame() {
     '<span><i class="il-closed"></i>Closed, then open again</span>';
   return '<div class="il-box" id="il-box"><label class="il-find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>' +
     '<input id="il-find" type="search" autocomplete="off" placeholder="Find an issue: LAN-378, a title or a word" aria-label="Find an issue" value="' + esc(ilFind) + '"><span class="il-findn" id="il-findn" aria-live="polite"></span></label>' +
+    '<div class="il-claims" id="il-claims" hidden><span class="il-zlab">Claimed by</span><div class="itabs" role="group" aria-label="Issues by who claimed them"></div></div>' +
     '<div class="il-zoom"><div class="il-seg" role="group" aria-label="Time on screen">' +
     IL_PRESETS.map((p) => '<button type="button" data-ilh="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>' +
     '<button type="button" class="il-sq" data-ilzoom="out" aria-label="Show more time">−</button><button type="button" class="il-sq" data-ilzoom="in" aria-label="Show less time">+</button>' +
@@ -269,27 +319,55 @@ async function ilLoad(fresh) {
 function ilEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 const ilPlace = (e, left, top, width, height) => { e.style.left = left + 'px'; if (top !== null) e.style.top = top + 'px'; if (width !== null) e.style.width = width + 'px'; if (height !== null) e.style.height = height + 'px'; return e; };
 const ilX = (t) => (t - ilT0) / IL_H * ilPx;
-/** The issues on the open tab, with their bars and rows. */
-function ilItems() {
-  ilNow = Date.now();
-  const items = [];
+/** The issues on the open tab, or on every tab the ones the find box finds; the Claimed by row then chooses among them. */
+function ilListed() {
   // The find box looks in each card's words too: the card list under the timeline holds every card, hidden.
   const find = ilFind.trim(), cards = find ? new Map([...document.querySelectorAll('.icard[data-card]')].map((c) => [c.dataset.card, c.textContent])) : null;
-  for (const x of ilIssues) {
-    if (!x.r.issue || !(find ? ilFound(find, x.r.issue + ' ' + (x.r.title || '') + ' ' + (cards.get(x.r.issue) || '')) : onTab(x.way, issueTab || ilTab))) continue;
+  return ilIssues.filter((x) => x.r.issue && (find ? ilFound(find, x.r.issue + ' ' + (x.r.title || '') + ' ' + (cards.get(x.r.issue) || '')) : onTab(x.way, issueTab || ilTab)));
+}
+/** The issues the timeline shows, with their bars. */
+function ilItems(listed) {
+  ilNow = Date.now();
+  const items = [], claims = mineClaims();
+  for (const x of listed) {
+    if (ilClaim && claims && ilClaimOf(x.r.issue, claims) !== ilClaim) continue;
     const life = ilLife(ILD && ILD.steps ? ILD.steps[x.r.issue] : null, x.r, x.way, ilNow, ilNotes[x.r.issue]);
     if (!life.segs.length) continue;
-    items.push({ id: x.r.issue, title: x.r.title || x.r.issue, ...life });
+    items.push({ id: x.r.issue, title: x.r.title || x.r.issue, gone: !!x.r.gone, ...life });
   }
   return items;
+}
+/** The Claimed by row, once the claims are read: each choice with its count. The buttons stay while the choices do, so a tap keeps the focus. */
+function ilClaimRow(listed) {
+  const row = $('il-claims'), claims = mineClaims();
+  if (!row) return;
+  row.hidden = !claims;
+  if (!claims) return;
+  const box = row.querySelector('.itabs'), choices = ilClaimChoices(claims, ilClaim);
+  if (JSON.stringify([...box.children].map((b) => b.dataset.ilclaim)) !== JSON.stringify(choices.map((c) => c[0]))) {
+    box.textContent = '';
+    for (const [key, words] of choices) {
+      const b = ilEl('button', '', words);
+      b.type = 'button'; b.dataset.ilclaim = key;
+      b.appendChild(ilEl('span', 'count'));
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children) {
+    const key = b.dataset.ilclaim;
+    b.setAttribute('aria-pressed', String(key === ilClaim));
+    b.querySelector('.count').textContent = String(listed.filter((x) => !key || ilClaimOf(x.r.issue, claims) === key).length);
+  }
 }
 function ilDraw() {
   const view = $('il-view'), can = $('il-can');
   if (!view || !can) return;
+  const listed = ilListed();
+  ilClaimRow(listed);
   if (!ILD) { $('il-say').textContent = ilFail ? 'Could not read the issues\' steps: ' + ilFail : 'Reading every step of each issue…'; return; }
-  const items = ilItems();
+  const items = ilItems(listed);
   const find = ilFind.trim();
-  $('il-say').textContent = ilFail ? 'The last read failed: ' + ilFail : find && !items.length ? 'No issue on any tab has these words.' : 'Tap an issue to open its card.';
+  $('il-say').textContent = ilFail ? 'The last read failed: ' + ilFail : !items.length && ilNoneSaid(find, ilClaim) ? ilNoneSaid(find, ilClaim) : ilSaid(items.filter((x) => x.now === 'you').length);
   const found = $('il-findn');
   if (found) found.textContent = find ? (items.length === 1 ? '1 issue' : items.length + ' issues') + ', all tabs' : '';
   const rows = ilPack(items, 8 * IL_H);
@@ -322,17 +400,22 @@ function ilDraw() {
   // The bars, each a button that opens the issue's card.
   const byRow = new Map();
   for (const x of items) { const l = byRow.get(x.row) || []; l.push(x); byRow.set(x.row, l); }
+  const ilWhen = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   for (const x of items) {
+    // What the issue's card says to do (pageTrack.ts TRACKS, kept as the card is drawn).
+    const kept = TRACKS.get(x.id), next = x.end === null && kept ? kept.next : null, now = ilNowSaid(x.now, next), last = x.segs[x.segs.length - 1];
+    const tip = x.end === null ? ilTip(x.now, ilWhen(last.s) + ' (' + howLong(new Date(last.s).toISOString(), last.e) + ')', next, x.gone) : '';
     const L = ilX(x.start), R = ilX(x.end === null ? ilNow : x.end), bw = Math.max(R - L, 6);
     const nextStart = Math.min(...(byRow.get(x.row) || []).filter((y) => y.start > x.start).map((y) => y.start), Infinity);
     const room = Math.min(ilX(nextStart) - L - 10, bw + 220, width - L - 4);
     const b = ilPlace(ilEl('button', 'il-bar' + (x.id === ilSel ? ' il-on' : '')), L, IL_AX + x.row * IL_ROW + 2, Math.max(bw, Math.min(room, 160)), IL_ROW - 4);
     b.type = 'button'; b.dataset.ilbar = x.id;
-    b.setAttribute('aria-label', x.id + ': ' + x.title + '. ' + (IL_SAID[x.now] || ''));
+    b.setAttribute('aria-label', x.id + ': ' + x.title + '. ' + now + (next && next.todo ? '. What to do: ' + next.todo : ''));
+    if (tip) b.title = tip;
     const lab = ilPlace(ilEl('span', 'il-lab'), 0, null, Math.max(room, 0), null);
     lab.appendChild(ilEl('b', '', x.id));
     // The state the card's pill says now, before the title: it shows at any zoom, also when the newest part is thin.
-    if (IL_SAID[x.now]) lab.appendChild(ilEl('span', 'il-now il-n-' + x.now, IL_SAID[x.now]));
+    if (now) lab.appendChild(ilEl('span', 'il-now il-n-' + x.now, now));
     lab.appendChild(document.createTextNode(x.title));
     b.appendChild(lab);
     x.lab = lab; x.L = L; x.room = room;
@@ -340,7 +423,8 @@ function ilDraw() {
     x.segs.forEach((g, i) => {
       const sw = Math.max(ilX(g.e) - ilX(g.s), 2);
       const s = ilPlace(ilEl('span', 'il-s il-' + g.st + (i === 0 ? ' il-first' : '') + (i === x.segs.length - 1 && x.end === null ? ' il-last' : '')), ilX(g.s) - L, null, sw, null);
-      s.title = (IL_SAID[g.st] || g.st) + ' from ' + new Date(g.s).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      s.title = g === last && tip ? tip : (IL_SAID[g.st] || g.st) + ' from ' + ilWhen(g.s) +
+        (g.st === 'closed' || g.st === 'canceled' ? '' : ', for ' + howLong(new Date(g.s).toISOString(), g.e));
       if (sw > 120 && g.st !== 'closed' && g.st !== 'canceled') s.textContent = IL_SAID[g.st] || '';
       track.appendChild(s);
     });
@@ -384,7 +468,7 @@ function ilMini(items, rows) {
   const rh = Math.max(1, Math.min(3, (h - 6) / Math.max(rows, 1)));
   for (const x of items || []) for (const s of x.segs) {
     if (s.st === 'closed' || s.st === 'canceled') continue;
-    g.fillStyle = css.getPropertyValue('--il-' + (s.st === 'gone' ? 'you' : s.st)).trim() || '#999';
+    g.fillStyle = css.getPropertyValue('--il-' + s.st).trim() || '#999';
     g.fillRect(MX(s.s), 3 + x.row * rh, Math.max(MX(s.e) - MX(s.s), 1), Math.max(rh - .5, 1));
   }
   const a = ilT0 + view.scrollLeft / ilPx * IL_H, b = a + view.clientWidth / ilPx * IL_H;
@@ -445,7 +529,7 @@ function ilOpen(id) {
 }
 /**
  * The page was drawn again while a card is open: the new card takes the old one's place in the window, with the
- * words the admin typed in it and the place of the cursor.
+ * words the admin typed in it, the place of the cursor, and each part they opened or scrolled (pageHold.ts keepOf).
  */
 function ilCardAgain() {
   const d = $('il-dlg');
@@ -456,11 +540,12 @@ function ilCardAgain() {
   const typed = new Map([...old.querySelectorAll('textarea[id]')].map((t) => [t.id, t.value]));
   const focus = document.activeElement && old.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
   const sel = focus && typeof focus.selectionStart === 'number' ? [focus.selectionStart, focus.selectionEnd] : null;
-  const top = d.scrollTop;
+  const top = d.scrollTop, kept = keepOf(old);
   old.remove();
   fresh.hidden = false;
   box.appendChild(fresh);
   foldSet(fresh, true);
+  keepBack(fresh, kept);
   for (const t of fresh.querySelectorAll('textarea[id]')) if (typed.has(t.id) && !t.value) t.value = typed.get(t.id);
   if (focus) { const f = document.getElementById(focus.id); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(sel[0], sel[1]); } catch {} } }
   d.scrollTop = top;
@@ -501,10 +586,17 @@ document.addEventListener('keydown', (e) => {
   ilFind = e.target.value; ilDraw();
   if (ilFind.trim() && ilLast.items.length === 1) ilOpen(ilLast.items[0].id); else ilFindShow();
 });
-/** When no issue found is on the screen, the line goes to the newest time of the newest one. */
+// Claimed by: the timeline shows only the issues of the one chosen, and goes to the newest of them when none shows.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ilclaim]');
+  if (!b) return;
+  ilClaim = b.dataset.ilclaim;
+  ilDraw(); ilFindShow();
+});
+/** When no issue found or chosen is on the screen, the line goes to the newest time of the newest one. */
 function ilFindShow() {
   const view = $('il-view');
-  if (!view || !ilFind.trim() || !ilLast.items.length) return;
+  if (!view || !(ilFind.trim() || ilClaim) || !ilLast.items.length) return;
   const a = view.scrollLeft, b = a + view.clientWidth;
   const ends = ilLast.items.map((x) => [ilX(x.start), ilX(x.end === null ? ilNow : x.end)]);
   if (ends.some(([l, r]) => r >= a && l <= b)) return;

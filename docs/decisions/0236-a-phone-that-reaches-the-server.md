@@ -42,3 +42,10 @@ envelope its author signed (`nearbyCopy`). A digest hashes a parent only when
 truthy, so a carrier could add a false or empty `parentEventId` and the server
 kept it as text; and a truthy parent that is not a string is refused, at the
 relay and at the door (`nearbyParentError`; pre-merge security review).
+
+Amended (2026-12-18, Carl Sauder): a backup uploaded through the web app is
+delivered through the same path, as the person who uploads it: its signed
+batches go through `relayAs` (`apps/web/worker/relay.ts`), called by the
+server job that opens the backup, by the same language rule, so an uploader
+delivers only into languages they may read
+(`docs/decisions/2026-12-18-the-web-app-delivers-a-backup-by-the-relays-rule.md`).

@@ -1,16 +1,20 @@
 import { GROUPS } from './pageOps';
 
 /**
- * How many issues each page of the ops dashboard lists now, as the menu shows
- * it beside the page's dot (pageShell.ts navState): every line of the page's
- * parts (Needs you, On its way and Watching) as the issues it names (a line
- * "20 user issues open in Linear" is 20: lineCount), a part that could not be
- * read as one, and no line an admin resolved while it stays resolved. The User
- * reports page counts its open problems a person sent, when it has any. The
- * watch for user issues stores these counts once each 15 minutes
- * (ops_nav_counts_seen), so the menu can draw each page's last 7 days.
- * Kept equal to the page's own rules: test/navCounts.test.ts runs the page's
- * resolveBack (pageResolve.ts) and reportTab (pageReports.ts) beside these.
+ * How many issues each page of the ops dashboard lists now, as the watch for
+ * user issues stores it once each 15 minutes (ops_nav_counts_seen): every line
+ * of the page's parts (Needs you, On its way and Watching) as the issues it
+ * names (a line "20 user issues open in Linear" is 20: lineCount), a part that
+ * could not be read as one, and no line an admin resolved while it stays
+ * resolved. The User reports page counts its open problems a person sent,
+ * when it has any. This is a record of how much each page listed over time;
+ * the menu no longer shows it. The menu's number is the rows that wait on a
+ * person (pageShell.ts navState, pageSummary.ts pageActs), which the page
+ * works out from each line's fix, and it draws no line of the last 7 days
+ * (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
+ * Its resolves and its open reports follow the page's rules:
+ * test/navCounts.test.ts runs the page's resolveBack (pageResolve.ts) and
+ * reportsOpen (pageReports.ts) beside these.
  */
 
 /** The open resolves of lines (migration 20261124013000_ops_line_resolves.sql); before it, the page hides no line. */
@@ -43,7 +47,7 @@ export function reportOpen(r: ReportTabOf): boolean {
   return r.verdict !== 'fixed' && r.verdict !== 'noise';
 }
 
-/** As pageShell.ts lineCount: the issues a line names (section.ts Alert count), else 1. */
+/** The issues a line names (section.ts Alert count), else 1. */
 export function lineCount(a: { count?: number | null }): number {
   const n = a.count;
   return typeof n === 'number' && Number.isFinite(n) && n > 1 ? Math.floor(n) : 1;

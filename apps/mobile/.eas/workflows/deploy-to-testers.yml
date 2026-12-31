@@ -15,8 +15,9 @@
 # build goes straight to production (eas.json, submit.production), and its
 # iPhone build cancels the review that is open and takes its place. Each
 # build is public as soon as Google or Apple approves it.
-# Each platform's last job tells Linear its lane is out (scripts/linear-sync.mjs,
-# decisions.md 53); LINEAR_API_KEY is an EAS variable on `production`. A failed
+# Each platform's last job tells the issues its lane is out (scripts/linear-sync.mjs,
+# decisions.md 53, the app Worker's /api/issues); ISSUES_DEPLOY_KEY is an EAS
+# secret on `production` (npm run secrets -- production). A failed
 # job reports nothing: the deploy watchdog routine finds the issue left in
 # Deploying.
 # First it makes sure the commit passed the typecheck and unit tests (the
@@ -278,7 +279,7 @@ jobs:
           npx tsx scripts/carried-build.mjs --publish --version-code '${{ needs.build_carried.outputs.app_build_version }}' --fingerprint '${{ needs.fingerprint.outputs.android_fingerprint_hash }}' --build-fingerprint '${{ needs.build_carried.outputs.fingerprint_hash }}'
 
   linear_ios_update:
-    name: Tell Linear (ios update)
+    name: Tell the issues (ios update)
     needs: [publish_ios_update]
     environment: production
     steps:
@@ -289,7 +290,7 @@ jobs:
           node scripts/linear-sync.mjs lane --name ios --status ok --sha "$(git rev-parse HEAD)"
 
   linear_ios_submit:
-    name: Tell Linear (ios submit)
+    name: Tell the issues (ios submit)
     needs: [submit_ios]
     environment: production
     steps:
@@ -300,7 +301,7 @@ jobs:
           node scripts/linear-sync.mjs lane --name ios --status ok --sha "$(git rev-parse HEAD)"
 
   linear_android_update:
-    name: Tell Linear (android update)
+    name: Tell the issues (android update)
     needs: [publish_android_update]
     environment: production
     steps:
@@ -311,7 +312,7 @@ jobs:
           node scripts/linear-sync.mjs lane --name android --status ok --sha "$(git rev-parse HEAD)"
 
   linear_android_submit:
-    name: Tell Linear (android submit)
+    name: Tell the issues (android submit)
     needs: [submit_android]
     environment: production
     steps:
@@ -322,7 +323,7 @@ jobs:
           node scripts/linear-sync.mjs lane --name android --status ok --sha "$(git rev-parse HEAD)"
 
   linear_android_internal:
-    name: Tell Linear (android internal testing)
+    name: Tell the issues (android internal testing)
     needs: [submit_android_internal]
     environment: production
     steps:

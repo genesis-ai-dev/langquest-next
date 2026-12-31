@@ -24,3 +24,16 @@ the account's installs at once.
 Reverse if: a job run's account turns out to identify people in a way the
 privacy policy does not cover, or the watch must count the review
 account's failures again.
+
+Amended (2026-12-19, Caleb Koster): the ops dashboard's Phones and browsers
+part leaves out the same accounts' phones (LAN-555). Its tables and lines
+(`diag.ops_clients`), the `clients` totals of its charts with the lost files
+and recordings (`diag.daily_compute`), and the records behind a tapped point
+(`diag.detail_filters`) read no record whose `delivered_by` is in
+`ops.watch_ignored`, and no install whose last account is
+(`supabase/migrations/20261219150000_ops_phones_leave_out_our_accounts.sql`).
+In the week to 2026-12-19 the store review account's robots sent all 9
+sign-in trouble records, so the Overview's two sign-in lines named no
+person. The fleet's numbers (which updates phones run, first downloads) and
+`diag.daily_compute`'s job totals still count them; those are the next
+places to follow if a robot's run shows there.

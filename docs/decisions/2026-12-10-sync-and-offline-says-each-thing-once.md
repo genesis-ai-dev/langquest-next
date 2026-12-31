@@ -45,3 +45,9 @@ refused from the phone itself; people miss what is coming down on Ready for
 offline's line; people whose work was refused do not notice, since the status
 no longer says so in words; or people cannot find how to give LangQuest to a
 new person.
+
+Amended (2026-12-23, Carl Sauder): Ready for offline's line says how much
+audio is left and, offline, "Connect to finish downloading", in place of how
+many files are still to come; the "Kept passages" card inside the fold, which
+said the same again, is gone. "Update to receive" is "Update the app"
+(docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).

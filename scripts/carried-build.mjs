@@ -48,7 +48,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { CARRIED_APK_BUILT_MS, CARRIED_APK_VERSION_CODE, LINES_VERSION, NEARBY_PROTOCOL, REDUCER_VERSION, carriedApkName } from '@langquest-next/core';
-import { parseJsonc, root, wranglerFor } from './env-files.mjs';
+import { parseJsonc, root } from './env-files.mjs';
 import { API, PACKAGE, TOKEN_URL, assertion, playKey } from './play-review.mjs';
 
 /** The Worker binding that serves carried builds (apps/web/wrangler.jsonc). */
@@ -129,7 +129,7 @@ export function fileName(fingerprint, versions = VERSIONS) {
  * credentials from the environment. A refusal while any is missing.
  */
 export function bucketConfig(env, config = parseJsonc(readFileSync(join(root, CONFIG), 'utf8'))) {
-  const bucket = (wranglerFor(config, 'production').r2_buckets ?? []).find((b) => b.binding === BINDING)?.bucket_name;
+  const bucket = (config.r2_buckets ?? []).find((b) => b.binding === BINDING)?.bucket_name;
   const account = config.account_id;
   const accessKeyId = env.APK_R2_ACCESS_KEY_ID?.trim();
   const secretAccessKey = env.APK_R2_SECRET_ACCESS_KEY?.trim();

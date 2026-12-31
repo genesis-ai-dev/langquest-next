@@ -34,3 +34,23 @@ book said it was waiting for a teammate's phone already.
 Reverse if: teammates meet noticeably more often for little (a teammate's list is found stale
 often enough that phones meet for files it no longer holds; then the want needs a list newer
 than some age), or the kept lists take room people notice.
+
+Amended (2026-12-22, Carl Sauder): text is a want too. Carl, on two iPhones offline with Share
+nearby on, turned a type on in a kept book's "What it includes", and nothing came, though the
+other phone had it. The files a type needs are named in its text (the library documents), which
+the phone had left out until then, so no file was known to be lacking, and the two were up to
+date. Now the documents the person's choice includes and this phone lacks, on the list of those
+a teammate said it holds (`doc-sizes`), are a want with the files, under the same bound
+(`docsWanted`, `docsWantedBy`). They also bring up the link that moves files
+(`NearbyLibrary.wantsText`): over Bluetooth a session takes 256 KB of text, and a publisher's
+guides are tens of MB. A document no teammate said it holds is still no reason to meet: every
+phone lacks some that nobody near has. The same "Reverse if" stands.
+
+Amended (2026-12-29, Carl Sauder): a teammate that never said what it holds is a reason to meet too,
+once a run, while a kept passage here lacks a library file. Carl asked for Galatians on an Android
+beside an iPhone that had it, the two up to date; the iPhone had never said so, so nothing was known
+to be wanted of it, and the book never came. This is narrower than the meeting considered and left
+out above, which met every teammate every run with no list kept: one that has said its list is met
+only for what is on it, and since
+docs/decisions/2026-12-29-phones-say-what-they-hold-over-bluetooth-too.md nearly every meeting
+leaves a list, so a file nobody has costs one meeting with a phone not heard from before.

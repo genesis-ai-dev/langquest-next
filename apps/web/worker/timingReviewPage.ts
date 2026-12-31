@@ -6,11 +6,13 @@
  * (`/api/bible/audio`; nothing of FCBH's is kept), its verses light up at our
  * timings, and the person says good, close or off (`/api/timing-review`).
  *
- * It signs in with the ops dashboard's sign-in in the same tab (that tab's
- * session, renewed with its refresh token) or the web app's, as the dashboard
- * borrows it (apps/admin/src/page.ts); it has no sign-in of its own. Plain
+ * It signs in with the ops dashboard's sign-in, from this tab or another one
+ * that is open, or with the web app's, both as the dashboard does
+ * (server/dashboardSession.ts); it has no sign-in of its own. Plain
  * JavaScript; everything shown is escaped.
  */
+import { SESSION_LOGIC } from '../../../server/dashboardSession';
+
 export interface ReviewPageConfig {
   supabaseUrl: string;
   anonKey: string;
@@ -99,43 +101,26 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const BOOKS = { GEN:'Genesis', EXO:'Exodus', LEV:'Leviticus', NUM:'Numbers', DEU:'Deuteronomy', JOS:'Joshua', JDG:'Judges', RUT:'Ruth', '1SA':'1 Samuel', '2SA':'2 Samuel', '1KI':'1 Kings', '2KI':'2 Kings', '1CH':'1 Chronicles', '2CH':'2 Chronicles', EZR:'Ezra', NEH:'Nehemiah', EST:'Esther', JOB:'Job', PSA:'Psalms', PRO:'Proverbs', ECC:'Ecclesiastes', SNG:'Song of Songs', ISA:'Isaiah', JER:'Jeremiah', LAM:'Lamentations', EZK:'Ezekiel', DAN:'Daniel', HOS:'Hosea', JOL:'Joel', AMO:'Amos', OBA:'Obadiah', JON:'Jonah', MIC:'Micah', NAM:'Nahum', HAB:'Habakkuk', ZEP:'Zephaniah', HAG:'Haggai', ZEC:'Zechariah', MAL:'Malachi', MAT:'Matthew', MRK:'Mark', LUK:'Luke', JHN:'John', ACT:'Acts', ROM:'Romans', '1CO':'1 Corinthians', '2CO':'2 Corinthians', GAL:'Galatians', EPH:'Ephesians', PHP:'Philippians', COL:'Colossians', '1TH':'1 Thessalonians', '2TH':'2 Thessalonians', '1TI':'1 Timothy', '2TI':'2 Timothy', TIT:'Titus', PHM:'Philemon', HEB:'Hebrews', JAS:'James', '1PE':'1 Peter', '2PE':'2 Peter', '1JN':'1 John', '2JN':'2 John', '3JN':'3 John', JUD:'Jude', REV:'Revelation' };
 const REASONS = { 'low-score': 'the aligner was unsure', 'implausible-duration': 'length not possible', 'too-fast': 'very short for its words', 'too-slow': 'very long for its words', empty: 'no verses', 'no-text': 'no text' };
 const VERDICTS = [['good', 'Good', 'each verse starts on time'], ['close', 'Close', 'a little early or late'], ['off', 'Off', 'wrong verses']];
+// A stored timing is the aligner's document, checked only for its format, book and chapter (timing_job_save):
+// each number of it goes into the markup as a number, never as its text (LAN-541).
+const num = (x) => Number(x);
 const clock = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 function say(text, red) { $('out').innerHTML = text ? '<p class="notice' + (red ? ' red' : '') + '" style="margin:8px 24px">' + text + '</p>' : ''; }
 
-// ---- the sign-in: the ops dashboard's in this tab, else the web app's ----
-function claims(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } }
-let renewing = null;
-async function token() {
-  let s = null;
-  try { s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch {}
-  if (s && s.access_token) {
-    if ((s.expires_at || 0) * 1000 > Date.now() + 60000) return s.access_token;
-    if (s.refresh_token) {
-      renewing = renewing || fetch(CFG.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
-        method: 'POST', headers: { apikey: CFG.anonKey, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token })
-      }).then((r) => r.json()).then((b) => {
-        if (!b.access_token) return null;
-        sessionStorage.setItem(KEY, JSON.stringify({ access_token: b.access_token, refresh_token: b.refresh_token, expires_at: b.expires_at }));
-        return b.access_token;
-      }).catch(() => null).finally(() => { renewing = null; });
-      const t = await renewing;
-      if (t) return t;
-    }
-  }
-  try {
-    const a = JSON.parse(localStorage.getItem(APP_KEY) || 'null');
-    if (a && a.access_token && (a.expires_at || 0) * 1000 > Date.now() + 60000 && claims(a.access_token).aal === 'aal2') return a.access_token;
-  } catch {}
-  return null;
-}
-const SIGN_IN = 'Sign in on the <a href="/ops-dashboard">ops dashboard</a> first. Then open this page again in the same tab.';
+// ---- the sign-in: the ops dashboard's, from this tab or another open one, else the web app's ----
+${SESSION_LOGIC}
+const { tab, token, borrowed } = pageSession({
+  supabaseUrl: CFG.supabaseUrl, anonKey: CFG.anonKey, key: KEY, appKey: APP_KEY,
+  opened() {}, ended() { say(SIGN_IN, true); }
+});
+const SIGN_IN = 'Sign in on the <a href="/ops-dashboard">ops dashboard</a> first. Then load this page again.';
 async function api(path, init) {
   const t = await token();
   if (!t) { say(SIGN_IN, true); throw new Error('signed out'); }
   const res = await fetch(path, { ...(init || {}), headers: { ...((init && init.headers) || {}), authorization: 'Bearer ' + t } });
   const body = await res.json().catch(() => ({}));
-  if (res.status === 401) { say(SIGN_IN, true); throw new Error('signed out'); }
+  if (res.status === 401) { tab.refuse(t); say(SIGN_IN, true); throw new Error('signed out'); }
   if (!res.ok) throw new Error(body.error || ('Error ' + res.status));
   return body;
 }
@@ -155,7 +140,7 @@ function drawList() {
     const v = verdictOf(s);
     return '<button type="button" class="item" data-at="' + i + '" aria-current="' + (i === at) + '"><span><b>' + esc(s.language) + '</b> ' + esc(s.bibleName || s.bibleId) + '</span>' +
       (v ? '<span class="pill ' + v + '">' + esc(v) + '</span>' : s.ok ? '<span class="pill">check passed</span>' : '<span class="pill off">check failed</span>') +
-      '<small>' + esc((BOOKS[s.book] || s.book) + ' ' + s.chapter) + ' · ' + esc(s.audioFileset) + ' · ' + s.passed + ' chapters passed, ' + s.failed + ' failed</small></button>';
+      '<small>' + esc((BOOKS[s.book] || s.book) + ' ' + s.chapter) + ' · ' + esc(s.audioFileset) + ' · ' + num(s.passed) + ' chapters passed, ' + num(s.failed) + ' failed</small></button>';
   }).join('') : '<p class="muted" style="padding:8px">Nothing here.</p>';
   const done = samples.filter(verdictOf).length;
   $('count').textContent = samples.length + ' languages · ' + done + ' checked';
@@ -185,14 +170,14 @@ async function open(i) {
     '<div class="pills"><span class="pill">' + esc(s.language) + '</span><span class="pill">' + esc(s.audioFileset) + '</span>' +
     (s.ok ? '<span class="pill good">Check passed</span>' : '<span class="pill off">Check failed</span>') +
     (c.maxDeviation != null ? '<span class="pill">largest drift ' + Math.round(c.maxDeviation * 1000) / 10 + '%</span>' : '') +
-    '<span class="pill">' + s.bibles + ' Bible' + (s.bibles === 1 ? '' : 's') + ', ' + s.passed + ' chapters passed, ' + s.failed + ' failed</span></div>' +
+    '<span class="pill">' + num(s.bibles) + ' Bible' + (num(s.bibles) === 1 ? '' : 's') + ', ' + num(s.passed) + ' chapters passed, ' + num(s.failed) + ' failed</span></div>' +
     '<audio id="audio" controls preload="auto"></audio>' +
     '<div class="bar" id="bar" title="Each block is one verse. Click to play from there.">' +
       (s.introEndMs ? '<span class="intro" style="left:0;width:' + pct(s.introEndMs) + '">intro</span>' : '') +
-      segs.map((g, k) => '<span class="' + tone(g.score) + '" data-k="' + k + '" style="left:' + pct(g.startMs) + ';width:' + pct(Math.max(0, g.endMs - g.startMs)) + '">' + g.verseStart + '</span>').join('') +
+      segs.map((g, k) => '<span class="' + tone(g.score) + '" data-k="' + k + '" style="left:' + pct(g.startMs) + ';width:' + pct(Math.max(0, g.endMs - g.startMs)) + '">' + num(g.verseStart) + '</span>').join('') +
       '<i id="head" style="left:0"></i></div>' +
     '<div class="key"><span><b style="background:#2E9E63"></b>sure</span><span><b style="background:#D69A1B"></b>less sure</span><span><b style="background:#D1453B"></b>unsure</span><span>Keys: <kbd>Space</kbd> play or pause, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> verdict, <kbd>N</kbd> next</span></div>' +
-    '<ol class="verses" id="verses">' + segs.map((g, k) => '<li data-seek="' + g.startMs + '" data-k="' + k + '"><span class="n">' + g.verseStart + (g.verseEnd !== g.verseStart ? '–' + g.verseEnd : '') + '</span><span class="t muted">' + clock(g.startMs) + '</span><span><span class="txt" data-v="' + g.verseStart + '"></span>' +
+    '<ol class="verses" id="verses">' + segs.map((g, k) => '<li data-seek="' + num(g.startMs) + '" data-k="' + k + '"><span class="n">' + num(g.verseStart) + (num(g.verseEnd) !== num(g.verseStart) ? '–' + num(g.verseEnd) : '') + '</span><span class="t muted">' + clock(g.startMs) + '</span><span><span class="txt" data-v="' + num(g.verseStart) + '"></span>' +
       (flags[g.verseStart] ? '<span class="flag">' + esc(flags[g.verseStart].join(', ')) + '</span>' : '') + '</span></li>').join('') + '</ol>' +
     '<p class="muted" style="margin:10px 0 0">Listen to a few verses. Does each verse light up when it starts?</p>' +
     '<div class="verdict">' + VERDICTS.map(([id, label, what], k) => '<button type="button" class="' + id + '" data-verdict="' + id + '" aria-pressed="' + (v === id) + '">' + label + ' <small>' + (k + 1) + ': ' + what + '</small></button>').join('') + '</div>' +
@@ -256,6 +241,7 @@ document.addEventListener('keydown', (e) => {
 (async () => {
   say('Loading the samples…');
   try {
+    if (!tab.read() && !borrowed()) await tab.ask();
     samples = (await api('/api/timing-review')).samples || [];
   } catch (e) { if (e.message !== 'signed out') say('The samples did not load: ' + esc(e.message), true); return; }
   say(samples.length ? '' : 'No samples yet. The first chapters appear here when the batch run has timed them.');

@@ -1,6 +1,6 @@
 # The live check decides if a problem is there, and Linear and the card follow it
 
-Date: 2026-11-26 · By: Caleb Koster · Status: accepted
+Date: 2026-11-26 · By: Caleb Koster · Status: partly superseded by 2026-12-21-issues-move-from-linear-into-the-database
 
 Reason: on 2026-11-26 the ops dashboard's card for LAN-312 ("A Workers Build
 failed") said "Live in Linear" and "Still here after its fix" at once, and it

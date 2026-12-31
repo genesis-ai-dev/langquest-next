@@ -1,4 +1,5 @@
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { failureCode, parseForward } from './forward';
 import {
   invitationContent, minutesLeft, parseCodeMessage, parseMessage, parseResetMessage, passwordResetContent, resetLink, verificationCodeContent,
   type CodeMessage, type InviteMessage, type ResetMessage
@@ -130,6 +131,32 @@ async function sendReset(p: ResetMessage, env: Env): Promise<Response> {
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'unknown';
     console.error(JSON.stringify({ event: 'reset_email_failed', code }));
     return reply({ error: 'Email delivery failed.', code: /^[A-Za-z0-9_.:-]{1,80}$/.test(code) ? code : 'unknown' }, 502);
+  }
+}
+
+/**
+ * A copy of a report or a contact email for one address on the ops dashboard's list (forward.ts). Only the app
+ * Worker calls it, over its service binding MAIL. One address a call, so one refused address stops no other.
+ */
+export class ForwardMail extends WorkerEntrypoint<Env> {
+  async send(input: unknown): Promise<{ ok: true } | { ok: false; code: string }> {
+    const m = parseForward(input);
+    if (!m) return { ok: false, code: 'invalid_message' };
+    try {
+      await this.env.EMAIL.send({
+        to: m.to,
+        from: { email: this.env.INVITE_FROM, name: m.fromName },
+        ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+        subject: m.subject,
+        text: m.text,
+        ...(m.files.length ? { attachments: m.files.map((f) => ({ disposition: 'attachment' as const, filename: f.name, type: f.type, content: f.base64 })) } : {})
+      });
+      return { ok: true };
+    } catch (error) {
+      const code = failureCode(error);
+      console.error(JSON.stringify({ event: 'forward_email_failed', code }));
+      return { ok: false, code };
+    }
   }
 }
 

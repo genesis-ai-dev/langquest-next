@@ -8,7 +8,7 @@
 // (`useBible`, `BibleSheet`); pure rules are in helpsModel.ts.
 import { languageName, unitTitle, type KeyTermView, type PassageNote } from '@langquest-next/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { transferFailureCode } from '@langquest-next/sync';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { BlobFile } from '../sync/blobs';
@@ -280,7 +280,7 @@ export function PassageNoteEditor({ ctx }: { ctx: Ctx }) {
           <VoiceNote ctx={ctx} label={t('notes.onVerses.say')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
           {/* One line until there is more to show, so the verses keep most of a small phone (UI audit, finding 44). */}
           <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} autoCapitalize="sentences" help={t('reference.notes.typeHelp')} multiline style={styles.typeLine} />
-          <PrimaryBtn label={t('common.addNote')} icon="check" disabled={!ready} busy={busy} onPress={() => void add()} />
+          <PrimaryBtn help={t('help.stock.addNote')} label={t('common.addNote')} icon="check" disabled={!ready} busy={busy} onPress={() => void add()} />
         </>
       )}>
       <View style={styles.hint}>
@@ -423,7 +423,7 @@ function OtherVoice(props: { ctx: Ctx; o: OtherSays; onFailed: () => void; liste
     const w = new PlayWait();
     waiting.current = w;
     w.link(stream()).catch((e: unknown) => {
-      noteExpected('other language word audio', e, classifyTransferFailure(e));
+      noteExpected('other language word audio', e, transferFailureCode(e));
       // A play that never got its file: counted as the clip players count one (useClip.ts).
       countAudio(ctx.language, 'plays');
       countAudio(ctx.language, 'streamFail');

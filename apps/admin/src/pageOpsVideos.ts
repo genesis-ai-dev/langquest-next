@@ -47,10 +47,30 @@ document.addEventListener('click', (e) => {
     const ok = qa.dataset.ok === 'yes';
     if (!ok || confirm('Mark this account not an issue? Its quiet installs stop counting in the warning, now and later.')) perform({ kind: 'quiet-account', profile: qa.dataset.quiet, ok }, qa);
   }
+  const fr = e.target.closest && e.target.closest('[data-fwd-remove]');
+  if (fr && confirm('Stop all emails to ' + fr.dataset.fwdRemove + '?')) perform({ kind: 'forward-address', email: fr.dataset.fwdRemove, add: false }, fr);
   const ver = e.target.closest && e.target.closest('[data-ver]');
   if (ver && confirm((ver.dataset.decision === 'grant' ? 'Grant' : 'Decline') + ' this blue check?')) perform({ kind: 'verification', id: ver.dataset.ver, decision: ver.dataset.decision }, ver);
   const lr = e.target.closest && e.target.closest('[data-langreq]');
   if (lr && confirm(lr.dataset.decision === 'add' ? 'Confirm this language as sent? Search the list for it first: it may be there under another name.' : 'Decline this language? It leaves the list, and the apps unlink it.')) perform({ kind: 'language-request', id: lr.dataset.langreq, decision: lr.dataset.decision }, lr);
+});
+
+// ---- the addresses that get emails to the team: a checkmark says what an address gets; Add sends the address typed ----
+document.addEventListener('change', async (e) => {
+  const c = e.target.closest && e.target.closest('[data-fwd-kind]');
+  if (!c) return;
+  const on = c.checked;
+  c.disabled = true;
+  const said = await perform({ kind: 'forward-kind', email: c.dataset.fwdTo, what: c.dataset.fwdKind, on });
+  // A tap that did not work leaves the checkmark as the database has it.
+  if (c.isConnected) { c.disabled = false; if (!said) c.checked = !on; }
+});
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest && e.target.closest('[data-fwd-form]');
+  if (!form) return;
+  e.preventDefault();
+  const input = form.querySelector('input'), email = input ? input.value.trim() : '';
+  if (email) perform({ kind: 'forward-address', email, add: true }, form.querySelector('button'));
 });
 
 // ---- feedback on the tutorial videos (decisions.md 186): a yes, a no with why, or the suggestion edited; a note for the next look ----
@@ -61,7 +81,7 @@ document.addEventListener('click', (e) => {
     // The card the suggestion is on, when it is in a tab's list: its answer leaves a short card in its place.
     const a = VIDEOS && VIDEOS.admin.find((x) => x.suggestion && x.suggestion.id === id);
     const fixes = sg.dataset.kind !== 'code' && sg.dataset.kind !== 'new';
-    if (d === 'accept' && confirm('Accept this suggestion?' + (sg.dataset.kind === 'code' ? ' It goes to Linear.' : sg.dataset.kind === 'new' ? '' : ' Claude makes the change as a pull request that merges itself when its checks pass.'))) {
+    if (d === 'accept' && confirm('Accept this suggestion?' + (sg.dataset.kind === 'code' ? ' It becomes an issue.' : sg.dataset.kind === 'new' ? '' : ' Claude makes the change as a pull request that merges itself when its checks pass.'))) {
       perform({ kind: 'tutorial-suggestion', id, decision: 'accept', detail: null, reason: null }, sg, { card: a && tabCard(sg, a, {
         pill: fixes ? ['Claude acts next', 'claude'] : ['Accepted', 'done'],
         where: fixes ? ['Claude starts the change at its next fix run, ' + fixRunSaid() + '. The card is now under Automatic.', 'auto', 'Show Automatic'] : ['The card left this list.'] }) });
@@ -76,6 +96,13 @@ document.addEventListener('click', (e) => {
       if (detail.trim()) perform({ kind: 'tutorial-suggestion', id, decision: 'edit', detail, reason: null }, sg);
       else say('Write what to change before saving.', 'red');
     }
+  }
+  // Keep the video as it is, on a change Claude could not make: the problem ends, and its issue closes.
+  const kp = e.target.closest && e.target.closest('[data-keep]');
+  if (kp && confirm('Keep the video as it is? Claude changes nothing, and this problem closes.')) {
+    const a = VIDEOS && VIDEOS.admin.find((x) => x.keep === kp.dataset.keep);
+    perform({ kind: 'tutorial-suggestion', id: kp.dataset.keep, decision: 'reject', detail: null, reason: 'Keep the video as it is.' }, kp,
+      { card: a && tabCard(kp, a, { pill: ['Kept as it is', 'done'], where: ['The card left this list. Claude changes nothing.'] }) });
   }
   // Fix it: the agent team changes the app for this suggestion; the fix merges on the agent team's rule, then the video is filmed again.
   const fx = e.target.closest && e.target.closest('[data-fixapp]');
@@ -108,7 +135,7 @@ let videoLanguage = 'en', dayWidth = 0, shownMarks = [], onlyMine = false, openC
 const TIMELINE_DAYS = 60;
 const ADMIN_LEVEL = { fails: 'bad', held: 'bad', fixFailed: 'bad', fixed: 'good', approve: 'warn', appFix: '', reply: 'warn', connect: 'warn', empty: 'warn', publish: 'warn', paused: '' };
 const cardLink = (x) => x.link ? '<a href="' + esc(x.link) + '"' + (x.link.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + esc(ADMIN_LINKS[x.kind] || WORKER_LINKS[x.kind] || 'Open') + '</a>' : '';
-const FIX_STATE = { working: 'Claude writes the change now.', open: 'Claude\'s pull request merges itself when its checks pass.', merged: 'The change is merged. The next night films the video again.', closed: 'The pull request was closed without a merge.', failed: 'Claude could not make the change.', unneeded: 'No change was needed: the video already does this.' };
+const FIX_STATE = { working: 'Claude writes the change now.', open: 'Claude\'s pull request merges itself when its checks pass.', merged: 'The change is merged. Its test film becomes the new film.', closed: 'The pull request was closed without a merge.', failed: 'Claude could not make the change.', unneeded: 'No change was needed: the video already does this.' };
 // The record of changes Claude made (sources/videos.ts ChangeItem).
 const CHANGE_BY = { claude: 'Claude (clear fix)', admin: 'An admin accepted it', instruction: 'An admin\'s instruction' };
 const CHANGE_STATE = { working: 'Being written', open: 'Merges when checks pass', merged: 'Merged', closed: 'Closed', failed: 'Failed', unneeded: 'No change needed' };
@@ -194,12 +221,13 @@ function pictureStrip(pictures, after) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-instruct]');
   if (!b || !VIDEOS) return;
-  const a = VIDEOS.admin.find((x) => cardId(x) === b.dataset.instruct);
-  const text = (($('ins-' + b.dataset.instruct) || {}).value || '').trim();
+  const a = videoCardOf(b.dataset.instruct);
+  // The box beside the button: the same card can be on the page twice (its list, and its stage's panel).
+  const text = ((b.closest('.tell').querySelector('textarea') || {}).value || '').trim();
   if (!a) return;
   if (!text) { say('Write what Claude must do first.', 'red'); sayAt(b, 'Write what Claude must do first.', 'red'); return; }
   perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: text.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200),
-    language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20) }, b, instructOpts(b, a, text.slice(0, 2000), 'ins-' + b.dataset.instruct));
+    language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20), ...(a.keep ? { answers: a.keep } : {}) }, b, instructOpts(b, a, text.slice(0, 2000), 'ins-' + b.dataset.instruct));
 });
 const WORKER_LINKS = { filming: 'Open the filming run', fixing: 'Open the run', merging: 'Open the PR' };
 const ADMIN_LINKS = { fails: 'Open the filming log', held: 'Open the filming log', fixFailed: 'See what happened', reply: 'Reply on YouTube', comment: 'Open the comment', screen: 'See what changed', publish: 'Go to Publish', connect: 'Go to the channels', empty: 'Open tutorials.yml', paused: 'Open tutorials.yml' };
@@ -263,8 +291,10 @@ document.addEventListener('gesturechange', (e) => {
   zoomTimelines(gestureWidth * e.scale / dayWidth, e.clientX - w.getBoundingClientRect().left);
 });
 document.addEventListener('gestureend', () => { gestureWidth = 0; });
-function markDetail(m) {
-  const d = m.detail || { title: m.text, lines: [], links: [], films: [] };
+function markDetail(m, youtube) {
+  const d0 = m.detail || { title: m.text, lines: [], links: [], films: [] };
+  // Every mark links to the video on YouTube now, unless its own links already open that video.
+  const d = youtube && !d0.links.some((l) => l.href === youtube) ? { ...d0, links: [...d0.links, { text: 'The video on YouTube now', href: youtube }] } : d0;
   return '<div class="head"><b>' + esc(d.title) + '</b> <small class="muted">' + esc(new Date(m.at).toLocaleString()) + '</small><button type="button" data-vclose>Close</button></div>' +
     d.lines.map((l) => detailHtml(l)).join('') + pictureStrip(d.pictures, d.after) +
     (d.quote ? '<blockquote>' + esc(d.quote) + '</blockquote>' : '') +
@@ -284,9 +314,9 @@ document.addEventListener('click', (e) => {
   if (z) { const w = document.querySelector('#video-rows .tlw'); zoomTimelines(z.dataset.vzoom === 'in' ? 1.6 : 1 / 1.6, w ? w.clientWidth / 2 : 0); }
   const mk = t.closest('[data-mark]');
   if (mk) {
-    const { m, row } = shownMarks[Number(mk.dataset.mark)] || {};
+    const { m, row, youtube } = shownMarks[Number(mk.dataset.mark)] || {};
     const box = $('vdet-' + row);
-    if (m && box) { for (const o of document.querySelectorAll('.vdet')) if (o !== box) o.hidden = true; box.innerHTML = markDetail(m); box.hidden = false; }
+    if (m && box) { for (const o of document.querySelectorAll('.vdet')) if (o !== box) o.hidden = true; box.innerHTML = markDetail(m, YT_LINK.test(String(youtube || '')) ? youtube : null); box.hidden = false; }
   }
   const wm = t.closest('[data-cards]');
   if (wm) { const box = $('vcards-' + wm.dataset.cards); if (box) { box.hidden = !box.hidden; openCards = box.hidden ? null : box.dataset.key; wm.setAttribute('aria-expanded', String(!box.hidden)); } }

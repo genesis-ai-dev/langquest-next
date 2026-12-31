@@ -59,6 +59,10 @@ export interface QuestionSpec {
  * part's audio hash) and how far into that part (`at`, "0:04"); one of the
  * check's helps (`help`, as checks.ts `helpKey` names it); and another note
  * (`replyTo`, shown under it).
+ * a study step's part keeps its words too (`sectionText`, and `sectionAfter`,
+ * the words before it, when the step says them more than once), because
+ * `sectionId` is only its place and a guide is published again
+ * (docs/decisions/2026-12-28-an-answer-stays-with-its-question.md).
  * They are optional fields on the kinds there already were, so an app from
  * before them shows such a note on its version or on the passage, and the
  * server's check of a note is unchanged.
@@ -72,7 +76,7 @@ export type NoteAnchor = (
    */
   | { kind: 'version'; takeId: string; role?: 'change'; part?: string; at?: string; verse?: string }
   | { kind: 'verse'; verse: string; translation?: string; at?: string }
-  | { kind: 'study'; guideId: string; stepId: string; sectionId?: string; at?: string }
+  | { kind: 'study'; guideId: string; stepId: string; sectionId?: string; sectionText?: string; sectionAfter?: string; at?: string }
   | { kind: 'term'; termId: string }
 ) & { replyTo?: string };
 

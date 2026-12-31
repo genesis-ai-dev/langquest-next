@@ -41,3 +41,8 @@ its cost on the agent team's account is more than its use.
 - **Package changes wait.** A package change is always a choice for a
   developer, never a fix that merges without a person
   (`docs/decisions/2026-11-19-an-agent-team-fixes-user-issues.md`).
+
+Amended (2026-12-26, Caleb Koster): the team runs each
+Sunday, not each day, and files an issue only for lost work, private data that
+shows, or a security hole
+(`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).

@@ -9,8 +9,9 @@ import { findOnMap } from './passage-nav';
 
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const lumari = (page: Page) => button(page, /^Lumari: /);
-/** Lumari's whole card, its bar and the steps under it: the voice names the language's bar, not the bar alone. */
-const lumariCard = (page: Page): Locator => lumari(page).locator('xpath=ancestor::*[.//*[@role="progressbar"]][1]');
+/** Lumari's whole card, its bar and the steps under it: the voice names the language's bar, not the bar alone.
+ * The card is the button itself; its parent holds every card and the summary, so lighting that lit the wrong part. */
+const lumariCard = (page: Page): Locator => lumari(page);
 const [find, open] = findOnMap('Luke 16:19–31', 'Luke 16:19');
 /** The passage's whole row, its download button too: the row's own button stops before it. */
 const wholeRow = (page: Page): Locator => page.getByText('Luke 16:19–31', { exact: true }).locator('visible=true').first()
@@ -29,8 +30,13 @@ export const followProgressAsAViewer: Tutorial = {
     },
     {
       screen: 'status_home',
+      part: (page) => page.getByRole('tab', { name: 'Map' }).locator('visible=true').first(),
+      say: 'To come back here, tap Map at the bottom.'
+    },
+    {
+      screen: 'status_home',
       part: lumariCard,
-      say: 'Each language has a bar. The further a passage has come through its checks, the darker its part of the bar.'
+      say: 'Each language has a bar. The more checks a passage has passed, the darker its part of the bar. Green means done.'
     },
     {
       screen: 'status_home',
@@ -45,19 +51,19 @@ export const followProgressAsAViewer: Tutorial = {
       part: (page) => button(page, /^Luke\. /),
       say: 'Each book shows how many of its passages are recorded.'
     },
-    { ...find!, say: 'To find a passage, type where it is.' },
+    { ...find!, say: 'To find a passage, type its book and chapter.' },
     // The row's name first, where the finger taps.
     { ...open!, part: (page) => [open!.part!(page) as Locator, wholeRow(page)], say: 'Tap it.' },
     {
       screen: 'passage_record',
       // The rows with their ticks: the buttons alone cut through the player's handle and left the ticks out.
-      part: (page) => [id(page, 'path-row-record'), id(page, 'path-row-publish')],
+      part: (page) => id(page, 'path-row-record'),
       say: 'A passage shows how far it has come,'
     },
     {
       screen: 'passage_record',
-      part: (page) => [button(page, /^Peer check, /), button(page, /^Final approval, /)],
-      say: 'and each check, with who did it.'
+      part: (page) => [button(page, /^\d+\. Peer check(, |$)/), button(page, /^\d+\. Final approval(, |$)/)],
+      say: 'and each check it has passed.'
     },
     {
       screen: 'passage_record',

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The web build (decisions.md 58): `npm run export:web -- <development|preview|production>`.
+// The web build (decisions.md 58): `npm run export:web -- <development|production>`.
 //
 // 1. `expo export -p web` with that environment's public settings
 //    (apps/mobile/.env.<env>) and EXPO_PUBLIC_BUILD_ID, the commit.
@@ -38,8 +38,13 @@ if (![FIRST_VISIT_BUDGET_BYTES, TOTAL_BUDGET_BYTES].every((n) => Number.isIntege
   throw new Error('webBudget.json needs firstVisitBytes and allChunksBytes, each a whole number of bytes');
 }
 const env = process.argv[2] ?? 'production';
-if (!['development', 'preview', 'production'].includes(env)) {
-  console.error(`usage: npm run export:web -- <development|preview|production>, got ${env}`);
+if (!['development', 'production'].includes(env)) {
+  console.error(`usage: npm run export:web -- <development|production>, got ${env}`);
+  process.exit(2);
+}
+// The filming build shows a phone's screens with a scripted card and teammate (film/README.md): never what people open.
+if (process.env.FILM_PHONE === '1' && env === 'production') {
+  console.error('FILM_PHONE=1 is only for the development export, which the tutorial films are made from.');
   process.exit(2);
 }
 const dist = path.join(app, 'dist');
@@ -54,17 +59,20 @@ if (!supabaseUrl) throw new Error(`.env.${env} has no EXPO_PUBLIC_SUPABASE_URL`)
 
 // The other languages' words, fetched by a browser when someone picks one
 // (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
-// sync's words (src/nearby/i18n) join each file, since the web bundles only
-// their English, with the nearby screens (src/nearby/nearbyWords.web.ts).
-// Joined section by section (mergeWords.cjs): both hold words under "offline".
+// sync's words (src/nearby/i18n), backups' (src/backup/i18n) and those of an
+// organization's own content (src/ownContent/i18n) join each
+// file, since the web bundles only their English, with the screens that show
+// them (src/nearby/nearbyWords.web.ts, src/backup/backupWords.web.ts).
+// Joined section by section (mergeWords.cjs): two of them hold words under "offline".
 // The app asks for them by the words' own id (EXPO_PUBLIC_WORDS_ID), not the
 // build's, so a deploy that changed no words leaves a browser the file it has.
 const catalogs = path.join(app, 'src/i18n');
-const nearbyWords = path.join(app, 'src/nearby/i18n');
+const wordsApart = ['src/nearby/i18n', 'src/backup/i18n', 'src/ownContent/i18n'].map((dir) => path.join(app, dir));
 const wordFiles = fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json').sort().map((name) => {
   const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
-  const nearby = path.join(nearbyWords, name);
-  if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+  for (const file of wordsApart.map((dir) => path.join(dir, name))) {
+    if (fs.existsSync(file)) mergeWords(words, JSON.parse(fs.readFileSync(file, 'utf8')));
+  }
   return [name, JSON.stringify(words)];
 });
 const wordsId = createHash('md5').update(JSON.stringify(wordFiles)).digest('hex').slice(0, 12);
@@ -106,6 +114,23 @@ if (process.env.NO_SPEECH_MODEL !== '1') {
     fs.copyFileSync(path.join(app, 'modules/microphone-energy/models', name), path.join(dist, 'models', name));
   }
 }
+
+// pdf.js, which reads the PDF files an organization brings in (src/ownContent/pdfReader.ts):
+// loaded when the first is read. The build for older browsers, as the libraries of the app are.
+const pdfjs = path.join(path.dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')), 'legacy/build');
+fs.mkdirSync(path.join(dist, 'pdfjs'), { recursive: true });
+for (const name of ['pdf.min.mjs', 'pdf.worker.min.mjs']) fs.copyFileSync(path.join(pdfjs, name), path.join(dist, 'pdfjs', name));
+
+// Mediabunny and its AAC encoder, which make a team's own sound files into what phones play
+// (src/ownContent/soundFiles.ts): loaded when the first is opened. Both set a global of the page.
+fs.mkdirSync(path.join(dist, 'mediabunny'), { recursive: true });
+for (const [from, name, to] of [['mediabunny', 'mediabunny.min.cjs', 'mediabunny.min.js'], ['@mediabunny/aac-encoder', 'mediabunny-aac-encoder.min.js', 'aac-encoder.min.js']]) {
+  fs.copyFileSync(path.join(path.dirname(createRequire(import.meta.url).resolve(from)), name), path.join(dist, 'mediabunny', to));
+}
+// The encoder has FFmpeg in it: its licenses go where it goes.
+const encoder = path.join(path.dirname(createRequire(import.meta.url).resolve('@mediabunny/aac-encoder')), '../..');
+fs.cpSync(path.join(encoder, 'licenses'), path.join(dist, 'mediabunny/licenses'), { recursive: true });
+fs.copyFileSync(path.join(encoder, 'LICENSE'), path.join(dist, 'mediabunny/LICENSE'));
 
 fs.mkdirSync(path.join(dist, 'i18n'), { recursive: true });
 for (const [name, text] of wordFiles) fs.writeFileSync(path.join(dist, 'i18n', name), text);
@@ -173,7 +198,8 @@ const mb = (n) => (n / 1048576).toFixed(2);
 // NO_WEB_BUDGET=1 leaves the budget to another build: the guardrails ui-web shards build the development export
 // with it, since web-smoke's production export, the bigger one, holds the budget, so a bundle over it fails one job
 // and not five. Every other build, here and in CI, holds it.
-const budgeted = process.env.NO_WEB_BUDGET !== '1';
+// Nor does the filming build, which starts with all of a phone's words.
+const budgeted = process.env.NO_WEB_BUDGET !== '1' && process.env.FILM_PHONE !== '1';
 for (const [what, bytes, budget] of [['a first visit', entryBytes, FIRST_VISIT_BUDGET_BYTES], ['all chunks', scriptBytes, TOTAL_BUDGET_BYTES]]) {
   if (budgeted && bytes > budget) {
     console.error(`x the web app's JavaScript for ${what} is ${mb(bytes)} MB, over its ${mb(budget)} MB budget by ${((bytes - budget) / 1024).toFixed(0)} KB (apps/mobile/webBudget.json). Trim it, load the screen that grew when it is opened (src/shell/lazyScreens.tsx), or raise the budget there in the same change and say why in the commit message.`);

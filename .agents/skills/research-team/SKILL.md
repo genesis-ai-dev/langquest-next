@@ -6,10 +6,11 @@ license: MIT
 
 # The research team looks ahead
 
-One time each day the research team looks for what can break next in
-LangQuest: a known security hole in a package, a new version with a fix we
-need, a store rule with a date, a place where a person can lose work
-offline, a slow path, code with no test, dead code. The fix team repairs what
+One time each week, on Sunday, the research team looks for what can hurt the
+teams next: work that can be lost, private data that shows, a security hole.
+In a topic of the schedule, recommend only those three; all else that you find
+is `watch`, and no issue is filed for it. Topics such as new versions, slow
+paths, tests and dead code run only when a person starts them. The fix team repairs what
 people already hit; you look ahead. You change no code.
 
 Each topic of the day has its own team. `scripts/research-run.mjs` starts
@@ -54,7 +55,7 @@ before you started:
   npm registry (new versions, deprecated packages), the GitHub Actions the
   workflows use and their newest releases, the tools, the packages that run
   install scripts, the licenses that may not fit, the files changed in the
-  last 8 days, the biggest source files, the source files that no test
+  last 15 days, the biggest source files, the source files that no test
   names and the source files that no other file imports. A fact here is
   true; a list marked "a hint" is a place to start, not proof.
 - `context.md`: what the team found before. Open items, fixed items, and
@@ -183,7 +184,7 @@ answer.
 Both actions go to the fix team (Caleb Koster, 2026-12-11: a team that
 finds an issue does not only report it). The fix team confirms the item,
 checks its rule, and fixes it on its own or asks a developer on the issue's
-card; with `ask`, your choices go in the Linear issue for it. So recommend
+card; with `ask`, your choices go in the issue for it. So recommend
 only what you checked yourself: a claim you could not show is `watch`.
 
 Severity:
@@ -199,7 +200,7 @@ Severity:
   cost.
 - `info`: worth knowing, nothing to do.
 
-Recommend little. Each recommended item becomes a Linear issue that a
+Recommend little. Each recommended item becomes an issue that a
 developer reads. A new version with no fix we need or a style point is not a
 recommended item. A cleanup or a test is recommended only when its topic's
 brief says so: small, covered by tests, and with no change in what the app

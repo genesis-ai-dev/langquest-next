@@ -7,7 +7,7 @@ describe('env files', () => {
   it('flags plaintext values and nothing else', () => {
     const src = [
       '# comment',
-      'DOTENV_PUBLIC_KEY_PREVIEW="03abc"',
+      'DOTENV_PUBLIC_KEY_PRODUCTION="03abc"',
       'EMPTY=',
       'QUOTED_EMPTY=""',
       'SEALED="encrypted:BDx9"',
@@ -20,8 +20,8 @@ describe('env files', () => {
   });
 
   it('keeps secrets out of the app\'s files and public settings out of the secrets files', () => {
-    expect(misplacedKeys('apps/mobile/.env.preview', 'EXPO_PUBLIC_A=x\nSERVICE_KEY="encrypted:x"')).toEqual(['SERVICE_KEY']);
-    expect(misplacedKeys('.env.preview', 'DOTENV_PUBLIC_KEY_PREVIEW="03"\nEXPO_PUBLIC_A=x\nRELAY="encrypted:x"')).toEqual(['EXPO_PUBLIC_A']);
+    expect(misplacedKeys('apps/mobile/.env.production', 'EXPO_PUBLIC_A=x\nSERVICE_KEY="encrypted:x"')).toEqual(['SERVICE_KEY']);
+    expect(misplacedKeys('.env.production', 'DOTENV_PUBLIC_KEY_PRODUCTION="03"\nEXPO_PUBLIC_A=x\nRELAY="encrypted:x"')).toEqual(['EXPO_PUBLIC_A']);
   });
 
   it('every env file git would commit keeps its secrets encrypted and in place', () => {

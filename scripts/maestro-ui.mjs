@@ -144,6 +144,28 @@ if (platform === 'android') for (const dev of devices) {
   });
 }
 
+// A memory card in the emulator while the run lasts, for the kept copy of a backup (BKUP-006): the emulator's own
+// card does not count as one that can be taken out, and the app keeps its copy only on such a card. Android makes it up
+// (`sm set-virtual-disk`), empty and formatted as a phone formats a new one, and it goes with the run. A phone that is no
+// emulator, or has one already, is left as it is; without a card, only the flow that needs it fails.
+if (platform === 'android') for (const dev of devices.filter((d) => d.startsWith('emulator-'))) {
+  const sm = (...a) => (spawnSync('adb', ['-s', dev, 'shell', 'sm', ...a], { encoding: 'utf8' }).stdout ?? '').trim();
+  const until = (look) => {
+    for (let i = 0; i < 30; i++) {
+      const found = look();
+      if (found) return found;
+      spawnSync('sleep', ['1']);
+    }
+    return null;
+  };
+  if (/mounted/.test(sm('list-volumes', 'public'))) continue;
+  sm('set-virtual-disk', 'true');
+  process.on('exit', () => { sm('set-virtual-disk', 'false'); });
+  const disk = until(() => sm('list-disks').split(/\s+/)[0]);
+  if (disk) sm('partition', disk, 'public');
+  if (!disk || !until(() => /mounted/.test(sm('list-volumes', 'public')))) console.log(`No memory card could be made on ${dev}: BKUP-006 will fail`);
+}
+
 // Reduce Motion on in the simulator while the run lasts, as Android's zero
 // animation scales are, and put back as it was. XCUITest reads the screen once
 // the app is idle, and a toast's bar running down kept it busy until the toast
@@ -152,6 +174,22 @@ if (platform === 'ios') for (const dev of devices) {
   const defaults = (...a) => spawnSync('xcrun', ['simctl', 'spawn', dev, 'defaults', a[0], 'com.apple.Accessibility', 'ReduceMotionEnabled', ...a.slice(1)], { encoding: 'utf8' });
   const was = defaults('read');
   defaults('write', '-bool', 'true');
+  process.on('exit', () => {
+    if (was.status === 0) defaults('write', '-bool', was.stdout.trim() === '1' ? 'true' : 'false');
+    else defaults('delete');
+  });
+}
+
+// AutoFill Passwords off in the simulator while the run lasts, and put back as
+// it was (Settings → General → AutoFill & Passwords). iOS offers to save each
+// password typed on Sign In, and its "Save Password?" box covers the app, which
+// Maestro then cannot read past. sign-in.yaml waits 30 s for the box, but once
+// it came minutes later, over the Map's keyboard, and the next tap found
+// nothing (P0-coordinator-ask-override, iOS nightly 2026-12-19, LAN-553).
+if (platform === 'ios') for (const dev of devices) {
+  const defaults = (...a) => spawnSync('xcrun', ['simctl', 'spawn', dev, 'defaults', a[0], 'com.apple.WebUI', 'AutoFillPasswords', ...a.slice(1)], { encoding: 'utf8' });
+  const was = defaults('read');
+  defaults('write', '-bool', 'false');
   process.on('exit', () => {
     if (was.status === 0) defaults('write', '-bool', was.stdout.trim() === '1' ? 'true' : 'false');
     else defaults('delete');
@@ -212,7 +250,9 @@ if (platform === 'android') for (const device of devices) {
 // A fresh world for this run (a world per run keeps runs apart on the shared local database).
 const worldFile = join(results, 'world.json');
 if (!args.includes('--reuse-world')) {
-  const status = run('npx', ['tsx', 'scripts/ui-fixture.ts', '--out', worldFile]);
+  // Backup and Share nearby are off for every organization until staff turn them on: on for ORG2 here, for the flows of
+  // docs/ui-test-suite/18-backup.md and 19-share-nearby.md, and off for ORG, where every other flow works.
+  const status = run('npx', ['tsx', 'scripts/ui-fixture.ts', '--out', worldFile, '--second-org-features', 'backup,nearby']);
   if (status !== 0) process.exit(status);
 }
 const world = JSON.parse(readFileSync(worldFile, 'utf8'));
@@ -241,6 +281,8 @@ for (const [key, p] of Object.entries(world.passages)) {
   const k = key.toUpperCase().replace(/-/g, '_');
   env[k] = p.label;
   env[`${k}_REF`] = p.ref;
+  // Its download button in a list carries its id in the testID (download-<id>).
+  env[`${k}_UNIT`] = p.unitId;
   // What to type in the Map's search to list it: its book and chapter ("Luke 13").
   env[`${k}_SEARCH`] = p.ref.replace(/:.*$/, '');
 }

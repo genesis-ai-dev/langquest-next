@@ -68,3 +68,10 @@ Amended (2026-11-30, Caleb Koster): Notes on links is now a built-in field
 links to the organization's shared words exist
 (`docs/decisions/2026-11-30-shared-key-words.md`). `picture` stays the one id
 kept for a field to come.
+
+Amended (2026-12-18, Caleb Koster): Picture is built, as the built-in field
+Pictures and videos (`picture`, after Definition). Its value is not a word's
+value: a word shows the pictures and videos its key-word list has for it
+(`KeyWordDoc.media`), and no one puts one on a word in the app
+(docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md). No id is
+kept for a field to come now: every built-in id is a field.

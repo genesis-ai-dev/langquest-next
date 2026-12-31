@@ -64,17 +64,17 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
   it('shows the work Claude started alone, from the find to the close, the oldest first', () => {
     const t = logic.issueTimeline(alone, [{ at: '2026-11-20T10:00:00Z', who: 'The watch', what: 'found', said: 'found the problem' }], 'LAN-9');
     expect(t.map((e) => [e.who, e.said])).toEqual([
-      ['The watch', 'found the problem and filed it in Linear as LAN-9'],
+      ['The watch', 'found the problem and filed it as LAN-9'],
       ['Claude', 'started a try to prove the cause and fix it'],
       ['Claude', 'made a plan: Read the downloads of the 3 phones that hit it'],
       ['Claude', 'started a try to prove the cause and fix it'],
       ['Claude', 'proved the cause and wrote the fix. It keeps the rules, so it merges by itself when its checks pass'],
       ['A second Claude', 'checked the work as the reviewer'],
       ['', 'Pull request 700 merged. It fixes LAN-9.'],
-      ['', 'LAN-9 closed in Linear as Done.']
+      ['', 'LAN-9 closed as Done.']
     ]);
     expect(t[2]!.sub).toBe('The next try reads the field diagnostics (2 queries) and the Cloudflare Worker logs.');
-    expect(t[3]!.sub).toBe('Before it starts, it reads the field diagnostics (2 queries) and the Cloudflare Worker logs.');
+    expect(t[3]!.sub).toBe('Before the try, Claude reads the field diagnostics (2 queries) and the Cloudflare Worker logs.');
     expect(t[4]!.sub).toBe('Cause, proven: The retry dropped the language id. The proof: All 12 failed retries sent no language id. Issue manager: Opus, high effort.');
     expect(t[4]!.look).toBe('done');
     expect(t.every((e) => e.run === RUN || e.who === '')).toBe(true);
@@ -120,14 +120,14 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
   it('says a close once: Linear\'s state is left out when the issue closed in it', () => {
     const t = logic.issueTimeline([step('state', '2026-11-21T09:00:00Z', { state: 'Done' }), step('closed', '2026-11-21T09:01:00Z', { state: 'Done' }),
       step('state', '2026-11-20T09:00:00Z', { state: 'Deploying' })], [], 'LAN-9');
-    expect(t.map((e) => e.said)).toEqual(['LAN-9 is Deploying in Linear.', 'LAN-9 closed in Linear as Done.']);
+    expect(t.map((e) => e.said)).toEqual(['LAN-9 is Deploying.', 'LAN-9 closed as Done.']);
   });
 
   it('puts under an instruction only the steps from it to the answer', () => {
     const steps = [step('taken', '2026-11-24T18:13:30Z'), step('fix', '2026-11-24T18:19:00Z', { decision: 'none', verdict: 'not_a_bug', reviewed: true }),
       step('state', '2026-11-24T18:20:00Z', { state: 'Canceled' }), step('grew', '2026-11-24T18:20:00Z', { people: 3 }), step('plan', '2026-11-24T19:00:00Z', { next: 'Later.' })];
     const t = logic.stepsBetween(steps, 'LAN-256', '2026-11-24T18:13:00Z', '2026-11-24T18:21:00Z');
-    expect(t.map((e) => e.said)).toEqual(['started on the instruction', 'found that it is not a bug', 'checked the work as the reviewer', 'LAN-256 is Canceled in Linear.']);
+    expect(t.map((e) => e.said)).toEqual(['started on the instruction', 'found that it is not a bug', 'checked the work as the reviewer', 'LAN-256 is Canceled.']);
     expect(logic.stepsBetween(steps, 'LAN-256', '2026-11-24T18:13:00Z', null)).toHaveLength(5);
   });
 
@@ -140,8 +140,8 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
     const steps = card.slice(card.indexOf('class="isteps"'));
     expect(steps).toContain('<span class="rh">Steps</span>');
     expect(steps).not.toContain('earlier steps');
-    expect(steps).toContain('found the problem and filed it in Linear as LAN-9');
-    expect(steps).toContain('closed in Linear as Done');
+    expect(steps).toContain('found the problem and filed it as LAN-9');
+    expect(steps).toContain('closed as Done');
     expect(steps).toContain('href="' + RUN + '"');
     // The steps of the run on the instruction show under it, and not again in the card's steps.
     // (The face's So far quotes the message and the answer too: the talk is under Details.)

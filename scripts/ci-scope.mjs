@@ -11,7 +11,7 @@
 // every one ahead of it.
 // A file that no rule below names runs the shared jobs (SHARED: every job
 // but `android-native` and `ios-native`, which compile the nearby module's
-// Kotlin and Swift, and the http-pings and disguise-launcher modules' Kotlin, and run only for
+// and the backup module's Kotlin and Swift, and the http-pings and disguise-launcher modules' Kotlin, and run only for
 // those modules and the dependencies they compile against). Any error
 // runs every job: this never fails a run. The nightly run and a manual run
 // run every job.
@@ -106,6 +106,15 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * the shared jobs too. Unit tests anywhere run in `unit`.
  */
 export const RULES = [
+  // The workflows other than guardrails.yml (the watch, the research, the
+  // nightly reviews, the phone tests, the release copies): no shared job
+  // runs them, so `checks` and `unit` hold them (LAN-411). guardrails.yml,
+  // the actions it uses (.github/actions) and every script keep the shared
+  // rule below.
+  { pattern: /^\.github\/workflows\/(?!guardrails\.yml$)[^/]+\.ya?ml$/, jobs: [] },
+  // The chat on the ops dashboard's map, and the check of its drafts: only map-chat.yml and flow.yml run these scripts,
+  // never a shared or browser job.
+  { pattern: /^scripts\/(map-chat|flow-launch)\.(mjs|test\.ts)$/, jobs: [] },
   // What every shared job runs on: the shared packages, the database, the
   // dependencies, the CI and its scripts, the library that jobs seed.
   { pattern: /^(packages\/(core|sync)|supabase|library|scripts|\.github|\.githooks)\//, jobs: SHARED },
@@ -126,6 +135,10 @@ export const RULES = [
   // So is the disguise-launcher module (Android only, decisions.md 171,
   // amended 2026-12-09), which puts the launcher entries right after an update.
   { pattern: /^apps\/mobile\/modules\/disguise-launcher\//, jobs: [...APP, 'android-native'] },
+  // The backup module is Kotlin and Swift, each held to the vectors both share.
+  { pattern: /^apps\/mobile\/modules\/backup-native\/android\//, jobs: [...APP, 'android-native'] },
+  { pattern: /^apps\/mobile\/modules\/backup-native\/(ios\/|[^/]+\.podspec$)/, jobs: [...APP, 'ios-native'] },
+  { pattern: /^apps\/mobile\/modules\/backup-native\//, jobs: [...APP, ...NATIVE] },
   { pattern: /^apps\/mobile\/package\.json$|^package-lock\.json$/, jobs: [...SHARED, 'android-native', 'ios-native'] },
   // What the iPhone app's ONNX Runtime pods come from (the microphone
   // module's podspec, its vendor folder and the plugin that puts them in the
@@ -162,9 +175,12 @@ export const RULES = [
   // The v2 import's pass test runs against the local database in `server`
   // (npm run test:integration), beside its unit tests.
   { pattern: /^packages\/v2-import\//, jobs: ['server'] },
-  // Lint's rules and the invite email Worker are held by `checks` and `unit`
-  // alone (lint, typecheck, unit tests).
-  { pattern: /^(eslint\.config\.mjs|apps\/invite-email\/)/, jobs: [] },
+  // The app reads an organization's files with it, and the eBible import its zip reader.
+  { pattern: /^packages\/own-content\//, jobs: ['server', ...APP] },
+  // Lint's rules, the invite email Worker and the ops dashboard's Worker are
+  // held by `checks` and `unit` alone (lint, typecheck, unit tests): nothing
+  // that the other jobs run imports the ops dashboard (LAN-411).
+  { pattern: /^(eslint\.config\.mjs|apps\/invite-email\/|apps\/admin\/)/, jobs: [] },
 ];
 
 /** The jobs that a list of changed files needs, and for each, the first file that needs it. */

@@ -141,3 +141,16 @@ fails one job.
 
 Amended (2026-12-11, Carl Sauder): a pull request onto a release branch runs
 fewer jobs than its files would on main (decision 155, amended the same day).
+
+Amended (2026-12-17, Carl Sauder): a change to the ops dashboard's Worker
+(`apps/admin/`) or to a workflow other than `guardrails.yml`
+(`.github/workflows/`) no longer runs `server`, `web-smoke` or `ui-web`,
+only `checks`, `unit` and `coverage`; the dashboard's `package.json` still
+runs them, as every `package.json` does. Those changes reach none of the
+three jobs: nothing the jobs run imports the dashboard (a unit test may, and
+`unit` runs it), and a side workflow runs on its own trigger (LAN-411).
+`scripts/ciScope.test.ts` fails when a file that one of the three runs
+imports the dashboard, or when `guardrails.yml`, its actions or a shell
+script names it. `scripts/`, the agent team's and research team's scripts
+among them, `guardrails.yml` and `.github/actions` still run every shared
+job.

@@ -8,7 +8,7 @@ import { followerItemId, libraryItems, libraryItemView, subscriptionItemId, type
 import { canonicalJson, kindOfDoc, validateDoc, withDeps, type CollectionDoc, type FlowDoc, type LabelsDoc, type MaterialDoc, type TemplateDoc } from '../src/libraryDocs';
 import { libraryFlowId, selectFlowSpecs, selectTemplateSpecs, studyEntriesFor, templateUnits } from '../src/libraryApply';
 import { deriveFlow } from '../src/passageFlow';
-import { unitPlace } from '../src/unitPlace';
+import { templateLabel, unitParent, unitPlace, unitTitle, unitTitleRecording } from '../src/unitPlace';
 import { languagePassages, buildIndexes } from '../src/indexes';
 import { parseRef, type VersificationDoc } from '../src/versification';
 import type { AnyEvent } from '../src/events';
@@ -91,6 +91,28 @@ describe('documents', () => {
     expect(validateDoc({ ...list, pattern: 3 })).toMatch(/pattern/);
   });
 
+  it('carry a key word\'s pictures and videos, as the list\'s publisher put them in it (2026-12-18)', () => {
+    const list: MaterialDoc = withDeps({
+      format: 'material@1', kind: 'key_terms', title: 'Words with pictures', language: 'eng', source: 'UBS Images', versification: H('e'),
+      terms: [{ id: 'jar', term: 'alabaster jar', gloss: 'a jar of soft white stone', links: [{ ref: 'MRK 14:3' }], media: [
+        { kind: 'picture', title: 'An alabaster jar', hash: H('1'), lowHash: H('2'), format: 'jpg', credit: '© H. Zell, CC BY-SA 3.0' },
+        { kind: 'picture', title: 'A map with French names', hash: H('5'), language: 'fra' },
+        { kind: 'picture', title: 'By address', url: 'https://example.org/jar.jpg' },
+        { kind: 'video', title: 'A film', lowHash: H('3'), poster: H('4'), seconds: 40 },
+        { kind: 'video', title: 'A film by address', url: 'https://example.org/jar.mp4', poster: 'https://example.org/still.jpg' }
+      ] }],
+      deps: []
+    });
+    expect(validateDoc(list)).toBeNull();
+    const word = list.terms![0]!;
+    const withMedia = (media: unknown) => ({ ...list, terms: [{ ...word, media }] });
+    for (const bad of [
+      {}, [{ title: 'No kind', hash: H('1') }], [{ kind: 'map', title: 'M', hash: H('1') }], [{ kind: 'picture', title: '', hash: H('1') }],
+      [{ kind: 'picture', title: 'No file' }], [{ kind: 'picture', title: 'P', hash: 'not a hash' }], [{ kind: 'video', title: 'V', lowHash: H('3'), poster: 'http://x/a.jpg' }],
+      [{ kind: 'picture', title: 'P', hash: H('1'), credit: 3 }], [{ kind: 'picture', title: 'P', hash: H('1'), language: 'French' }]
+    ]) expect(validateDoc(withMedia(bad)), JSON.stringify(bad)).toMatch(/pictures and videos/);
+  });
+
   it('name an organization\'s own items in one language, each item once (decision 195)', () => {
     const hindi: LabelsDoc = {
       format: 'labels@1', name: 'Library names (Hindi)', description: '', language: 'hin',
@@ -145,6 +167,74 @@ describe('a language using library versions', () => {
 
     state = apply(state, selectTemplateSpecs(state, { commandId: 'c3', itemId: 'ruth', docHash: H('1'), doc: v1, versification: eng }), 200);
     expect(leaves()).toEqual(['ruth/RUT.1.1-16', 'ruth/RUT.1.17-22']);
+  });
+
+  describe('an outline changed after a language took it (LAN-239)', () => {
+    const apply = (state: ReturnType<typeof emptyLanguageState>, specs: EventSpec[], at: number) =>
+      fold(specs.map((s, i) => ({ ...s, orgId: 'o', streamId: 'L1', actorId: 'a', deviceId: 'd', hlc: `${String(at + i).padStart(15, '0')}:000000:d` }) as AnyEvent), state);
+    const outline = (nodes: NonNullable<TemplateDoc['outline']>): TemplateDoc =>
+      ({ format: 'template@1', name: 'Stories', description: '', structure: 'outline', levels: [{ name: 'Section' }, { name: 'Lesson' }], outline: nodes, deps: [] });
+    let version = 0;
+    const select = (state: ReturnType<typeof emptyLanguageState>, doc: TemplateDoc) =>
+      selectTemplateSpecs(state, { commandId: `c${++version}`, itemId: 'st', docHash: H(String(version % 10)), doc, versification: null });
+    const use = (state: ReturnType<typeof emptyLanguageState>, doc: TemplateDoc) => apply(state, select(state, doc), version * 100);
+    const passages = (state: ReturnType<typeof emptyLanguageState>) => languagePassages(state, buildIndexes(state));
+    const start = outline([{ id: 'f1', title: 'Beginnings', children: [{ id: 's1', title: 'Creation' }, { id: 's2', title: 'The flood' }] }, { id: 'f2', title: 'Healing', children: [] }]);
+    const [beginnings, healing] = start.outline!;
+
+    it('reads a folder by its new name, though the event that added it keeps the first', () => {
+      let state = use(emptyLanguageState(), start);
+      expect(unitTitle(state, 'st/f1')).toBe('Beginnings');
+      const renamed = outline([{ ...beginnings!, title: 'How it began' }, healing!]);
+      const specs = select(state, renamed);
+      expect(specs.slice(1).map((s) => [s.type, s.payload])).toEqual([['v1.UnitRenamed', { unitId: 'st/f1', label: 'How it began' }]]);
+      state = apply(state, specs, version * 100);
+      expect(unitTitle(state, 'st/f1')).toBe('How it began');
+      expect(unitPlace(state, 'st/s2').bookLabel).toBe('How it began');
+      // The same version again renames nothing.
+      expect(select(state, renamed)).toHaveLength(1);
+    });
+
+    it('keeps an empty folder a folder, never something to record', () => {
+      const state = use(emptyLanguageState(), start);
+      expect(state.units['st/f2']?.kind).toBe('folder');
+      expect(passages(state)).toEqual(['st/s1', 'st/s2']);
+    });
+
+    it('puts a lesson in another folder and in another order', () => {
+      // Why: where a lesson sits came only from the event that added it, so one moved in the template stayed where it was in every language.
+      let state = use(emptyLanguageState(), start);
+      state = use(state, outline([{ ...healing!, children: [{ id: 's1', title: 'Creation' }] }, { ...beginnings!, children: [{ id: 's2', title: 'The flood' }] }]));
+      expect(unitParent(state, 'st/s1')).toBe('st/f2');
+      expect(unitPlace(state, 'st/s1').bookLabel).toBe('Healing');
+      expect(passages(state)).toEqual(['st/s1', 'st/s2']);
+      state = use(state, outline([{ ...beginnings!, children: [{ id: 's2', title: 'The flood' }, { id: 's1', title: 'Creation' }] }, healing!]));
+      expect(passages(state)).toEqual(['st/s2', 'st/s1']);
+      expect(unitParent(state, 'st/s1')).toBe('st/f1');
+    });
+
+    it('moves nothing when a lesson is only added at the end of its folder or taken out', () => {
+      // Why: a template of hundreds of lessons would otherwise write hundreds of events for each one added.
+      const state = use(emptyLanguageState(), outline([beginnings!]));
+      const added = select(state, outline([{ ...beginnings!, children: [...beginnings!.children!, { id: 's3', title: 'The tower' }] }]));
+      expect(added.slice(1).map((s) => s.type)).toEqual(['v1.UnitAdded']);
+      const taken = select(state, outline([{ ...beginnings!, children: [beginnings!.children![1]!] }]));
+      expect(taken.slice(1).map((s) => [s.type, s.payload])).toEqual([['v1.UnitHidden', { unitId: 'st/s1', hidden: true }]]);
+    });
+
+    it("keeps the team's own title, typed or said, when the template names the lesson another way (LAN-48)", () => {
+      let state = use(emptyLanguageState(), start);
+      const title = (text: string): EventSpec => ({ id: `t${text}`, type: 'v1.UnitTitleSet', payload: { unitId: 'st/s1', title: text } });
+      const said = (blobHash: string, durationMs: number): EventSpec => ({ id: `r${durationMs}`, type: 'v1.UnitTitleRecordingSet', payload: { unitId: 'st/s1', blobHash, durationMs } });
+      state = apply(state, [title('Mwanzo'), said(H('a'), 2100)], 5000);
+      state = use(state, outline([{ ...beginnings!, children: [{ id: 's1', title: 'God makes the world' }, { id: 's2', title: 'The flood' }] }, healing!]));
+      expect([unitTitle(state, 'st/s1'), templateLabel(state, 'st/s1')]).toEqual(['Mwanzo', 'God makes the world']);
+      expect(unitTitleRecording(state, 'st/s1')).toMatchObject({ blobHash: H('a'), durationMs: 2100 });
+      // Taken off, the template's shows again and nothing plays.
+      state = apply(state, [title(''), said('', 0)], 9000);
+      expect(unitTitle(state, 'st/s1')).toBe('God makes the world');
+      expect(unitTitleRecording(state, 'st/s1')).toBeNull();
+    });
   });
 
   it('places a library unit on the Map by its id, with the book named in the language', () => {

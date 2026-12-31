@@ -221,5 +221,5 @@ section 14 rule 2" is rule 2 there).
 Removed. Each was settled: the app's flow is generated from the demo's
 `flow.ts` (`docs/ux/demo-parity.md`); templates, flows and reference material
 are library documents (decision 36); languages and regions are reference
-data (decision 73); and the database is Supabase, hosted for preview and
-production (decisions 42 and 50). Open work is in Linear.
+data (decision 73); and the database is Supabase, hosted for production
+(decision 42). Open work is in Linear.

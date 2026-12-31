@@ -13,6 +13,7 @@ import { Banner, GhostBtn, Group, LinkBtn, PrimaryBtn, Row, SearchField, Sheet }
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
+import { useFreshStart } from '../ui/useFreshStart';
 import { OrgSeal } from '../verified/VerifiedSeal';
 import { moveOfItem } from './model';
 import { useLibraryMoves, type OfferAnswer } from './useLibraryMoves';
@@ -79,7 +80,7 @@ export function MoveSheet(props: { visible: boolean; onClose: () => void; ctx: C
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  useEffect(() => { if (props.visible) { setQuery(''); setFound([]); setTo(null); setProblem(null); } }, [props.visible]);
+  useFreshStart(props.visible, () => { setQuery(''); setFound([]); setTo(null); setProblem(null); });
   useEffect(() => {
     if (query.trim().length < 2) { setFound([]); return; }
     let live = true;
@@ -101,6 +102,7 @@ export function MoveSheet(props: { visible: boolean; onClose: () => void; ctx: C
 
   return (
     <Sheet visible={props.visible} title={t('moves.sheet.title', { name: it.name })} sub={to ? to.name : t('moves.sheet.sub')} onClose={props.onClose}
+      problem={problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : undefined}
       {...(to ? { onBack: () => setTo(null) } : {})}
       footer={to ? <PrimaryBtn label={t('moves.sheet.offer', { org: to.name })} icon="send" busy={busy} help={t('moves.sheet.offerHelp')} onPress={() => void offer()} /> : undefined}>
       {to ? (
@@ -126,7 +128,6 @@ export function MoveSheet(props: { visible: boolean; onClose: () => void; ctx: C
           ) : null}
         </View>
       )}
-      {problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : null}
     </Sheet>
   );
 }

@@ -15,8 +15,7 @@
   "preview_urls": false,
   // No address of its own: the app's Worker hands it /ops-dashboard and
   // /ops/api/* on the app's addresses through its OPS service binding
-  // (apps/web/worker/ops.ts), so nothing reaches it any other way. No preview
-  // copy: preview has no database of its own for it to read yet.
+  // (apps/web/worker/ops.ts), so nothing reaches it any other way.
   // With this on, a deploy uploads the source maps too, so the log's stack
   // traces name our own lines though the script is minified.
   "observability": { "enabled": true },
@@ -40,7 +39,6 @@
     "CLOUDFLARE_WORKERS": "langquest-next,langquest-next-invite-email,langquest-next-admin",
     // Its /version.json names the commit it was built from (apps/mobile/scripts/export-web.mjs).
     "APP_URL": "https://app.langquest.org",
-    "PREVIEW_URL": "https://next-preview.langquest.org",
     // The recordings bucket (apps/web/wrangler.jsonc r2_buckets), for its size.
     "R2_BUCKET": "langquest-next-blobs",
     // The production database's provisioned disk, GB (Supabase > Settings >
@@ -84,6 +82,8 @@
   "ratelimits": [
     { "name": "ADMIN_RATE_LIMIT", "namespace_id": "7005", "simple": { "limit": 120, "period": 60 } },
     // The read gate (src/read.ts), per login: claude_reader, agent_reader.
-    { "name": "READ_RATE_LIMIT", "namespace_id": "7009", "simple": { "limit": 60, "period": 60 } }
+    { "name": "READ_RATE_LIMIT", "namespace_id": "7009", "simple": { "limit": 60, "period": 60 } },
+    // Questions to Claude on the map of the videos and the issues, per person: each one starts a GitHub machine.
+    { "name": "CHAT_RATE_LIMIT", "namespace_id": "7010", "simple": { "limit": 6, "period": 60 } }
   ]
 }

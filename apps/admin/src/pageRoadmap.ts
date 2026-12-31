@@ -123,6 +123,12 @@ function rmFileSummary(added, skipped, errors) {
   if (errors.length) parts.push('Not added: ' + errors.join(' '));
   return parts.join(' ');
 }
+/** Whether a save the server took opens what it saved (its id is the answer): an item, or the new item a suggestion made. */
+const rmOpensSaved = (action) => action.kind === 'roadmap-item' || (action.kind === 'roadmap-suggestion' && action.decision === 'new');
+/** What a suggestion's answer says when the server took it, by the decision. */
+const rmSuggestionSaid = (decision) => decision === 'new' ? 'It is a new item under consideration. Change its words, then save.' : decision === 'add' ? 'Added to the item.' : 'Hidden.';
+/** What a refused save says. A signed-out admin is asked to sign in and save again; else the server's reason. */
+const rmRefused = (message) => message === 'Signed out' ? 'You are signed out. Sign in, then save again.' : message;
 `;
 
 /** Drawing the page; uses the page's helpers (esc, num, when, post, say, reread, results, show). */
@@ -165,7 +171,7 @@ function rmEditor(d) {
     '<label for="rm-body-' + key + '">Text</label><textarea id="rm-body-' + key + '" maxlength="2000" rows="4">' + esc(i.body) + '</textarea>' +
     '<label for="rm-file-' + key + '">Picture</label>' + pic + '<input type="file" id="rm-file-' + key + '" accept="image/*" data-rm-pic>' +
     (pic ? '<div class="rmrow"><button type="button" data-rm-nopic>Remove picture</button></div>' : '') +
-    '<label for="rm-issue-' + key + '">Linear issue</label><input type="text" id="rm-issue-' + key + '" maxlength="20" placeholder="LAN-123" value="' + esc(i.issue || '') + '">' +
+    '<label for="rm-issue-' + key + '">Issue</label><input type="text" id="rm-issue-' + key + '" maxlength="20" placeholder="LAN-123" value="' + esc(i.issue || '') + '">' +
     '<div class="rmrow"><button type="button" class="primary" data-rm-save="' + key + '">Save</button></div>' +
     (i.id === 'new' ? '' : '<label>What people wrote (' + num(notes.length) + ')</label>' + (notes.length ? notes.map((n) => '<div class="rmnote"><small>' + rmChip(n.importance) +
       [when(n.at), esc(n.language), n.suggestion ? 'suggested it' : '', n.email ? '<a href="mailto:' + esc(n.email) + '">' + esc(n.email) + '</a>' : ''].filter(Boolean).join(' · ') + '</small>' +
@@ -214,11 +220,10 @@ async function rmDo(action, button, said) {
   try {
     const body = await post(action);
     say(said(body.result), 'good');
-    if (action.kind === 'roadmap-item') { rmOpen = body.result; rmState = null; rmPicture = undefined; }
-    if (action.kind === 'roadmap-suggestion' && action.decision === 'new') { rmOpen = body.result; rmState = null; rmPicture = undefined; }
+    if (rmOpensSaved(action)) { rmOpen = body.result; rmState = null; rmPicture = undefined; }
     await reread(['roadmap']);
   } catch (err) {
-    say(err.message === 'Signed out' ? 'You are signed out. Sign in, then save again.' : err.message, 'red');
+    say(rmRefused(err.message), 'red');
     if (button.isConnected) { button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = label; }
   }
 }
@@ -242,7 +247,7 @@ document.addEventListener('click', (e) => {
     const decision = t.dataset.rmDo;
     const pick = $('rm-pick-' + t.dataset.rmSug);
     const action = { kind: 'roadmap-suggestion', id: t.dataset.rmSug, decision, item: decision === 'add' && pick ? pick.value : null };
-    return rmDo(action, t, () => decision === 'new' ? 'It is a new item under consideration. Change its words, then save.' : decision === 'add' ? 'Added to the item.' : 'Hidden.');
+    return rmDo(action, t, () => rmSuggestionSaid(decision));
   }
 });
 /** A JSON file of items: each one saved in turn, then the board read again once. */

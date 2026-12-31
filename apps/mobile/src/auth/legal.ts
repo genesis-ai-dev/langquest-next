@@ -10,4 +10,4 @@
 export const PRIVACY_URL = 'https://next.langquest.org/privacy';
 
 /** Where someone who cannot get in writes, until people can reset their own password (UI audit, finding 30). */
-export const SUPPORT_EMAIL = 'admin@frontierrnd.com';
+export const SUPPORT_EMAIL = 'contact@langquest.org';

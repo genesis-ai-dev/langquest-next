@@ -130,11 +130,11 @@ these, because vendor setup wizards get several wrong for this app:
   console breadcrumbs that could contain payloads.
 - Raise the offline cache limit (Sentry's React Native default keeps about 30
   envelopes) to suit weeks offline.
-- Wire source-map upload into the `ship` scripts for `eas update`, not only into
-  EAS Build.
+- Wire source-map upload into the EAS workflow's update step
+  (`apps/mobile/.eas/workflows/deploy-to-testers.yml`), not only into EAS Build.
 - Tag `updateId`, `channel` and `runtimeVersion` on every event.
 - Keep the native SDK (native crashes need it), and verify a native crash from a
-  preview build reaches the dashboard symbolicated.
+  release build reaches the dashboard symbolicated.
 
 ## Related skills
 

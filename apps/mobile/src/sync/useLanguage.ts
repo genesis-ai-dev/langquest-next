@@ -3,7 +3,7 @@ import { readOsNetworkAgain } from './osNetwork';
 import { onlineNow } from './reachModel';
 import { useOsNetwork } from './useOsNetwork';
 import { useServerReach } from './useServerReach';
-import { NO_WORK, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
+import { NO_WORK, type LanguageSpace, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
 import {
   CommandError, emptyLanguageState, languageLines, updatesFor as coreUpdatesFor, type BlobRef, type EventPayloads, type EventSpec, type EventType,
   type LanguageState, type LostFilesView, type PassageLines, type Update
@@ -91,6 +91,10 @@ export interface LanguageHandle {
     keepOffline: (unitIds: string | readonly string[], keep: boolean) => Promise<void>;
     /** What keeping these passages would bring down (the session's `offlineCost`); null before a session is open. */
     offlineCost: (unitIds: readonly string[]) => Promise<{ files: number; bytes: number; freeable: number; here: number } | null>;
+    /** Each passage's audio files on this device, by hash (the session's `filesHere`); null before a session is open. */
+    filesHere: (unitIds: readonly string[]) => Promise<ReadonlyMap<string, readonly string[]> | null>;
+    /** The room this language takes, and removing it by hand (offlineSpace/); null before a session is open. */
+    space: () => LanguageSpace | null;
     /** Recordings here the server has not confirmed: what a hand-over must still send (handOver.ts). */
     unsent: () => Promise<BlobRef[]>;
     /** The passages this person keeps offline by default (asked of them or worked in). */
@@ -128,6 +132,8 @@ export interface LanguageHandle {
   updatesFor: (actorId: string) => Promise<Update[]>;
   /** Call after recording: clears upload backoff and starts a pass now. */
   triggerUpload: () => void;
+  /** Call after a restore wrote to this language: reads it again, so what came back shows, counts and goes. */
+  restored: () => Promise<void>;
   /** Sync now: clear download backoff and fetch what is missing at once. */
   triggerDownload: () => void;
   append: <T extends EventType>(type: T, payload: EventPayloads[T], parentEventId?: string) => Promise<void>;
@@ -305,6 +311,9 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     await sessionRef.current?.keepOffline(unitIds, keep);
   }, []);
   const offlineCost = useCallback(async (unitIds: readonly string[]) => (await sessionRef.current?.offlineCost(unitIds)) ?? null, []);
+  const filesHere = useCallback(async (unitIds: readonly string[]) => (await sessionRef.current?.filesHere(unitIds)) ?? null, []);
+
+  const space = useCallback(() => sessionRef.current?.space ?? null, []);
 
   // Stable, so the lost-files alert asks again only when what was lost changes.
   const lost = useCallback(async (hashes: readonly string[]): Promise<LostFilesView> =>
@@ -328,10 +337,11 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const { keptUnits, scope } = status;
   // One object until something it shows changes.
   const blobs = useMemo(
-    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost }),
-    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost]
+    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, filesHere, space, rates, unsent, scope, lost }),
+    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, filesHere, space, rates, unsent, scope, lost]
   );
   const triggerUpload = useCallback(() => sessionRef.current?.triggerUpload(), []);
+  const restored = useCallback(async () => { await sessionRef.current?.restored(); }, []);
   const triggerDownload = useCallback(() => sessionRef.current?.triggerDownload(), []);
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
   const nearby = useCallback((): NearbyLanguage | null => {
@@ -353,10 +363,10 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const handle = useMemo(
     () => ({
       orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
-      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync
+      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, restored, triggerDownload, append, appendMany, run, sync
     }),
     [orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
-      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync]
+      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, restored, triggerDownload, append, appendMany, run, sync]
   );
   // To the nearest error boundary, which says so with an id to read to support, rather than every screen loading for ever.
   if (openFailed) throw openFailed;

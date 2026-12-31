@@ -553,8 +553,8 @@ describe('the App Manager key', () => {
     expect(read('scripts/app-store-review.mjs')).toContain('env.APP_STORE_REVIEW_KEY');
     expect(EAS_KEYS).toContain('APP_STORE_REVIEW_KEY');
     const file = { INVITE_RELAY_SECRET: 'r', PUSH_DELIVERY_SECRET: 'p', APP_STORE_REVIEW_KEY: env.APP_STORE_REVIEW_KEY };
-    expect(destinations('production', file, 'ref', 'k').eas).toEqual(env);
-    expect(reviewKey(destinations('production', file, 'ref', 'k').eas)?.keyId).toBe('KEY123');
+    expect(destinations(file, 'ref', 'k').eas).toEqual(env);
+    expect(reviewKey(destinations(file, 'ref', 'k').eas)?.keyId).toBe('KEY123');
   });
 });
 

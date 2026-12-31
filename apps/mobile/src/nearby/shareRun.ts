@@ -1,4 +1,4 @@
-import { runAfter, runOver, runStarted, runUntil, type ShareCardKind, type ShareRun, type ShareRunHeard } from './shareRunModel';
+import { runAfter, runEndsOnline, runOver, runStarted, runUntil, type ShareCardKind, type ShareRun, type ShareRunHeard } from './shareRunModel';
 
 /**
  * The share a person tapped for on this phone now (`shareRunModel`), or null: started by a card's button on Share nearby,
@@ -44,6 +44,11 @@ export function startShareRun(card: ShareCardKind, keys: readonly string[], now 
 /** Ends the share under way: the switch turned off, a cover, another person. */
 export function endShareRun(): void {
   set(null);
+}
+
+/** Ends the share once the phone has internet and no session is under way (`runEndsOnline`). */
+export function shareRunOnline(offline: boolean): void {
+  if (runEndsOnline(run, { offline })) set(null);
 }
 
 /** What the room says: a session begun or ended, "Up to date", or the room stopped. Nothing without a share. */

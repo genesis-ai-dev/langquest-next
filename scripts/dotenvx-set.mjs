@@ -5,7 +5,7 @@
 // (security review, 2026-11-10). env-update.sh is its only caller.
 //
 //   printf '%s' "$value" | node scripts/dotenvx-set.mjs KEY .env.production secret
-//   printf '%s' "$value" | node scripts/dotenvx-set.mjs KEY apps/mobile/.env.preview public
+//   printf '%s' "$value" | node scripts/dotenvx-set.mjs KEY apps/mobile/.env.production public
 //
 // A secret is encrypted with the public key in the file and its private key in
 // .env.keys, as `dotenvx set -fk .env.keys` does; a public value goes in plain.

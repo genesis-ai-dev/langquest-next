@@ -13,3 +13,4 @@ export * from './fleet/personas';
 export * from './fleet/device';
 export * from './fleet/fleet';
 export * from './fleet/nearby';
+export * from './backupCrypto';

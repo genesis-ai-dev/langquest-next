@@ -65,6 +65,35 @@ begin
   if (select context from diag.installs where install_id = 'dg_dT') ? 'email' then raise exception 'context kept an unknown key'; end if;
 end $$;
 
+-- 1b. A record names the update it was made on (LAN-425): a fatal error made on one update
+-- goes out on the next launch, on another. The delivery's update fills in only for a record
+-- that names none (an older phone), or one whose name is not a token.
+do $$
+declare
+  v_now numeric := extract(epoch from now()) * 1000;
+begin
+  perform public.diag_ingest(
+    jsonb_build_object('installId', 'dg_dU', 'updateId', 'u-new'),
+    jsonb_build_array(
+      jsonb_build_object('id', 'dgu1', 'kind', 'error', 'at', v_now - 9000, 'updateId', 'u-old', 't', jsonb_build_object('fatal', 'yes')),
+      jsonb_build_object('id', 'dgu2', 'kind', 'load', 'at', v_now - 8000),
+      jsonb_build_object('id', 'dgu3', 'kind', 'load', 'at', v_now - 7000, 'updateId', 'x@y.z')
+    )
+  );
+  if (select update_id from diag.records where id = 'dgu1') is distinct from 'u-old' then
+    raise exception 'a crash filed under the update that sent it, not the one it was made on';
+  end if;
+  if (select update_id from diag.records where id = 'dgu2') is distinct from 'u-new' then
+    raise exception 'a record that names no update should take the delivery''s';
+  end if;
+  if (select update_id from diag.records where id = 'dgu3') is distinct from 'u-new' then
+    raise exception 'a record''s update that is not a token should not be kept';
+  end if;
+  -- Its own install, gone again, so the counts below see only dg_dT's.
+  delete from diag.records where install_id = 'dg_dU';
+  delete from diag.installs where install_id = 'dg_dU';
+end $$;
+
 -- 2. The door refuses the anonymous and the oversized.
 select set_config('request.jwt.claim.sub', '', false);
 do $$ begin

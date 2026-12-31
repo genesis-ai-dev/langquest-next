@@ -5,6 +5,7 @@ node_modules/
 .claude/worktrees/
 .git/
 dist/
+scripts/open-media/generated/public/
 # Build output by where it lands: a bare `build/` also left out
 # apps/mobile/src/build, which is source, so a carried build started from a
 # laptop could not bundle (2026-11-25). scripts/easUpload.test.ts holds it.
@@ -38,6 +39,7 @@ stryker.log
 /.old-sync/
 eval/key-terms/*/
 .cc-writes/
+/.stuck/
 .DS_Store
 apps/invite-email/worker-configuration.d.ts
 apps/web/.wrangler.dev.jsonc
@@ -56,6 +58,9 @@ apps/mobile/modules/*/android/.cxx/
 apps/mobile/modules/*/ios/**/.build/
 apps/mobile/modules/*/ios/**/.swiftpm/
 apps/mobile/modules/*/ios/**/Package.resolved
+tools/fia-align/build/
+tools/fia-align/*.egg-info/
+tools/fia-align/**/__pycache__/
 
 # .easignore replaces .gitignore for uploads, so secrets are listed again.
 # Builds get their variables from EAS environments (npm run env:eas -- push <env>),

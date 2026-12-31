@@ -16,7 +16,7 @@ describe('job runner', () => {
   const db = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service' };
   const v2 = {
     ...db, API_URL: 'https://next.langquest.org', V2_IMPORT_ENABLED: 'true', V2_SUPABASE_ANON_KEY: 'anon', V2_DATABASE_URL: 'postgres://ro',
-    YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh'
+    YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh', BACKUP_SERVER_KEYS: 'b1:secret', SECOND_COPY_B2_KEY: 'id:b2'
   };
 
   it('starts the pass every tick, the import every 15 minutes, and a whole read at 03:15 UTC', () => {
@@ -48,7 +48,7 @@ describe('job runner', () => {
     expect(jobsDue(Date.UTC(2026, 10, 2, 7, 5))).toEqual([{ key: 'projection' }]);
     expect(jobsDue(Date.UTC(2026, 9, 19, 23, 10))).toEqual([{ key: 'projection' }]);
     expect(jobsDue(Date.UTC(2026, 9, 19, 23, 40))).toEqual([{ key: 'projection' }]);
-    expect(JOBS['tutorial-publish']).toMatchObject({ job: 'tutorial_publish', entrypoint: ['node', 'publish.mjs'], timeLimitMs: 150 * 60_000 });
+    expect(JOBS['tutorial-publish']).toMatchObject({ job: 'tutorial_publish', entrypoint: ['node', 'publish.mjs'], timeLimitMs: 240 * 60_000 });
     expect(JOBS['tutorial-intake']).toMatchObject({ job: 'tutorial_intake', entrypoint: ['node', 'intake.mjs'], timeLimitMs: 120 * 60_000 });
     // The day's comments on the videos, first as YouTube's day begins, before the intake and the uploads after it use
     // up the day's units (decision 186, amended 2026-11-13: read at 23:50 UTC, 4 to 9 November found none left).
@@ -67,17 +67,53 @@ describe('job runner', () => {
     expect(jobEnv('blob-reconcile', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
   });
 
+  it('hands the backup job the Worker\'s address and the server\'s backup key, and leaves it off until the key is set', () => {
+    // Why: without the key every backup would fail as one the server cannot open; queued, it waits for the key.
+    expect(JOBS['backup-open']).toMatchObject({ job: 'backup_open', entrypoint: ['node', 'backupopen.mjs'], timeLimitMs: 120 * 60_000 });
+    expect(jobEnv('backup-open', v2)).toEqual({
+      env: { ...db, LANGQUEST_JOB: 'backup-open', NODE_OPTIONS: '--max-old-space-size=3072', API_URL: 'https://next.langquest.org', BACKUP_SERVER_KEYS: 'b1:secret' }
+    });
+    expect(jobEnv('backup-open', { ...v2, BACKUP_SERVER_KEYS: undefined })).toEqual({ skip: 'disabled' });
+    expect(jobEnv('backup-open', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
+    // Nothing of v2's or YouTube's goes with it.
+    const got = jobEnv('backup-open', v2);
+    expect('env' in got && Object.keys(got.env).filter((k) => /V2_|YOUTUBE_/.test(k))).toEqual([]);
+  });
+
+  it('starts the second copy every six hours, hands it the Worker\'s address and Backblaze\'s key, and leaves it off until the key is set', () => {
+    const at = (h: number) => jobsDue(Date.UTC(2026, 11, 29, h, 20)).some((d) => d.key === 'second-copy');
+    expect(Array.from({ length: 24 }, (_, h) => h).filter(at)).toEqual([5, 11, 17, 23]);
+    // Why: a run that passes the next one's time would never let it start.
+    expect(JOBS['second-copy']).toMatchObject({ job: 'second_copy', entrypoint: ['node', 'secondcopy.mjs'] });
+    expect(JOBS['second-copy'].timeLimitMs).toBeLessThan(6 * 3_600_000);
+    expect(jobEnv('second-copy', v2)).toEqual({
+      env: { ...db, LANGQUEST_JOB: 'second-copy', NODE_OPTIONS: '--max-old-space-size=3072', API_URL: 'https://next.langquest.org', SECOND_COPY_B2_KEY: 'id:b2' }
+    });
+    expect(jobEnv('second-copy', { ...v2, SECOND_COPY_B2_KEY: undefined })).toEqual({ skip: 'disabled' });
+    expect(jobEnv('second-copy', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
+    // No other job gets Backblaze's key.
+    for (const key of Object.keys(JOBS) as (keyof typeof JOBS)[]) {
+      const got = jobEnv(key, v2);
+      if (key !== 'second-copy') expect('env' in got && Object.keys(got.env)).not.toContain('SECOND_COPY_B2_KEY');
+    }
+  });
+
   it('hands the tutorial intake the database and the Worker\'s address, and nothing of YouTube\'s', () => {
     expect(jobEnv('tutorial-intake', v2)).toEqual({ env: { ...db, LANGQUEST_JOB: 'tutorial-intake', NODE_OPTIONS: '--max-old-space-size=3072', API_URL: 'https://next.langquest.org' } });
     expect(jobEnv('tutorial-intake', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
   });
 
-  it('hands the comments job the YouTube client and Linear\'s key when it is set, and stays off without the client', () => {
+  it('hands the comments job the YouTube client, and stays off without it', () => {
     const youtube = { YOUTUBE_CLIENT_ID: 'client.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'shh' };
     const base = { ...db, LANGQUEST_JOB: 'tutorial-comments', NODE_OPTIONS: '--max-old-space-size=3072', ...youtube };
     expect(jobEnv('tutorial-comments', v2)).toEqual({ env: base });
-    expect(jobEnv('tutorial-comments', { ...v2, LINEAR_API_KEY: 'lin' })).toEqual({ env: { ...base, LINEAR_API_KEY: 'lin' } });
     expect(jobEnv('tutorial-comments', { ...v2, YOUTUBE_CLIENT_SECRET: undefined })).toEqual({ skip: 'disabled' });
+  });
+
+  it('runs no copy of the Linear issues: the issues live in the database since the switch (docs/issues-plan.md)', () => {
+    // Why: a copy after the switch would put Linear's old states over the changes made on the Issues page.
+    expect(Object.keys(JOBS)).not.toContain('issues-copy');
+    expect(jobsDue(Date.UTC(2026, 11, 21, 23, 25))).toEqual([{ key: 'projection' }]);
   });
 
   it('keeps each run inside its time limit, and every limit inside the platform\'s six hours', () => {

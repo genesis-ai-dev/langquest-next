@@ -20,18 +20,19 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_S.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_S.split(':')[0]}
+      ROW: ${P_S}
       LABEL: ${LANG_A}
 # The result row (index 0 is the search field holding the same words).
 - tapOn:
     text: "${P_S}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - assertVisible:
     id: "passage-offline"
@@ -69,7 +70,8 @@ tags:
     text: "${P_NEW}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - tapOn:
     id: "passage-offline"

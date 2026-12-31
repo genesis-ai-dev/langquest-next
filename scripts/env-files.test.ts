@@ -7,14 +7,14 @@ describe('env files', () => {
       '[remotes.production]',
       'project_id = "prodref"',
       '',
-      '[remotes.preview]',
-      '# the develop branch',
-      'project_id = "previewref"',
+      '[remotes.other]',
+      '# another project',
+      'project_id = "otherref"',
       '[auth]',
       'project_id = "nope"'
     ].join('\n');
     expect(projectRef(toml, 'production')).toBe('prodref');
-    expect(projectRef(toml, 'preview')).toBe('previewref');
+    expect(projectRef(toml, 'other')).toBe('otherref');
     expect(projectRef(toml, 'staging')).toBeNull();
   });
 });

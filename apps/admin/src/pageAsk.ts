@@ -1,8 +1,10 @@
 /**
  * "Ask Claude" on every card and every page of the ops dashboard
  * (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md). A
- * line's card with no Linear issue (pageCards.ts lineCard), each section's
- * page (pageSummary.ts) and the Overview (pageOverview.ts) have a box. The
+ * line's card with no Linear issue (pageCards.ts lineCard) has a box, and the
+ * top line has one button for the page in view (drawAskTop), the Overview
+ * too, in place of a box at the end of each page
+ * (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md). The
  * question goes with the card's words and numbers as the page shows them, so
  * Claude knows what the admin looks at. The workflow card-questions.yml takes
  * it every 5 minutes; Claude reads the code, production, the logs and, when
@@ -17,7 +19,20 @@ export const ASK_CSS = String.raw`
 .sblock.ask .tell textarea { min-height: 64px; }
 .sblock.ask .talk { margin-bottom: 10px; }
 .askhint { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.top #ask-top { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+.top #ask-top svg.i { width: 18px; height: 18px; }
+#ask-top-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--soft); color: var(--ink2); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+#ask-top-n.wait { background: var(--amberbg); color: var(--amber); }
+#ask-panel { position: absolute; top: calc(100% + 6px); right: clamp(16px, 3vw, 40px); z-index: 40; width: min(480px, calc(100vw - 32px)); max-height: min(76vh, 680px);
+  overflow-y: auto; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 32px rgb(0 0 0 / .18); padding: 0 16px 16px; }
+#ask-panel > h2 { position: sticky; top: 0; margin: 0 -16px 12px; padding: 14px 16px 10px; font-size: 15px; background: var(--raised); border-bottom: 1px solid var(--line); }
+#ask-panel .sblock.ask { margin: 0; padding: 0; border: 0; background: none; }
+@media (max-width: 900px) { .top #ask-top span.w { display: none; } }
 `;
+
+/** The top line's button and its panel, for page.ts's header: one way to ask about the page in view. */
+export const ASK_HTML = String.raw`<button id="ask-top" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="ask-panel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M9.5 9a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 15v.01"/></svg><span class="w">Ask Claude</span><span id="ask-top-n" hidden></span></button>
+  <div id="ask-panel" role="dialog" aria-label="Ask Claude about this page" hidden></div>`;
 
 /** Pure: apps/admin/test/ask.test.ts runs these with new Function. */
 export const ASK_LOGIC = String.raw`
@@ -56,6 +71,8 @@ function questionsWithSends(questions, sends) {
 function askWaits(questions) {
   return Object.values(questions || {}).some((list) => (list || []).some((q) => q.state === 'waiting' || q.state === 'working' || q.state === 'sending'));
 }
+/** Whether the page follows a question live, step by step: it has no answer yet, and it was sent in the last 2 hours. */
+function askLives(q, now) { return (q.state === 'waiting' || q.state === 'working') && (now || Date.now()) - Date.parse(q.at) < 2 * 3600000; }
 /** Claude's side of the talk for a question with no answer yet, in words; next is the clock time of the next run. */
 function askSaid(q, next) {
   if (q.state === 'waiting') return (q.local ? 'Sent. ' : '') + (q.started ? STARTS_SAID + ' The answer shows here.' : 'Claude starts on it at its next run, at about ' + next + '. The answer shows here.');
@@ -83,11 +100,10 @@ function takeQuestions(read) {
 function pruneAsks() {
   for (const [key, s] of SENDS) if (key.startsWith('ask:') && s.state === 'sent' && QUESTIONS && sendHeld(s, QUESTIONS[key.slice(4)] || [])) SENDS.delete(key);
 }
-/** Every place a box is: the lines' cards, the page's summary, the Overview and the chosen merge on the Releases page. */
+/** Every place a box is: the lines' cards, the top line's panel and the chosen merge on the Releases page. */
 function redrawAsks() {
   redrawLineCards();
-  drawSummary();
-  renderStart();
+  drawAskTop();
   rlineAsk();
 }
 // While Claude owes an answer and the page is in view, the answers are read again each minute.
@@ -105,6 +121,7 @@ function askTalk(card, page, title) {
     if (q.local && q.state === 'sending') return '<p class="said you sending">' + esc(q.text) + '</p><small class="you sending">Sending…</small>';
     if (q.local && q.state === 'refused') return '<p class="said you refused">' + esc(q.text) + '</p><small class="you">Not sent</small>' +
       '<div class="said claude refused" role="alert"><p>' + esc('Not sent: ' + q.error + ' Your words are back in the box. Send them again.') + '</p></div><small></small>';
+    if (askLives(q)) return '<p class="said you wait">' + esc(q.text) + '</p><small class="you">' + esc(q.local ? 'You' : q.who || 'An admin') + ' · ' + when(q.at) + '</small>' + askLiveHtml(card, q, startedFor('ask:' + card, q)) + '<small></small>';
     const said = askSaid(q.state === 'waiting' && startedFor('ask:' + card, q) ? { ...q, started: true } : q, askNext());
     const run = q.state === 'working' || q.state === 'stopped' ? safeLink(q.runUrl) : '';
     return '<p class="said you">' + esc(q.text) + '</p><small class="you">' + esc(q.local ? 'You' : q.who || 'An admin') + ' · ' + when(q.at) + '</small>' +
@@ -114,15 +131,45 @@ function askTalk(card, page, title) {
   return (talk ? '<div class="talk">' + talk + '</div>' : '') +
     '<div class="tell"><textarea id="' + esc(id) + '" maxlength="' + ASK_MAX.text + '" rows="3" aria-label="Your question to Claude"' + (busy ? ' readonly' : '') +
     ' placeholder="' + (list.length ? 'Ask another question…' : 'Ask Claude about this…') + '"></textarea>' +
-    '<small>Claude reads this ' + (card.startsWith('page:') ? 'page' : 'card') + ', the code, production and the logs, ' + (startsNow() ? 'when you send it' : 'at about ' + esc(askNext())) + '.</small>' +
+    // What Claude reads, and when, is the button's help: said once under the pointer, not under every box.
     '<button type="button" class="primary" data-ask="' + esc(card) + '" data-ask-page="' + esc(page) + '" data-ask-title="' + esc(String(title || '').slice(0, ASK_MAX.title)) + '"' +
+    ' data-help="' + esc('Claude reads this ' + (card.startsWith('page:') ? 'page' : 'card') + ', the code, production and the logs, ' + (startsNow() ? 'when you send it' : 'at about ' + askNext()) + '.') + '"' +
     (busy ? ' disabled aria-busy="true">Sending…' : '>Ask Claude') + '</button></div>';
 }
-/** A page's own box, at the end of its summary: questions about the whole page. */
-function askBlock(card, page, title) {
-  return '<section class="sblock ask" data-ask-card="' + esc(card) + '"><div class="sh"><h2>Ask Claude about this page</h2><span class="sp"></span></div>' +
-    askTalk(card, page, title) + '</section>';
+/**
+ * The top line's Ask Claude: questions about the page in view, with what it shows. One button on every page,
+ * in place of a box at the end of each (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
+ * The Map and the Systems page ask about the whole dashboard, as the Overview does.
+ */
+function askTopCard() {
+  const v = view();
+  return v.name === 'group' ? { card: 'page:' + v.id, page: v.id, title: titleOf(v.id) } : { card: 'page:start', page: 'start', title: 'Overview' };
 }
+function drawAskTop() {
+  const b = $('ask-top'), panel = $('ask-panel');
+  if (!b || !panel) return;
+  const c = askTopCard();
+  const list = questionsWithSends(QUESTIONS, SENDS)[c.card] || [];
+  const waits = list.filter((q) => q.state === 'waiting' || q.state === 'working' || (q.local && q.state === 'sending')).length;
+  const n = $('ask-top-n');
+  n.hidden = !list.length; n.textContent = list.length ? String(list.length) : ''; n.className = waits ? 'wait' : '';
+  b.setAttribute('aria-label', 'Ask Claude about ' + c.title + (list.length ? ', ' + list.length + (list.length === 1 ? ' question asked' : ' questions asked') : ''));
+  if (panel.hidden) return;
+  if (redraw(panel, '<h2>Ask Claude about ' + esc(c.title) + '</h2><section class="sblock ask" data-ask-card="' + esc(c.card) + '">' + askTalk(c.card, c.page, c.title) + '</section>')) annotate(panel);
+}
+function closeAskTop() { $('ask-panel').hidden = true; $('ask-top').setAttribute('aria-expanded', 'false'); }
+document.addEventListener('click', (e) => {
+  if (!e.target.closest) return;
+  const panel = $('ask-panel');
+  if (!e.target.closest('#ask-top')) { if (!panel.hidden && !e.target.closest('#ask-panel')) closeAskTop(); return; }
+  if (!panel.hidden) { closeAskTop(); return; }
+  panel.hidden = false;
+  $('ask-top').setAttribute('aria-expanded', 'true');
+  drawAskTop();
+  const box = panel.querySelector('textarea');
+  if (box) box.focus();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('ask-panel').hidden) { closeAskTop(); $('ask-top').focus(); } });
 /** The words a question goes with: the card as the admin sees it, without its talk, box and record; a page's box takes the page. */
 function askWordsOf(button) {
   const card = button.closest('[data-card]');
@@ -130,15 +177,15 @@ function askWordsOf(button) {
   const visible = (el) => {
     if (!el || el.offsetParent === null) return '';
     let t = el.innerText;
-    for (const x of el.querySelectorAll('.italk, .irecord, .isteps, .sblock.ask')) { const w = x.innerText; if (w) t = t.replace(w, ''); }
+    for (const x of el.querySelectorAll('.italk, .irecord, .isteps')) { const w = x.innerText; if (w) t = t.replace(w, ''); }
     return t;
   };
   if (card) return askContext([...card.children].filter((c) => !c.matches('.italk, .irecord, .isteps, .tell, .talk')).map((c) => c.innerText).join('\n'));
   const parts = [$('view-title') ? $('view-title').innerText : '', visible($('view-say'))];
-  for (const id of ['start', 'sum']) {
+  for (const id of ['start', 'sum', 'fold']) {
     const el = $(id);
     if (!el || el.hidden) continue;
-    parts.push([...el.children].filter((c) => !c.matches('.sblock.ask, #start-ask')).map(visible).join('\n'));
+    parts.push([...el.children].map(visible).join('\n'));
   }
   return askContext(parts.join('\n'));
 }

@@ -157,6 +157,8 @@ export interface EventStore {
   pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]>;
   /** Every stream holding pending events by one person: where a hand-over courier has work (decisions.md 60). */
   pendingStreamsBy(actorId: string): Promise<{ orgId: string; streamId: string }[]>;
+  /** Every stream holding work the server lacks (pending, nearby or rejected rows), by anyone: what a backup holds (docs/backups.md). */
+  unsentStreams(): Promise<{ orgId: string; streamId: string }[]>;
   /** How many events all() returns, without loading them. */
   count(orgId: string, streamId: string): Promise<number>;
   /** Every non-rejected event for a stream (confirmed then pending is fine). */
@@ -209,6 +211,8 @@ export interface EventStore {
   setMeta(key: string, value: string): Promise<void>;
   /** Removes every meta row whose key starts with this, exactly and in this case. An empty prefix removes nothing, since the device id lives here. */
   clearMeta(prefix: string): Promise<void>;
+  /** Every meta row whose key starts with this, exactly and in this case, by what follows it. An empty prefix answers none. */
+  metaUnder(prefix: string): Promise<Map<string, string>>;
   // All required below, so a store missing one cannot silently break a trap in docs/nearby-sync-plan.md 5.4.
   /** Pending and nearby together: what the checkpoint's fast path must not save as confirmed. */
   unconfirmedCount(orgId: string, streamId: string): Promise<number>;
@@ -393,6 +397,22 @@ export type CopyReadiness = { ok: true } | { ok: false; why: 'filling' | 'downlo
 /** What a person let in offline still needs of a starting copy for one stream (`SyncClient.copyNeed`), or null. */
 export type CopyNeed = 'filling' | 'lost' | 'missing' | null;
 
+/** What a stream here holds of the server's as a starting copy comes: its cursor, its own checkpoint (0 for none), and whether it was downloaded whole, to the server's newest. */
+export interface CopyHere {
+  cursor: number;
+  checkpoint: number;
+  whole: boolean;
+}
+
+/**
+ * How a starting copy takes the place of the server's data here (`adoptAsNewcomer`): the confirmed log up to `upto` goes, and
+ * claims resume above `claimed`, or above the copy alone (null) where nothing here goes on from it.
+ */
+export interface CopyOver {
+  upto: number;
+  claimed: number | null;
+}
+
 export interface SnapshotRowsPage {
   /** The snapshot these rows are from. */
   serverSeq: number;
@@ -456,6 +476,15 @@ export function rejectCodeOf(reason: string | undefined): RejectCode {
 /** The request never reached the server: no connection, DNS, or a dead link. */
 export class OfflineError extends Error {
   override name = 'OfflineError';
+}
+
+/**
+ * This phone could not take a teammate's starting copy as it stands (docs/nearby-sync-plan.md 14.1): the stream holds the
+ * server's own data, or the copy is of the other kind. Every teammate's copy would fail the same way, so the name goes in
+ * the session's record: a plain `Error` hid it on 2026-12-23.
+ */
+export class CopyNotKept extends Error {
+  override name = 'CopyNotKept';
 }
 
 /**

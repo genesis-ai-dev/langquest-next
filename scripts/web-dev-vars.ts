@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { localWorkerKeys } from './local-feature-keys.mjs';
 import { LOCAL_URL, localKey } from './local-supabase';
 
 /**
@@ -11,15 +12,22 @@ import { LOCAL_URL, localKey } from './local-supabase';
 // the environment when set (export BIBLE_BRAIN_ACCESS_KEY first), never
 // printed, and the routes answer 503 without it.
 const bibleBrain = process.env['BIBLE_BRAIN_ACCESS_KEY']?.trim();
-// Nearby sync's certificates the same way (apps/web/worker/nearby.ts): a key of
-// your own, never a hosted one, with its public half as NEARBY_CERT_KEYS (and as
-// EXPO_PUBLIC_NEARBY_CERT_KEYS in apps/mobile/.env.development.local for the
-// app). Without both, /api/nearby/* answers 503.
-const nearbyKey = process.env['NEARBY_SIGNING_KEY']?.trim();
-const nearbyCertKeys = process.env['NEARBY_CERT_KEYS']?.trim();
+// The content assistant (apps/web/worker/contentAssistant.ts) is off here, as in production until its key is set. Its key and,
+// for another service that answers as OpenRouter does, OPENROUTER_URL and ASSISTANT_MODEL are passed on when set.
+const openRouter = process.env['OPENROUTER_API_KEY']?.trim();
+// Nearby sync's signing key (apps/web/worker/nearby.ts) and the server's backup
+// keys (docs/backups.md): the local stack's own, which anyone can work out and no
+// hosted list trusts (scripts/local-feature-keys.mjs), so its phones can share and save
+// backups. A pair of your own from the environment takes their place, never a
+// hosted one: NEARBY_SIGNING_KEY with NEARBY_CERT_KEYS, and BACKUP_SERVER_KEYS
+// from `node scripts/backup-keys.mjs make`, with the public halves as
+// EXPO_PUBLIC_NEARBY_CERT_KEYS and EXPO_PUBLIC_BACKUP_KEYS in
+// apps/mobile/.env.development.local.
+const { NEARBY_SIGNING_KEY: nearbyKey, NEARBY_CERT_KEYS: nearbyCertKeys, BACKUP_SERVER_KEYS: backupKeys } = localWorkerKeys();
 writeFileSync(new URL('../apps/web/.dev.vars', import.meta.url),
   `SUPABASE_URL=${LOCAL_URL}\nSUPABASE_ANON_KEY=${localKey('SUPABASE_ANON_KEY')}\nSUPABASE_SERVICE_ROLE_KEY=${localKey('SUPABASE_SERVICE_ROLE_KEY')}\n` +
-  (bibleBrain ? `BIBLE_BRAIN_ACCESS_KEY=${bibleBrain}\n` : '') + (nearbyKey ? `NEARBY_SIGNING_KEY=${nearbyKey}\n` : ''), { mode: 0o600 });
+  (bibleBrain ? `BIBLE_BRAIN_ACCESS_KEY=${bibleBrain}\n` : '') + (openRouter ? `OPENROUTER_API_KEY=${openRouter}\n` : '') + (nearbyKey ? `NEARBY_SIGNING_KEY=${nearbyKey}\n` : '') +
+  (backupKeys ? `BACKUP_SERVER_KEYS=${backupKeys}\n` : ''), { mode: 0o600 });
 
 // Wrangler loads only the secrets wrangler.jsonc requires, and the Bible
 // Brain key is deliberately not required (a deploy must not stop before a
@@ -42,7 +50,7 @@ delete config.routes;
 // layer would answer it with the page; the Worker gets it first. Production
 // has no such endpoint.
 config.assets = { ...config.assets, run_worker_first: [...(config.assets?.run_worker_first ?? []), '/__scheduled'] };
-const devSecrets = [...(bibleBrain ? ['BIBLE_BRAIN_ACCESS_KEY'] : []), ...(nearbyKey ? ['NEARBY_SIGNING_KEY'] : [])];
+const devSecrets = [...(bibleBrain ? ['BIBLE_BRAIN_ACCESS_KEY'] : []), ...(openRouter ? ['OPENROUTER_API_KEY'] : []), ...(nearbyKey ? ['NEARBY_SIGNING_KEY'] : []), ...(backupKeys ? ['BACKUP_SERVER_KEYS'] : [])];
 if (devSecrets.length) config.secrets = { required: [...new Set([...(config.secrets?.required ?? []), ...devSecrets])] };
 // The job container (worker/jobs.ts) runs in Docker, where 127.0.0.1 is the
 // container itself; it reaches the local database through Docker's name for
@@ -50,7 +58,8 @@ if (devSecrets.length) config.secrets = { required: [...new Set([...(config.secr
 // the secrets the config requires; production's config has no such var.
 const jobsUrl = new URL(LOCAL_URL);
 jobsUrl.hostname = 'host.docker.internal';
-// The same for the Worker's own address (the v2 import puts files there), and
+// The same for the Worker's own address (a job reads and puts files there), on
+// the port this Worker is started on (WEB_PORT, from e2e/ui-web.sh), and
 // no v2 import here: a local stack has no v2 keys (npm run v2 imports by hand).
 // Production's nearby list is never trusted here: the local list, or none.
 // A local stack has no real Digital Bible Library key: the Worker talks to
@@ -58,6 +67,6 @@ jobsUrl.hostname = 'host.docker.internal';
 // The video dictionary's small copies (scripts/video-copies.ts) come from
 // VIDEO_COPIES_URL when set; without it the import keeps only the links.
 const dblApi = process.env['DBL_API_URL']?.trim() || 'http://127.0.0.1:8799/v1';
-config.vars = { ...config.vars, JOBS_SUPABASE_URL: jobsUrl.origin, JOBS_API_URL: 'http://host.docker.internal:8787', V2_IMPORT_ENABLED: 'false', NEARBY_CERT_KEYS: nearbyCertKeys ?? '', DBL_API_URL: dblApi, ...(process.env['VIDEO_COPIES_URL']?.trim() ? { VIDEO_COPIES_URL: process.env['VIDEO_COPIES_URL'].trim() } : {}) };
+config.vars = { ...config.vars, JOBS_SUPABASE_URL: jobsUrl.origin, JOBS_API_URL: `http://host.docker.internal:${process.env['WEB_PORT']?.trim() || '8787'}`, V2_IMPORT_ENABLED: 'false', NEARBY_CERT_KEYS: nearbyCertKeys ?? '', DBL_API_URL: dblApi, CONTENT_SOURCES_LOCAL: 'true', ...Object.fromEntries(['OPENROUTER_URL', 'ASSISTANT_MODEL'].flatMap((k) => { const v = process.env[k]?.trim(); return v ? [[k, v]] : []; })), ...(process.env['VIDEO_COPIES_URL']?.trim() ? { VIDEO_COPIES_URL: process.env['VIDEO_COPIES_URL'].trim() } : {}) };
 writeFileSync(new URL('../apps/web/.wrangler.dev.jsonc', import.meta.url), JSON.stringify(config, null, 1));
 mkdirSync(new URL('../apps/mobile/dist', import.meta.url), { recursive: true });

@@ -64,7 +64,7 @@ export const LN_CSS = String.raw`
 #ln-dlg { width: min(1040px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .3); }
 #ln-dlg::backdrop { background: rgb(15 15 20 / .5); }
 .ln-dlgin { padding: 14px 18px 18px; }
-.ln-dlgtop { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 2; margin-bottom: -8px; }
+.ln-dlgtop { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 2; margin-bottom: 10px; }
 .ln-dlgtop button { min-height: 44px; min-width: 44px; font-size: 22px; line-height: 1; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink); }
 #ln-dlg .icard { margin: 0; }
 `;
@@ -348,7 +348,7 @@ function lnOpen(key, id) {
 }
 /**
  * The page was drawn again while a card is open: the card is made again in the window, with the words the admin
- * typed in it and the place of the cursor.
+ * typed in it, the place of the cursor, and each part they opened or scrolled (pageHold.ts keepOf).
  */
 function lnCardAgain(key) {
   const d = $('ln-dlg'), L = LN[key];
@@ -359,10 +359,11 @@ function lnCardAgain(key) {
   const sel = focus && typeof focus.selectionStart === 'number' ? [focus.selectionStart, focus.selectionEnd] : null;
   const got = L.spec.again(L.sel);
   if (!got) return;
-  const top = d.scrollTop;
+  const top = d.scrollTop, kept = keepOf(box);
   box.textContent = '';
   if (typeof got === 'string') box.innerHTML = got; else box.appendChild(got);
   if (typeof annotate === 'function') annotate(box);
+  keepBack(box, kept);
   for (const t of box.querySelectorAll('textarea[id]')) if (typed.has(t.id) && !t.value) t.value = typed.get(t.id);
   if (focus) { const f = document.getElementById(focus.id); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(sel[0], sel[1]); } catch {} } }
   d.scrollTop = top;

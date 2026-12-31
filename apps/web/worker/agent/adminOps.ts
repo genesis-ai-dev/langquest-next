@@ -32,6 +32,8 @@ export interface AdminOp {
    * says which). A read (no `write`) needs `read` or any `manage:` scope.
    */
   write?: { scopes: readonly ManageScope[]; need: 'all' | 'any' };
+  /** It writes no event, so its answer says nothing of `changed` or `events`. */
+  noEvents?: boolean;
   /** It changes what the whole organization shares, so a token for only some languages cannot. */
   wholeOrg?: boolean;
 }
@@ -69,7 +71,12 @@ export const ADMIN_OPS: readonly AdminOp[] = [
   {
     id: 'createLibraryItem', tool: 'create_library_item', method: 'POST', path: '/library', body: 'LibraryItemInput', result: 'LibraryItemResult', write: LIBRARY, wholeOrg: true,
     summary: 'Add an item to the library with its first version. Needs the scope of its kind: manage:templates (template, versification, names), manage:flows (flow) or manage:reference (material).',
-    description: `Text only: a document that names audio or pictures must name files the organization already holds. ${ATOMIC}`
+    description: `A document names its pictures, videos and audio by hash: store each with PUT /files/{sha256}.{ext} first. A document made of others (a set of guides, a dictionary, a Bible) names them by hash too: store those with POST /library/documents first. ${ATOMIC}`
+  },
+  {
+    id: 'storeLibraryDocuments', tool: 'store_library_documents', method: 'POST', path: '/library/documents', body: 'LibraryDocumentsInput', result: 'LibraryDocumentsResult', write: LIBRARY, wholeOrg: true, noEvents: true,
+    summary: 'Store many library documents at once, and get their hashes. Needs the scope of each one\'s kind, as adding an item does.',
+    description: `For the parts of a set: the guides of a collection@1, the books of a helps@1, source@1 or dictionary@1. The documents show nowhere until an item's document names them (POST /library). A document may name one before it in the list. All are stored or none, and sending them again is harmless.`
   },
   {
     id: 'publishLibraryVersion', tool: 'publish_library_version', method: 'POST', path: '/library/{itemId}/versions', body: 'LibraryVersionInput', result: 'LibraryItemResult', write: LIBRARY, wholeOrg: true,

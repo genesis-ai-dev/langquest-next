@@ -7,7 +7,7 @@
 // from those passages' records, which may not be in memory (decision 143).
 import {
   derivePassage, languagePassages, unitTitle, versesInChapter,
-  type KeyTermView, type KeyWordDoc, type LanguageState, type TemplateDoc, type VerseRange, type VersificationDoc
+  unitParent, type KeyTermView, type KeyWordDoc, type LanguageState, type TemplateDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { useEffect, useMemo, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
@@ -118,10 +118,10 @@ function bookOfWord(state: LanguageState | null, term: KeyTermView | null, passa
 }
 
 const isUnder = (state: LanguageState, unitId: string, ancestor: string): boolean => {
-  let at: string | null | undefined = state.units[unitId]?.parentUnitId;
+  let at = unitParent(state, unitId);
   for (let i = 0; at && i < 20; i++) {
     if (at === ancestor) return true;
-    at = state.units[at]?.parentUnitId;
+    at = unitParent(state, at);
   }
   return false;
 };

@@ -104,6 +104,10 @@ describe.each(impls)('%s contract', (_name, make) => {
     await s.put({ event: { ...ev('b4', '5'), actorId: 'b', streamId: 'q' }, status: 'pending' });
     expect(await s.pendingStreamsBy('b')).toEqual([{ orgId: 'o', streamId: 'p' }, { orgId: 'o', streamId: 'q' }]);
     expect(await s.pendingStreamsBy('c')).toEqual([]);
+    // A backup holds every stream with work the server lacks, whoever wrote it (docs/backups.md).
+    await s.put({ event: { ...ev('c1', '6'), actorId: 'c', streamId: 'r' }, status: 'confirmed' });
+    await s.put({ event: { ...ev('c2', '7'), actorId: 'c', orgId: 'o2', streamId: 'n' }, status: 'nearby' });
+    expect(await s.unsentStreams()).toEqual([{ orgId: 'o', streamId: 'p' }, { orgId: 'o', streamId: 'q' }, { orgId: 'o2', streamId: 'n' }]);
   });
 
   it('pending returns only pending, oldest first; all excludes rejected', async () => {
@@ -591,6 +595,16 @@ describe.each(impls)('%s nearby contract', (_name, make) => {
     expect(await s.metaKeysHeld('')).toEqual([]);
   });
 
+  it('metaUnder answers one prefix by what follows it, exactly, and nothing for an empty one', async () => {
+    const s = await make();
+    for (const k of ['files:o/p', 'files:o/q', 'FILES:o/r', 'filesOther', 'file_:x']) await s.setMeta(k, k);
+    expect(await s.metaUnder('files:')).toEqual(new Map([['o/p', 'files:o/p'], ['o/q', 'files:o/q']]));
+    // Neither `_` nor `%` is a wildcard here.
+    expect(await s.metaUnder('file_')).toEqual(new Map([[':x', 'file_:x']]));
+    expect((await s.metaUnder('files%')).size).toBe(0);
+    expect((await s.metaUnder('')).size).toBe(0);
+  });
+
   it('commit with empty fields changes nothing', async () => {
     const s = await make();
     await s.commit({ receive: [nearby('n', '1')], batches: [batch('A', 1)] });
@@ -895,6 +909,27 @@ describe('SqliteStore hidden kept rows', () => {
     expect(await again.keptCount('o', 'p', 'recording')).toBe(0);
     expect(await again.sweepKept(500)).toBe(1);
     expect(db.prepare('select count(*) as n from kept_rows').get()).toEqual({ n: 0 });
+  });
+
+  it('a sweep step reads only hidden rows, never every kept row to find them (LAN-399)', async () => {
+    const db = new DatabaseSync(':memory:');
+    const plans: string[] = [];
+    const driver: SqlDriver = {
+      run: async (sql, params = []) => { db.prepare(sql).run(...(params as never[])); },
+      all: async <T,>(sql: string, params: unknown[] = []) => {
+        if (/\bkept_rows\b/.test(sql)) plans.push(...db.prepare(`explain query plan ${sql}`).all(...(params as never[])).map((r) => String(r['detail'])));
+        return db.prepare(sql).all(...(params as never[])) as T[];
+      }
+    };
+    const store = await SqliteStore.open(driver);
+    const row = (id: string) => ({ kind: 'recording', id, unitId: 'u', ref: '', json: '{}' });
+    await store.commit({ kept: { orgId: 'o', streamId: 'p', upsert: [row('a'), row('b')] } });
+    await store.commit({ kept: { orgId: 'o', streamId: 'q', upsert: [row('c')] } });
+    await store.commit({ kept: { orgId: 'o', streamId: 'p', clear: true } });
+    plans.length = 0;
+    expect(await store.sweepKept(500)).toBe(2);
+    expect(plans.some((p) => /^SEARCH k /.test(p)), plans.join('; ')).toBe(true);
+    expect(plans.filter((p) => /^SCAN k /.test(p))).toEqual([]);
   });
 });
 

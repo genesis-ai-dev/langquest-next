@@ -8,7 +8,7 @@ import type { AdminItem, Mark, VideoRow, Videos } from '../src/sources/videos';
 // (docs/decisions/2026-11-19-the-tutorial-videos-page-opens-on-what-waits-on-you.md).
 
 /** The page's own logic, as it runs there (pageVideos.ts VIDEO_LOGIC). */
-const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, markKind, markClass, markName, marksShown, rowMark };`)() as {
+const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, markKind, markClass, markName, marksShown, rowMark, youtubeOf, olderOf };`)() as {
   VIDEO_TABS: [string, string][];
   videoTabs: (d: Videos, chosen: string | null) => { you: AdminItem[]; claude: AdminItem[]; paused: AdminItem[]; count: Record<string, number>; tab: string };
   markKind: (m: Partial<Mark>) => string;
@@ -16,11 +16,13 @@ const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, mark
   markName: (m: Partial<Mark>) => string;
   marksShown: (rows: { marks: Partial<Mark>[] }[]) => { cls: string; kind: string; name: string }[];
   rowMark: (v: Pick<VideoRow, 'states'>, cards: Pick<AdminItem, 'who'>[]) => string;
+  youtubeOf: (d: Pick<Videos, 'videos'> | null, tutorial: string, language: string) => string | null;
+  olderOf: (d: Pick<Videos, 'videos'> | null, tutorial: string, language: string) => VideoRow['older'] | null;
 };
 
 const card = (kind: AdminItem['kind'], who: AdminItem['who'], over: Partial<AdminItem> = {}): AdminItem => ({ kind, who, title: kind, detail: '', at: null, next: '', ...over });
 const board = (over: Partial<Videos> = {}): Videos => ({ languages: [], videos: [], admin: [], worker: [], changes: [], missing: [], ...over });
-const video = (states: VideoRow['states'], marks: Mark[] = []): VideoRow => ({ tutorial: 'a', language: 'en', title: 'A', states, film: null, marks });
+const video = (states: VideoRow['states'], marks: Mark[] = []): VideoRow => ({ tutorial: 'a', language: 'en', title: 'A', states, film: null, youtube: null, marks });
 
 describe('the tabs of the Tutorial videos page', () => {
   it('counts what waits on the admin, what goes on by itself, the videos and the changes', () => {
@@ -28,7 +30,7 @@ describe('the tabs of the Tutorial videos page', () => {
       admin: [card('reply', 'you'), card('fixFailed', 'you'), card('held', 'claude'), card('paused', 'you')],
       worker: [{ when: 'now', kind: 'filming', title: 'Filming en now', detail: '' }, { when: 'next', kind: 'comments', title: 'Claude reads 2', detail: '' }],
       videos: [video([{ key: 'current', text: 'Up to date', level: 'good' }])],
-      changes: [{ at: '2026-11-19T00:00:00Z', tutorial: 'a', language: 'en', video: 'A', change: 'x', by: 'claude', state: 'merged', pr: 1, link: null, note: null, pictures: [], after: [] }]
+      changes: [{ asked: '2026-11-18T22:00:00Z', at: '2026-11-19T00:00:00Z', tutorial: 'a', language: 'en', video: 'A', change: 'x', by: 'claude', state: 'merged', pr: 1, link: null, note: null, pictures: [], after: [] }]
     });
     const t = logic.videoTabs(d, null);
     expect(t.count).toEqual({ you: 2, auto: 3, videos: 1, changes: 1, line: 0, yt: 0 });
@@ -46,6 +48,27 @@ describe('the tabs of the Tutorial videos page', () => {
     expect(logic.videoTabs(board(), 'you').tab).toBe('you');
     expect(logic.videoTabs(board({ admin: [card('reply', 'you')] }), 'nonsense').tab).toBe('you');
     expect(logic.VIDEO_TABS.map((t) => t[1])).toEqual(['Waits on you', 'Automatic', 'All videos', 'Changes made', 'Timeline', 'YouTube use']);
+  });
+});
+
+describe('a link to each video on YouTube', () => {
+  it('finds the video in its language, and keeps only a youtu.be link', () => {
+    const d = board({ videos: [{ ...video([]), youtube: 'https://youtu.be/dQw4w9WgXcQ' }, { ...video([]), language: 'fr', youtube: 'javascript:alert(1)' }] });
+    expect(logic.youtubeOf(d, 'a', 'en')).toBe('https://youtu.be/dQw4w9WgXcQ');
+    expect(logic.youtubeOf(d, 'a', 'fr')).toBeNull();
+    expect(logic.youtubeOf(d, 'a', 'es')).toBeNull();
+    expect(logic.youtubeOf(d, 'b', 'en')).toBeNull();
+    expect(logic.youtubeOf(null, 'a', 'en')).toBeNull();
+  });
+
+  it('knows an older film on YouTube, and links only a film LangQuest keeps', () => {
+    const older = (newest: string) => ({ madeAt: '2026-10-30T07:07:00Z', newest, newestAt: '2026-12-20T00:00:00Z' });
+    const good = older(`/api/tutorials/sw/a/${'a'.repeat(64)}.mp4`);
+    const d = board({ videos: [{ ...video([]), older: good }, { ...video([]), language: 'fr', older: older('/api/tutorials/"><b>') }, { ...video([]), language: 'es' }] });
+    expect(logic.olderOf(d, 'a', 'en')).toEqual(good);
+    expect(logic.olderOf(d, 'a', 'fr')).toBeNull();
+    expect(logic.olderOf(d, 'a', 'es')).toBeNull();
+    expect(logic.olderOf(null, 'a', 'en')).toBeNull();
   });
 });
 

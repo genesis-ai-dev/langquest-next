@@ -6,6 +6,7 @@ from (values
   ('public.redeem_invite_v2(text)'),
   ('public.preview_invite(text)'),
   ('public.can_help_sign_in(text)'),
+  ('public.sign_in_name_for(text)'),
   ('public.create_join_request(text,text,text)'),
   ('public.decide_join_request_v2(text,boolean,text,jsonb)'),
   ('public.listed_organizations()'),

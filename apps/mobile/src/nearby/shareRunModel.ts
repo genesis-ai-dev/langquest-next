@@ -9,7 +9,7 @@ import type { SessionReportLike } from './nearbyRunModel';
  *
  * It ends itself (`runUntil`): `NEARBY_RUN_LEVEL_MS` after it is up to date with the teammates it was for, or
  * `NEARBY_RUN_QUIET_MS` after the last session that moved anything (or after it began, if none has), and at most
- * `NEARBY_RUN_MAX_MS` after it began; never while a session is under way. Locking the phone stops the radios as it stops
+ * `NEARBY_RUN_MAX_MS` after it began, and once the phone has internet (`runEndsOnline`); never while a session is under way. Locking the phone stops the radios as it stops
  * every room; the time goes on. Kept in memory only: LangQuest closed ends it. Starting guesses, to tune from the field
  * records (`mode` `run`).
  */
@@ -77,6 +77,23 @@ export function runUntil(r: ShareRun): number {
 /** Whether a run is over now: its time is up and no session is under way. */
 export function runOver(r: ShareRun | null, now: number): boolean {
   return r !== null && !r.sharing && now >= runUntil(r);
+}
+
+/**
+ * Whether a run ends because the phone has internet (2026-12-21): the room no longer counts as offline (`offline`,
+ * `offlineForSharing`: a minute online, or the room stopped) and no session is under way. Its work goes through the
+ * internet then, and without this the share stood on screen until its quiet time ran out, with the radios off.
+ */
+export function runEndsOnline(r: ShareRun | null, f: { offline: boolean }): boolean {
+  return r !== null && !r.sharing && !f.offline;
+}
+
+/**
+ * Whether Share nearby and the header show the share as under way: offline, or a session finishing. In the first minute
+ * online it goes on unseen, so a phone that flips between online and offline keeps the share the person tapped for.
+ */
+export function runShown(r: ShareRun | null, f: { offline: boolean }): r is ShareRun {
+  return r !== null && (f.offline || r.sharing);
 }
 
 /** Whether a session moved anything either way: events, recordings or the library's files. */

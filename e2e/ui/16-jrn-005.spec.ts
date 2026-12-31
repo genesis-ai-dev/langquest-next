@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { signIn } from './fixture';
 import { projectionPass } from './pass-helpers';
+import { openKind } from './setup-helpers';
 import { Devices, backToTabs, passageRow, syncUntil, watch } from './16-helpers';
 import { button, byId, expect, expectToast, field, openAs, openSignedOut, primary, screenText, tab, test, text, useWorld } from './support';
 
@@ -48,6 +49,7 @@ test('JRN-005 A coordinator gets a language ready and starts its team @p0 @wide'
     // As many languages as the team reads (decision 130): English is ticked already.
     await expect(coord.getByRole('checkbox', { name: /^English/ })).toBeChecked();
     await primary(coord).click();
+    await openKind(coord, 'guide');
     await expect(coord.getByRole('switch', { name: 'FIA study guides' })).toBeVisible();
     await primary(coord).click();
     // Question 3: who checks: the community, then a retelling (the Oral Review Path, its two checks named).

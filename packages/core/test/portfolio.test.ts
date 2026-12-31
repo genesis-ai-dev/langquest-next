@@ -122,6 +122,15 @@ describe('field report', () => {
     expect(fr.wentQuiet.map((r) => r.report.name)).toEqual(['Nuer']);
     expect([fr.window, fr.from, fr.to]).toEqual(['week', '2026-09-24', '2026-09-30']);
   });
+  it('counts only real countries: a language that recorded with none set adds none', () => {
+    const recorded = (name: string, country: string | null) =>
+      row(report({ name, country, uploads: { ...uploadedDaysAgo(0), daily: days('2026-08-27', 35, () => 2) } }));
+    const counts = (rows: LanguageRow[]) => { const fr = fieldReport(rows, 'week', NOW); return [fr.languagesRecording, fr.countries]; };
+    expect(counts([recorded('Dinka', null)])).toEqual([1, 0]);
+    expect(counts([recorded('Dinka', null), recorded('Nuer', 'SS'), recorded('Bari', 'SS'), recorded('Acholi', 'UG')])).toEqual([4, 2]);
+    // A country whose language did not record in the window is not one the recordings came from.
+    expect(counts([recorded('Dinka', null), row(report({ name: 'Nuer', country: 'SS' }))])).toEqual([1, 0]);
+  });
   it('year to date starts on 1 January and has no comparison', () => {
     const fr = fieldReport([], 'ytd', NOW);
     expect([fr.from, fr.to, fr.previousCards]).toEqual(['2026-01-01', '2026-09-30', null]);

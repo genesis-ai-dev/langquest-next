@@ -7,7 +7,7 @@
  */
 
 /** One film, as diag.ops_tutorial_films() gives it (sources/videos.ts FilmRow). */
-interface UseFilm { tutorial: string; language: string; madeAt: string; chosenAt: string | null; publishedAt: string | null; youtubeId: string | null }
+interface UseFilm { tutorial: string; language: string; sha256?: string; madeAt: string; chosenAt: string | null; publishedAt: string | null; youtubeId: string | null }
 
 /** One run of tutorial_publish or tutorial_comments, as diag.ops_youtube_runs() gives it. */
 export interface YouTubeRun { job: 'tutorial_publish' | 'tutorial_comments'; at: string; ms: number; outcome: string; error: string | null; n: Record<string, number> }
@@ -17,6 +17,8 @@ export type DayStop = 'units' | 'channel' | 'done' | 'error' | 'none';
 
 export interface UseUpload {
   at: string; tutorial: string; language: string; video: string;
+  /** This version on YouTube (https://youtu.be/…). */
+  youtube: string;
   /** When the version it replaced went up; null when it is the video's first in that language. */
   before: string | null;
 }
@@ -66,7 +68,8 @@ export function dayStop(runs: YouTubeRun[]): DayStop {
   return 'done';
 }
 
-export function youtubeUse(films: UseFilm[] | null, runs: YouTubeRun[] | null, title: (tutorial: string) => string, now = Date.now()): YouTubeUse {
+/** `stay`: the films (SHA-256) that use no upload, as a viewer sees no difference (an upload score of 0). */
+export function youtubeUse(films: UseFilm[] | null, runs: YouTubeRun[] | null, title: (tutorial: string) => string, now = Date.now(), stay: ReadonlySet<string> = new Set()): YouTubeUse {
   const all = films ?? [];
   const byVideo = new Map<string, UseFilm[]>();
   for (const f of all) {
@@ -83,7 +86,7 @@ export function youtubeUse(films: UseFilm[] | null, runs: YouTubeRun[] | null, t
     const up = list.filter((f) => f.publishedAt && f.youtubeId).sort((a, b) => a.publishedAt!.localeCompare(b.publishedAt!));
     up.forEach((f, i) => {
       const d = days.get(pacificDay(f.publishedAt!));
-      if (d) d.uploads.push({ at: f.publishedAt!, tutorial: f.tutorial, language: f.language, video: title(f.tutorial), before: i > 0 ? up[i - 1]!.publishedAt : null });
+      if (d) d.uploads.push({ at: f.publishedAt!, tutorial: f.tutorial, language: f.language, video: title(f.tutorial), youtube: `https://youtu.be/${f.youtubeId}`, before: i > 0 ? up[i - 1]!.publishedAt : null });
     });
   }
   const runsOf = new Map<string, YouTubeRun[]>();
@@ -111,7 +114,7 @@ export function youtubeUse(films: UseFilm[] | null, runs: YouTubeRun[] | null, t
   for (const list of byVideo.values()) {
     const sorted = [...list].sort((a, b) => a.madeAt.localeCompare(b.madeAt));
     const newest = sorted[sorted.length - 1]!;
-    if (newest.youtubeId || !newest.chosenAt) continue;
+    if (newest.youtubeId || !newest.chosenAt || stay.has(newest.sha256 ?? '')) continue;
     const lastUp = sorted.filter((f) => f.youtubeId).map((f) => f.madeAt).pop() ?? '';
     const since = sorted.find((f) => f.madeAt > lastUp)!.madeAt;
     const w = waits.get(newest.language) ?? { videos: 0, since };

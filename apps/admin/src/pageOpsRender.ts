@@ -45,6 +45,58 @@ const ageOf = (iso) => iso ? ago(iso) : '–';
 // Intl names tl Filipino; the team and the app call it Tagalog.
 const languageName = (code) => { if (code === 'tl') return 'Tagalog'; try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; } };
 
+/**
+ * The line of all chapters timed since the verse timings run began (Caleb 2026-12-21): diag.ops_timings' chapters of
+ * each hour, added up hour by hour from 'before'. The line is flat where the run stopped. Pointing at a day gives its
+ * numbers. SVG with classes only: the page's policy allows no style attribute (admin.test.ts).
+ */
+function timingsLine(d) {
+  const HR = 3600000, now = Date.now();
+  const hrs = (d.hours || []).map((x) => ({ t: Date.parse(x.at), n: Number(x.n) || 0 })).filter((x) => isFinite(x.t)).sort((a, b) => a.t - b.t);
+  if (!hrs.length) return '';
+  const t0 = hrs[0].t, last = Math.max(hrs[hrs.length - 1].t, Math.floor(now / HR) * HR);
+  const by = new Map(hrs.map((x) => [x.t, x.n]));
+  let sum = Number(d.before) || 0;
+  const pts = [{ t: t0, v: sum }];
+  for (let t = t0; t <= last; t += HR) { sum += by.get(t) || 0; pts.push({ t: Math.max(t + 1, Math.min(t + HR, now)), v: sum }); }
+  const tEnd = pts[pts.length - 1].t, total = sum;
+  const W = 1000, H = 250, L = 64, R = 24, T = 14, B = 34;
+  const raw = Math.max(1, total) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) || mag * 10;
+  const top = Math.max(step, Math.ceil(total * 1.08 / step) * step);
+  const x = (t) => (L + (t - t0) / Math.max(1, tEnd - t0) * (W - L - R)).toFixed(1);
+  const y = (v) => (T + (1 - v / top) * (H - T - B)).toFixed(1);
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="yl" x="' + (L - 8) + '" y="' + (Number(y(v)) + 4) + '">' + num(v) + '</text>';
+  // A mark and a name at each day's start (the browser's clock), fewer when the run is long.
+  const first = new Date(t0); first.setHours(0, 0, 0, 0);
+  const days = [];
+  for (let a = new Date(first); a.getTime() < tEnd; a.setDate(a.getDate() + 1)) days.push(a.getTime());
+  const every = Math.max(1, Math.ceil(days.length / 12));
+  const dayName = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  days.forEach((a, i) => {
+    if (a < t0 || i % every) return;
+    g += '<line class="tick" x1="' + x(a) + '" x2="' + x(a) + '" y1="' + (H - B) + '" y2="' + (H - B + 5) + '"/><text class="xl" x="' + x(a) + '" y="' + (H - 12) + '">' + esc(dayName(a)) + '</text>';
+  });
+  const line = pts.map((p) => x(p.t) + ',' + y(p.v)).join(' ');
+  const area = '<path class="area" d="M' + x(t0) + ',' + y(0) + ' L' + line.split(' ').join(' L') + ' L' + x(tEnd) + ',' + y(0) + ' Z"/>';
+  // Each day, a box to point at: the chapters of that day and all chapters at its end.
+  const hits = days.map((a) => {
+    const b = new Date(a); b.setDate(b.getDate() + 1);
+    const s = Math.max(a, t0), e = Math.min(b.getTime(), tEnd);
+    if (e <= s) return '';
+    let inDay = 0, upTo = Number(d.before) || 0;
+    for (const h of hrs) { if (h.t < b.getTime()) upTo += h.n; if (h.t >= a && h.t < b.getTime()) inDay += h.n; }
+    return '<rect class="hit" x="' + x(s) + '" y="' + T + '" width="' + Math.max(1, Number(x(e)) - Number(x(s))).toFixed(1) + '" height="' + (H - T - B) + '"><title>' +
+      esc(dayName(a)) + ': ' + num(inDay) + ' chapters timed on this day, ' + num(upTo) + ' in all at its end</title></rect>';
+  }).join('');
+  const ex = x(tEnd), ey = y(total);
+  return '<h3>All chapters timed since the run started</h3><svg class="tmline" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
+    esc('Chapters timed over time: ' + num(total) + ' now') + '">' + g + area + '<polyline class="ln" points="' + line + '"/>' + hits +
+    '<circle class="end" cx="' + ex + '" cy="' + ey + '" r="5"/><text class="endl" x="' + (Number(ex) - 10) + '" y="' + (Number(ey) - 10) + '">' + num(total) + ' now</text></svg>' +
+    '<p class="muted">The line adds the chapters of each hour. A flat part shows a time when no chapter was timed. Point at a day to see its numbers.</p>';
+}
+
 Object.assign(RENDER, {
   safety(d) {
     const today = d.rejected[d.rejected.length - 1] || {};
@@ -138,20 +190,24 @@ Object.assign(RENDER, {
     const CAUGHT_UP = 3;
     const update = (u, platform) => {
       const phones = u.phones ? ' · ' + num(u.phones.on) + ' of ' + num(u.phones.of) + ' ' + PHONES[platform] + ' run it' : '';
-      const how = u.waiting ? 'PR open, not merged yet: copy PR ' + u.copy + ' ' + u.waiting + ' · ' : u.copy ? 'copied by PR ' + u.copy + ' · ' : '';
+      // Plain words for an admin who follows a fix to the phones (LAN-564): "pull request", never "PR", and a copy
+      // that waits says first that no phone has it yet.
+      const how = u.waiting ? 'Not on phones yet: copy pull request ' + u.copy + ' ' + u.waiting + ' · ' : u.copy ? 'copied by pull request ' + u.copy + ' · ' : '';
       const small = esc(how) + esc(ago(u.at)) + esc(phones);
       const cls = 'pu' + (u.waiting ? ' pend' : '') + (u.needsPerson ? ' stuck' : '') + (u.copy ? ' cp' : '');
       const link = (n, name, body) => '<a class="' + cls + '" href="https://github.com/' + esc(d.repo) + '/pull/' + encodeURIComponent(n) + '" target="_blank" rel="noopener" title="' + esc(name) + '">' + body + '</a>';
       if (u.rollBack || (!u.pr && !u.copy)) {
-        const name = u.rollBack ? 'Back to the build\'s own code' : 'Update ' + u.id.slice(0, 8);
+        // An update with no pull request is named by when EAS sent it, not by its id.
+        const name = u.rollBack ? 'Back to the build\'s own code' : 'Update of ' + new Date(u.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         return '<div class="' + cls + '" title="' + esc(name) + '"><b>' + esc(name) + '</b><small>' + small + '</small></div>';
       }
-      if (!u.pr) { const name = 'Copy PR ' + u.copy + (u.title ? ' · ' + u.title : ''); return link(u.copy, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }
+      if (!u.pr) { const name = 'Copy pull request ' + u.copy + (u.title ? ' · ' + u.title : ''); return link(u.copy, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }
       const prs = [{ pr: u.pr, title: u.title }].concat(u.also || []);
       const shown = prs.slice(0, prs.length > CAUGHT_UP + 1 ? CAUGHT_UP : prs.length);
       const more = prs.length - shown.length + (u.more || 0);
-      return shown.map((p) => { const name = 'PR ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
-        (more ? link(u.copy, num(more) + ' more PRs in copy PR ' + u.copy, '<b>' + esc(num(more) + ' more PRs in copy PR ' + u.copy) + '</b><small>' + small + '</small>') : '');
+      const moreName = num(more) + ' more ' + (more === 1 ? 'pull request' : 'pull requests') + ' in copy pull request ' + u.copy;
+      return shown.map((p) => { const name = 'Pull request ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
+        (more ? link(u.copy, moreName, '<b>' + esc(moreName) + '</b><small>' + small + '</small>') : '');
     };
     const card = (c, platform) => '<div class="pc ' + esc(c.tone) + '" data-card="' + esc(storeCardId(platform, c.title)) + '"><b>' + esc(c.title) + '</b>' + (c.version ? ' <small>' + esc(c.version) + '</small>' : '') +
       '<span>' + esc(c.state) + '</span>' + (c.at ? '<small>' + when(c.at) + '</small>' : '') +
@@ -180,8 +236,7 @@ Object.assign(RENDER, {
   },
   releases(d) {
     const m = d.migrations;
-    let h = '<div class="stats">' + d.hosts.slice(1).map((x) => stat('<code>' + esc(x.build ? String(x.build).slice(0, 8) : '?') + '</code>', x.url.replace('https://', ''), x.error ? 'bad' : '')).join('') +
-      stat(m.behind === null ? '?' : num(m.behind), 'migrations behind main', m.behind ? 'bad' : '', NOW) + '</div>';
+    let h = '<div class="stats">' + stat(m.behind === null ? '?' : num(m.behind), 'migrations behind main', m.behind ? 'bad' : '', NOW) + '</div>';
     if (m.error) h += '<p class="muted">' + esc(m.error) + '</p>';
     h += '<h3>Errors phones reported</h3>' + table([{ h: 'Day', v: (r) => esc(r.day) }, { h: 'Errors', n: true, v: (r) => num(r.errors) }, { h: 'Crashes', n: true, v: (r) => '<span class="' + (r.crashes ? 'warn' : '') + '">' + num(r.crashes) + '</span>' }, { h: 'Installs', n: true, v: (r) => num(r.installs) }], d.errorsByDay.slice().reverse());
     h += '<h3>What shipped, 14 days</h3>' + table([{ h: 'When', v: (e) => when(e.at) }, { h: 'What', v: (e) => '<span class="tag">' + esc(e.kind) + '</span> ' + esc(e.text) }], d.timeline.slice(0, 40));
@@ -267,7 +322,9 @@ Object.assign(RENDER, {
       (r ? stat(r.error ? '?' : num(r.objects), 'R2 objects', '', 'latest daily count') : stat('–', 'R2 (needs ADMIN_CLOUDFLARE_TOKEN)')) + '</div>';
     if (b && b.error) h += '<p class="bad">' + esc(b.error) + '</p>';
     if (r && r.error) h += '<p class="bad">' + esc(r.error) + '</p>';
-    h += '<p class="notice">R2 holds the only copy of recordings: there is no second copy yet.</p>';
+    const c = d.secondCopy;
+    h += c ? '<h3>Second copy at Backblaze</h3><p>' + when(c.at) + ' · ' + esc(num((c.n.there || 0) + (c.n.copied || 0))) + ' of ' + esc(num(c.n.objects)) + ' files have a second copy · ' + esc(num(c.n.read_back)) + ' read back, ' + esc(num(c.n.read_back_bad)) + ' bad</p>'
+      : '<p class="notice">R2 holds the only copy of recordings: there is no second copy yet.</p>';
     h += '<h3>Nightly R2 check</h3>' + (d.reconcile ? '<p>' + when(d.reconcile.at) + ' · ' + esc(d.reconcile.outcome) + ' · ' + esc(Object.entries(d.reconcile.n).map(([k, v]) => k + ' ' + num(v)).join(' · ')) + '</p>' : '<p class="muted">Not run yet.</p>');
     h += '<h3>Files lost on phones (decision 92)</h3>' + table([{ h: 'Day', v: (x) => esc(x.day) }, { h: 'Installs', n: true, v: (x) => num(x.installs) }, { h: 'Files', n: true, v: (x) => num(x.files) }], d.lostFiles.slice().reverse());
     return h;
@@ -291,12 +348,15 @@ Object.assign(RENDER, {
     return h;
   },
   support(d) {
-    const fb = d.feedbackOpen;
+    // What people sent is on User reports, its one home, not counted here too.
     return '<div class="stats">' + stat(num(d.reports.open), 'open reports', d.reports.open ? 'warn' : '', oldest(d.reports.oldestAt, 'none open')) +
       stat(num(d.reports.staffOnly), 'only staff can act on', d.reports.staffOnly ? 'warn' : '', NOW) + stat(num(d.reports.resolvedWeek), 'resolved this week', '', LAST_WEEK) +
-      stat(num(d.suspended.total), 'suspended', '', NOW) +
-      stat(fb ? num(fb.open) : '–', 'feedback not done', '', fb ? oldest(fb.oldestAt, 'none open') : 'could not read') + '</div>' +
+      stat(num(d.suspended.total), 'suspended', '', NOW) + '</div>' +
       '<p class="muted">Act on reports with npm run moderation -- --hosted (decision 48).</p>' +
+      // An organization's own content for us to bring in (pageContentRequests.ts, docs/own-content.md).
+      contentRequestsHtml(d.contentRequests) +
+      // What the assistant cost each organization today, and its limit (pageAssistantUse.ts).
+      assistantUseHtml(d.assistant) +
       // Blue checks (decisions.md 173): an admin confirmed an address at the domain; staff check the domain is this organization.
       '<h3>Blue check requests</h3>' + (d.verifications === null ? '<p class="muted">Could not read them (the database lacks diag.org_verification_requests).</p>'
         : '<p class="muted">An admin of each confirmed an email address at the domain. Open the website first: is it this organization? npm run org-verification -- list --hosted shows the address.</p>' +
@@ -381,7 +441,7 @@ Object.assign(RENDER, {
     h += table([
       { h: '', v: (w) => w.chosenAt ? '' : '<input type="checkbox" data-yt-item data-t="' + esc(w.tutorial) + '" data-l="' + esc(w.language) + '" data-s="' + esc(w.sha256) + '" aria-label="Choose ' + esc(w.title) + '">' },
       { h: 'Language', v: (w) => esc(languageName(w.language)) },
-      { h: 'Video', v: (w) => esc(w.title) + '<br><small>' + esc(w.playlist) + (w.replaces ? ' · replaces <a href="https://youtu.be/' + esc(w.replaces) + '" target="_blank" rel="noopener noreferrer">' + esc(w.replaces) + '</a>' : '') + '</small>' },
+      { h: 'Video', v: (w) => videoName(w.title, w.tutorial, w.language) + '<br><small>' + esc(w.playlist) + (w.replaces ? ' · replaces <a href="https://youtu.be/' + esc(w.replaces) + '" target="_blank" rel="noopener noreferrer">' + esc(w.replaces) + '</a>' : '') + '</small>' },
       { h: 'Length', n: true, v: (w) => Math.floor(w.seconds / 60) + ':' + String(w.seconds % 60).padStart(2, '0') },
       { h: 'Made', v: (w) => when(w.madeAt) },
       { h: 'State', v: (w) => !w.chosenAt ? '<span class="warn">ready</span>' : w.failed ? '<span class="bad">' + esc(w.failed) + '</span><br><small>' + when(w.failedAt) + '</small>' : 'chosen ' + when(w.chosenAt) },
@@ -393,21 +453,22 @@ Object.assign(RENDER, {
   videofeedback(d) {
     const out = (href, text) => '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';
     const titles = new Map(d.videos.map((v) => [v.tutorial, v.title]));
-    const video = (t) => t ? esc(titles.get(t) || t) : '';
+    // A video's name links to it on YouTube in the language of what came in (pageVideos.ts videoName); a note has none, so English.
+    const video = (t, l) => t ? videoName(titles.get(t) || t, t, l || 'en') : '';
     // server/tutorialFeedback.ts inputLink
     const link = (i) => i.kind === 'comment' ? (i.youtubeId && i.ref ? 'https://www.youtube.com/watch?v=' + i.youtubeId + '&lc=' + i.ref : 'https://studio.youtube.com')
       : i.kind === 'code' ? (i.pr ? 'https://github.com/genesis-ai-dev/langquest-next/pull/' + i.pr : i.ref ? 'https://github.com/genesis-ai-dev/langquest-next/commit/' + i.ref : null) : null;
     const where = (i) => i.kind === 'comment' ? 'Comment' + (i.language ? ', ' + esc(languageName(i.language)) : '') : i.kind === 'code' ? 'Code change' + (i.pr ? ' #' + i.pr : '') : 'Note';
     const said = (i) => esc(i.english || i.text) + (i.kind === 'comment' && i.english && i.language !== 'en' ? '<details><summary>As written</summary>' + esc(i.text) + '</details>' : '');
     let h = '<div class="stats">' + stat(num(d.open), 'suggestions waiting', d.open ? 'warn' : '', NOW) + stat(num(d.waiting), 'not looked at yet', '', 'Claude looks at 10:00 UTC') +
-      stat(num(d.unfiled), 'not in Linear yet', d.unfiled ? 'warn' : '', NOW) +
+      stat(num(d.unfiled), 'not issues yet', d.unfiled ? 'warn' : '', NOW) +
       stat(d.last ? when(d.last.at) : 'never', 'last look', '', d.last ? num(d.last.looked) + ' looked at, ' + num(d.last.suggested) + ' suggested' : '') + '</div>';
     if (d.last) h += '<p class="muted">' + out(d.last.runUrl, 'The last look\'s run on GitHub') + ', up to ' + out('https://github.com/genesis-ai-dev/langquest-next/commit/' + d.last.sha, '<code>' + esc(d.last.sha.slice(0, 8)) + '</code>') + '.</p>';
     h += '<p class="muted">Suggestions waiting for a yes or no are under Waits on you, above.</p>';
     h += '<h3>What came in</h3>' + table([
       { h: 'When', v: (i) => when(i.at) },
       { h: 'Kind', v: (i) => where(i) },
-      { h: 'Video', v: (i) => video(i.tutorial) },
+      { h: 'Video', v: (i) => video(i.tutorial, i.language) },
       { h: 'What it says', v: (i) => said(i) },
       { h: 'Reply suggested', v: (i) => i.reply ? esc(i.replyEnglish || i.reply) + (i.language !== 'en' ? '<details><summary>In ' + esc(languageName(i.language)) + '</summary>' + esc(i.reply) + '</details>' : '') : '' },
       { h: 'Claude\'s answer', v: (i) => i.lookedAt ? esc(i.outcome || '') : '<span class="muted">at the next look</span>' },
@@ -423,11 +484,16 @@ Object.assign(RENDER, {
   userissues(d) { return userIssuesHtml(liveIssues(d)); },
   // What people sent from help mode, each with its Linear issue (pageReports.ts).
   userreports(d) { return userReportsHtml(d); },
+  // The emails sent to contact@langquest.org, each with who sent it, its text, its files' names, what Claude decided and
+  // staff's marks (pageReports.ts contactEmailsHtml). Staff answer from the mailbox.
+  contactemails(d) { return contactEmailsHtml(d); },
+  // The addresses that get emails to the team, and which kinds each gets (pageTeamEmails.ts).
+  forwarding(d) { return teamEmailsHtml(d); },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
   research(d) { return researchHtml(d); },
-  // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.
+  // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and issues; the detail is in each issue.
   nightly(d) {
-    const issue = (i) => /^https:\/\/linear\.app\//.test(String(i.url || '')) ? '<a href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + esc(i.id) + '</a>' : esc(i.id);
+    const issue = (i) => /^LAN-[0-9]{1,9}$/.test(String(i.id || '')) ? '<a href="#g/issues/' + esc(i.id) + '">' + esc(i.id) + '</a>' : esc(i.id);
     const said = (s) => s.detail ? '<br><small>' + esc(s.detail) + '</small>' : '';
     const result = (s) => (s.broke ? '<span class="bad">broke: ' + esc(s.broke) + '</span>'
       : '<span class="' + (s.failed ? 'warn' : 'good') + '">' + (s.ran !== null ? num(s.passed) + ' of ' + num(s.ran) + ' passed' : s.failed ? 'failed' : 'passed') + '</span>') + said(s);
@@ -436,8 +502,8 @@ Object.assign(RENDER, {
       { h: 'Suite', v: (x) => x.s ? esc(x.s.suite) + '<br><small>' + esc(x.r.title) + '</small>' : esc(x.r.title) },
       { h: 'Last night', v: (x) => x.r.run ? '<a href="' + esc(x.r.run.url) + '" target="_blank" rel="noopener">' + when(x.r.run.at) + '</a><br><small><code>' + esc(x.r.run.sha) + '</code></small>' : '<span class="muted">no scheduled run on main yet</span>' },
       { h: 'Result', v: (x) => x.s ? result(x.s) : '' },
-      { h: 'Linear', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
-    ], rows) + '<p class="muted">Each failure, with its error and screen, is in its Linear issue.</p>';
+      { h: 'Issues', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
+    ], rows) + '<p class="muted">Each failure, with its error and screen, is in its issue.</p>';
   },
   // The Frontier Claude plan this week (sources/claudePlan.ts): the same words as the Overview's monitor (pageOverview.ts planOf), with the run they came from.
   claudeplan(d) {
@@ -461,18 +527,19 @@ Object.assign(RENDER, {
       stat(num(d.perHour), 'chapters an hour', d.jobs.running && !d.lastHour ? 'warn' : '', num(d.lastHour) + ' in the last hour') +
       stat(num(d.chapters.passed), 'chapters passed the check', d.chapters.failed ? '' : 'good', num(d.chapters.failed) + ' failed it') +
       stat(num(d.jobs.running), 'aligners at work', '', num(d.jobs.waiting) + ' jobs wait') +
-      stat(num(d.jobs.finished), 'jobs finished', d.jobs.failed ? 'warn' : '', num(d.jobs.failed) + ' failed, of ' + num(d.jobs.total)) +
+      stat(num(d.jobs.finished), 'jobs finished', '', num(d.jobs.failed) + ' failed, of ' + num(d.jobs.total)) +
       stat(num(d.languagesDone) + ' of ' + num(d.languages), 'languages complete', '', num(d.bibles) + ' Bibles') +
       stat(num(checked), 'samples checked by ear', r.off ? 'warn' : '', num(r.good || 0) + ' good, ' + num(r.close || 0) + ' close, ' + num(r.off || 0) + ' off') + '</div>';
     // SVG, not a style attribute: the page's policy allows none (admin.test.ts).
     h += '<svg class="tmbar" viewBox="0 0 1000 14" preserveAspectRatio="none" role="img" aria-label="' + share + '% of chapters timed"><rect class="tmbg" width="1000" height="14" rx="7"/><rect class="tmfg" width="' + Math.round(Math.min(100, share) * 10) + '" height="14" rx="7"/></svg>';
+    h += timingsLine(d);
     const top = Math.max(1, ...d.days.map((x) => x.n));
     if (d.days.length) h += '<h3>Chapters timed each day</h3><svg class="tmdays" viewBox="0 0 ' + (d.days.length * 40) + ' 84" role="img" aria-label="Chapters timed each day">' + d.days.map((x, i) => {
       const bh = Math.max(2, Math.round(x.n / top * 60));
       return '<g><title>' + esc(x.day) + ': ' + num(x.n) + ' chapters</title><rect x="' + (i * 40 + 11) + '" y="' + (64 - bh) + '" width="18" height="' + bh + '" rx="2"/><text x="' + (i * 40 + 20) + '" y="80">' + esc(x.day.slice(5)) + '</text></g>';
     }).join('') + '</svg>';
     h += '<p class="tmlinks"><a class="button" href="/timings-review">Check samples by ear</a> <a href="https://github.com/genesis-ai-dev/langquest-next/actions/workflows/timings.yml" target="_blank" rel="noopener">The runs on GitHub</a></p>';
-    if (d.failedJobs.length) h += '<h3>Jobs that failed</h3>' + table([
+    if (d.failedJobs.length) h += '<h3>Jobs that failed</h3><p class="muted">Nothing to do: these recordings have no verse timings for the chapters named here, and the audio still plays. 10 or more in a day show as a problem.</p>' + table([
       { h: 'Bible', v: (j) => esc(j.bibleName || j.bibleId) + '<br><small>' + esc(j.language) + ' · ' + esc(j.fileset) + ' · ' + num(j.books) + ' books</small>' },
       { h: 'Why', v: (j) => esc(j.error) }, { h: 'When', v: (j) => j.at ? when(j.at) : '–' }
     ], d.failedJobs);

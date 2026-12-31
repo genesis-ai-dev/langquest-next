@@ -40,7 +40,11 @@ const askKey = (profileId: string) => `nearbyCertAsked:${profileId}`;
 const openOrgsKey = (profileId: string) => `nearbyOpenOrgs:${profileId}`;
 const OPEN_KEY = 'nearbyOpen';
 
-/** Reasons asked once this run, so an answer that cannot settle them does not ask again at every check. */
+/**
+ * Reasons answered this run, or being asked, so an answer that cannot settle them does not ask again at every check. A
+ * call that got no answer takes its reasons out again (`refresh`), or a language whose key it missed had none until the
+ * app started again, while Share nearby said to connect once (Carl, 2026-12-21).
+ */
 const askedThisRun = new Set<string>();
 
 /** Each tag above is `<reason>:<actorId>:...`. */
@@ -75,10 +79,14 @@ function noteLimited(actorId: string, limited: boolean): void {
   else limitedNow.delete(actorId);
 }
 
-/** One refresh at a time; a failure is noted and costs nothing but the call. Each one ends by telling who listens. */
-export function refreshNearbyIdentity(input: IdentityInput): Promise<void> {
-  turn = turn.then(() => refresh(input)).catch((e: unknown) => noteExpected('nearby identity', e)).finally(heldChanged);
-  return turn;
+/**
+ * One refresh at a time; a failure is noted and costs nothing but the call. Each one ends by telling who listens. False
+ * when it asked and got no answer, so it is worth asking again.
+ */
+export function refreshNearbyIdentity(input: IdentityInput): Promise<boolean> {
+  const run = turn.then(() => refresh(input)).catch((e: unknown) => { noteExpected('nearby identity', e); return false; }).finally(heldChanged);
+  turn = run.then(() => undefined);
+  return run;
 }
 
 /** Whether this phone holds teammates' recordings, by its cover alone (`holdChoiceOf`), where `openLanguage` reads it (5.6). Async as it was. */
@@ -135,11 +143,12 @@ async function openedLanguages(input: IdentityInput): Promise<string[]> {
   return [...out];
 }
 
-async function refresh(input: IdentityInput): Promise<void> {
+/** False when a call was due and the Worker did not answer it. */
+async function refresh(input: IdentityInput): Promise<boolean> {
   const { actorId, orgId } = input;
   const flag = nearbyFlag(actorId);
   // The server has not said this run: keep everything, and ask nothing.
-  if (!flag.features) return;
+  if (!flag.features) return true;
   const orgsOn = nearbyOrgsOf(flag.features);
   const openOrgs = JSON.stringify(nearbyOpenOrgsOf(flag.features));
   const kept = await getStore();
@@ -154,10 +163,10 @@ async function refresh(input: IdentityInput): Promise<void> {
   const heldFind = parseFindKeys(await readFindKeys(actorId));
   const find = findKeysForOrgs(heldFind, orgsOn);
   if (!same(find, heldFind)) await keepFindKeys(actorId, Object.keys(find).length > 0 ? JSON.stringify(find) : null);
-  if (orgsOn.size === 0) return;
+  if (orgsOn.size === 0) return true;
 
   const key = await ensureInstallKey();
-  if (!key) return;
+  if (!key) return true;
   const store = await getStore();
   const last = parseAskRecord(await store.meta(askKey(actorId)));
   const membership = membershipMarkOf(input.org, actorId);
@@ -175,14 +184,22 @@ async function refresh(input: IdentityInput): Promise<void> {
     heldRevokedSeqs,
     languageWithoutKey: !!languageTag && orgsOn.has(orgId) && !find[where!] && !askedThisRun.has(languageTag)
   });
-  if (!reason) return;
-  // Whatever comes back, these were asked for this run.
-  for (const org of orgsOn) if (!chains[org]) askedThisRun.add(noChainTag(org));
-  for (const [org, seq] of Object.entries(flag.revokedSeqs)) askedThisRun.add(revokedTag(org, seq));
-  if (languageTag) askedThisRun.add(languageTag);
-
-  const languages = languagesToName(find, orgId, await openedLanguages(input), orgsOn);
-  await ask(input, key, languages, find, last, membership, false);
+  if (!reason) return true;
+  // Whatever the answer says, these were asked for this run; with no answer they were not.
+  const asking = [
+    ...[...orgsOn].filter((org) => !chains[org]).map(noChainTag),
+    ...Object.entries(flag.revokedSeqs).map(([org, seq]) => revokedTag(org, seq)),
+    ...(languageTag ? [languageTag] : [])
+  ].filter((tag) => !askedThisRun.has(tag));
+  for (const tag of asking) askedThisRun.add(tag);
+  let answered = false;
+  try {
+    const languages = languagesToName(find, orgId, await openedLanguages(input), orgsOn);
+    answered = await ask(input, key, languages, find, last, membership, false);
+  } finally {
+    if (!answered) for (const tag of asking) askedThisRun.delete(tag);
+  }
+  return answered;
 }
 
 /**
@@ -233,8 +250,7 @@ async function ask(input: IdentityInput, key: InstallKey, languages: string[], f
     if (again) return true;
     const fresh = await replaceInstallKey();
     await forgetAllChains();
-    if (fresh) await ask(input, fresh, languages, find, last, membership, true);
-    return true;
+    return fresh ? ask(input, fresh, languages, find, last, membership, true) : true;
   }
 
   // `now: null`: Hello checks expiry against its own clock; a phone's wrong date must not drop a fresh certificate here.

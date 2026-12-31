@@ -1,5 +1,5 @@
 // A value followed slowly, for work that need not keep up with it.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState } from 'react';
 
 /**
  * A value that can change many times a second, followed at most once every
@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 export function useSlowly<T>(value: T, ms: number): T {
   const [slow, setSlow] = useState(value);
   const latest = useRef(value);
-  latest.current = value;
+  useInsertionEffect(() => { latest.current = value; });
   const waiting = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (Object.is(value, slow) || waiting.current) return;

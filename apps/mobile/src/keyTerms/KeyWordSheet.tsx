@@ -6,7 +6,7 @@
 // and Add to our key words for someone who may edit them. FIA's study
 // guides open the same sheet for a word the team's list holds, and a team's
 // word made from a list shows the list's meaning on its page (`FromList`).
-import { keyTermsFor, languageName, sourceLineCredit, type KeyWordDoc } from '@langquest-next/core';
+import { keyTermFieldShown, keyTermFieldsFor, keyTermsFor, languageName, sourceLineCredit, type KeyWordDoc } from '@langquest-next/core';
 import { LicenceLine } from '../sources/LicenceSheet';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -25,6 +25,7 @@ import { ownWordOf, shortName, type KeyWordList } from './listsModel';
 import { meaningParagraphs } from './searchModel';
 import { useKeyWordAudio } from './useKeyWordAudio';
 import { a11yState } from '../ui/a11yModel';
+import { WordPictures } from './lazyPictures';
 
 /** How long a recording is: "8 min", or the clock under a minute. */
 function recordingLength(seconds: number): string {
@@ -131,6 +132,8 @@ export function KeyWordSheet(props: {
   const verses = word === props.word && props.verses?.keys.length ? props.verses : null;
   const back = trail.length > 1 ? () => setTrail(trail.slice(0, -1)) : undefined;
   const add = props.onAdd && !mine ? props.onAdd : null;
+  // The list's pictures and videos of the word (docs/decisions/2026-12-18-a-key-word-shows-pictures-and-videos.md), unless the language hides them.
+  const pictures = keyTermFieldShown(keyTermFieldsFor(ctx.org.state?.keyTermFields, state?.keyTermFields), 'picture');
   return (
     <Sheet visible title={word.term} sub={t('keyTerms.sheet.sub', { name, language: languageLabel(list.language) })} onClose={props.onClose}
       {...(back ? { onBack: back } : {})}
@@ -143,6 +146,7 @@ export function KeyWordSheet(props: {
       {back ? <LinkBtn label={t('keyTerms.sheet.backTo', { term: trail[trail.length - 2]!.term })} help={t('keyTerms.sheet.backToHelp')} style={{ alignSelf: 'flex-start' }} onPress={back} /> : null}
       {word.gloss ? <Text style={txt.bodyMuted}>{word.gloss}</Text> : null}
       <KeyWordHear key={word.id} ctx={ctx} list={list} word={word} />
+      {pictures ? <WordPictures ctx={ctx} media={word.media} source={list.source} /> : null}
       {verses ? (
         <View style={{ gap: space.sm }}>
           <SectionLabel label={t('keyTerms.lists.inPassage')} />

@@ -139,6 +139,8 @@ export type LetInEnd =
    * review item 3): they can work already, and any teammate gives the rest.
    */
   | 'dropped-docs'
+  /** Let in, and the new phone could not keep the copy (`bye`'s `why`, 2026-12-23): no teammate can finish it until that is put right there. */
+  | 'not-kept'
   /** This phone's pass has let in as many people as it allows (2026-11-24, review item 7): nobody more until it reaches the internet. */
   | 'used-up'
   /** The phone was locked or left, or the screen closed: the code is gone (5.8). */
@@ -153,11 +155,12 @@ export type LetInEnd =
  * are in, and what was newer comes from any teammate or the server.
  */
 export function letInEndOf(r: {
-  ended: { how: string; reason?: string; detail?: string }; versionsDiffer: boolean; clockOff: boolean;
+  ended: { how: string; reason?: string; detail?: string; why?: string }; versionsDiffer: boolean; clockOff: boolean;
   join: { granted: boolean; refused: string | null; exchange?: boolean; copyWhole?: boolean } | null;
   copyServed?: { stateRefused: string | null };
 }): LetInEnd | 'done' {
   if (r.join?.granted) {
+    if (r.ended.how === 'heard' && r.ended.why === 'not-kept') return 'not-kept';
     if (r.ended.how !== 'done' && !r.join.exchange) return r.join.copyWhole ? 'dropped-docs' : 'dropped-after';
     return r.copyServed?.stateRefused ? 'copy-short' : 'done';
   }

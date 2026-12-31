@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 /**
- * The fix team's read of Linear: the issue manager reads any issue, comment, project or cycle of the
- * team's Linear, as a coding thread does with its Linear connector, and changes nothing
- * (docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md, amended 2026-12-14).
+ * The fix team's read of the issues: the issue manager reads any issue of the team, with its comments, links,
+ * relations and history, as a coding thread does, and changes nothing
+ * (docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md, amended 2026-12-14). The issues left
+ * Linear for the database (docs/issues-plan.md); the file keeps its name, so the workflows that copy it did not change.
  *
- * As root beside the manager (scripts/agent-sandbox.mjs), it holds the job's Linear key, which the
- * manager never sees, and takes a GraphQL query, never a mutation or a subscription. As agent_reader's
- * views do for production, it takes emails, IP addresses and phone numbers out of each answer.
+ * As root beside the manager (scripts/agent-sandbox.mjs), it holds the job's GitHub OIDC token request, which the
+ * manager never sees, and asks the issues door for the jobs (scripts/issues-door.mjs) for `get` and `list` only,
+ * never a change. As agent_reader's views do for production, it takes emails, IP addresses and phone numbers out of
+ * each answer.
  *
  *   node scripts/agent-linear.mjs serve | start     (start: serve in the background, its pid kept for `stop`)
- *   node scripts/agent-linear.mjs ask '<query>' ['<variables as JSON>']    the manager's side, installed as
- *        /srv/agent/tools/linear.mjs (prints Linear's answer)
+ *   node scripts/agent-linear.mjs get LAN-12        the manager's side, installed as /srv/agent/tools/linear.mjs:
+ *        one issue with its text, comments, links and relations
+ *   node scripts/agent-linear.mjs list '<filters as JSON>'    issues by {issues, states, open, openOrSince, label,
+ *        title, titleStarts, since, full, comments, links, limit}, the newest change first
  *
- * Env (serve): LINEAR_API_KEY, RUNNER_TEMP.
+ * Env (serve): ACTIONS_ID_TOKEN_REQUEST_URL, ACTIONS_ID_TOKEN_REQUEST_TOKEN (the job's `id-token: write`), RUNNER_TEMP.
  */
 import { spawn } from 'node:child_process';
 import { openSync, writeFileSync } from 'node:fs';
@@ -21,16 +25,20 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const LINEAR_PORT = 47619;
-const LINEAR_GRAPHQL = 'https://api.linear.app/graphql';
 const MAX_ANSWER = 400_000;
+const FILTERS = ['issues', 'states', 'open', 'openOrSince', 'label', 'title', 'titleStarts', 'since', 'full', 'comments', 'links', 'limit'];
 
-/** Why a query is refused, or null: a read only. */
-export function queryRefusal(query) {
-  const q = String(query ?? '');
-  if (!q.trim()) return 'send {"query": "<a GraphQL query>", "variables": {...}}';
-  if (q.length > 20_000) return 'the query is longer than 20,000 characters';
-  if (/\b(mutation|subscription)\b/i.test(q)) return 'only a query: no mutation and no subscription (this read changes nothing in Linear)';
-  return null;
+/** Why a read is refused, or null: `get` of one issue, or `list` with the door's filters only. */
+export function askRefusal(ask) {
+  if (!ask || typeof ask !== 'object') return 'send {"op": "get", "issue": "LAN-12"} or {"op": "list", "filter": {...}}';
+  if (ask.op === 'get') return /^(LAN-)?[1-9][0-9]{0,8}$/i.test(String(ask.issue ?? '')) ? null : 'get takes an issue such as LAN-12';
+  if (ask.op === 'list') {
+    const f = ask.filter ?? {};
+    if (typeof f !== 'object' || Array.isArray(f)) return 'list takes its filters as one JSON object';
+    const other = Object.keys(f).filter((k) => !FILTERS.includes(k));
+    return other.length ? `list takes only these filters: ${FILTERS.join(', ')} (not ${other.join(', ')})` : null;
+  }
+  return 'only get and list: this read changes no issue';
 }
 
 const EMAIL = /[^\s@<>()[\]`,;:"'\\]+@[^\s@<>()[\]`,;:"'\\]+\.[A-Za-z]{2,}/g;
@@ -50,8 +58,7 @@ export function maskAnswer(value) {
 }
 
 function serve() {
-  const key = process.env.LINEAR_API_KEY;
-  if (!key) throw new Error('no LINEAR_API_KEY: the Linear read cannot start');
+  const door = import('./issues-door.mjs').then(({ issuesDoor }) => issuesDoor({ workflow: 'the fix team\'s jobs' }));
   const server = createServer((req, res) => {
     const reply = (code, body) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     if (req.method !== 'POST' || req.url !== '/query') return reply(404, { error: 'POST /query only' });
@@ -60,22 +67,21 @@ function serve() {
     req.on('end', async () => {
       let ask = null;
       try { ask = JSON.parse(body); } catch { /* refused below */ }
-      const refusal = queryRefusal(ask?.query);
+      const refusal = askRefusal(ask);
       if (refusal) return reply(400, { error: refusal });
       try {
-        const r = await fetch(LINEAR_GRAPHQL, { method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ query: ask.query, variables: ask.variables ?? {} }) });
-        const text = await r.text();
-        let answer;
-        try { answer = maskAnswer(JSON.parse(text)); } catch { answer = { error: `Linear answered ${r.status} with no JSON` }; }
+        const d = await door;
+        const result = ask.op === 'get' ? await d.get(String(ask.issue)) : await d.list({ ...ask.filter, limit: Math.min(Number(ask.filter?.limit) || 100, 300) });
+        const answer = maskAnswer(result ?? { error: `no issue ${ask.issue}` });
         const out = JSON.stringify(answer);
-        reply(r.ok ? 200 : 502, out.length > MAX_ANSWER ? { error: `the answer is longer than ${MAX_ANSWER} characters: ask for fewer fields or fewer nodes (first: 20)` } : answer);
+        reply(result ? 200 : 404, out.length > MAX_ANSWER ? { error: `the answer is longer than ${MAX_ANSWER} characters: ask for fewer issues (limit) or leave out full and comments` } : answer);
       } catch (e) {
         reply(502, { error: e instanceof Error ? e.message : String(e) });
       }
     });
   });
-  server.on('error', (e) => { console.error(`[linear] could not start: ${e.message}`); process.exit(1); });
-  process.on('uncaughtException', (e) => console.error(`[linear] kept going after: ${e instanceof Error ? e.message : String(e)}`));
+  server.on('error', (e) => { console.error(`[issues] could not start: ${e.message}`); process.exit(1); });
+  process.on('uncaughtException', (e) => console.error(`[issues] kept going after: ${e instanceof Error ? e.message : String(e)}`));
   server.listen(LINEAR_PORT, '127.0.0.1');
 }
 
@@ -84,12 +90,17 @@ function start() {
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], { detached: true, stdio: ['ignore', logFd, logFd], env: process.env });
   child.unref();
   writeFileSync(join(process.env.RUNNER_TEMP || '/tmp', 'agent-linear.pid'), String(child.pid));
-  console.error(`[linear] listens on http://127.0.0.1:${LINEAR_PORT}`);
+  console.error(`[issues] listens on http://127.0.0.1:${LINEAR_PORT}`);
 }
 
-function ask(query, variables) {
-  let vars = {};
-  try { vars = variables ? JSON.parse(variables) : {}; } catch { console.error('the variables must be JSON'); process.exit(2); }
+function ask(op, arg) {
+  let payload;
+  if (op === 'get') payload = { op, issue: arg };
+  else {
+    let filter = {};
+    try { filter = arg ? JSON.parse(arg) : {}; } catch { console.error('the filters must be JSON, such as \'{"open": true}\''); process.exit(2); }
+    payload = { op, filter };
+  }
   const req = request(`http://127.0.0.1:${LINEAR_PORT}/query`, { method: 'POST', headers: { 'content-type': 'application/json' }, timeout: 120_000 }, (res) => {
     let text = '';
     res.on('data', (c) => (text += c));
@@ -98,18 +109,21 @@ function ask(query, variables) {
       process.exit(res.statusCode && res.statusCode < 300 ? 0 : 1);
     });
   });
-  req.on('timeout', () => req.destroy(new Error('no answer from the Linear read')));
+  req.on('timeout', () => req.destroy(new Error('no answer from the issues read')));
   req.on('error', (e) => { console.error(e.message); process.exit(1); });
-  req.end(JSON.stringify({ query, variables: vars }));
+  req.end(JSON.stringify(payload));
 }
 
+const USAGE = 'usage: linear.mjs get LAN-12 | list \'{"open": true, "titleStarts": "Nightly: "}\' (filters: ' + FILTERS.join(', ') + ')';
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [command, a, b] = process.argv.slice(2);
+  const [command, a] = process.argv.slice(2);
   if (command === 'serve') serve();
   else if (command === 'start') start();
-  else if (command === 'ask' && a) ask(a, b);
+  else if ((command === 'get' && a) || command === 'list') ask(command, a);
   else {
-    console.error('usage: agent-linear.mjs serve | start | ask \'<query>\' [\'<variables>\']');
+    // `ask '<GraphQL>'` was the Linear read: the issues are no longer in Linear.
+    console.error(command === 'ask' ? `The issues left Linear: there is no GraphQL here. ${USAGE}` : USAGE);
     process.exit(2);
   }
 }

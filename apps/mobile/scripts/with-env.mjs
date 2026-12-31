@@ -2,18 +2,18 @@
 // Runs a command with one environment's app settings (docs/environments.md):
 //
 //   node scripts/with-env.mjs development expo start
-//   node scripts/with-env.mjs preview expo run:android --variant release --device
+//   node scripts/with-env.mjs production expo run:android --variant release --device
 //
 // development reads .env.development.local (yours, ignored by git; optional)
-// over .env.development; preview and production read their committed file.
+// over .env.development; production reads its committed file.
 // Expo's own .env loading is off, so these files are the only source.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
 const [env, ...command] = process.argv.slice(2);
-if (!['development', 'preview', 'production'].includes(env) || !command.length) {
-  console.error('usage: node scripts/with-env.mjs <development|preview|production> <command> [args…]');
+if (!['development', 'production'].includes(env) || !command.length) {
+  console.error('usage: node scripts/with-env.mjs <development|production> <command> [args…]');
   process.exit(2);
 }
 

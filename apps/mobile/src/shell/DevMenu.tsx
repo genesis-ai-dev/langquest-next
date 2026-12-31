@@ -53,8 +53,8 @@ export function DevMenu(props: {
   }
 
   return (
-    <Sheet visible={props.open} title={props.isDev ? 'Developer' : 'Testing'} onClose={props.onClose}>
-      {error ? <Text style={txt.error}>{error}</Text> : null}
+    <Sheet visible={props.open} title={props.isDev ? 'Developer' : 'Testing'} onClose={props.onClose}
+      problem={error ? <Text style={txt.error}>{error}</Text> : undefined}>
       <SectionLabel label="Personas (real sign-in)" />
       {personas.ok ? null : <Text style={txt.smMuted}>{personas.reason}</Text>}
       <Group>

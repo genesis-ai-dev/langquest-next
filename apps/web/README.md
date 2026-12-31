@@ -24,4 +24,4 @@ Locally:
 - `npm run test:web-smoke` builds the release export for the local stack and runs
   the browser smoke test (e2e/web-smoke) against it.
 
-`npm run web:deploy[:preview]` is what Workers Builds runs (docs/cloudflare.md).
+`npm run web:deploy` is what Workers Builds runs (docs/cloudflare.md).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentOfJob, annotation, messagesOf, parseNote, planOf, recordOf, sumRecords, tokensOf } from './claude-usage.mjs';
+import { agentOfJob, annotation, messagesOf, parseNote, planOf, recordOf, refusedOf, sumRecords, tokensOf } from './claude-usage.mjs';
 
 // Each Claude session of the agents notes its own tokens on its job
 // (docs/decisions/2026-12-16-each-claude-run-notes-its-tokens.md). These tests hold that the count is Claude
@@ -86,6 +86,30 @@ describe('the note', () => {
     expect(messagesOf(JSON.stringify(result))).toHaveLength(1);
     expect(messagesOf(`not json\n${JSON.stringify(limit(0.1))}\n${JSON.stringify(result)}\n`)).toHaveLength(2);
     expect(messagesOf('')).toEqual([]);
+  });
+});
+
+// A session the plan refused before it did any work is not a try
+// (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md).
+describe('refusedOf', () => {
+  const now = Date.parse('2026-12-21T12:00:00Z');
+  const later = Math.floor(now / 1000) + 40 * 3600;
+  const refusal = { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: later } };
+  const result = { type: 'result', subtype: 'success', is_error: true, num_turns: 1 };
+  const worked = { type: 'assistant', message: { content: [{ type: 'text', text: 'I read the file.' }, { type: 'tool_use', name: 'Read', input: {} }] } };
+
+  it('is the refusal of a session that used no tool, with when the plan starts again', () => {
+    expect(refusedOf([{ type: 'system', subtype: 'init' }, refusal, result], now)).toEqual({ until: new Date(later * 1000).toISOString() });
+    // Words with no tool are not work: a refused session can carry the refusal as an assistant's text.
+    expect(refusedOf([refusal, { type: 'assistant', message: { content: [{ type: 'text', text: 'Limit reached.' }] } }, result], now)).not.toBeNull();
+  });
+
+  it('is null for a session that worked before the plan filled, one with room, and none at all', () => {
+    expect(refusedOf([worked, refusal, result], now)).toBeNull();
+    expect(refusedOf([{ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: later } } } }, result], now)).toBeNull();
+    expect(refusedOf([result], now)).toBeNull();
+    expect(refusedOf([], now)).toBeNull();
+    expect(refusedOf(null, now)).toBeNull();
   });
 });
 

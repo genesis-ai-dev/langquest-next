@@ -47,3 +47,7 @@ change, which breaks scanning on phones already in the field.
 Reverse if: `app.` causes a problem that `next.` does not (then remove its route,
 and the legacy app can have the name back). `next.` may redirect once its traffic
 has moved and browsers there have drained, as `docs/cloudflare.md` says.
+
+Amended (2026-12-22, Carl Sauder): `next-preview.langquest.org` is no longer one
+of the app's addresses: there is no preview environment
+(`docs/decisions/2026-12-22-no-preview-environment.md`).

@@ -16,7 +16,6 @@
 /** Uses the page's helpers ($, esc, num, api, post, redraw, view, results, okData, askTalk, outLink, safeLink). */
 export const RLINE_SCRIPT = String.raw`
 const RL_PR_URL = 'https://github.com/genesis-ai-dev/langquest-next/pull/';
-const RL_LINEAR = 'https://linear.app/frontierrandd/issue/';
 const RL_DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const RL_SHORT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 const RL_TIME = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -240,7 +239,7 @@ function rlMoreGroups() {
     ['who', 'Who merged it', [...who].sort((p, q) => order(p[0]) - order(q[0]) || p[1].localeCompare(q[1]))],
     ['where', 'Where it is', [['live', 'On phones'], ['onway', 'On its way'], ['none', 'No phone change']]],
     ['how', 'How it reached phones', [['store', 'New store build'], ['ota', 'Update over the air']]],
-    ['issue', 'Issue', [['fixes', 'Fixes a Linear issue'], ['part', 'Part of an issue'], ['none', 'No issue named']]]
+    ['issue', 'Issue', [['fixes', 'Fixes an issue'], ['part', 'Part of an issue'], ['none', 'No issue named']]]
   ];
 }
 function rlMoreCount(g, v) {
@@ -555,9 +554,9 @@ function rlDetailHtml(m) {
   const why = m.is ? m.is.map((s) => {
     const x = RLI[s.id], others = sibs(s.id);
     return '<div class="rl-issue"><div class="rl-r1"><span class="rl-lan">' + esc(s.id) + '</span>' + (x ? '<span class="rl-state' + (x.closed ? ' done' : '') + '">' + esc(x.state) + '</span>' : '') + '<span>' + (s.r === 'f' ? 'This change fixes it' : 'This change is part of it') + '</span></div>' +
-      (x ? '<div class="rl-t">' + esc(x.title) + '</div>' : '') + '<div class="rl-links">' + outLink(RL_LINEAR + encodeURIComponent(s.id), 'Open in Linear ↗') + '</div>' +
+      (x ? '<div class="rl-t">' + esc(x.title) + '</div>' : '') + '<div class="rl-links">' + '<a href="#g/issues/' + esc(encodeURIComponent(s.id)) + '">Open the issue</a>' + '</div>' +
       (others.length ? '<div class="rl-sib">Other changes for ' + esc(s.id) + ': ' + others.map((o) => '<button type="button" class="rl-link" data-rl-goto="' + o.n + '">PR ' + o.n + '</button>').join(', ') + '</div>' : '') + '</div>';
-  }).join('') : '<p class="rl-note">' + (m.w.kind === 'thread' ? 'A Claude thread made it. The pull request names no Linear issue.' : 'The pull request names no Linear issue.') + '</p>';
+  }).join('') : '<p class="rl-note">' + (m.w.kind === 'thread' ? 'A Claude thread made it. The pull request names no issue.' : 'The pull request names no issue.') + '</p>';
   const w = m.w, link = safeLink(w.link);
   const areas = '<div class="rl-dareas">' + m.ar.map(([a, subs]) => '<span class="rl-a-' + a + '">' + rlIcon(a, true) + '<b>' + esc(RL_AN[a]) + '</b>' + esc(subs.join(', ')) + '</span>').join('') + '</div>';
   const card = 'page:releases/pr-' + m.n;

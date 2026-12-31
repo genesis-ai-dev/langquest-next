@@ -204,10 +204,11 @@ describe('filters', () => {
 });
 
 describe('the line on the page', () => {
-  it('sits above the Releases page’s summary, and the page routes to it, reads it with the rest and draws its answers', async () => {
+  it('sits under the Releases page’s summary, which says where each build is first, and the page routes to it, reads it with the rest and draws its answers', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     expect(html.indexOf('<div id="rline" hidden>')).toBeGreaterThan(-1);
-    expect(html.indexOf('<div id="rline" hidden>')).toBeLessThan(html.indexOf('<div id="sum"></div>'));
+    expect(html.indexOf('<div id="rline" hidden>')).toBeGreaterThan(html.indexOf('<div id="sum"></div>'));
+    expect(html.indexOf('<div id="rline" hidden>')).toBeLessThan(html.indexOf('<div class="grid" id="grid"></div>'));
     expect(START_SCRIPT).toContain('rlineRoute(v);');
     expect(html).toContain('rlineLoad(fresh),');
     expect(html).toContain('rlineRedraw();');

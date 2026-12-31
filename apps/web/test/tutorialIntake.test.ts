@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { chosenOnIntake, filmName, filmProblem, heldFilmName, heldStillName, readManifest, takeInFilms, type Film, type IntakeReport } from '../../../server/tutorialIntakeModel';
+import { chosenOnIntake, filmName, filmProblem, heldFilmName, heldStillName, languageOfAsset, manifestName, readManifest, takeInFilms, tutorialsRelease, tutorialsTag, type Film, type IntakeReport } from '../../../server/tutorialIntakeModel';
 import type { ChannelLanguage } from '../../../server/youtube';
 
 /** The intake job (server/tutorialIntakeModel.ts) against a release and an R2 kept in memory. */
@@ -81,6 +81,26 @@ describe('tutorial intake', () => {
     const again = await takeInFilms(deps, fresh());
     expect(again).toMatchObject({ brought: 0, failed: 1 });
     expect(again.held).toBeUndefined();
+  });
+
+  it('brings the picture of the screen where a film stopped, for its card', async () => {
+    const shot = sha('the screen');
+    const statusJson = { language: 'es', videos: [
+      { tutorial: 'key-words', tonight: 'failed', stopped: { step: 4, screen: 'record', picture: `${shot}.jpg`, bytes: bytesOf('the screen').length } },
+      { tutorial: 'record-a-passage', tonight: 'failed', stopped: { step: 4, screen: 'record', picture: '../secret.jpg', bytes: 5 } }
+    ] };
+    const w = world({ es: { language: 'es', films: [] } }, {});
+    const pictures = new Map<string, Uint8Array>();
+    const asked: string[] = [];
+    const deps = { ...w.deps, held: {
+      status: async (language: ChannelLanguage) => (language === 'es' ? statusJson : null),
+      asset: async (name: string) => { asked.push(name); return bytesOf('the screen'); },
+      storedPicture: async (name: string) => pictures.has(name),
+      putPicture: async (name: string, bytes: Uint8Array) => { pictures.set(name, bytes); }
+    } };
+    expect(await takeInFilms(deps, fresh())).toMatchObject({ failed: 0, held: 1 });
+    expect(asked).toEqual([heldStillName('es', shot)]);
+    expect([...pictures.keys()]).toEqual([`${shot}.jpg`]);
   });
 
   it('lists a film R2 already has without downloading it again', async () => {
@@ -180,5 +200,17 @@ describe('a film in a manifest', () => {
 
   it('is named in the release by its language, video and hash, so a newer one never takes an older one\'s name', () => {
     expect(filmName('zh-Hans', 'record-a-passage', 'ab'.repeat(32))).toBe('zh-Hans.record-a-passage.abababababababab.mp4');
+  });
+
+  it('is read from its language\'s own release, because one release keeps at most 1,000 files', () => {
+    const sha = 'ab'.repeat(32);
+    for (const language of ['en', 'zh-Hans', 'tl']) {
+      for (const name of [filmName(language, 'record-a-passage', sha), heldFilmName(language, 'record-a-passage', sha), heldStillName(language, sha), manifestName(language), `status-${language}.json`, `voice-${language}.tgz`]) {
+        expect(languageOfAsset(name)).toBe(language);
+      }
+    }
+    expect(languageOfAsset('pieces-grace.tgz')).toBeNull();
+    expect(tutorialsTag('zh-Hans')).toBe('tutorials-zh-Hans');
+    expect(tutorialsRelease('tl')).toBe('https://github.com/genesis-ai-dev/langquest-next/releases/download/tutorials-tl');
   });
 });

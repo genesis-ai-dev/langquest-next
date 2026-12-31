@@ -21,10 +21,7 @@ import * as Account from './src/screens/account';
 import * as Entry from './src/screens/entry';
 import * as MapScreens from './src/screens/map';
 import * as Onboarding from './src/screens/onboarding';
-import * as Passage from './src/screens/passage';
 import * as Review from './src/screens/review';
-import * as Ready from './src/screens/getReady';
-import * as Study from './src/screens/study';
 import * as Translate from './src/screens/translate';
 import * as Work from './src/screens/work';
 import { lazyScreen } from './src/shell/lazyScreens';
@@ -41,6 +38,10 @@ import { useFirstContact } from './src/nearby/useFirstContact';
 import type { FirstContactView } from './src/session/firstContactModel';
 import { noteAuthEvent } from './src/diagnostics/authDiag';
 import { nearbyAfterAuthEvent } from './src/nearby/nearbySignOut';
+import { backupAfterSignOut } from './src/backup/backupSignOut';
+// Backups' words, on a phone from the start; the web's come with its Backup fold.
+import './src/backup/backupWordsAtStart';
+import { useBackupUpkeep } from './src/backup/useBackupUpkeep';
 import { watchRenewals } from './src/server/renewalWatch';
 import { watchStoppedRequests } from './src/server/stoppedRequests';
 import { C } from './src/ui/theme';
@@ -61,16 +62,21 @@ import { stackHosts } from './src/shell/stackHosts';
 wireBase();
 
 // Screens that load the first time they are opened (src/shell/lazyScreens.tsx): one loader per module.
+const loadAskSomeone = () => import('./src/screens/askSomeone');
 const loadChecks = () => import('./src/screens/checks');
 const loadConfig = () => import('./src/screens/config');
 const loadContent = () => import('./src/screens/content');
 const loadOrg = () => import('./src/screens/org');
+const loadPassage = () => import('./src/screens/passage');
 const loadReference = () => import('./src/screens/reference');
+const loadStudy = () => import('./src/screens/study');
 const loadReports = () => import('./src/screens/reports');
 const loadSources = () => import('./src/screens/sources');
+const loadGetReady = () => import('./src/screens/getReady');
 const loadGlobalViewer = () => import('./src/screens/globalViewer');
 const loadGuideEditor = () => import('./src/screens/guideEditor');
 const loadNearby = () => import('./src/screens/nearby');
+const loadOwnContent = () => import('./src/screens/ownContent');
 const loadProfileEdit = () => import('./src/screens/profileEdit');
 const loadSync = () => import('./src/screens/sync');
 
@@ -80,13 +86,13 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   request_access: Entry.RequestAccess, welcome: Onboarding.Welcome, welcome_back: Onboarding.WelcomeBack,
   my_work: Work.MyWork,
   status_home: MapScreens.StatusHome, map_home: MapScreens.MapHome, book_map: MapScreens.BookMap,
-  passage_record: Passage.PassageRecord, version_detail: Passage.VersionDetail, review_detail: Passage.ReviewDetail,
-  ask_someone: Passage.AskSomeone,
+  passage_record: lazyScreen(loadPassage, 'PassageRecord'), version_detail: lazyScreen(loadPassage, 'VersionDetail'), review_detail: lazyScreen(loadPassage, 'ReviewDetail'),
+  ask_someone: lazyScreen(loadAskSomeone, 'AskSomeone'),
   guest_review: Review.GuestReview, add_record: Review.AddRecord, review_capture: Review.ReviewCapture,
-  study_guide: Study.StudyGuide, study_step: Study.StudyStep, guide_editor: lazyScreen(loadGuideEditor, 'GuideEditor'),
+  study_guide: lazyScreen(loadStudy, 'StudyGuide'), study_step: lazyScreen(loadStudy, 'StudyStep'), guide_editor: lazyScreen(loadGuideEditor, 'GuideEditor'),
   workspace: Translate.Workspace, back_translation: Translate.BackTranslation,
   key_terms: lazyScreen(loadConfig, 'KeyTerms'), key_term_detail: lazyScreen(loadConfig, 'KeyTermDetail'), key_word_fields: lazyScreen(loadConfig, 'KeyWordFields'),
-  shared_key_words: lazyScreen(loadConfig, 'SharedKeyWords'), shared_key_word: lazyScreen(loadConfig, 'SharedKeyWord'),
+  shared_key_words: lazyScreen(loadConfig, 'SharedKeyWords'), shared_key_word: lazyScreen(loadConfig, 'SharedKeyWord'), own_content: lazyScreen(loadOwnContent, 'OwnContent'),
   inbox_home: Account.InboxHome, settings_home: Account.SettingsHome, profile_edit: lazyScreen(loadProfileEdit, 'ProfileEdit'),
   org_switcher: Account.OrgSwitcher, sign_out_confirm: Account.SignOutConfirm, delete_account: Account.DeleteAccount, sync_status: lazyScreen(loadSync, 'SyncStatus'),
   org_home: lazyScreen(loadOrg, 'OrgHome'), cluster_home: lazyScreen(loadOrg, 'ClusterHome'), language_home: lazyScreen(loadOrg, 'LanguageHome'),
@@ -100,7 +106,7 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   reference_bibles: lazyScreen(loadReference, 'ReferenceBibles'), reference_source: lazyScreen(loadReference, 'ReferenceSource'), reference_guides: lazyScreen(loadReference, 'ReferenceGuides'),
   reference_coverage: lazyScreen(loadReference, 'ReferenceCoverage'), passage_reference: lazyScreen(loadReference, 'PassageReference'),
   bible_explore: lazyScreen(loadSources, 'BibleExplore'),
-  get_ready: Ready.GetReady,
+  get_ready: lazyScreen(loadGetReady, 'GetReady'),
   global_viewer: lazyScreen(loadGlobalViewer, 'GlobalViewer'),
   share_nearby: lazyScreen(loadNearby, 'ShareNearby'),
   let_someone_in: lazyScreen(loadNearby, 'LetSomeoneIn'),
@@ -139,6 +145,8 @@ export default function App() {
       noteAuthEvent(event, authNow.current, s);
       // At any sign-out, chosen or forced by the server, nearby leaves no discovery key in the clear and no nearbyPeers (5.12).
       void nearbyAfterAuthEvent(event, authNow.current);
+      // And no backup password or folder key stays for them (decisions.md 168 as amended, docs/backups.md).
+      if (event === 'SIGNED_OUT' && authNow.current) void backupAfterSignOut(authNow.current.user.id);
       setAuth((now) => afterAuthEvent(now, event, s));
       // In by a password, a code or an invite: an older lock of theirs here is not theirs to come back to (decisions.md 168).
       if (event === 'SIGNED_IN' && s) void signedInHere(s.user.id);
@@ -207,6 +215,9 @@ function Shell(props: Who) {
   const invite = useHeldInvite(props.serverSession ? props.actorId : null, openOrganization);
   // A local person's first contact, here for the same reason: the session it adopts must not remount what is open (14.1, 6).
   const firstContact = useFirstContact({ serverAs: props.serverSession ? props.actorId : null });
+  // Backups' upkeep, for whoever is signed in, whatever is open: the organizations with backups on, a password
+  // waiting for the account, and Android's kept folder (docs/backups.md). Here, not in the shell, so no folder ring grows.
+  useBackupUpkeep({ actorId: props.actorId, signedIn: props.signedIn });
   // Just signed in on a new install: nothing chosen here, so the server is asked which organizations are theirs.
   if (!decided) return <Waiting label={t('shell.openingOrganization')} />;
   return <Workspace key={`${orgId}:${selectionRevision}`} {...props} orgId={orgId} noOrganizations={noOrganizations} openOrganization={openOrganization} invite={invite}

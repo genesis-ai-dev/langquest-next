@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { IL_LOGIC } from '../src/pageIssueLine';
+import { IL_LOGIC, IL_SCRIPT } from '../src/pageIssueLine';
 import { page } from '../src/page';
 import { CARD_SCRIPT } from '../src/pageCards';
 
 type Seg = { s: number; e: number; st: string };
 type Life = { segs: Seg[]; start: number; end: number | null; endAs: string | null; now: string };
 type Step = { at: string; k: string; dec?: string | undefined; ver?: string | undefined; st?: string | undefined; pr?: number };
-type Way = { tab: string; pill: string };
+type Way = { tab: string; pill: string; pr?: { mergeStartedAt?: string; mergedAt?: string } };
 
+type Claims = Record<string, { who: string; at: string; mine: boolean }> | null;
 /** The timeline's pure parts, as the page runs them (pageIssueLine.ts IL_LOGIC). */
-const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound };`)() as {
+const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound, ilClaimOf, ilClaimChoices, ilNoneSaid, ilNowSaid, ilTip, ilSaid };`)() as {
+  ilClaimOf: (issue: string, claims: Claims) => string;
+  ilClaimChoices: (claims: Claims, chosen: string) => [string, string][];
+  ilNoneSaid: (find: string, chosen: string) => string;
+  ilNowSaid: (st: string, next: { todo: string; short?: string } | null) => string;
+  ilTip: (st: string, since: string, next: { todo: string } | null, gone: boolean) => string;
+  ilSaid: (waiting: number) => string;
   ilFound: (typed: string, text: string) => boolean;
   IL_SAID: Record<string, string>;
   ilWayState: (way: Way | null) => string | null;
@@ -36,6 +43,17 @@ describe('the states of an issue over time', () => {
     expect(states(back)).toEqual(['claude', 'you']);
   });
 
+  // Caleb Koster, 2026-12-22, on LAN-295: the bar's end said "Waits on you" while the card said that the checks run.
+  it('is a merge from the moment it started, and waits on the developer only up to it', () => {
+    const steps = [{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 }];
+    const bar = (way: Way) => logic.ilLife(steps, { firstAt: at(0) }, way, NOW).segs.map((g) => [g.st, (g.s - T) / H]);
+    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: { mergeStartedAt: at(99) } })).toEqual([['nofix', 0], ['you', 1], ['merging', 99]]);
+    expect(bar({ tab: 'merged', pill: 'Merged', pr: { mergedAt: at(98) } })).toEqual([['nofix', 0], ['you', 1], ['merged', 98]]);
+    // No time, or one before the last step: the state now from the last step on, as before.
+    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: {} })).toEqual([['nofix', 0], ['merging', 1]]);
+    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: { mergeStartedAt: at(0.5) } })).toEqual([['nofix', 0], ['merging', 1]]);
+  });
+
   it('follows the steps: found, Claude tries, a fix waits on a developer, merged, closed', () => {
     const l = logic.ilLife([
       { at: at(0), k: 'filed' }, { at: at(0), k: 'handed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 },
@@ -58,9 +76,9 @@ describe('the states of an issue over time', () => {
   });
 
   it('ends the open bar in the state the card says now', () => {
-    const l = logic.ilLife([{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'none', ver: 'decision' }], { firstAt: at(0) }, { tab: 'you', pill: 'Gone from the page' }, NOW);
-    expect(states(l)).toEqual(['nofix', 'gone']);
-    expect(l.now).toBe('gone');
+    const l = logic.ilLife([{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'none', ver: 'decision' }], { firstAt: at(0) }, { tab: 'you', pill: 'Waits on you' }, NOW);
+    expect(states(l)).toEqual(['nofix', 'you']);
+    expect(l.now).toBe('you');
   });
 
   it('keeps a close and an opening again in one bar, with the closed time between', () => {
@@ -159,6 +177,51 @@ describe('the find box', () => {
   });
 });
 
+// Caleb 12-22: "have a custom filter: claimed by: (you, [other team members], no one)".
+describe('the Claimed by row', () => {
+  const claim = (who: string, mine = false) => ({ who, at: at(1), mine });
+  const claims = { 'LAN-1': claim('Caleb', true), 'LAN-2': claim('Maria'), 'LAN-3': claim('Carl'), 'LAN-4': claim('Maria') };
+  it('says who claimed each issue', () => {
+    expect(['LAN-1', 'LAN-2', 'LAN-3', 'LAN-9'].map((i) => logic.ilClaimOf(i, claims))).toEqual(['you', 'who:Maria', 'who:Carl', 'none']);
+    // A developer with the admin's own name, or named "none", is still another developer.
+    expect(logic.ilClaimOf('LAN-5', { 'LAN-5': claim('none') })).toBe('who:none');
+    expect(logic.ilClaimOf('LAN-5', { 'LAN-5': claim('Caleb') })).toBe('who:Caleb');
+  });
+  it('offers you, each other developer once by name, and no one', () => {
+    expect(logic.ilClaimChoices(claims, '')).toEqual([['', 'All'], ['you', 'You'], ['who:Carl', 'Carl'], ['who:Maria', 'Maria'], ['none', 'No one']]);
+    expect(logic.ilClaimChoices({}, '').map((c) => c[1])).toEqual(['All', 'You', 'No one']);
+  });
+  it('keeps the developer chosen after their last claim is released', () => {
+    expect(logic.ilClaimChoices({}, 'who:Carl').map((c) => c[1])).toEqual(['All', 'You', 'Carl', 'No one']);
+  });
+  it('says why no issue shows', () => {
+    expect(logic.ilNoneSaid('', '')).toBe('');
+    expect(logic.ilNoneSaid('', 'you')).toBe('This tab has no issue that you claimed.');
+    expect(logic.ilNoneSaid('', 'who:Carl')).toBe('This tab has no issue that Carl claimed.');
+    expect(logic.ilNoneSaid('study', 'none')).toBe('No issue that no one claimed has these words.');
+    expect(logic.ilNoneSaid('study', '')).toBe('No issue on any tab has these words.');
+  });
+});
+
+describe('what an issue says beside its bar', () => {
+  // Caleb 12-27: "The dashboard isn't clear about what action I should take here, if any."
+  it('names the action when a person must act', () => {
+    expect(logic.ilNowSaid('you', { todo: 'Choose a way.', short: 'choose a way' })).toBe('Waits on you: choose a way');
+    expect(logic.ilNowSaid('you', null)).toBe('Waits on you');
+    expect(logic.ilNowSaid('claude', { todo: 'Nothing.' })).toBe('Claude acts next');
+  });
+  it('says under the pointer since when, what to do, and that the problem does not show now', () => {
+    expect(logic.ilTip('nofix', 'Dec 23, 4:41 AM (3 days)', { todo: 'Nothing. Claude looks.' }, true))
+      .toBe('No fix yet since Dec 23, 4:41 AM (3 days).\nWhat to do: Nothing. Claude looks.\nThe dashboard does not show this problem now, but no fix is live yet.');
+    expect(logic.ilTip('you', 'Dec 23', null, false)).toBe('Waits on you since Dec 23.');
+  });
+  it('says under the timeline how many wait on the admin', () => {
+    expect(logic.ilSaid(0)).toBe('No issue here waits on you. Tap an issue to open its card.');
+    expect(logic.ilSaid(1)).toContain('1 issue here waits on you');
+    expect(logic.ilSaid(6)).toContain('6 issues here wait on you');
+  });
+});
+
 describe('the page', () => {
   it('has the switch, the timeline and the card window, with no inline style', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
@@ -175,11 +238,17 @@ describe('the page', () => {
     expect(line.slice(0, line.indexOf('return;'))).toMatch(/ilMarked = markedAt;[\s\S]*ilOpen\(id\);/);
   });
 
+  // Caleb 12-27: "I don't even know what the dashed color means, and don't see a legend note indicating it."
+  it('has a legend note for every state an open bar can show', () => {
+    const frame = IL_SCRIPT.slice(IL_SCRIPT.indexOf('const legend = ['), IL_SCRIPT.indexOf('].map((k)'));
+    for (const st of Object.keys(logic.IL_SAID)) if (st !== 'closed' && st !== 'canceled') expect(frame).toContain("'" + st + "'");
+  });
+
   // Caleb 12-16: after a merge from the card, the state now showed only in a thin part at the bar's end.
   it('starts each issue\'s name with its state now, and colours the open bar\'s arrow by it', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
-    expect(html).toContain("ilEl('span', 'il-now il-n-' + x.now, IL_SAID[x.now])");
+    expect(html).toContain("ilEl('span', 'il-now il-n-' + x.now, now)");
     expect(html).toContain("'il-go il-n-' + x.now");
-    for (const st of ['nofix', 'claude', 'proves', 'you', 'gone', 'merging', 'merged', 'closed', 'canceled']) expect(html).toContain('.il-n-' + st);
+    for (const st of ['nofix', 'claude', 'proves', 'you', 'merging', 'merged', 'closed', 'canceled']) expect(html).toContain('.il-n-' + st);
   });
 });

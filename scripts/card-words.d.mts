@@ -18,6 +18,8 @@ export declare function fixNoteParts(note: string | null | undefined, app?: bool
 export declare function whyOfNote(note: string | null | undefined, app?: boolean): WhyStopped;
 export declare function cardTexts(value: unknown, fields?: string[], at?: string): { where: string; text: string; max: number }[];
 export declare function fileProblems(value: unknown, fields?: string[], opts?: { people?: boolean }): string[];
+export declare const CHAT_LIMITS: { answer: number; offer: number; offerSentences: number };
+export declare function chatProblems(answer: string | null | undefined, offer?: string | null): string[];
 export declare const PEOPLE: string[];
 export declare const DAILY: string[];
 export declare const PEOPLE_FIELDS: Record<string, { letsSay: boolean }>;

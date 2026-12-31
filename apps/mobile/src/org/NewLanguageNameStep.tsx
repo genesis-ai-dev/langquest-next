@@ -53,7 +53,7 @@ export function NewLanguageNameStep(props: {
           <Question>{t('clusters.newLanguage.what')}</Question>
           <ChoiceCard on={!many} icon="globe" title={t('clusters.newLanguage.one')} sub={t('clusters.newLanguage.oneSub')} onPress={() => setMany(false)} />
           <ChoiceCard on={many} icon="layers" title={t('clusters.newLanguage.cluster')} sub={t('clusters.newLanguage.clusterSub')} onPress={() => { setMany(true); setPicked(null); }}>
-            {many ? <Field label={t('clusters.newLanguage.clusterName')} value={clusterTitle} onChangeText={setClusterTitle}
+            {many ? <Field help={t('help.stock.clusterName')} label={t('clusters.newLanguage.clusterName')} value={clusterTitle} onChangeText={setClusterTitle}
               placeholder={t('clusters.newLanguage.clusterPlaceholder')} autoCapitalize="words" /> : null}
           </ChoiceCard>
         </>
@@ -90,7 +90,7 @@ export function NewLanguageNameStep(props: {
           {/* Under "Not there?" too, when the search found near matches: the line promised this link (UI audit, finding 46). */}
           {name.trim() && search.status !== 'idle' && search.status !== 'searching' ? (
             <>
-              <Field label={t('org.newLanguage.codeLabel')} value={code} onChangeText={setCode} placeholder={t('org.newLanguage.codePlaceholder')} autoCapitalize="none" />
+              <Field help={t('help.stock.languageCode')} label={t('org.newLanguage.codeLabel')} value={code} onChangeText={setCode} placeholder={t('org.newLanguage.codePlaceholder')} autoCapitalize="none" />
               <QuietLink icon="plus" label={t('clusters.newLanguage.addTyped', { name: name.trim() })} detail={t('clusters.newLanguage.addTypedHelp')} onPress={addTyped} />
             </>
           ) : null}
@@ -120,7 +120,7 @@ export function NewLanguageNameStep(props: {
             // Picking fills the name only while it is empty, the last pick's, or typed to find it: a name of the person's own stays (LAN-141).
             onPick={(h) => { setPicked(h); if (h) { const next = nameAfterPick(name, filled, h); setName(next); setFilled(next === h.name ? h.name : filled ?? h.name); } }}
             unlisted={t('org.newLanguage.unlisted')} unreachable={t('org.newLanguage.unreachable')} />
-          {picked ? null : <Field label={t('org.newLanguage.codeLabel')} value={code} onChangeText={setCode} placeholder={t('org.newLanguage.codePlaceholder')} autoCapitalize="none" />}
+          {picked ? null : <Field help={t('help.stock.languageCode')} label={t('org.newLanguage.codeLabel')} value={code} onChangeText={setCode} placeholder={t('org.newLanguage.codePlaceholder')} autoCapitalize="none" />}
           {mayGroup ? (
             <>
               {/* Which cluster it joins, if any: made right here when it is new (decision 108). */}
@@ -138,7 +138,7 @@ export function NewLanguageNameStep(props: {
                 ) : null}
                 <Chip label={t('clusters.newLanguage.newCluster')} icon="plus" on={joins === NEW_CLUSTER} help={t('clusters.newLanguage.newClusterHelp')} onPress={() => setJoins(NEW_CLUSTER)} />
               </Pills>
-              {joins === NEW_CLUSTER ? <Field label={t('clusters.newLanguage.clusterName')} value={newCluster} onChangeText={setNewCluster}
+              {joins === NEW_CLUSTER ? <Field help={t('help.stock.clusterName')} label={t('clusters.newLanguage.clusterName')} value={newCluster} onChangeText={setNewCluster}
                 placeholder={t('clusters.newLanguage.clusterPlaceholder')} autoCapitalize="words" /> : null}
             </>
           ) : null}

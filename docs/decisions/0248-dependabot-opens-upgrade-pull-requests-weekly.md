@@ -40,3 +40,10 @@ since the app's own `ws` is 7). Two high findings remain, and the rule above
 keeps them: `tar`'s symlink and sync-extraction advisories of late November
 are fixed only in `tar` 8, which only eas-cli uses; they wait for eas-cli to
 move to `tar` 8, or for a fix in 7.
+
+Amended (2026-12-22, Caleb Koster): the agents of the ops dashboard take a
+Claude Code release that brings a newer Opus or Sonnet without the three
+days, once the `agent-sandbox` run passes on it. 2.1.354 went in a day after
+its release, because an older one keeps every agent on the older models.
+Dependabot does not see these versions; one test holds them equal
+(`scripts/claudeVersion.test.ts`).

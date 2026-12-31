@@ -334,7 +334,8 @@ Expected:
   is five (P-CHECK drops off), and passages already on My Work are left out
   (P-SUBMITTED is under "Waiting on others": TRANS asked its Peer Review).
 - Each row's sub is the passage summary, for example "Not started" or
-  "Recorded · done", with step marks on the right for recorded passages.
+  "Recorded · done", with a green microphone and the step marks on the right
+  for recorded passages.
 - Tapping a row opens that passage.
 
 ### NAV-017 Nothing is waiting on you
@@ -577,7 +578,7 @@ Preconditions (in addition to the global ones):
 - NEW holds a custom role "Asking viewer" at LANG-A scope, with Send to
   reviewers and View status only (10 PEOPLE makes the role and the invite).
   It counts as a viewer: home on "Progress", with an "Inbox" tab.
-- From a passage's "Then the team" row, NEW asked REV for a check nobody had
+- From a passage's team check row on the path, NEW asked REV for a check nobody had
   asked for yet, such as P-ASIDE's next check (PASS-038). REV then did it
   (07 REV).
 
@@ -666,7 +667,7 @@ Roles: ADMIN, COORD, LADMIN, TRANS, REV, TREV, VIEW, KEPT · Priority: P1 · Pla
 Steps:
 1. Open P-SUBMITTED from the Map.
 2. Read the main button, then open "Something else?" and read the options.
-3. Tap the "Then the team" row for the first step and read its buttons.
+3. Tap the team check row for the first step and read its buttons.
 4. Open P-CHECK and its Consultant Check row.
 
 Expected:
@@ -694,7 +695,7 @@ Preconditions (in addition to the global ones):
 - A second device signed in as ADMIN.
 
 Steps:
-1. TREV: open P-SUBMITTED and tap its first "Then the team" row. The step
+1. TREV: open P-SUBMITTED and tap its first team check row. The step
    sheet shows "Review it now".
 2. On the second device, ADMIN changes TREV's role to "Translator" (10
    PEOPLE).
@@ -810,7 +811,7 @@ Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Device
 Steps:
 1. Open P-SUBMITTED. Open "Versions and history" → "History" and tap
    "Withdraw" on the open request. Time the toast.
-2. Open P-Q4 (Luke 13:31-35). Tap its first "Then the team" row and set the
+2. Open P-Q4 (Luke 13:31-35). Tap its first team check row and set the
    Back translation aside with "Not needed for this passage" (PASS-023). Time
    the toast without tapping it.
 3. Turn on VoiceOver (iOS) or TalkBack (Android). Repeat step 2 on P-Q3, and
@@ -890,7 +891,8 @@ Expected:
   My Work's alone, and on a phone where Share nearby's switch exists, the
   Share nearby button beside it (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
 - It opens Sync and offline from wherever it is; that screen's header has
-  it too, and Back returns to where it was opened.
+  it too, and Back returns to where it was opened. On the web the screen is
+  "Sync" (WEB-029).
 - On a phone, a screen with Back whose header buttons leave the title too
   little room shows the title on its own line under them. The Share nearby
   button, its sheet and that layout are checked on a phone; the web has no
@@ -908,6 +910,6 @@ Steps:
 
 Expected:
 - Offline, a small chip reads "Offline" beside the bell.
-- With the note waiting, it reads "1 to send".
+- With the note waiting, it reads "Offline, 1 passage waiting to upload".
 - Tapping the chip opens Sync (12 SYNC).
-- Back online, the chip goes away once the note is sent (G10.3).
+- Back online, the icon says so no more once the note is uploaded (G10.3).

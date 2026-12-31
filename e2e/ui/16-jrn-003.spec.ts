@@ -45,7 +45,7 @@ test('JRN-003 A reviewer\'s round: one check, one back translation @p0', async (
   // Step 6: sent.
   await primary(page).click();
   await expectToast(page, `Feedback sent to ${trans.name}`);
-  await expect(button(page, 'Peer check, needs changes')).toBeVisible();
+  await expect(button(page, /^\d+\. Peer check, needs changes$/)).toBeVisible();
   await expect(text(page, `Waiting on ${trans.name} to answer the Peer check feedback.`)).toBeVisible();
 
   // Step 7: back on My Work, the back translation leads.

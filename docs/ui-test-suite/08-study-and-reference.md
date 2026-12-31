@@ -310,10 +310,13 @@ Preconditions:
 - A LANG-A passage outside the FIA guides' range, or a passage of LANG-B (which has no material).
 
 Steps:
-1. Reach its study (Versions and history → "Open the study" when offered).
+1. Open the passage. Repeat with a default discussion on its verses.
+2. Tap **Study** and **Read the note** when offered.
 
 Expected:
-- If no study is offered on the record, there is nothing to tap; the record shows no Study row.
+- With no material, the record shows no Study row.
+- With a discussion and no guide, Study opens the discussion card directly.
+  The card opens the note. No guide steps count toward progress.
 - If reached, the study shows "There's no study guide for this passage." and "Guides come with the reference material your organization uses, and cover more passages as it grows.", with ✕.
 
 ---
@@ -734,6 +737,38 @@ Steps:
 Expected:
 - Step 1 and step 3 open the study once, on step 1. No message shows: never "That can't be opened from here." (LAN-378: an Android phone took the second tap on the passage that was still on the glass, and refused it as a move from the study to the study).
 - Step 2 leads back to P-SUBMITTED's record.
+
+### STUDY-039 The note button under a part tapped at the foot of the pane shows whole
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- P-SUBMITTED's workspace is open (from Versions and history, "Edit"), recorder idle.
+
+Steps:
+1. On the "Bible" chip, scroll until only the first lines of verse 14 show at the foot of the pane, and tap them.
+2. On the "Guide" chip, open step 2, scroll the same way to "In that culture, a father divided…", and tap it.
+3. Tap "Open the study", then the "Bible" chip, and do step 1 with verse 25.
+
+Expected:
+- Each time the part is chosen, and the words scroll up just enough to show the whole button under it: "Add a note on 15:14", "Add a note", "Add a note on 15:25" (LAN-646: the divider cut the button off, or hid it).
+- A part whose button already fits does not move. A second tap on the part takes the button away and moves nothing.
+
+### STUDY-040 An answer stays with its question when the guide is published again
+Roles: TRANS, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Decided 2026-12-28 (`docs/decisions/2026-12-28-an-answer-stays-with-its-question.md`): an answer was kept by its question's place, so a paragraph added to the guide put it under another question.
+
+Preconditions:
+- P-SUBMITTED's study is open on step 1.
+
+Steps:
+1. TRANS: answer "What does this story tell us about Jesus?" with "He looks for lost people", and "Who do you know who needs to hear this story?" with "My older brother".
+2. ADMIN: publish the guide again, with two paragraphs added at the top of step 1, and its last question replaced by "What will you tell your family?".
+3. TRANS: open the study again, step 1.
+
+Expected:
+- "He looks for lost people" is still under "What does this story tell us about Jesus?".
+- "My older brother" is at the end of the step, labelled "No longer in the guide: “Who do you know who needs to hear this story?”". "What will you tell your family?" has no answer.
 
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto

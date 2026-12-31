@@ -48,6 +48,8 @@ vi.mock('../src/study/guideFileFetch', () => ({
   guideFileWaiting: (hash: string) => waiting.has(hash)
 }));
 vi.mock('expo-file-system', () => {
+  // Kept before any test takes the clock over.
+  const later = setTimeout;
   class File {
     name: string;
     constructor(dir: { path: string } | string, name?: string) { this.name = name ?? String(dir); }
@@ -57,7 +59,9 @@ vi.mock('expo-file-system', () => {
     get modificationTime() { return 0; }
     async bytes() { const b = disk.get(this.name); if (!b) throw new Error('gone'); return b; }
     delete() { disk.delete(this.name); }
-    move(dest: File) { disk.set(dest.name, disk.get(this.name)!); disk.delete(this.name); }
+    /** As the library's: the file moves on another thread, some time after this answers. */
+    async move(dest: File) { await new Promise((done) => { later(done, 50); }); this.moveSync(dest); }
+    moveSync(dest: File) { disk.set(dest.name, disk.get(this.name)!); disk.delete(this.name); }
     static async downloadFileAsync(url: string, dest: File) { disk.set(dest.name, content.get(url)!); return dest; }
   }
   class Directory {

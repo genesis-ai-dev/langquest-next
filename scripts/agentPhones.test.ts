@@ -68,7 +68,7 @@ describe('the workflows', () => {
     }
     const report = byName['report']!;
     expect(report).toMatch(/name: Claude looks at each failed screen\n\s+if: .*&& !inputs\.change/);
-    expect(report).toMatch(/name: Tell Linear\n\s+if: \$\{\{ !inputs\.change \}\}/);
+    expect(report).toMatch(/name: Tell the issues\n\s+if: \$\{\{ !inputs\.change \}\}/);
     // The inputs reach a script only through env, never inside a run line.
     expect(yml).not.toMatch(/run:.*\$\{\{ inputs\.change/);
   });
@@ -101,14 +101,17 @@ describe('the workflows', () => {
   });
 });
 
-describe('the Linear read', () => {
-  it('takes a query, never a mutation or a subscription', async () => {
-    const { queryRefusal } = await import('./agent-linear.mjs');
-    expect(queryRefusal('{ issue(id: "LAN-385") { title comments { nodes { body } } } }')).toBe(null);
-    expect(queryRefusal('query Q($id: String!) { issue(id: $id) { title } }')).toBe(null);
-    expect(queryRefusal('mutation { issueUpdate(id: "x", input: {}) { success } }')).toMatch(/mutation/);
-    expect(queryRefusal('subscription { x }')).toMatch(/subscription/);
-    expect(queryRefusal('')).toMatch(/send/);
+describe('the issues read (scripts/agent-linear.mjs)', () => {
+  it('takes get of one issue and list with the door\'s filters, never a change', async () => {
+    const { askRefusal } = await import('./agent-linear.mjs');
+    expect(askRefusal({ op: 'get', issue: 'LAN-385' })).toBe(null);
+    expect(askRefusal({ op: 'get', issue: '385' })).toBe(null);
+    expect(askRefusal({ op: 'list', filter: { open: true, titleStarts: 'Nightly: ', comments: true } })).toBe(null);
+    expect(askRefusal({ op: 'list', filter: { state: 'Live' } })).toMatch(/only these filters/);
+    expect(askRefusal({ op: 'get', issue: 'LAN-1; drop' })).toMatch(/LAN-12/);
+    expect(askRefusal({ op: 'update', issue: 'LAN-1' })).toMatch(/only get and list/);
+    expect(askRefusal({ op: 'comment', issue: 'LAN-1', body: 'x' })).toMatch(/only get and list/);
+    expect(askRefusal(null)).toMatch(/send/);
   });
 
   it('takes emails, IP addresses and phone numbers out of every answer, and keeps ids and dates', async () => {
@@ -117,10 +120,13 @@ describe('the Linear read', () => {
     expect(a).toEqual({ data: { issue: { identifier: 'LAN-385', createdAt: '2026-12-14T10:00:00Z', description: 'from [email] at [ip], call [phone]', creator: { email: null, name: 'Dev' } } } });
   });
 
-  it('holds the Linear key in its own step, never in Claude\'s', () => {
+  it('keeps the job\'s OIDC token request in the issues read, as root, never in Claude\'s step', () => {
     const yml = read('.github/workflows/user-issues.yml');
     const fix = yml.slice(yml.indexOf('\n  fix:\n'), yml.indexOf('\n  check:\n'));
-    const steps = fix.split(/\n {6}- /).filter((s) => s.includes('secrets.LINEAR_API_KEY'));
-    expect(steps.map((s) => s.split('\n')[0])).toEqual(['name: The issue, and what came with it', 'name: The Linear read']);
+    expect(fix).not.toContain('LINEAR_API_KEY');
+    const steps = fix.split(/\n {6}- /);
+    const kept = steps.filter((s) => s.includes('ACTIONS_ID_TOKEN_REQUEST_TOKEN'));
+    expect(kept.map((s) => s.split('\n')[0])).toEqual(['name: The issues read']);
+    expect(kept[0]).toContain('sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_URL,ACTIONS_ID_TOKEN_REQUEST_TOKEN,RUNNER_TEMP');
   });
 });

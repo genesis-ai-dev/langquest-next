@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { cardsOf, type NearbyCard } from './nearbyCardsModel';
 import { cardsNow, onCards } from './nearbyCards';
+import type { LocalNetAnswer } from './localNetModel';
 import type { NearbyRunState } from './nearbyRunModel';
 import { onShareRun, shareRunNow } from './shareRun';
 import type { ShareRun } from './shareRunModel';
@@ -23,6 +24,11 @@ export function useSharingNoted(): number {
 /** The share a person tapped for, under way now (shareRun.ts), or null. */
 export function useShareRun(): ShareRun | null {
   return useSyncExternalStore(onShareRun, shareRunNow);
+}
+
+/** This iPhone's answer to Local Network, as last heard; null on Android, or not read yet. */
+export function useLocalNet(): LocalNetAnswer | null {
+  return useSyncExternalStore(onCards, () => cardsNow().localNet);
 }
 
 /**

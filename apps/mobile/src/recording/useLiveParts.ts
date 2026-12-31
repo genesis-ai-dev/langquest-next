@@ -2,8 +2,8 @@
 // fingers on it, which pinch it nearer or farther and, once stopped, take an
 // edge, a box, its × or a + (useLiveGestures), and the player of one stopped
 // box (useBoxPlayer).
-import { useEffect, useRef, useState } from 'react';
-import { PanResponder, Platform, type GestureResponderEvent } from 'react-native';
+import { useEffect, useInsertionEffect, useRef, useState } from 'react';
+import { Platform, type GestureResponderEvent } from 'react-native';
 import { registerPlayback, setSessionAudioMode, stopAudioPlayback } from '../audio/audioSession';
 import { cutWav, deleteRecorderFile } from '../audio/wavCut';
 import { playable, READY_MS } from '../audio/levelStore';
@@ -14,6 +14,7 @@ import { noteExpected } from '../diagnostics/report';
 import { recorderFaultCode } from '../diagnostics/recorderFaultModel';
 import { boxKey, clampFrames, hitTest, liveClip, type AddSpot, type Hit, type LiveBox, type LiveGap, type LiveState } from './livePartsModel';
 import type { RecordingSession } from './recordingSession';
+import { usePanResponder } from '../ui/usePanResponder';
 
 /** A finger that moves this far is sliding, not tapping. */
 const SLOP = 6;
@@ -43,7 +44,7 @@ export function useLiveGestures(now: Now, setFrames: (n: number) => void, setLoo
     drag.current = null;
     pinch.current = sp ? { d: sp.d, frames: n.frames, mid: sp.mid, first: n.end - n.frames } : null;
   };
-  return useRef(PanResponder.create({
+  return usePanResponder(() => ({
     onStartShouldSetPanResponder: (e) => e.nativeEvent.touches.length === 2 || now.current.editing,
     onMoveShouldSetPanResponder: (e) => e.nativeEvent.touches.length === 2 || now.current.editing,
     onPanResponderGrant: (e) => {
@@ -96,7 +97,7 @@ export function useLiveGestures(now: Now, setFrames: (n: number) => void, setLoo
     },
     onPanResponderTerminate: () => { drag.current = null; pinch.current = null; },
     onPanResponderTerminationRequest: () => false
-  })).current;
+  }));
 }
 
 /**
@@ -120,7 +121,7 @@ export function useBoxPlayer(editing: boolean) {
     setAt(null);
   };
   const stopRef = useRef(stop);
-  stopRef.current = stop;
+  useInsertionEffect(() => { stopRef.current = stop; });
   useEffect(() => registerPlayback(() => stopRef.current()), []);
   useEffect(() => { if (!editing) stopRef.current(); }, [editing]);
   useEffect(() => () => stopRef.current(), []);

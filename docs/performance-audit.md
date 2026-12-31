@@ -157,7 +157,9 @@ but not measured.
   71. Android emulator (Pixel 6 image), three runs: an append 0.46 to 0.56 ms
   instead of 2.09 to 2.53, a page 85 to 110 ms instead of 248 to 287. Both
   run on the Mac's CPU and disk: the ratios carry over to a phone, the
-  milliseconds do not.
+  milliseconds do not. A read asked for after a commit waits for the reads
+  begun before it, since 2026-12-21
+  (`docs/decisions/2026-12-21-a-read-sees-the-commits-before-it.md`).
 
 **2. Every publish makes every screen rebuild its derived views, 2–3 times
 per append.** Confirmed.

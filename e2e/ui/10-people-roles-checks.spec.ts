@@ -3,6 +3,7 @@
 // world, so the role counts are the fixture's.
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { catalog, say } from './account-helpers';
 import { alphaMembers, alphaPage, deviceAs, inviteRole, memberships, orgHome, quietReloads } from './people-helpers';
 import { clientAs, send } from './fixture';
 import { back, button, byId, expect, expectToast, field, openAs, primary, screenText, test, text, useWorld } from './support';
@@ -128,6 +129,27 @@ test('PEOPLE-034 Make a new role', async ({ page, browser }) => {
   }
 });
 
+test.describe('in Swahili', () => {
+  test.use({ locale: 'sw' });
+
+  test('PEOPLE-034 Make a new role: the header says it once where a language has no word for "a"', async ({ page }) => {
+    const sw = catalog('sw');
+    await openAs(page, world(), 'ADMIN');
+    await orgHome(page, world());
+    await text(page, say(sw, 'org.setup.title')).click();
+    await text(page, say(sw, 'org.setup.roles')).click();
+    await button(page, say(sw, 'config.roles.addRole')).click();
+    const name = field(page, say(sw, 'config.roleEditor.nameLabel'));
+    await expect(name).toBeVisible();
+    const newRole = page.getByText(say(sw, 'config.roleEditor.newRole'), { exact: true }).locator('visible=true');
+    await expect(newRole).toHaveCount(1);
+    // Under a typed name, the second line says that the role is new, as in every language.
+    await name.fill('Mzee');
+    await expect(text(page, 'Mzee')).toBeVisible();
+    await expect(newRole).toHaveCount(1);
+  });
+});
+
 test('PEOPLE-035 Edit a role, partly-on switches, and change it back', async ({ page }) => {
   const w = world();
   const elder = `Elder ${run()}`;
@@ -226,14 +248,14 @@ test('PEOPLE-038 Roles at a language are view only', async ({ page }) => {
   await alphaPage(page, w, { lead: true });
   await text(page, 'Roles').click();
   await expect(text(page, 'Language')).toBeVisible();
-  await expect(text(page, /Roles belong to the whole organization, so here you can only look\. Change them from Organization Home\.$/)).toBeVisible();
+  await expect(text(page, /Roles belong to the whole organization, so here you can only look\. Change them from Org Home\.$/)).toBeVisible();
   const list = await between(page, 'Defined at Organization', null);
   for (const r of ['Organization Admin', 'Coordinator', 'Translator', 'Reviewer', 'Viewer', 'Language Lead', 'Translator-Reviewer']) {
-    expect(list).toContain(`${r} View only · change it from Organization Home View only`);
+    expect(list).toContain(`${r} View only · change it from Org Home View only`);
   }
   await text(page, 'Language Lead').click();
   await expect(text(page, 'View only')).toBeVisible();
-  await expect(text(page, 'Made for the whole organization. Change it from Organization Home.')).toBeVisible();
+  await expect(text(page, 'Made for the whole organization. Change it from Org Home.')).toBeVisible();
   await expect(text(page, 'Save')).toHaveCount(0);
 });
 

@@ -14,8 +14,8 @@ runs:
       run: |
         sudo apt-get update -qq > /dev/null
         sudo apt-get install -y -qq ffmpeg > /dev/null
-        # Python 3.12, the newest with a torch 2.8 wheel (tools/fia-align/pyproject.toml pins 2.8).
+        # ubuntu-24.04's Python 3.12; CPU torch at the versions tools/fia-align/pyproject.toml pins.
         python3.12 -m venv ~/aligner
-        ~/aligner/bin/pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+        ~/aligner/bin/pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.13.0 torchaudio==2.11.1
         ~/aligner/bin/pip install -q "./tools/fia-align[uroman]"
         echo "CPUs: $(nproc); torch threads: $(~/aligner/bin/python -c 'import torch; print(torch.get_num_threads())')"

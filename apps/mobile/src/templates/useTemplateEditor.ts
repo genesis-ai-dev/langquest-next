@@ -51,6 +51,9 @@ export function useTemplateEditor(ctx: Ctx, lib: Lib, item: LibraryItemView | nu
   // Books divided before that are divided differently now, in a template languages use: Done asks first.
   const redone = bible && users.length > 0 ? redividedBooks(startDoc, doc, f.books) : [];
   const [redoing, setRedoing] = useState(false);
+  // The page that asked for a new outline named it, to pick it when it is made (ui/useMadeHere.ts).
+  const asked = ctx.params['makeId'];
+  const itemId = item?.itemId ?? (asked && !lib.item(asked) ? asked : null);
 
   /** Divide one book as `way` does; Done publishes it. */
   function divide(book: string, way: TemplateDoc) {
@@ -71,7 +74,7 @@ export function useTemplateEditor(ctx: Ctx, lib: Lib, item: LibraryItemView | nu
       // A versification another organization shares is followed (or copied) first, so this organization may name it.
       if (bible && v11nChoice?.source === 'shared') await lib.adopt(v11nChoice.shared);
       const { docHash } = await lib.publish({
-        kind: 'template', ...(item ? { itemId: item.itemId } : {}), name, description: f.description.trim(), doc: docFromForm(f)
+        kind: 'template', ...(itemId ? { itemId } : {}), name, description: f.description.trim(), doc: docFromForm(f)
       });
       await draft.clear();
       ctx.toast(savedToast({ isNew, name, n: publishedVersion(item, docHash), users }));

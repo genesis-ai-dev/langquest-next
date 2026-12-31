@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
-import { teammateListParts } from '../nearby/teammateList.native';
+import { teammateVia } from '../nearby/teammateList.native';
 import type { Ctx } from '../shell/ctx';
 import { ContentRows } from '../study/ContentRows';
 import { listTotal } from '../study/contentListModel';
@@ -28,10 +28,7 @@ function ListSheet({ ctx, list: props }: { ctx: Ctx; list: TeammateList }) {
   const { orgId, languageId } = ctx.language;
   const content = useContentChoice(ctx);
   // The list is worked out from what this phone keeps of the teammate's phone: nothing is asked of it now.
-  const via = useMemo(() => ({
-    key: `teammate:${teammate}`,
-    parts: (ask: Parameters<typeof teammateListParts>[0]) => teammateListParts(ask, { orgId, languageId: languageId ?? '', key: teammate })
-  }), [orgId, languageId, teammate]);
+  const via = useMemo(() => teammateVia({ orgId, languageId: languageId ?? '', key: teammate }), [orgId, languageId, teammate]);
   const list = useListChoice(ctx, props.unitIds, props.visible, content.remembered, via);
   const bytes = list.rows ? listTotal(list.rows).bytes : 0;
   const confirm = bytes > 0 ? t('offline.group.downloadButtonSize', { size: formatBytes(bytes) }) : t('offline.group.downloadButton');

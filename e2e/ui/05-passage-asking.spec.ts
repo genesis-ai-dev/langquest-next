@@ -5,7 +5,8 @@
 // Chrome's fake microphone (06-recording-helpers) only to reach the page
 // publishing opens.
 import type { Browser, Page } from '@playwright/test';
-import { button, byId, expect, field, screenText, tab, test, text, type AccountKey } from './support';
+import { button, byId, enterPassage, expect, field, openAs, screenText, tab, test, text, type AccountKey } from './support';
+import { catalog, say } from './account-helpers';
 import { useRunWorld } from './reviewing-helpers';
 
 import {
@@ -80,8 +81,8 @@ test('PASS-011 Record opens the workspace, and the record updates after publishi
   await recordOnePart(page);
   await publishLater(page);
   await expect(header(page)).toHaveText(L);
-  expect(await pathStep(page, 'Record').getAttribute('aria-label')).toMatch(/^\d\. Record\. Version 1 · \d+:\d\d$/);
-  expect(await pathStep(page, 'Done').getAttribute('aria-label')).toMatch(/^\d\. Done\. Published (Just now|just now)$/);
+  // Done is the button in the recording, not a step: Record says when it was published (Caleb Koster, 2026-12-18).
+  expect(await pathStep(page, 'Record').getAttribute('aria-label')).toMatch(/^\d\. Record\. Version 1 · (.+ · )?Published (Just now|just now)$/);
   // My Work no longer asks TRANS to record it.
   expect(await myWork(page)).not.toContain(`${L} Record`);
 });
@@ -102,14 +103,14 @@ test('PASS-012 Done, then asking: the check\'s people are picked @p0', async ({ 
   await byId(page, 'primary-action').click();
   await toast(page, 'Sent to the Peer check team — anyone on it will see it on My Work');
   await expect(header(page)).toHaveText(L);
-  expect(await teamRow(page, 'Peer check').getAttribute('aria-label')).toBe('Peer check, asked the Peer check team');
+  expect(await teamRow(page, 'Peer check').getAttribute('aria-label')).toMatch(/^\d+\. Peer check, asked the Peer check team$/);
   // The toast has no Undo (decision 134): History's Withdraw takes the request back.
   await versionsPage(page);
   await expand(page, 'History', /^Version \d+ published$|^Asked /);
   await button(page, 'Withdraw').click();
   await toast(page, 'Request withdrawn');
   await byId(page, 'header-close').click();
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', 'Peer check, next');
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', /^\d+\. Peer check$/);
   // REV's My Work does not hold it.
   const rev = await pageFor(browser, world(), 'REV');
   expect(await myWork(rev)).not.toContain(L);
@@ -166,7 +167,7 @@ test('PASS-022 Send to the check\'s people in one tap', async ({ browser }) => {
   await button(page, 'Send to the Peer check team').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await toast(page, 'Sent to the Peer check team — anyone on it will see it on My Work');
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', 'Peer check, asked the Peer check team');
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', /^\d+\. Peer check, asked the Peer check team$/);
   for (const who of ['REV', 'TREV'] as AccountKey[]) {
     const all = await myWork(await pageFor(browser, world(), who), `asked by ${nameOf('TRANS')}`);
     expect(all, who).toContain(L);
@@ -236,7 +237,7 @@ test('PASS-038 Ask a person, with directions and a question, and no due date @p0
   await byId(page, 'primary-action').click();
   await toast(page, `${trev} will see it on their My Work`);
   await expect(header(page)).toHaveText(L);
-  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', `Peer check, asked ${trev}`);
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', new RegExp(`^\\d+\\. Peer check, asked ${trev}$`));
   await versionsPage(page);
   await expand(page, 'History', /^Version \d+ published$|^Asked /);
   expect(await screenText(page)).toMatch(new RegExp(`Asked ${trev} for Peer check You · .+ — open Withdraw`));
@@ -304,28 +305,77 @@ test('PASS-041 Your own questions', async ({ browser }) => {
   expect(all).toContain('Second question?');
 });
 
+/** On the ask page: Someone without the app, Make a link, and the link the message then holds. */
+async function makeLink(page: Page): Promise<string> {
+  await expect(byId(page, 'primary-action')).toHaveText('Make a link');
+  await byId(page, 'primary-action').click();
+  await expect(byId(page, 'ask-link')).toBeVisible();
+  await expect(byId(page, 'primary-action')).toHaveText('Share the link');
+  return /https?:\/\/\S+\/r\/[A-Za-z0-9_-]{22}/.exec(await byId(page, 'ask-link').innerText())![0];
+}
+
 test('PASS-042 Ask someone without the app', async ({ browser }) => {
-  const L = label('P-DRAFT');
+  // Why: someone who will never install the app can still listen and answer (docs/decisions/2026-12-26-someone-without-the-app-gets-a-review-link.md).
+  const [p] = await sparePassages(world(), 1, 62);
+  await recordOn(world(), 'TRANS', p!, { parts: 2, publish: true });
+  const page = await recordAs(browser, world(), 'TRANS', p!);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openTeamRow(page, 'Peer check');
+  await sheet(page).getByRole('button', { name: 'Send to someone else', exact: true }).first().click();
+  await button(page, 'Someone without the app').click();
+  // Nothing to fill in first: no name, no phone number.
+  const all = await screenText(page);
+  expect(all).toContain('Anyone with the link can listen and answer.');
+  expect(all).toContain('Counts toward the step · 14 days');
+  expect(all).not.toContain('Phone number');
+  await field(page, 'Add your own words').fill('Thank you for helping us');
+  const url = await makeLink(page);
+  await byId(page, 'primary-action').click();
+  await toast(page, 'Copied.');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(`Hi there — could you listen to ${p!.label} in Alpha and tell us what you understood?\n\nThank you for helping us\n\n${url}`);
+
+  // Someone with no account opens it in a browser of their own, listens, and answers under the name they type.
+  const theirs = await browser.newContext();
+  const guest = await theirs.newPage();
+  await guest.goto(url);
+  await expect(guest.getByRole('heading', { name: p!.label })).toBeVisible();
+  await guest.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(guest.locator('#time')).toHaveText(/^0:0[1-9]/);
+  await guest.getByRole('button', { name: /Good$/ }).click();
+  await guest.getByLabel('Your name').fill('Pastor Garang');
+  await guest.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(guest.locator('#done')).toBeVisible();
+  await theirs.close();
+
+  // The answer finishes the Peer check, under that name.
+  await refreshRecord(page, world(), p!);
+  await expect(teamRow(page, 'Peer check')).toHaveAttribute('aria-label', '2. Peer check, looks good');
+  const peer = (await passageAs(world(), 'TRANS', p!)).steps.flatMap((s) => s.kinds).find((k) => k.kindId === 'peer')!;
+  expect(peer.state).toBe('approved');
+  expect(peer.review).toMatchObject({ via: 'link', givenBy: 'Pastor Garang' });
+});
+
+test('PASS-074 A link for a back translation is feedback only', async ({ browser }) => {
+  // Why: "Good" on a link makes no back translation, so it may not finish that step.
   await draftPublished();
   const page = await recordAs(browser, world(), 'TRANS', 'P-DRAFT');
   await askForBt(page);
   await button(page, 'Someone without the app').click();
-  await field(page, 'Their name — e.g. Pastor Garang').fill('Pastor Garang');
-  await button(page, 'SMS').click();
-  await field(page, 'Phone number').fill('123');
-  // The app sends nothing to someone without it yet: the message is theirs to send, and every word says so (UI audit, finding 87).
-  const all = await screenText(page);
-  expect(all).toContain(`SEND THEM THIS YOURSELF, BY SMS Hi Pastor Garang — could you listen to ${L} in Alpha and tell us what you understood?`);
-  expect(all).not.toContain('No account needed');
-  await expect(button(page, 'Share the message')).toBeVisible();
-  await expect(byId(page, 'primary-action')).toBeDisabled();
-  await field(page, 'Phone number').fill('+211 555 0100');
-  await expect(byId(page, 'primary-action')).toHaveText('Save the request');
-  await byId(page, 'primary-action').click();
-  await toast(page, 'Saved on the record, not sent. Send it to Pastor Garang yourself.');
-  await openTeamRow(page, 'Back translation');
-  expect(await screenText(page)).toContain('Waiting on Pastor Garang · not sent by the app · SMS');
-  await closeSheet(page);
+  let all = await screenText(page);
+  expect(all).toContain('Answers from this link are feedback. They do not finish this step.');
+  expect(all).toContain('Feedback only · 14 days');
+  await page.getByTestId('ask-link-options').locator('visible=true').click();
+  await expect(button(page, 'Counts toward the step')).toHaveCount(0);
+  await field(page, 'Who it is for · optional').fill('Pastor Garang');
+  await button(page, '30 days').click();
+  const first = await makeLink(page);
+  // Another choice makes another link.
+  await button(page, '7 days').click();
+  await expect(byId(page, 'ask-link')).toBeHidden();
+  expect(await makeLink(page)).not.toBe(first);
+  all = await screenText(page);
+  expect(all).toContain('Feedback only · 7 days');
 });
 
 /** COORD's request to record P-Q4 (the fixture's): the roles that may withdraw it, and those that may not. */
@@ -341,8 +391,7 @@ async function withdrawRequestOnQ4(browser: Browser, who: AccountKey, mayWithdra
 }
 
 test('PASS-044 TRANS Withdraw a request from History', async ({ browser }) => {
-  // TRANS withdraws its own request (PASS-042's, to Pastor Garang).
-  // PASS-042's request, made again through the server when this runs on a fresh world.
+  // TRANS withdraws its own request, to Pastor Garang: one an older build made, by name and number, before review links.
   await draftPublished();
   const open = (await passageAs(world(), 'TRANS', 'P-DRAFT')).openRequests.filter((r) => r.guest);
   if (!open.length) {
@@ -435,7 +484,7 @@ test('PASS-071 TRANS A new version can go to a check that an earlier version pas
 });
 
 test('PASS-072 COORD Ask someone to record from the Record step', async ({ browser }) => {
-  const [p] = await sparePassages(world(), 1, 80);
+  const [p] = await sparePassages(world(), 1, 50);
   const kept = nameOf('KEPT');
   const page = await recordAs(browser, world(), 'COORD', p!);
   const line = byId(page, 'record-ask-line').locator('visible=true').first();
@@ -449,4 +498,25 @@ test('PASS-072 COORD Ask someone to record from the Record step', async ({ brows
   await expect(line).toHaveAttribute('aria-label', `${kept}. Ask someone`);
   await line.click();
   await expect(header(page)).toHaveText('Ask someone to record');
+});
+
+test('PASS-073 TRANS A check\'s team is named in the app\'s language', async ({ page }) => {
+  // Why: the coordinator put the Peer check's people there with the app in English, and the French app
+  // said "Demander à l'équipe Peer check" (LAN-654).
+  const fr = catalog('fr');
+  const [p] = await sparePassages(world(), 1, 50);
+  await recordOn(world(), 'TRANS', p!, { parts: 1, publish: true });
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'fr'));
+  await openAs(page, world(), 'TRANS');
+  await expect(tab(page, 'map')).toBeVisible({ timeout: 60_000 });
+  await enterPassage(page, world(), p!.unitId);
+  const peer = byId(page, 'team-row-peer');
+  await expect(peer).toBeVisible({ timeout: 60_000 });
+  await byId(page, 'primary-action').click();
+  const check = say(fr, 'admin.kinds.peer.step');
+  const team = say(fr, 'passage.record.theTeam', { team: check });
+  await expect(byId(page, 'primary-action')).toHaveText(say(fr, 'passage.published.askTarget', { target: team }));
+  await byId(page, 'primary-action').click();
+  await toast(page, say(fr, 'passage.page.sentToTeam', { target: team }));
+  await expect(peer).toContainText(say(fr, 'passage.path.status.askedWho', { who: team }));
 });

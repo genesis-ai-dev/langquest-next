@@ -1,5 +1,5 @@
 import { unitAncestry } from '@langquest-next/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useInsertionEffect, useRef } from 'react';
 import { indexesFor } from '../sync/indexes';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { nearUnits } from './passagesInMemoryModel';
@@ -13,7 +13,7 @@ import { nearUnits } from './passagesInMemoryModel';
  */
 export function usePassagesInMemory(language: LanguageHandle, unitId: string | undefined): void {
   const stateRef = useRef(language.state);
-  stateRef.current = language.state;
+  useInsertionEffect(() => { stateRef.current = language.state; });
   const ready = language.state !== null;
   const { loadUnits } = language;
   useEffect(() => {

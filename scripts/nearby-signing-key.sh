@@ -4,7 +4,6 @@
 # A person runs it: it writes a secret, and the app's half goes on to EAS.
 #
 #   scripts/nearby-signing-key.sh production            make one, if .env.production has none
-#   scripts/nearby-signing-key.sh preview
 #   scripts/nearby-signing-key.sh production --rotate   a new key; the old public key stays trusted
 #
 # The private key, one compact JWK with its kid, goes straight from node into
@@ -29,11 +28,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 KEY=NEARBY_SIGNING_KEY
-usage() { echo "usage: scripts/nearby-signing-key.sh <preview|production> [--rotate]" >&2; exit 2; }
+usage() { echo "usage: scripts/nearby-signing-key.sh production [--rotate]" >&2; exit 2; }
 env=""; rotate=false
 for arg in "$@"; do
   case "$arg" in
-    preview|production) env="$arg" ;;
+    production) env="$arg" ;;
     --rotate) rotate=true ;;
     *) usage ;;
   esac

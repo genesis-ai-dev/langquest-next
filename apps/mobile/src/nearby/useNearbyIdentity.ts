@@ -8,6 +8,8 @@ export interface NearbyIdentityProps {
   orgPulled: boolean;
   org: OrgState | null;
   languageId: string | null;
+  /** Whether the open language reaches the server; null until it has tried. */
+  online: boolean | null;
 }
 
 /**

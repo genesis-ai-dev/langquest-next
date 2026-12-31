@@ -1,4 +1,4 @@
-// Files the nightly guardrails jobs' failures in Linear (decisions.md 102),
+// Files the nightly guardrails jobs' failures as issues (decisions.md 102),
 // so a red night is seen without anyone opening Actions. One issue per
 // failing web UI test, one per nightly job that fails on its own, left
 // unassigned for triage. As in linear-sync.mjs the state lives in the issues:
@@ -9,9 +9,11 @@
 //   Nightly failed · abc1234 · https://...
 //
 // A test that keeps failing adds nothing; one that passes again says so once.
-// The reporter never closes an issue: a fix names it in its commit (LAN-12),
-// and linear-sync moves it as it ships. A test that fails again after its
-// issue is closed opens a new one, which names the old.
+// The reporter closes no test's issue: a fix names it in its commit (LAN-12),
+// and linear-sync moves it as it ships. With --close it closes a job's issue
+// when the job passes: the tutorial filming's jobs, which no commit fixes
+// (docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
+// What fails again after its issue is closed opens a new one, which names the old.
 //
 //   ui  --status <job.status> --sha <sha> --url <run> [--report <file>]
 //                         the web UI suite: an issue per failing test, or one
@@ -20,19 +22,23 @@
 //   job --name <job> --status <job.status> --sha <sha> --url <run> [--detail-file <file>]
 //                         any other nightly job (fleet, mutation); the file's
 //                         text, when there is one, goes on the line and in a
-//                         failure's issue (the mutation scores)
+//                         failure's issue (the mutation scores). --close: its
+//                         issue closes when it passes. --films <status file>
+//                         --kept <outcome of the step that kept them>: a night
+//                         of filming (`filmsStatus`)
 //
-// Add --dry-run to print what would be filed without calling Linear.
-// LINEAR_API_KEY is required otherwise; missing, the script fails.
+// Add --dry-run to print what would be filed without changing the issues.
+// Otherwise it files through the issues door for the jobs (scripts/issues-door.mjs),
+// with the job's GitHub OIDC token: the job needs `id-token: write`.
 //
 // Each suite also leaves one line on its run, an annotation titled
 // "Nightly: <suite>" (`nightNotice`): how many passed, or that it broke,
-// and the Linear issue of each failure. The ops dashboard's Nightly tests
+// and the issue of each failure. The ops dashboard's Nightly tests
 // part reads those lines from GitHub (apps/admin/src/sources/nightly.ts,
-// decisions.md 209). The line is written whether Linear answered or not.
+// decisions.md 209). The line is written whether the issues door answered or not.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { linearGql, TEAM_KEY } from './linear-client.mjs';
+import { issueUrl, issuesDoor } from './issues-door.mjs';
 
 export const PREFIX = 'Nightly: ';
 /** More failing tests than this in one run is one cause (the stack down), filed once. */
@@ -148,21 +154,39 @@ export function jobOutcomes(name, status, url, detail = '') {
   return [{ key: jobKey(name), passed, body: passed ? undefined : `The ${name} job ${ended(status)} in the nightly run: ${url}${said}\n\nIts log says why.` }];
 }
 
+/** More videos than this that failed in one language's night is one cause (the stack down), and the job's own. */
+export const MANY_FILMS = 10;
+
+/**
+ * How a night of filming one language went as a job. nightly.ts fails the job when a video failed or was held, and
+ * each such video has a problem of its own on the dashboard: that is no fault of the job. The job failed when it did
+ * not get to the end (no status file), did not keep its films, or more than MANY_FILMS videos failed. `night` is the
+ * status file it wrote, or null.
+ */
+export function filmsStatus(status, night, kept) {
+  if (status !== 'failure') return status;
+  if (!Array.isArray(night?.videos) || kept !== 'success') return status;
+  return night.videos.filter((v) => v?.tonight === 'failed').length > MANY_FILMS ? status : 'success';
+}
+
 const isOpen = (issue) => !['completed', 'canceled'].includes(issue.stateType);
 
 /**
  * What to tell Linear. `issues` are every issue titled with PREFIX, open or
  * not, each { id, identifier, title, stateType, createdAt, comments }.
- * Returns [{ create: { title, description } } | { comment: { issue, body } }].
+ * Returns [{ create: { title, description } } | { comment: { issue, body } } | { close: { issue, body } }]. With
+ * `close`, each open issue of what passed closes, with the comment that says so.
  */
-export function plan(issues, outcomes, sha, url) {
+export function plan(issues, outcomes, sha, url, { close = false } = {}) {
   const newest = (list) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const actions = [];
   for (const o of outcomes) {
     const title = `${PREFIX}${o.key}`;
     const named = issues.filter((i) => i.title === title);
     const open = newest(named.filter(isOpen));
-    if (open) {
+    if (open && o.passed && close) {
+      for (const issue of named.filter(isOpen)) actions.push({ close: { issue, body: turnComment('passed', sha, url) } });
+    } else if (open) {
       const verdict = o.passed ? 'passed' : 'failed';
       if (lastVerdict(open.comments) !== verdict) actions.push({ comment: { issue: open, body: turnComment(verdict, sha, url) } });
     } else if (!o.passed) {
@@ -182,6 +206,10 @@ export async function apply(api, actions, created = new Map()) {
       const id = await api.create(a.create.title, a.create.description);
       created.set(a.create.title, id);
       out.push(`opened ${id}: ${a.create.title}`);
+    } else if (a.close) {
+      await api.comment(a.close.issue.id, a.close.body);
+      await api.close(a.close.issue.id);
+      out.push(`${a.close.issue.identifier}: closed`);
     } else {
       await api.comment(a.comment.issue.id, a.comment.body);
       out.push(`${a.comment.issue.identifier}: ${a.comment.body.split(' · ')[0]}`);
@@ -238,45 +266,31 @@ const escapeProperty = (s) => escapeData(s).replace(/:/g, '%3A').replace(/,/g, '
 /** The line as a notice annotation on the job, titled "Nightly: <suite>". */
 export const nightNotice = (suite, night) => `::notice title=${escapeProperty(`${PREFIX}${suite}`)}::${escapeData(nightLine(night))}`;
 
-// --- Linear -----------------------------------------------------------------
+// --- The issues -------------------------------------------------------------
+// In the database since the team's issues left Linear (docs/issues-plan.md), through the door for the jobs.
 
-export function linearApi(key, fetchImpl = fetch) {
-  const gql = linearGql(key, fetchImpl);
-  let teamId;
+/** The calls above on the issues door. `door` is issuesDoor()'s answer (or a fake). */
+export function issuesApi(door) {
   return {
+    /** Every issue titled with PREFIX, open or closed, with its text and comments, oldest comment first. */
     async issues() {
-      const data = await gql(
-        `query($key: String!, $prefix: String!) { issues(first: 250, filter: {
-           team: { key: { eq: $key } }, title: { startsWith: $prefix } }) {
-           nodes { id identifier title description createdAt state { type }
-             comments(first: 100) { nodes { body createdAt } } } } }`,
-        { key: TEAM_KEY, prefix: PREFIX }
-      );
-      return data.issues.nodes.map((n) => ({
-        id: n.id,
-        identifier: n.identifier,
-        title: n.title,
-        description: n.description ?? '',
-        createdAt: n.createdAt,
-        stateType: n.state.type,
-        comments: [...n.comments.nodes].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((c) => c.body)
+      return (await door.list({ titleStarts: PREFIX, full: true, comments: true, limit: 250 })).map((i) => ({
+        id: i.issue, identifier: i.issue, title: i.title, description: i.description ?? '', createdAt: i.createdAt, stateType: i.stateType,
+        comments: (i.comments ?? []).map((c) => c.body)
       }));
     },
     async create(title, description) {
-      teamId ??= (await gql(`query($key: String!) { teams(filter: { key: { eq: $key } }) { nodes { id } } }`, { key: TEAM_KEY }))
-        .teams.nodes[0]?.id;
-      if (!teamId) throw new Error(`Linear has no team ${TEAM_KEY}`);
-      const data = await gql(`mutation($input: IssueCreateInput!) {
-        issueCreate(input: $input) { issue { identifier } } }`, { input: { teamId, title, description } });
-      return data.issueCreate.issue.identifier;
+      return (await door.create({ title, description })).issue;
     },
     async comment(issueId, body) {
-      await gql(`mutation($issueId: String!, $body: String!) {
-        commentCreate(input: { issueId: $issueId, body: $body }) { success } }`, { issueId, body });
+      if (!(await door.comment(issueId, body))) throw new Error(`${issueId}: no such issue`);
     },
-    /** An issue's address in Linear, for the line on the run. */
+    async close(issueId) {
+      if (!(await door.update(issueId, { state: 'Live' }))) throw new Error(`${issueId}: no such issue`);
+    },
+    /** An issue's page on the ops dashboard, for the line on the run. */
     async urlOf(identifier) {
-      return (await gql(`query($id: String!) { issue(id: $id) { url } }`, { id: identifier })).issue?.url ?? null;
+      return issueUrl(identifier);
     }
   };
 }
@@ -295,7 +309,8 @@ export function dryApi() {
       console.log(`[dry-run] open "${title}"\n${description.replace(/^/gm, '  | ')}`);
       return `NEW-${++n}`;
     },
-    comment: async (id, body) => console.log('[dry-run] comment on', id, '|', body)
+    comment: async (id, body) => console.log('[dry-run] comment on', id, '|', body),
+    close: async (id) => console.log('[dry-run] close', id)
   };
 }
 
@@ -314,9 +329,11 @@ export function flags(argv) {
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   const opt = flags(rest);
-  const { status, sha, url } = opt;
+  const { sha, url } = opt;
+  const films = typeof opt.films === 'string' && existsSync(opt.films) ? JSON.parse(readFileSync(opt.films, 'utf8')) : null;
+  const status = opt.films ? filmsStatus(opt.status, films, opt.kept) : opt.status;
   if (!['ui', 'job'].includes(command) || !status || !sha || !url || (command === 'job' && !opt.name)) {
-    console.error('usage: nightly-report.mjs ui|job [--name <job>] --status <job.status> --sha <sha> --url <run> [--report <file>] [--detail-file <file>] [--dry-run]');
+    console.error('usage: nightly-report.mjs ui|job [--name <job>] --status <job.status> --sha <sha> --url <run> [--report <file>] [--detail-file <file>] [--films <file> --kept <outcome>] [--close] [--dry-run]');
     process.exit(2);
   }
   let outcomes;
@@ -333,19 +350,14 @@ async function main() {
     outcomes = jobOutcomes(opt.name, status, url, detail);
     night = { ran: null, passed: null, ok: status === 'success', broke: ['success', 'failure'].includes(status) ? null : `The job ${ended(status)}.`, detail };
   }
-  // Linear first, for the issues' ids; the line on the run is written whatever Linear says.
+  // The issues first, for their ids; the line on the run is written whatever the issues door says.
   let issues = [];
   let failed = null;
   try {
-    const key = process.env.LINEAR_API_KEY;
-    if (!opt['dry-run'] && !key) {
-      console.error('::error::Add the LINEAR_API_KEY secret; the nightly failures cannot be filed without it.');
-      throw new Error('LINEAR_API_KEY is missing');
-    }
-    const api = opt['dry-run'] ? dryApi() : linearApi(key);
+    const api = opt['dry-run'] ? dryApi() : issuesApi(issuesDoor({ workflow: 'guardrails.yml', as: 'Nightly tests' }));
     const known = await api.issues();
     const created = new Map();
-    for (const line of await apply(api, plan(known, outcomes, sha, url), created)) console.log(line);
+    for (const line of await apply(api, plan(known, outcomes, sha, url, { close: !!opt.close }), created)) console.log(line);
     issues = await withUrls(api, issuesOf(known, outcomes, created));
   } catch (err) {
     failed = err;

@@ -149,3 +149,15 @@ join says `granted` 0 when it ended before Hello, `copyNo` `versions` when the
 apps' versions differ, and a `refusal` for a stop before the grant
 (`used-up`, `said-no`, `no-tap`). A newcomer never let in writes no record,
 since it has no organization to file it under; the inviter's says why.
+
+Amended (2026-12-23, Carl Sauder): a session's record also says where its time
+went and how much crossed the radio, since one could not be told slow from
+large. In a test with three phones a session took 178 seconds for 26 files and
+78 texts, and no record said whether the link, the texts, the files or the
+phone's own work took them. So it says the time on each (`linkUpMs`, `docsMs`,
+`filesMs`, `ownMs`) and the kilobytes of files and of everything else, each
+way, and a quiet room sums them. Sizes are new here beside counts and
+durations: totals for the session, never one file's size, which could say
+which file moved. A join leaves `ownMs` out, since the wait for the inviter's
+tap falls inside it, and how long a person takes to tap is theirs
+(`20261223200000_diag_nearby_spent.sql`).

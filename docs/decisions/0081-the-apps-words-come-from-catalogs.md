@@ -63,3 +63,12 @@ its refusals for the app to translate back. `passageSummary` returns which
 line it is by key, and every `CommandError` core throws carries a `code`;
 `src/i18n/coreText.ts` says them from those, never by matching core's
 English (docs/decisions/2026-12-10-core-builds-org-events-and-returns-keys-not-english.md).
+
+Amended (2026-12-23, Carl Sauder): an audit's corrections go into the catalogs
+without waiting for a native speaker. No native speaker had read any of the
+fifteen, so a wording an audit reasons for, against the English and against
+the rest of its catalog, is likely better than the machine's first one. The
+audit of 2026-12-22 (Claude read about 5,830 of each language's strings)
+corrected all fifteen this way. A team's own correction still wins over an
+audit's. What misled the first translations is in `docs/localization.md`
+("Translating them").

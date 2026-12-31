@@ -1,5 +1,5 @@
 import { CommonActions } from '@react-navigation/native';
-import { useCallback, useRef } from 'react';
+import { useCallback, useInsertionEffect, useRef } from 'react';
 import { Keyboard } from 'react-native';
 import { edgeFor, TAB_SCREENS, type ScreenId } from './flow';
 import { t } from '../i18n';
@@ -24,7 +24,7 @@ export function useNavActions(o: { nav: Nav; session: Session; toast: (message: 
   const { session, toast, remember } = o;
   // Read as a move is made: these stay the same from one screen to the next, so a move does not redraw the screens that hold them.
   const now = useRef(o.nav);
-  now.current = o.nav;
+  useInsertionEffect(() => { now.current = o.nav; });
   const goFrom = useCallback(
     (from: ScreenId, fromKey: string | undefined, to: ScreenId, params?: Record<string, string>) => {
       const nav = now.current;

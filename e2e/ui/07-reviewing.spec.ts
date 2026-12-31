@@ -5,7 +5,7 @@
 // Preconditions name, through the real server as the person who would.
 //
 // Passages here (the world's own; other files have theirs):
-// - P-SUBMITTED: REV-001 to 003 (looks good), then Version 2 for REV-011's Background.
+// - P-SUBMITTED: REV-001, 002 and 075 (nothing sent), REV-003 (looks good), then Version 2 for REV-011's Background.
 // - P-Q1: Version 1 (REV-004/005 needs changes), kept in REV-043/044, fixed in REV-048.
 // - P-Q2: Versions 1 and 2 (2 said by voice): REV-006 needs changes, REV-042 fix (Version 3), REV-045 keep.
 // - P-Q3: Version 1: REV-007 needs changes with a retelling; back translation REV-034 to 039; REV-046.
@@ -18,7 +18,9 @@
 // - A passage nobody recorded: REV-050 (notes on the check's help, a key word, a reply).
 // - A passage of one chapter nobody recorded: REV-060 (a hold on a part, put on a verse, then on a key word).
 // - REV-052 to 056 (LAN-317): each a passage nobody recorded, with a version REV's device does not hold.
+// - REV-074 (LAN-505): a passage nobody recorded, with TRANS's Version 1, reviewed across an update's restart.
 import type { Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   back, button, byId, deviceEvents, expect, expectNothingRefused, expectSent, field, primary,
   screenText, tab, test, text
@@ -32,7 +34,8 @@ import { clientAs, send } from './fixture';
 import { cardVerseEvents, checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
 import { caughtUp, keepOnDevice } from './sync-helpers';
-import { en, say as words } from './account-helpers';
+import { catalog, en, say as words } from './account-helpers';
+import { cutOff } from './17-a11y-helpers';
 import { closeSheet, openTeamRow, sheet } from './05-passage-helpers';
 
 // One world for the run, kept when a failed test restarts the worker (reviewing-helpers.ts useRunWorld).
@@ -111,6 +114,26 @@ test('REV-002 My Work\'s check row opens the same screen', async ({ page }) => {
   await byId(page, 'header-close').click();
   await expect(text(page, 'Next for you')).toBeVisible();
   await expect(tab(page, 'work')).toBeVisible();
+});
+
+// Before REV-003, which finishes the check it opens. It sends nothing.
+test('REV-075 The retelling row shows its whole title in Tagalog', async ({ page }) => {
+  const tl = catalog('tl');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'tl'));
+  await open(page, world(), 'REV', { path: '/work' });
+  // My Work's row for the check REV was asked for, by its verses: the words around them are Tagalog.
+  const verses = label('P-SUBMITTED').replace(/^.* /, '');
+  await visible(page.getByRole('button').filter({ hasText: verses })).last().click();
+  await expect(primary(page)).toHaveText(words(tl, 'review.capture.next.decide'));
+  await primary(page).click();
+  await button(page, words(tl, 'review.screen.needsChanges')).click();
+  const title = words(tl, 'review.screen.recordListenerRetelling');
+  await expect(text(page, title)).toBeVisible();
+  // The phone's width, and a small phone's (decision 139).
+  for (const width of [430, 360]) {
+    await page.setViewportSize({ width, height: 932 });
+    expect((await cutOff(page)).map((c) => c.text), `words cut off at ${width}`).toEqual([]);
+  }
 });
 
 test('REV-003 Looks good @p0', async ({ page, browser }) => {
@@ -330,6 +353,32 @@ test('REV-059 Who is listening, said aloud (LAN-374)', async ({ page }) => {
   // The clip is the review's last recording, and where names it, as an answer said aloud does (decision 71).
   expect(review?.place).toMatch(/^Bor church \(said aloud · \d+:\d\d · recording 1\)$/);
   expect(review?.artifacts?.length).toBe(1);
+});
+
+test('REV-073 Who is listening said aloud, and nothing else, is kept when the reviewer leaves (LAN-418)', async ({ page }) => {
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await expect(text(page, /^Version 1 · recorded by /)).toBeVisible();
+  // Only the spoken answer: no count of people and no place.
+  await button(page, 'Who is listening?, optional').click();
+  await speakInto(page, 'Say who is listening and where');
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(button(page, 'Who is listening?, Said aloud, Change')).toBeVisible();
+  // ✕ keeps it as a draft on this device and sends nothing (decision 127).
+  const before = await eventCount(page);
+  await byId(page, 'header-close').click();
+  await sawToast(page, 'Your review is kept on this phone. It is not sent yet.');
+  expect(await eventCount(page)).toBe(before);
+  // The passage offers to go on with the check, and the spoken answer is back.
+  await button(page, /^Continue the peer (check|review)$/i).click();
+  await expect(button(page, 'Who is listening?, Said aloud, Change')).toBeVisible();
+  await button(page, 'Who is listening?, Said aloud, Change').click();
+  await expect(button(page, /^Play voice note/)).toBeVisible();
 });
 
 test('REV-010 What changed in a later version', async ({ page }) => {
@@ -584,6 +633,7 @@ test('REV-021 Nothing to review yet', async ({ page }) => {
 });
 
 test('REV-022 Review offline', async ({ page, context }) => {
+  await asPhone(page);
   await open(page, world(), 'REV');
   await startCheck(page, 'P-S');
   await byId(page, 'header-close').click();
@@ -601,6 +651,7 @@ test('REV-022 Review offline', async ({ page, context }) => {
 });
 
 test('REV-023 A review the server refuses is not lost silently', async ({ page, context }) => {
+  await asPhone(page);
   const w = world();
   await publishVersion(w, 'TRANS', 'P-Q4', { parts: 2 });
   await open(page, w, 'REV');
@@ -659,6 +710,34 @@ test('REV-024 Leaving a review keeps it; opening it again brings it back', async
   await expect(field(page, 'Or type it — what worked, what didn\'t')).toHaveValue('Too quiet at the start');
 });
 
+test('REV-074 Words typed just before an update\'s restart are kept with the review', async ({ page }) => {
+  // A newer web build is waiting: the update line offers the reload (UpdateBanner.web.tsx).
+  await page.route('**/version.json', (route) => route.fulfill({ json: { build: 'a-newer-build' } }));
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await expect(text(page, /^Version 1 · recorded by /)).toBeVisible();
+  await primary(page).click();
+  await button(page, 'Needs changes').click();
+  await button(page, 'Or type it').click();
+  const reload = text(page, 'A new version of LangQuest is ready. Reload to use it.');
+  await expect(reload).toBeVisible();
+  // The words are written a moment after the last change (drafts/useDraft.ts): the reload is tapped before that
+  // moment, while the header's mark still says it is saving, so only the restart's own write can keep them.
+  await field(page, 'Or type it — what worked, what didn\'t').fill('Verse 2 is too fast');
+  await expect(byId(page, 'saved-mark')).toHaveAttribute('aria-label', 'Saving');
+  const loaded = page.waitForEvent('load');
+  await reload.click();
+  await loaded;
+  // The restart reopens the review where it was (shell/reopen.ts), on Decide, with the words.
+  await expect(text(page, 'Is it accurate and natural?')).toBeVisible({ timeout: 30_000 });
+  await button(page, 'Needs changes').click();
+  await expect(field(page, 'Or type it — what worked, what didn\'t')).toHaveValue('Verse 2 is too fast');
+});
+
 // ---- a version that cannot be heard on this device (LAN-317) ----
 // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md. Each test takes a passage nobody
 // has recorded (untouchedPassage): nobody asked REV about it and REV never worked on it, so its audio is not
@@ -673,6 +752,8 @@ const FEEDBACK = 'Or type it — what worked, what didn\'t';
 
 /** REV on the record of a passage of TRANS's that REV's device holds the events of, and not the audio. */
 async function onUnkeptRecord(page: Page, label: string): Promise<void> {
+  // The line that says it is not kept is a phone's.
+  await asPhone(page);
   await open(page, world(), 'REV');
   await caughtUp(page, world(), 'REV');
   await openLabel(page, label);
@@ -963,7 +1044,7 @@ async function btInProgress(page: Page, said: number): Promise<void> {
   await openRecord(page, world(), 'P-Q3');
   // The peer check and the back translation are one step (same time): either may lead.
   const bt = page.getByRole('button', { name: 'Back-translate it', exact: true }).locator('visible=true');
-  if (!(await bt.count())) await page.getByRole('button', { name: /^Record Alpha to English back translation, / }).locator('visible=true').first().click();
+  if (!(await bt.count())) await page.getByRole('button', { name: /^\d+\. Record Alpha to English back translation(, |$)/ }).locator('visible=true').first().click();
   await bt.last().click();
   for (let n = 1; n <= said; n++) await sayPart(page, n);
 }
@@ -1061,7 +1142,7 @@ test('REV-056 A part that cannot be heard on this device is not said back from i
   await openLabel(page, label);
   await context.setOffline(true);
   const bt = page.getByRole('button', { name: 'Back-translate it', exact: true }).locator('visible=true');
-  if (!(await bt.count())) await page.getByRole('button', { name: /^Record Alpha to English back translation, / }).locator('visible=true').first().click();
+  if (!(await bt.count())) await page.getByRole('button', { name: /^\d+\. Record Alpha to English back translation(, |$)/ }).locator('visible=true').first().click();
   await bt.last().click();
   await expect(text(page, 'Alpha · Version 1 · part 1')).toBeVisible();
   // Offline: Record and the player's Note wait, and the footer says why and what ends it.
@@ -1085,7 +1166,7 @@ test('REV-040 "Hear the feedback" opens what the reviewer said', async ({ page }
   await open(page, world(), 'TRANS');
   await openRecord(page, world(), 'P-NEEDS');
   await expect(button(page, /^\d+\. Hear the feedback\. Peer check · needs changes$/)).toBeVisible();
-  await expect(button(page, /^\d+\. Fix it, or keep it and say why\. Then it goes back to the check$/)).toBeVisible();
+  await expect(button(page, /^\d+\. Fix it, or keep it and say why$/)).toBeVisible();
   await expect(primary(page)).toHaveText('Hear the feedback');
   await primary(page).click();
   await expect(text(page, label('P-NEEDS'))).toBeVisible();
@@ -1132,6 +1213,7 @@ test('REV-041 Record a fix answers the feedback with Version 2 @p0', async ({ pa
 });
 
 test('REV-042 Record a fix offline', async ({ page, context }) => {
+  await asPhone(page);
   await open(page, world(), 'TRANS');
   await openRecord(page, world(), 'P-Q2');
   // Kept on the device first: a fix starts from Version 2's parts, and a draft with a part that is not here is

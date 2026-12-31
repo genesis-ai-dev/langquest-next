@@ -6,25 +6,34 @@ const disk = new Map<string, string>();
 const sizes = new Map<string, number>();
 const times = new Map<string, number>();
 const room = { free: 10 * 1024 * 1024 * 1024 };
-const net = { down: new Set<string>(), refused: new Map<string, number>(), fetched: [] as string[], hold: null as null | Promise<void> };
+const net = { down: new Set<string>(), refused: new Map<string, number>(), failWith: new Map<string, Error>(), fetched: [] as string[], hold: null as null | Promise<void> };
+/** What the folder counted as expected (`noteExpected`): where, and the code. */
+const noted: { where: string; code?: string }[] = [];
 // What the phone keeps between runs: each language's wish list, and when the lists were first kept.
 const kv = new Map<string, string>();
 /** Each file's leading bytes, where a test sets them. */
 const raw = new Map<string, Uint8Array>();
 const kvFails = { set: false };
+/** Every write to what the phone keeps, and every read of a file's bytes: how many, and -1 as the file is closed. */
+const writes: { key: string; chars: number }[] = [];
+const reads: number[] = [];
+/** The addresses kept as a teammate's: the long list and the last few beside it. */
+const givenKept = () => ['study-files:nearby', 'study-files:nearby:newest'].flatMap((k) => JSON.parse(kv.get(k) ?? '[]') as string[]).sort();
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: async (k: string) => kv.get(k) ?? null,
-    setItem: async (k: string, v: string) => { if (kvFails.set) throw new Error('storage full'); kv.set(k, v); },
+    setItem: async (k: string, v: string) => { if (kvFails.set) throw new Error('storage full'); writes.push({ key: k, chars: v.length }); kv.set(k, v); },
     getAllKeys: async () => [...kv.keys()],
     multiGet: async (keys: string[]) => keys.map((k) => [k, kv.get(k) ?? null])
   }
 }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => {} }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string, _e: unknown, code?: string) => { noted.push({ where, code }); } }));
 vi.mock('../src/diagnostics/diagnostics', () => ({ timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>) => run() }));
 vi.mock('expo-file-system', () => {
+  // Kept before any test takes the clock over.
+  const later = setTimeout;
   class File {
     name: string;
     constructor(dir: { path: string } | string, name?: string) {
@@ -35,12 +44,20 @@ vi.mock('expo-file-system', () => {
     get size() { return sizes.get(this.name) ?? 1; }
     get modificationTime() { return times.get(this.name) ?? 0; }
     delete() { disk.delete(this.name); }
-    move(dest: File) { disk.set(dest.name, disk.get(this.name) ?? ''); disk.delete(this.name); times.set(dest.name, Date.now()); if (raw.has(this.name)) { raw.set(dest.name, raw.get(this.name)!); raw.delete(this.name); } }
+    /** As the library's: the file moves on another thread, some time after this answers. */
+    async move(dest: File) { await new Promise((done) => { later(done, 50); }); this.moveSync(dest); }
+    moveSync(dest: File) { disk.set(dest.name, disk.get(this.name) ?? ''); disk.delete(this.name); times.set(dest.name, Date.now()); if (raw.has(this.name)) { raw.set(dest.name, raw.get(this.name)!); raw.delete(this.name); } }
+    open() {
+      const all = raw.get(this.name) ?? new TextEncoder().encode(disk.get(this.name) ?? '');
+      return { readBytesSync: (n: number) => { reads.push(n); return all.subarray(0, n); }, close: () => { reads.push(-1); } };
+    }
     async bytes() { return raw.get(this.name) ?? new TextEncoder().encode(disk.get(this.name) ?? ''); }
     static async downloadFileAsync(url: string, dest: File) {
       net.fetched.push(url);
       if (net.hold) await net.hold;
       if (net.down.has(url)) throw new Error('offline');
+      const failure = net.failWith.get(url);
+      if (failure) throw failure;
       // What expo-file-system says when the server answers with an error status.
       const status = net.refused.get(url);
       if (status) throw new Error(`Unable to download a file: response has status: ${status}`);
@@ -87,8 +104,8 @@ async function give(links: Awaited<ReturnType<typeof load>>['links'], url: strin
 
 describe('study files from a teammate\'s phone', () => {
   beforeEach(() => {
-    disk.clear(); sizes.clear(); times.clear(); kv.clear(); raw.clear(); room.free = 10 * 1024 * 1024 * 1024; kvFails.set = false;
-    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
+    disk.clear(); sizes.clear(); times.clear(); kv.clear(); raw.clear(); writes.length = 0; reads.length = 0; room.free = 10 * 1024 * 1024 * 1024; kvFails.set = false;
+    net.down.clear(); net.refused.clear(); net.failWith.clear(); noted.length = 0; net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
     cover.worn = false;
   });
 
@@ -101,7 +118,7 @@ describe('study files from a teammate\'s phone', () => {
     await expect(give(links, 'https://fia.bible/b.jpg', 9 * MB)).rejects.toThrow();
     expect(folder.hasStudyFile('https://fia.bible/a.mp3')).toBe(false);
     expect(folder.hasStudyFile('https://fia.bible/b.jpg')).toBe(false);
-    expect(kv.get('study-files:nearby') ?? '[]').toBe('[]');
+    expect(givenKept()).toEqual([]);
     expect(links.stage('https://fia.bible/a.mp3')!.maxBytes).toBeLessThanOrEqual(8 * MB);
   });
 
@@ -112,6 +129,23 @@ describe('study files from a teammate\'s phone', () => {
     kvFails.set = true;
     await expect(give(links, 'https://fia.bible/a.mp3')).rejects.toThrow();
     expect(folder.hasStudyFile('https://fia.bible/a.mp3')).toBe(false);
+  });
+
+  it("a teammate's file is under its address's name by the time it is said to be here, and so is the one fetched in its place", async () => {
+    const { folder, links } = await load();
+    const url = 'https://fia.bible/a.mp3';
+    // Whether the disk had the file, each time the folder was told it is here.
+    const had: boolean[] = [];
+    const { present } = folder.studyFolder;
+    const set = present.set.bind(present);
+    present.set = (name, uri) => { had.push(disk.has(name)); return set(name, uri); };
+    folder.setStudyWanted(new Map([['luke1', [url]]]), false, null, ['luke1']);
+    links.lacking([url]);
+    await give(links, url);
+    expect(had).toEqual([true]);
+    folder.setStudyWanted(new Map([['luke1', [url]]]), true, null, ['luke1']);
+    await vi.waitFor(() => { expect(had.length).toBe(2); }, { timeout: folder.STUDY_NEWS_MS + 1000 });
+    expect(had).toEqual([true, true]);
   });
 
   it('a phone under a cover takes only what its own kept passages need (decision 171)', async () => {
@@ -134,7 +168,7 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.held(['https://fia.bible/a.mp3', 'https://fia.bible/z.jpg'])).toEqual(['https://fia.bible/a.mp3']);
     expect(links.serve('https://fia.bible/a.mp3')).toMatchObject({ uri: folder.studyUri('https://fia.bible/a.mp3') });
     expect(links.serve('https://fia.bible/z.jpg')).toBeNull();
-    expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual(['https://fia.bible/a.mp3']);
+    expect(givenKept()).toEqual(['https://fia.bible/a.mp3']);
   });
 
   // On a newcomer's join the app has not yet worked out what its passages need: what the inviter offered is its work.
@@ -160,6 +194,20 @@ describe('study files from a teammate\'s phone', () => {
     links.lacking(['https://fia.bible/a.mp3']);
     expect(await give(links, 'https://fia.bible/a.mp3')).toBe(true);
     expect(links.neededMissing!()).toEqual(['https://fia.bible/b.jpg']);
+  });
+
+  // Carl's test of 2026-12-29: a book's study files downloaded here are news a teammate hears only when the two meet again.
+  it('says when the files kept by address changed, and stays the same while they do not', async () => {
+    const { folder, links } = await load();
+    folder.setStudyWanted(new Map([['luke1', ['https://fia.bible/a.mp3', 'https://fia.bible/b.jpg']]]), false, null, ['luke1']);
+    links.lacking(['https://fia.bible/a.mp3', 'https://fia.bible/b.jpg']);
+    const none = links.fingerprint!();
+    expect(await give(links, 'https://fia.bible/a.mp3')).toBe(true);
+    const one = links.fingerprint!();
+    expect(one).not.toBe(none);
+    expect(links.fingerprint!()).toBe(one);
+    expect(await give(links, 'https://fia.bible/b.jpg')).toBe(true);
+    expect(links.fingerprint!()).not.toBe(one);
   });
 
   // 2026-12-01: a file its source refused is one no teammate holds: no reason to meet, nor to bring up the link that moves
@@ -279,6 +327,55 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.stage('https://fia.bible/y.jpg')).not.toBeNull();
   });
 
+  // A book's guides name over a thousand files, and on an Android each cost half a second (docs/nearby-stability-plan.md).
+  it('each file reads only its first bytes and writes only the last few addresses, and a new run knows them all', async () => {
+    const { links } = await load();
+    const urls = Array.from({ length: 100 }, (_, i) => `https://fia.bible/n${String(i).padStart(3, '0')}.mp3`);
+    links.lacking(urls);
+    for (const url of urls) expect(await give(links, url, 1000)).toBe(true);
+    expect(new Set(reads)).toEqual(new Set([12, -1]));
+    expect(reads.filter((n) => n === -1)).toHaveLength(100);
+    expect(writes.filter((w) => w.key === 'study-files:nearby').length).toBeLessThanOrEqual(3);
+    expect(givenKept()).toEqual(urls);
+  });
+
+  // Why: each telling has the book's screen work out its counts again, and a teammate's phone gives several files a second.
+  it('tells of a teammate\'s files at once and then every two seconds, and holds back no other news of the folder', async () => {
+    const { folder, links } = await load();
+    const { TEAMMATE_NEWS_MS } = await import('../src/study/nearbyStudyFiles.native');
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const urls = Array.from({ length: 6 }, (_, i) => `https://fia.bible/quick${i}.mp3`);
+    links.lacking(urls);
+    let told = 0;
+    const off = folder.onStudyFiles(() => { told += 1; });
+    for (const url of urls) {
+      expect(await give(links, url)).toBe(true);
+      await vi.advanceTimersByTimeAsync(TEAMMATE_NEWS_MS / 10);
+    }
+    expect(told).toBe(1);
+    folder.studyFolder.changed();
+    expect(told).toBe(2);
+    await vi.advanceTimersByTimeAsync(TEAMMATE_NEWS_MS);
+    // The rest of the teammate's, together.
+    expect(told).toBe(3);
+    await vi.advanceTimersByTimeAsync(3 * TEAMMATE_NEWS_MS);
+    expect(told).toBe(3);
+    off();
+    vi.useRealTimers();
+  });
+
+  it('a file whose address cannot be written down is not kept', async () => {
+    const { links } = await load();
+    links.lacking(['https://fia.bible/a.mp3']);
+    kvFails.set = true;
+    await expect(give(links, 'https://fia.bible/a.mp3')).rejects.toThrow('storage full');
+    expect(links.held(['https://fia.bible/a.mp3'])).toEqual([]);
+    kvFails.set = false;
+    expect(await give(links, 'https://fia.bible/a.mp3')).toBe(true);
+    expect(givenKept()).toEqual(['https://fia.bible/a.mp3']);
+  });
+
   it('a file staged for one address never becomes another\'s', async () => {
     const { links } = await load();
     links.lacking([]);
@@ -301,11 +398,29 @@ describe('study files from a teammate\'s phone', () => {
     await new Promise((r) => setTimeout(r, folder.STUDY_NEWS_MS + 50));
     for (let i = 0; i < 20 && kv.get('study-files:nearby') !== '[]'; i++) await settle();
     expect(net.fetched).toEqual(expect.arrayContaining(urls));
-    expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual([]);
+    expect(givenKept()).toEqual([]);
     // The source's copy replaced the teammate's, and the refused one is gone.
     expect([...disk.values()]).toContain('https://fia.bible/a.mp3');
     expect(folder.hasStudyFile('https://fia.bible/gone.jpg')).toBe(false);
     expect(folder.hasStudyFile('https://fia.bible/a.mp3')).toBe(true);
+  });
+
+  // LAN-440: a fetch that fails in a way no class places keeps the platform's own name for it, not only 'other'.
+  it('a fetch again that fails with a native error is counted under that error\'s name, and the file is kept to try later', async () => {
+    const { folder, links } = await load();
+    const url = 'https://fia.bible/a.mp3';
+    folder.setStudyWanted(new Map([['luke1', [url]]]), false, null, ['luke1']);
+    links.lacking([url]);
+    await give(links, url);
+    // How Android's file download rejects: Expo's code, and the native exception after "Caused by:".
+    net.failWith.set(url, Object.assign(new Error('Unable to download a file: → Caused by: java.io.IOException: closed'), { code: 'ERR_UNEXPECTED' }));
+    folder.setStudyWanted(new Map([['luke1', [url]]]), true, null, ['luke1']);
+    await new Promise((r) => setTimeout(r, folder.STUDY_NEWS_MS + 50));
+    const where = 'study files: a teammate\'s, fetched again';
+    for (let i = 0; i < 20 && !noted.some((n) => n.where === where); i++) await settle();
+    expect(net.fetched).toContain(url);
+    expect(noted).toContainEqual({ where, code: 'IOException' });
+    expect(folder.hasStudyFile(url)).toBe(true);
   });
 
   // The 2026-11-24 review (P12): online, only what a kept passage needs is fetched again; the rest goes once the wish list is whole.
@@ -323,6 +438,6 @@ describe('study files from a teammate\'s phone', () => {
     expect(net.fetched).toContain(need);
     expect(net.fetched).not.toContain(spare);
     expect(folder.hasStudyFile(spare)).toBe(false);
-    expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual([]);
+    expect(givenKept()).toEqual([]);
   });
 });

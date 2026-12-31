@@ -195,7 +195,7 @@ test('NOORG-005 On the web, sign-out waits for account changes still to send', a
   await askFrom(page, world().orgId, org());
   await button(page, 'Done').click();
   await button(page, 'Sign out').click();
-  await expect(text(page, 'Still to send: 1 account change. This device is offline. Sign out once they have synced so they are not stranded here.')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 account change. This device is offline. Sign out once they are uploaded, so they are not stranded here.')).toBeVisible();
   // The confirm is its own screen. Cancel stays signed in; the ask is on the screen under it.
   await button(page, 'Cancel').click();
   await expect(text(page, `Asked ${org()}`)).toBeVisible();
@@ -243,7 +243,7 @@ test('NOORG-008 Choosing who may use the work', async ({ page, context }) => {
   await text(page, 'Start a new one').click();
   await page.getByRole('button', { name: 'License: All rights reserved. Only your organization', exact: true }).click();
   await expect(text(page, 'Who may use your work').last()).toBeVisible();
-  await expect(text(page, 'Who may use what your team records and writes. You can open it up later, but never close it again.')).toBeVisible();
+  await expect(text(page, 'Who may use the work that your team submits or publishes. Drafts, reviews and voice notes are not included. You can open it up later, but never close it again.')).toBeVisible();
   const radios = page.getByRole('radio').locator('visible=true');
   // What each allows is the label, the code the line under it (UI audit, finding 67).
   const names = (await radios.allInnerTexts()).map((t) => t.split('\n')[0]!.trim());

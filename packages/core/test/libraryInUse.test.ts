@@ -362,6 +362,23 @@ describe('libraryFilesOf: the files a document names that may go between phones'
     expect(libraryFilesOf(words)).toEqual([{ hash: H('8'), format: 'm4a', kind: 'words' }, { hash: H('9'), format: 'mp3', kind: 'words' }]);
   });
 
+  // 2026-12-18: a key-word list's pictures go as the phone keeps them (its copy), with the list's audio; its videos as films.
+  it('takes a key word\'s pictures as the phone\'s copy, marked as the words\', and its videos as films, never one named only by address', () => {
+    const words = { format: 'material@1', kind: 'key_terms', terms: [
+      { id: 'a', term: 'a', gloss: '', audio: { hash: H('8'), format: 'm4a' }, media: [
+        { kind: 'picture', title: 'P', hash: H('1'), lowHash: H('2'), format: 'png' },
+        { kind: 'picture', title: 'Q', hash: H('3'), format: 'jpeg' },
+        { kind: 'picture', title: 'R', url: 'https://x.test/r.jpg' },
+        { kind: 'video', title: 'V', lowHash: H('4'), poster: H('5') },
+        { kind: 'video', title: 'W', url: 'https://x.test/w.mp4' }
+      ] }
+    ] } as unknown as LibraryDoc;
+    expect(libraryFilesOf(words)).toEqual([
+      { hash: H('2'), format: 'jpg', kind: 'words' }, { hash: H('3'), format: 'jpg', kind: 'words' },
+      { hash: H('4'), format: 'mp4', kind: 'film' }, { hash: H('5'), format: 'jpg', kind: 'film' }, { hash: H('8'), format: 'm4a', kind: 'words' }
+    ]);
+  });
+
   // 2026-12-11: films pass between phones as the phone copies phones keep, with their still pictures.
   it('takes a film\'s phone copy and its still picture, a guide\'s and a dictionary article\'s, never a film with no phone copy', () => {
     const guide = {
@@ -524,7 +541,7 @@ describe('docsChoiceLeavesOut', () => {
   });
 
   it('leaves out what lies below an excluded item, held or not, and never its head or the language\'s own numbering', () => {
-    const out = leftOut((type) => type !== 'guides');
+    const out = leftOut((type) => type !== 'guides' && type !== 'videos');
     // Both guides, the one this phone holds and the one it does not.
     expect(out).toEqual([h('e1'), h('e2')].sort());
     expect(out).not.toContain(guides);
@@ -542,6 +559,15 @@ describe('docsChoiceLeavesOut', () => {
     expect(asked).toContainEqual(['guides', 'fia']);
     // A list of key words is one document: nothing lies below it to ask about.
     expect(asked.map(([, itemId]) => itemId)).not.toContain('words');
+  });
+
+  // Carl, 2026-12-22: a type switched on offline brought nothing. A Bible's book names its recordings, and a guide its films, so
+  // a person who takes only those needs the text too: online it is read for them already (`bookHashesFor`, StudyPrefetch).
+  it('keeps the text a Bible\'s recordings, or a guide\'s films, are named in, where only those are included', () => {
+    expect(leftOut((type) => type === 'bible-audio')).toEqual([h('d1'), h('e1'), h('e2')].sort());
+    expect(leftOut((type) => type === 'videos')).toEqual([h('c1'), h('c2'), h('c3'), h('c4'), h('d1')].sort());
+    // By item too: the recordings of one Bible, and nothing of the other.
+    expect(leftOut((type, itemId) => type === 'bible-audio' && itemId === 'bsb')).toEqual([h('c4'), h('d1'), h('e1'), h('e2')].sort());
   });
 
   it('leaves out everything below when every type is off', () => {

@@ -2,20 +2,17 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hasMessage, readSteps, sendIfChanged, STEP_STATES, STEPS_FILE_MAX, STEPS_MAX, stepsOf } from './user-issues-steps.mjs';
+import { hasMessage, readSteps, sendIfChanged, STEPS_FILE_MAX } from './user-issues-steps.mjs';
+import { stepsOf } from './chosen-steps.mjs';
+import { STEPS_MAX } from './watch-model.mjs';
 import { checkFix, offerOf } from './user-issues-fix.mjs';
-import { NOTE_STEPS_MAX, STEP_STATES as SERVER_STATES, OFFER_MAX } from '../server/userIssues';
+import { OFFER_MAX } from '../server/userIssues';
 
 /** Claude's steps for an admin's message, live on the card (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md). */
 describe('user-issues-steps.mjs', () => {
   const dirs: string[] = [];
   const dir = () => { const d = mkdtempSync(join(tmpdir(), 'steps-')); dirs.push(d); return d; };
   afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
-
-  it('holds the limits the Worker holds', () => {
-    expect(STEPS_MAX).toEqual(NOTE_STEPS_MAX);
-    expect(STEP_STATES).toEqual([...SERVER_STATES]);
-  });
 
   it('sends only words and states, one line each, cut, with no address', () => {
     expect(stepsOf(null)).toBeNull();

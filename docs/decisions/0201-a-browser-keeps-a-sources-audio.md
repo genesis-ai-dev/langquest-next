@@ -31,3 +31,9 @@ the open Bibles LangQuest brings in from Aquifer
 (`docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md`). The Worker
 fetches a chapter from it for a browser as it does from openbible.com, and
 from no other host.
+
+Amended (2026-12-23, Carl Sauder): a browser keeps a chapter only for the
+person's own passages, and only so an open tab goes on without a connection; it
+no longer offers to download one. "The offline promise is the same on every
+platform" is no longer so
+(docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).

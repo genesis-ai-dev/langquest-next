@@ -1,6 +1,6 @@
-import type { NearbyRoomEvent, NearbySessionReport } from '@langquest-next/sync/nearby';
+import { nearbyKeepOf, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
 import type { NearbyLanguage } from '../src/sync/useLanguage';
-import { NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS } from '../src/nearby/nearbySaveModel';
+import { NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_TEXT_SETTLE_MS, NEARBY_SAVE_WAIT_MS } from '../src/nearby/nearbySaveModel';
 
 /**
  * The store the Map reads for a book still waiting for its files (2026-11-30, Carl's offline test
@@ -50,6 +50,22 @@ describe('what the quiet room is doing for this phone\'s files, as the Map reads
     expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ phase: 'meeting', got: 3, lastFileAt: NOW + 5_000 });
     // Another language's Map hears nothing of it.
     expect(store.nearbyTransferFor('o1', 'L2')).toBeNull();
+  });
+
+  // Each telling redraws the book's map: on an Android that took longer than the file (docs/nearby-stability-plan.md).
+  it('files that come several a second are told every two seconds, and the end says them all', async () => {
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    let told = 0;
+    const off = store.onNearbySave(() => { told += 1; });
+    for (let i = 1; i <= 100; i++) {
+      vi.setSystemTime(NOW + i * 100);
+      store.nearbySaveProgress(report({ lib: i }));
+    }
+    off();
+    expect(told).toBe(5);
+    expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ got: 81 });
+    await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'dropped' }, lib: 100 }) });
+    expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ phase: 'cut', got: 100 });
   });
 
   it('a session cut partway says so, and so it stays a while after the room stops, then goes', async () => {
@@ -109,6 +125,25 @@ describe('what the quiet room is doing for this phone\'s files, as the Map reads
     await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'heard', reason: 'busy' }, got: 0 }) });
     expect(store.nearbySaveState().save?.phase).toBe('waiting');
     expect(asked).toEqual([]);
+  });
+
+  // A session asks for a new guide's files only once the app said which they are (sync's `settled`, 2026-12-23).
+  it('says when the files new text names are worked out: each passage looked up, and the last change a moment ago', () => {
+    store.nearbyLibraryNeedsAre(new Map(), new Set(['MAT.1']), new Map(), 2);
+    expect(store.libraryNeedsSettled(NEARBY_SAVE_TEXT_SETTLE_MS)).toBe(false);
+    vi.setSystemTime(NOW + 9_000);
+    store.nearbyLibraryNeedsAre(new Map([['MAT.2', ['k2']]]), new Set(['MAT.1', 'MAT.2']), new Map(), 2);
+    expect(store.libraryNeedsSettled(NEARBY_SAVE_TEXT_SETTLE_MS)).toBe(false);
+    vi.setSystemTime(NOW + 12_000);
+    expect(store.libraryNeedsSettled(NEARBY_SAVE_TEXT_SETTLE_MS)).toBe(true);
+  });
+
+  // Turned away before Hello, the report names nobody: the tag this phone connected to says who it was.
+  it('a save whose teammate answers busy waits, and says that phone is busy', async () => {
+    store.nearbySaveStart({ orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1'] });
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    await heard({ t: 'ended', tag: 't-sam', report: report({ peer: null, ended: { how: 'heard', reason: 'busy' } }) });
+    expect(store.nearbySaveState().save).toMatchObject({ phase: 'waiting', busy: true });
   });
 
   it('a session that used its share while LangQuest is open says the rest waits', async () => {
@@ -303,5 +338,79 @@ describe('a save whose files wait for a faster link', () => {
     expect(share.shareRunNow()).toBeNull();
     expect(store.nearbySaveState().save).toMatchObject({ phase: 'waiting', tap: 'there' });
     expect(store.nearbySaveState().save).not.toHaveProperty('shared');
+  });
+});
+
+// Carl's test of 2026-12-29: a phone let in offline met its teammate twice, neither time in a way that says what a phone
+// holds of the library, so the third meeting, which brought a book of 442 files, was the first to say it. Why: that list
+// is said seconds into the session and gives the sheet its total, so it is read then, not once the last file has come.
+describe('what a teammate\'s phone holds, as it says it', () => {
+  let store: Store;
+  const rows = new Map<string, string>();
+  const reads = { fail: false };
+  const client = {
+    nearbyMeta: async (k: string) => { if (reads.fail) throw new Error('locked'); return rows.get(k) ?? null; },
+    writeNearbyMeta: async (r: Record<string, string>) => { for (const [k, v] of Object.entries(r)) rows.set(k, v); }
+  };
+  const language = { client } as unknown as NearbyLanguage;
+  const list = { key: 'sam', files: ['a'.repeat(64), 'b'.repeat(64)], sizes: [500, 0], at: NOW };
+  const failures: unknown[] = [];
+  const keepFor = (languageId: string) => store.keepTellingSave(nearbyKeepOf(client, { orgId: 'o1', streamId: languageId }), 'o1', languageId, (e) => { failures.push(e); });
+
+  beforeEach(async () => {
+    rows.clear();
+    reads.fail = false;
+    failures.length = 0;
+    vi.resetModules();
+    store = await import('../src/nearby/nearbySave.native');
+    await store.nearbySaveRoomStarted(room, language, 'o1', 'L1');
+    await store.nearbySaveHeard({ t: 'session', tag: 't-sam', role: 'i' }, names, language, 'o1', 'L1');
+  });
+
+  afterEach(() => { store.nearbySaveRoomStopped(); });
+
+  it('is known while the session goes on, with the sizes it said, and told to the Map', async () => {
+    let told = 0;
+    const off = store.onNearbySave(() => { told += 1; });
+    expect(store.nearbySaveState().libLists.get('sam')).toBeUndefined();
+    await keepFor('L1').noteLibraryHeld!(list);
+    off();
+    expect([...store.nearbySaveState().libLists.get('sam')!]).toEqual(['a'.repeat(16), 'b'.repeat(16)]);
+    expect([...store.nearbySaveState().libSizes.get('sam')!]).toEqual([['a'.repeat(16), 500]]);
+    expect(store.nearbySaveState().libHeard.get('sam')).toBe(NOW);
+    expect(told).toBe(1);
+    // Text that came names more: said again in the same session.
+    await keepFor('L1').noteLibraryHeld!({ ...list, files: [...list.files, 'c'.repeat(64)], sizes: [500, 0, 20] });
+    expect(store.nearbySaveState().libLists.get('sam')!.size).toBe(3);
+  });
+
+  // 2026-12-29: every session says it now, mostly the same: a new list has the Map read every guide of a book again.
+  it('said again unchanged, is the same list with a later time; changed, a new one', async () => {
+    await keepFor('L1').noteLibraryHeld!(list);
+    const { libLists, libSizes } = store.nearbySaveState();
+    await keepFor('L1').noteLibraryHeld!({ ...list, at: NOW + 60_000 });
+    expect(store.nearbySaveState().libLists).toBe(libLists);
+    expect(store.nearbySaveState().libSizes).toBe(libSizes);
+    expect(store.nearbySaveState().libHeard.get('sam')).toBe(NOW + 60_000);
+    await keepFor('L1').noteLibraryHeld!({ ...list, sizes: [500, 700] });
+    expect(store.nearbySaveState().libLists).not.toBe(libLists);
+    expect(store.nearbySaveState().libSizes.get('sam')!.get('b'.repeat(16))).toBe(700);
+    const { libLists: before } = store.nearbySaveState();
+    await keepFor('L1').noteLibraryHeld!({ ...list, key: 'ana' });
+    expect([...store.nearbySaveState().libLists.keys()].sort()).toEqual(['ana', 'sam']);
+    expect(store.nearbySaveState().libLists.get('sam')).toBe(before.get('sam'));
+  });
+
+  it('of another language stays out of this one', async () => {
+    await keepFor('L2').noteLibraryHeld!(list);
+    expect(store.nearbySaveState().libLists.get('sam')).toBeUndefined();
+  });
+
+  it('that cannot be read back is noted and never ends the session', async () => {
+    const keep = store.keepTellingSave({ ...nearbyKeepOf(client, { orgId: 'o1', streamId: 'L1' }), noteLibraryHeld: async () => undefined }, 'o1', 'L1', (e) => { failures.push(e); });
+    reads.fail = true;
+    await expect(keep.noteLibraryHeld!(list)).resolves.toBeUndefined();
+    expect(failures).toHaveLength(1);
+    expect(store.nearbySaveState().libLists.get('sam')).toBeUndefined();
   });
 });

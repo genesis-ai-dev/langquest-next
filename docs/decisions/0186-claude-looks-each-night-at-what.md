@@ -245,3 +245,8 @@ must pass the frame check before the fix merges; and a failed fix is tried
 again, up to 3 times, before it waits on an admin
 (docs/decisions/2026-12-14-film-agents-fix-films-alone.md). A fix from a
 comment still changes only the video's own files.
+
+Amended (2026-12-22, Caleb Koster): the look answers every waiting problem
+each night, accepts wrong words of the app in one language other than
+English, and ends a problem whose fault is gone, which closes its issue
+(docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).

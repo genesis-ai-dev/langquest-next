@@ -112,3 +112,19 @@ files knows their real sizes, so with a new ability, `lib-held-sizes`, each
 with that phone's list. Only when both phones name it; an older phone's
 list is kept as before, and a file nobody can size still says so.
 
+Amended (2026-12-22, Carl Sauder): offline, a kept book is added to from a teammate's phone.
+Carl found that "What it includes" offline had switches and a Save that brought nothing, and no
+sign that a teammate near had what he asked for. Now, with a teammate in range, its rows say
+what that phone has, and where that phone can bring something that is on, Save is "Download
+from Sam's phone", the same download the book's button gives
+(`2026-11-30-save-from-a-teammates-phone-on-the-map.md`). With nobody in range the list says
+when what is turned on will come. What the book already takes keeps its switch whatever that
+phone has, so it can be turned off. Such a download asks for the text first and then for the
+files that text names, since a session brings text last. And a type that needs another's text
+now brings it: Bible audio its Bible's books, and videos their guides, which offline were never
+asked for when only Bible audio or only videos were on. Reverse if people take the button for a
+way to change the list and are surprised that a download starts.
+
+Amended (2026-12-23, Carl Sauder): a browser no longer shows the
+list, since it has no Download button to open it
+(docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).

@@ -2,44 +2,8 @@ import { SqliteDiagStore, SqliteFileLedger, SqliteStore, type SqlDriver } from '
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { isTestBuild } from '../build/testBuild';
-
-/**
- * expo-modules-core finds a database or statement from its id in a table that the JavaScript
- * thread grows while expo-sqlite's queue reads it, with no lock (`SharedObjectRegistry`'s
- * `toNativeObject`). A lookup made while the table grows can miss, and the call is refused as
- * "Cannot use shared object that was already released" though the object is alive: seen on an
- * Android emulator as E-QLI101 under Share nearby, which makes many shared objects. The lookup
- * comes before the call's native body, so nothing ran, and the call is asked again. A real
- * release, or any other error, still reaches the caller.
- */
-async function native<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await call();
-    } catch (e) {
-      // i18n-ignore: the end of expo-modules-core's message, matched, never shown; three tries in all.
-      if (attempt >= 3 || !String(e).includes('already released')) throw e;
-    }
-  }
-}
-
-/** Statements on one connection: the database, or a transaction's own connection. Each native call is asked again after a missed lookup (above). */
-function statements(db: SQLite.SQLiteDatabase): Pick<SqlDriver, 'run' | 'all'> {
-  return {
-    // Step by step, so a write that ran is never run again because a later step's lookup missed.
-    run: async (sql, params = []) => {
-      const statement = await native(() => db.prepareAsync(sql));
-      try {
-        await native(() => statement.executeAsync(params as SQLite.SQLiteBindParams));
-      } finally {
-        await native(() => statement.finalizeAsync());
-      }
-    },
-    // A read is asked again whole: reading twice changes nothing.
-    all: async <T,>(sql: string, params: unknown[] = []) =>
-      native(() => db.getAllAsync<T>(sql, params as SQLite.SQLiteBindParams))
-  };
-}
+import { openWriter, writeConnectionDriver } from './phoneDriver';
+import { statements } from './statements';
 
 /**
  * Web (a test target) has no exclusive transaction, so the same guarantee
@@ -63,78 +27,6 @@ function webDriver(db: SQLite.SQLiteDatabase): SqlDriver {
       await raw.run('COMMIT');
     })
   };
-}
-
-/**
- * The driver as it was: every commit on a connection of its own, opened and
- * closed by expo's `withExclusiveTransactionAsync`, each statement prepared,
- * run and finalized. Kept for the storage benchmark (storageBench.ts) only.
- */
-export function exclusiveTransactionDriver(db: SQLite.SQLiteDatabase): SqlDriver {
-  return {
-    ...statements(db),
-    transaction: (fn) => db.withExclusiveTransactionAsync((txn) => fn({ ...statements(txn) }))
-  };
-}
-
-/**
- * Statements on a connection, each prepared once and kept for the life of
- * the connection: running one is then one call across the bridge instead of
- * three (prepare, run, finalize).
- */
-function preparedRun(db: SQLite.SQLiteDatabase): SqlDriver['run'] {
-  const cache = new Map<string, Promise<SQLite.SQLiteStatement>>();
-  return async (sql, params = []) => {
-    let statement = cache.get(sql);
-    if (!statement) {
-      statement = native(() => db.prepareAsync(sql));
-      cache.set(sql, statement);
-      statement.catch(() => cache.delete(sql));
-    }
-    const prepared = await statement;
-    await native(() => prepared.executeAsync(params as SQLite.SQLiteBindParams));
-  };
-}
-
-/**
- * One transaction per commit batch: tens of thousands of events after a
- * month offline must not be one fsync each. Commits run one at a time on a
- * write connection of their own, opened once with the store's pragmas, so
- * nothing else can land inside a commit and be rolled back with it: expo
- * documents that `withTransactionAsync` lets unrelated queries in. Opening
- * a connection for every commit, as `withExclusiveTransactionAsync` does,
- * cost an open and a close per append and per pull page, and that
- * connection ran at SQLite's default `synchronous = full`
- * (performance-audit.md item 1). Reads stay on the main connection; WAL
- * lets them run while a commit writes.
- */
-export function writeConnectionDriver(db: SQLite.SQLiteDatabase, writer: SQLite.SQLiteDatabase): SqlDriver {
-  const tx: SqlDriver = { run: preparedRun(writer), all: statements(writer).all };
-  let queue: Promise<unknown> = Promise.resolve();
-  return {
-    ...statements(db),
-    transaction: (fn) => {
-      const next = queue.then(async () => {
-        await native(() => writer.execAsync('BEGIN IMMEDIATE'));
-        try {
-          await fn(tx);
-          await native(() => writer.execAsync('COMMIT'));
-        } catch (e) {
-          await native(() => writer.execAsync('ROLLBACK')).catch(() => {});
-          throw e;
-        }
-      });
-      queue = next.catch(() => {});
-      return next;
-    }
-  };
-}
-
-/** A database's write connection, with the pragmas a connection does not inherit. */
-export async function openWriter(name: string): Promise<SQLite.SQLiteDatabase> {
-  const writer = await SQLite.openDatabaseAsync(name, { useNewConnection: true });
-  await writer.execAsync('pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000;');
-  return writer;
 }
 
 /** expo-sqlite driver; the test twin lives in packages/sync/test. */

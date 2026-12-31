@@ -87,10 +87,11 @@ describe('the pages that are a work list', () => {
     const support = (open: number, oldestAt: string | null, feedback: number | null, verifications: { status: string }[] | null) =>
       ({ reports: { open, oldestAt, staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: feedback === null ? null : { open: feedback, oldestAt: null }, actions: [], verifications });
     expect(logic.supportSay(logic.supportWaits(support(2, '2026-11-20T00:00:00Z', 1, [{ status: 'waiting' }, { status: 'granted' }]), now)))
-      .toBe('2 content reports are open, the oldest past the 24-hour promise. 1 feedback message waits.');
+      // What people sent is on User reports, its one home: Support does not count it too.
+      .toBe('2 content reports are open, the oldest past the 24-hour promise.');
     expect(logic.supportSay(logic.supportWaits(support(0, null, 0, [{ status: 'waiting' }]), now))).toBe('No content report is open.');
     expect(logic.supportSay(logic.supportWaits(support(0, null, 0, []), now))).toBe('Nothing waits on staff.');
-    expect(logic.supportSay(logic.supportWaits(support(0, null, null, []), now))).toBe('No content report is open.');
+    expect(logic.supportSay(logic.supportWaits(support(0, null, null, null), now))).toBe('No content report is open.');
     expect(logic.supportWaits(null, now)).toBeNull();
   });
 });

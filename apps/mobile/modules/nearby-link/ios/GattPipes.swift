@@ -143,16 +143,13 @@ final class GattServerPipes {
       return
     }
     let address = central.identifier.uuidString
-    if ends.has(address) {
-      lock.unlock()
-      return
-    }
     let t = tune()
     let queue = ByteQueue(t.pipeBytes) { [weak self] in self?.drained(address) }
     let end = End(central, notify, queue, current)
-    ends.put(address, end)
+    let before = ends.put(address, end)
     let m = manager
     lock.unlock()
+    if let before { finish(before) }
     if t.pipeLowLatency { m?.setDesiredConnectionLatency(.low, for: central) }
     let transport = PipeTransport(
       queue: queue, mtu: { end.mtu.get }, send: { [weak self] value in

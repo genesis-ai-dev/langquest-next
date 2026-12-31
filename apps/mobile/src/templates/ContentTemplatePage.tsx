@@ -19,7 +19,8 @@ import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
 import { languageLabel } from '../reference/languages';
 import { bookRows, choiceLine, choiceName, libraryChoices, partWords, recordedCount, setAsideCount, STARTER_TEMPLATE, templateOf, withWaitingBooks, type LibraryChoice } from './contentTemplatesModel';
-import { choiceInUse, languageSummary, languageVersionView, lower, pickerLists, pickerNote } from './model';
+import { choiceInUse, languageSummary, languageVersionView, pickerLists, pickerNote } from './model';
+import { lower } from './outlineModel';
 import { usePickTemplate } from './usePickTemplate';
 import { useRunner } from './useRunner';
 
@@ -92,7 +93,7 @@ export function ContentTemplatePage({ ctx }: { ctx: Ctx }) {
       footer={changing && pick ? (
         <>
           <Text style={txt.smMuted}>{pickerNote({ hasCurrent: !!sel, recorded: data.recorded, language, currentParts: lower(words.many), pick })}</Text>
-          <PrimaryBtn label={t('content.picker.use', { name: choiceName(pick) })} icon="check" busy={busy} disabled={!canManage} onPress={() => void use(pick)} />
+          <PrimaryBtn help={t('help.stock.useTemplate')} label={t('content.picker.use', { name: choiceName(pick) })} icon="check" busy={busy} disabled={!canManage} onPress={() => void use(pick)} />
         </>
       ) : undefined}>
       {sel ? (

@@ -17,7 +17,7 @@ export const writeAStudyGuide: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to write a study guide for a passage. Tap Manage.",
+      say: "Here's how to write a study guide for a passage. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => button(page, /^Lumari /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -25,6 +25,7 @@ export const writeAStudyGuide: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Lumari /),
+      say: 'To see the settings of this language, tap the language.',
       tap: true,
       until: (page) => button(page, /^Reference material/).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -32,7 +33,7 @@ export const writeAStudyGuide: Tutorial = {
     {
       screen: 'language_home',
       part: (page) => button(page, /^Reference material/),
-      say: 'Open the language, then Reference material,',
+      say: 'Then tap Reference material.',
       tap: true,
       until: (page) => button(page, 'All reference material').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -40,7 +41,7 @@ export const writeAStudyGuide: Tutorial = {
     {
       screen: 'reference_home',
       part: (page) => button(page, 'All reference material'),
-      say: 'and All reference material.',
+      say: 'To see everything that your organization has, tap All reference material.',
       tap: true,
       until: (page) => button(page, 'Add material').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -56,7 +57,7 @@ export const writeAStudyGuide: Tutorial = {
     {
       screen: 'reference_home',
       part: (page) => page.getByText('Write a guide', { exact: true }).locator('visible=true').first(),
-      say: 'Tap Write a guide.',
+      say: 'To make a new guide, tap Write a guide.',
       tap: true,
       until: (page) => box(page, 'Title').waitFor({ timeout: 30_000 }),
       stay: 0.8

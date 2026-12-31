@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { encodeHlc, foldOrg, type AnyEvent, type LanguageProgress, type PassageState } from '@langquest-next/core';
 import {
   joinListBook,
-  agoWords, bookEntries, bookRowWords, chapterRows, chapterTiles, chaptersAreWhole, clusterView, filterEntries, funnelLayers, funnelRows, inFilter, isOutline,
-  mapSearch, mapShelf, openState, OTHER, outlineSections, searchLanguages, stageRamp, statusTotals, summarizeBooks, tileLabel,
+  agoWords, bookEntries, bookRowWords, chapterRows, chapterTiles, chaptersAreWhole, clusterView, filterEntries, funnelLayers, funnelRows, homeSummary, inFilter, isOutline,
+  mapSearch, mapShelf, openState, OTHER, searchLanguages, stageRamp, statusTotals, summarizeBooks, tileLabel,
   type BookSummary, type Entry, type StatusLanguage
 } from '../src/map/mapModel';
+import { addCatalog, showLanguage } from '../src/i18n';
 import { canonBook } from '../src/reference/canon';
 
 // The Map's rules (decision 71, 105; screens/map.tsx): what it groups, counts,
@@ -165,18 +168,32 @@ describe('a language\'s books', () => {
     expect(bookRowWords({ ...none, waiting: true }, 'all').sub).toBe('Waiting to be divided');
   });
 
+  it('says one done passage in the singular, in the Filter sheet and on a book row (LAN-648)', () => {
+    // Why: Spanish said "1 listos" and Portuguese "1 prontas"; the done count chooses the word.
+    const luke = summarizeBooks(entries, 'all', new Set()).find((b) => b.key === 'luk')!;
+    const said = (done: number) => [homeSummary(prog({ total: 97, recorded: 6, done, waiting: 2 })), bookRowWords({ ...luke, total: 97, recorded: 6, done }, 'all').sub];
+    const forms: Record<string, [one: string, two: string]> = {
+      es: ['1 listo', '2 listos'], pt: ['1 pronta', '2 prontas'], fr: ['1 terminé', '2 terminés'], hi: ['1 पूरा', '2 पूरे'],
+      ne: ['१ सकियो', '२ सकिए'], sw: ['1 kimekamilika', '2 vimekamilika'], am: ['1 ተከናውኗል', '2 ተከናውነዋል']
+    };
+    try {
+      for (const [code, [one, two]] of Object.entries(forms)) {
+        addCatalog(code as 'es', JSON.parse(readFileSync(join(__dirname, `../src/i18n/${code}.json`), 'utf8')) as object);
+        showLanguage(code as 'es');
+        for (const words of said(1)) expect(words.split(/ · |, |፣ /), code).toContain(one);
+        for (const words of said(2)) expect(words.split(/ · |, |፣ /), code).toContain(two);
+      }
+    } finally {
+      showLanguage('en');
+    }
+    expect(said(1)).toEqual(['6 of 97 recorded · 1 done · 2 with reviewers', '6 of 97 recorded, 1 done']);
+  });
+
   it('knows an outline language: passages in no book and none waiting', () => {
     expect(isOutline([entry('a', null, []), entry('b', null, [])], [])).toBe(true);
     expect(isOutline(entries, [])).toBe(false);
     expect(isOutline([entry('a', null, [])], ['rut'])).toBe(false);
     expect(isOutline([], [])).toBe(false);
-  });
-
-  it('groups an outline by folder in the order they first appear', () => {
-    const a = entry('a', null, []);
-    const b = { ...entry('b', null, []), place: { ...entry('b', null, []).place, bookLabel: 'Stories' } };
-    const c = entry('c', null, []);
-    expect(outlineSections([a, b, c]).map(([name, list]) => [name, list.map((e) => e.unitId)])).toEqual([['Lesson folder', ['a', 'c']], ['Stories', ['b']]]);
   });
 
   it('splits the shelf by testament, Old first as in the Bible, and honours a pick only if the language has it', () => {
@@ -298,22 +315,15 @@ describe('one book', () => {
     const tile = (extra: Partial<ReturnType<typeof chapterTiles>[number]>) =>
       ({ n: 3, list: [entry('a', 'luk', [3])], tone: 'todo', steps: 0, cleared: 0, mine: false, matches: true, ...extra }) as ReturnType<typeof chapterTiles>[number];
     it('starts with the chapter and its state', () => {
-      expect(tileLabel(tile({}), [], false)).toBe('Chapter 3: Not recorded');
+      expect(tileLabel(tile({}), false)).toBe('Chapter 3: Not recorded');
     });
     it('names steps cleared while in review', () => {
-      expect(tileLabel(tile({ tone: 'review', steps: 3, cleared: 1 }), [], false)).toBe('Chapter 3: Recorded, in review (1 of 3 steps)');
+      expect(tileLabel(tile({ tone: 'review', steps: 3, cleared: 1 }), false)).toBe('Chapter 3: Recorded, in review (1 of 3 steps)');
     });
     it('adds parts, for you, changed and outside the filter, in that order', () => {
       const two = [entry('a', 'luk', [3]), entry('b', 'luk', [3])];
-      expect(tileLabel(tile({ list: two, mine: true, matches: false }), [], true))
+      expect(tileLabel(tile({ list: two, mine: true, matches: false }), true))
         .toBe('Chapter 3: Not recorded, 2 parts, for you, divisions changed since recorded, outside the filter');
-    });
-    it('says kept: all, some, and downloading until every kept one is ready', () => {
-      const two = [entry('a', 'luk', [3]), entry('b', 'luk', [3])];
-      expect(tileLabel(tile({}), [{ ready: true }], false)).toBe('Chapter 3: Not recorded, kept on this device');
-      expect(tileLabel(tile({ list: two }), [{ ready: true }, { ready: true }], false)).toContain('all parts on this device');
-      expect(tileLabel(tile({ list: two }), [{ ready: true }], false)).toContain('1 of 2 parts on this device');
-      expect(tileLabel(tile({}), [{ ready: false }], false)).toContain('kept on this device (downloading)');
     });
   });
 });

@@ -30,10 +30,10 @@ describe('the store build guard', () => {
     expect(refusal({ EAS_BUILD_PROFILE: 'carried' })).toMatch(/outside the workflow/);
   });
 
-  it('adds a carried profile that extends production, keeps its channel and changes no other profile', () => {
+  it('has two build profiles: production, and carried, which extends it and keeps its channel', () => {
     const build = JSON.parse(readFileSync('apps/mobile/eas.json', 'utf8')).build;
     expect(build.carried).toEqual({ extends: 'production', android: { buildType: 'app-bundle' } });
-    expect(Object.keys(build)).toEqual(['development', 'simulator', 'preview', 'production', 'carried']);
+    expect(Object.keys(build)).toEqual(['production', 'carried']);
     expect(build.production).toEqual({ node: readFileSync('.node-version', 'utf8').trim(), autoIncrement: true, channel: 'production', environment: 'production' });
   });
 
@@ -43,8 +43,8 @@ describe('the store build guard', () => {
     expect(FIELD_PROFILES).toEqual(HELD);
   });
 
-  it('lets every other profile build', () => {
-    for (const profile of ['preview', 'development', 'simulator']) expect(refusal({ EAS_BUILD_PROFILE: profile }), profile).toBeNull();
+  it('lets any other profile build, such as one a branch adds for a test', () => {
+    expect(refusal({ EAS_BUILD_PROFILE: 'trial' })).toBeNull();
   });
 
   it('runs before every EAS build, and the workflow passes its ref to both store builds and the carried build', () => {
@@ -58,6 +58,5 @@ describe('the store build guard', () => {
   it('leaves no script that makes or uploads a store build by hand', () => {
     const scripts = Object.values(JSON.parse(readFileSync('apps/mobile/package.json', 'utf8')).scripts) as string[];
     expect(scripts.filter((s) => /--profile production|--auto-submit|eas submit/.test(s))).toEqual([]);
-    expect(readFileSync('apps/mobile/scripts/ship.mjs', 'utf8')).not.toMatch(/'production'/);
   });
 });

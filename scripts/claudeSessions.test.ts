@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sessionsOf, workflowName } from './claude-sessions.mjs';
+import { readingOf, sessionsOf, workflowName } from './claude-sessions.mjs';
 
 /** The copy of each job's "Claude usage" notes into the database (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md). */
 
@@ -23,5 +23,24 @@ describe('the sessions of a job', () => {
 
   it('keep the workflow\'s name without its file ending', () => {
     expect(workflowName('linear-sync.yml')).toBe('linear-sync');
+  });
+});
+
+describe('the plan reading of a claude-plan.yml job (docs/decisions/2026-12-21-every-dashboard-page-shows-the-claude-plan-line.md)', () => {
+  const PLAN_JOB = { id: 7, name: 'read', started_at: '2026-12-20T15:12:40Z', completed_at: '2026-12-20T15:13:08Z' };
+  it('is the shares and times of its "Claude plan" note', () => {
+    const message = JSON.stringify({ week: { used: 0.99, resetsAt: '2026-12-21T18:00:00.000Z' }, fiveHour: { used: 0, resetsAt: '2026-12-20T19:10:00.000Z' },
+      status: 'allowed_warning', readAt: '2026-12-20T14:18:38.000Z' });
+    expect(readingOf({ run: 5, job: PLAN_JOB }, [{ title: 'Claude usage', message: '{}' }, { title: 'Claude plan', message }])).toEqual({
+      run: 5, readAt: '2026-12-20T14:18:38.000Z', fiveUsed: 0, fiveResets: '2026-12-20T19:10:00.000Z', weekUsed: 0.99,
+      weekResets: '2026-12-21T18:00:00.000Z', status: 'allowed_warning', none: false });
+  });
+  it('is a reading with no numbers when Claude Code stopped, at the end of the job, without its words', () => {
+    expect(readingOf({ run: 5, job: PLAN_JOB }, [{ title: 'Claude plan', message: 'No reading: Claude Code stopped (exit 1): no error given' }])).toEqual({
+      run: 5, readAt: '2026-12-20T15:13:08.000Z', fiveUsed: null, fiveResets: null, weekUsed: null, weekResets: null, status: null, none: true });
+  });
+  it('is nothing for a job with no note, or a note with no numbers', () => {
+    expect(readingOf({ run: 5, job: PLAN_JOB }, [])).toBeNull();
+    expect(readingOf({ run: 5, job: PLAN_JOB }, [{ title: 'Claude plan', message: '{"week":null,"fiveHour":null}' }])).toBeNull();
   });
 });

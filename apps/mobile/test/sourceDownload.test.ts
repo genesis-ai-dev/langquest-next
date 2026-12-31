@@ -1,5 +1,7 @@
 import { afterEach } from 'vitest';
 import { emptyLanguageState, type OrgState, type SourceBookDoc, type SourceDoc } from '@langquest-next/core';
+import { handleApi, type ApiDeps } from '../../web/worker/api';
+import { BibleBrainClient } from '../src/sources/bibleBrain';
 
 /**
  * Keeping a source's chapter on the phone (src/sources/offline.ts download
@@ -45,6 +47,8 @@ vi.mock('expo-crypto', () => {
   return { randomUUID: () => `id${++n}` };
 });
 vi.mock('expo-file-system', () => {
+  // Kept before any test takes the clock over.
+  const later = setTimeout;
   class File {
     readonly name: string;
     constructor(_dir: unknown, name: string) { this.name = name; }
@@ -58,7 +62,9 @@ vi.mock('expo-file-system', () => {
     }
     async bytes() { return new TextEncoder().encode(fake.staged.get(this.name)!.content); }
     delete() { fake.staged.get(this.name)!.deleted = true; }
-    move(dest: { name: string }) { fake.staged.get(this.name)!.movedTo = dest.name; }
+    /** As the library's: the file moves on another thread, some time after this answers. */
+    async move(dest: { name: string }) { await new Promise((done) => { later(done, 50); }); this.moveSync(dest); }
+    moveSync(dest: { name: string }) { fake.staged.get(this.name)!.movedTo = dest.name; }
   }
   return { File, Paths: { cache: 'cache' } };
 });
@@ -82,11 +88,8 @@ vi.mock('../src/diagnostics/diagnostics', () => ({
   timedTransfer: (_dir: unknown, _where: unknown, run: (t: object) => unknown) => run({})
 }));
 vi.mock('../src/recording/recorderState', () => ({ isRecording: () => false }));
-vi.mock('../src/sources/bibleBrain', () => ({
-  BibleError: class BibleError extends Error {
-    constructor(message: string, readonly kind = 'failed') { super(message); }
-  }
-}));
+// The app's own client, loaded once: every test's modules then share one BibleError.
+vi.mock('../src/sources/bibleBrain', async (original) => original());
 vi.mock('../src/sources/store', () => ({
   get bibleBrain() { return fake.bibleBrain; },
   // Bible Brain's text kept on the phone, which the pass counts as each passage's Bible text: none here.
@@ -725,6 +728,72 @@ describe("the pass says what each kept passage's reference audio is", () => {
       { here: 1, total: 1, full: 0, unavailable: 0 }, { here: 1, total: 1, full: 0, unavailable: 0 }, { here: 0, total: 0, full: 0, unavailable: 1 }
     ]);
     expect(coming()).toBe(false);
+  });
+
+  // LAN-558: once a session the pass asks the Worker whether a Bible Brain fileset with chapters on the phone may still
+  // be kept. A "no" deletes them, and none come again that session: so a "no" that is not true costs the translator
+  // the saved audio, which is why the Worker believes a refusal of Bible Brain an hour, not a day.
+  it('Bible Brain: when the Worker says a fileset may no longer be kept, its saved chapters are deleted and none come again', async () => {
+    const web: SourceDoc = {
+      ...sourceDoc, name: 'World English Bible', abbreviation: 'WEB', books: [],
+      provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET' }, audio: { OT: 'ENGWEBO2DA' } } as never
+    };
+    fake.docs.set(H('1'), web);
+    fake.held.set(H('1'), web);
+    const units = ['item/GEN.1.1-1.5', 'item/GEN.2.1-2.5', 'item/GEN.3.1-3.5'];
+    const store = fakeStore();
+    const kept = { ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set(units) } };
+    let mayKeep = true;
+    const asked: number[] = [];
+    fake.bibleBrain = { audio: async (_fileset: string, _book: string, chapter: number) => { asked.push(chapter); return { url: `https://cdn/${chapter}`, offline: mayKeep }; } };
+    for (const c of [1, 2, 3]) fake.served.set(`https://cdn/${c}`, `chapter ${c}`);
+    expect(await (await offline()).pass(kept as never, org as never, session as never)).toBe('done');
+    expect(Object.values(index()).map((e) => e.fileset)).toEqual(['ENGWEBO2DA', 'ENGWEBO2DA', 'ENGWEBO2DA']);
+
+    // The next session the Worker says the fileset may only be streamed.
+    mayKeep = false;
+    asked.length = 0;
+    await (await offline()).pass(kept as never, org as never, session as never);
+    expect(store.removed).toHaveLength(3);
+    expect(index()).toEqual({});
+    // Asked once, with a chapter here, and no chapter is asked for or downloaded again.
+    expect(asked).toEqual([1]);
+  });
+
+  // LAN-607: the once-a-session check, through the app's client and the Worker's own route. Bible Brain failing for a
+  // moment told every phone that asked then to delete the Bible it had saved; only a refusal (401/403) may do that.
+  it.each([
+    { status: 429, keeps: true }, { status: 500, keeps: true }, { status: 503, keeps: true }, { status: 404, keeps: true },
+    { status: 401, keeps: false }, { status: 403, keeps: false }
+  ])('Bible Brain: /download answering $status at the check keeps the saved chapters: $keeps', async ({ status, keeps }) => {
+    const web: SourceDoc = {
+      ...sourceDoc, name: 'World English Bible', abbreviation: 'WEB', books: [],
+      provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET' }, audio: { OT: 'ENGWEBO2DA' } } as never
+    };
+    fake.docs.set(H('1'), web);
+    fake.held.set(H('1'), web);
+    let download = 200;
+    const upstream = async (raw: string) => {
+      const [, how, chapter] = /^\/api\/(download|bibles\/filesets)\/ENGWEBO2DA\/GEN\/(\d+)$/.exec(new URL(raw).pathname)!;
+      if (how === 'download' && download !== 200) return new Response('{}', { status: download });
+      return new Response(JSON.stringify({ data: [{ path: `https://cdn.example/${chapter}.mp3` }] }), { status: 200 });
+    };
+    const deps: ApiDeps = { profileOf: async () => 'p1', orgsOf: async () => [], reports: async () => null, bible: { key: 'secret', fetch: upstream, cache: null } };
+    fake.bibleBrain = new BibleBrainClient(
+      { baseUrl: 'https://worker.example', token: async () => 'tok', fetch: ((url: string, init?: RequestInit) => handleApi(new Request(url, init), deps)) as typeof globalThis.fetch },
+      { get: async () => null, set: async () => undefined }
+    );
+    for (const c of [1, 2, 3]) fake.served.set(`https://cdn.example/${c}.mp3`, `chapter ${c}`);
+    const store = fakeStore();
+    const kept = { ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set(['item/GEN.1.1-1.5', 'item/GEN.2.1-2.5', 'item/GEN.3.1-3.5']) } };
+    expect(await (await offline()).pass(kept as never, org as never, session as never)).toBe('done');
+    expect(Object.keys(index())).toHaveLength(3);
+
+    // The app starts again, and Bible Brain's /download answers with `status`.
+    download = status;
+    await (await offline()).pass(kept as never, org as never, session as never);
+    expect(Object.keys(index())).toHaveLength(keeps ? 3 : 0);
+    expect(store.removed).toHaveLength(keeps ? 0 : 3);
   });
 
   it('a phone that opens offline knows at once what was last worked out, and what of it is here', async () => {

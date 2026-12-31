@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/refs -- the promise must be there in the very render that suspends, and settled in the render that thaws: state would come one render late */
 import { Fragment, Suspense, use, useRef, type ReactNode } from 'react';
 
 /**

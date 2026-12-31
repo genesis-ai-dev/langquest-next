@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { page } from '../src/page';
 import { ASK_LOGIC, ASK_SCRIPT } from '../src/pageAsk';
+import { OVERVIEW_SCRIPT } from '../src/pageOverview';
+import { SUMMARY_SCRIPT } from '../src/pageSummary';
+import { LIVE_SCRIPT } from '../src/pageLive';
 import { SEND_LOGIC } from '../src/pageSends';
 import { ISSUE_LOGIC } from '../src/pageIssues';
 
@@ -29,10 +33,11 @@ const draw = new Function(`
   const setInterval = () => 0;
   ${SEND_LOGIC}
   ${ISSUE_LOGIC}
+  ${LIVE_SCRIPT}
   ${ASK_LOGIC}
   ${ASK_SCRIPT}
-  return { askTalk, askBlock, SENDS, set: (q) => { QUESTIONS = q; }, tellSendOf };
-`)() as { askTalk: (card: string, page: string, title: string) => string; askBlock: (card: string, page: string, title: string) => string; SENDS: Map<string, Send>; set: (q: Record<string, Row[]> | null) => void;
+  return { askTalk, drawAskTop, SENDS, set: (q) => { QUESTIONS = q; }, tellSendOf };
+`)() as { askTalk: (card: string, page: string, title: string) => string; drawAskTop: () => void; SENDS: Map<string, Send>; set: (q: Record<string, Row[]> | null) => void;
   tellSendOf: (e: Record<string, unknown>) => unknown };
 
 describe('Ask Claude on every card (pageAsk.ts)', () => {
@@ -98,15 +103,41 @@ describe('Ask Claude on every card (pageAsk.ts)', () => {
     expect(html).toContain('Ask another question');
   });
 
+  it('shows where Claude is with a question that waits: each step, a clock, and the usual time', () => {
+    const at = new Date(Date.now() - 60_000).toISOString();
+    const answered = (min: number) => ({ at: '2026-11-23T23:00:00Z', text: 'x', state: 'answered', answeredAt: `2026-11-23T23:${min}:00Z`, answer: 'y' });
+    draw.set({ 'page:jobs': [{ at, text: 'What runs now?', who: 'Caleb', state: 'waiting' }], 'line:a': [answered(10), answered(12), answered(20)] });
+    const html = draw.askTalk('page:jobs', 'jobs', 'Automatic jobs');
+    expect(html).toContain('<div class="ilive" data-live="ask:page:jobs"');
+    expect(html).toContain('Claude starts on it at about 10:05.');
+    expect(html).toContain('A GitHub machine gets ready');
+    expect(html).toContain('Usually ready in about 12 min.');
+    // Too old for a live read: the words, as before.
+    draw.set({ 'page:jobs': [{ at: '2026-11-23T23:00:00Z', text: 'What runs now?', who: 'Caleb', state: 'waiting' }] });
+    expect(draw.askTalk('page:jobs', 'jobs', 'Automatic jobs')).not.toContain('data-live');
+  });
+
   it('keeps the box shut while a question goes, and gives the reason when it was not sent', () => {
     draw.set({});
     draw.SENDS.set('ask:page:start', { key: 'ask:page:start', text: 'What first?', at: Date.now(), state: 'sending' });
-    expect(draw.askBlock('page:start', 'start', 'Overview')).toContain('disabled aria-busy="true">Sending…');
+    expect(draw.askTalk('page:start', 'start', 'Overview')).toContain('disabled aria-busy="true">Sending…');
     draw.SENDS.set('ask:page:start', { key: 'ask:page:start', text: 'What first?', at: Date.now(), state: 'refused', error: 'Three questions on this card wait for Claude already.' });
-    const html = draw.askBlock('page:start', 'start', 'Overview');
+    const html = draw.askTalk('page:start', 'start', 'Overview');
     expect(html).toContain('Not sent: Three questions');
-    expect(html).toContain('Ask Claude about this page');
     draw.SENDS.clear();
+  });
+
+  it('asks about a page from one button in the top line, not from a box at the end of each page', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain('<button id="ask-top" type="button" hidden');
+    expect(html).toContain('<div id="ask-panel" role="dialog"');
+    // The panel asks about the page in view; the Map and Systems ask about the whole dashboard, as the Overview does.
+    expect(ASK_SCRIPT).toContain("v.name === 'group' ? { card: 'page:' + v.id, page: v.id, title: titleOf(v.id) } : { card: 'page:start', page: 'start', title: 'Overview' }");
+    expect(SUMMARY_SCRIPT).not.toContain('askBlock(');
+    expect(OVERVIEW_SCRIPT).not.toContain('askBlock(');
+    // What Claude reads is said once, under the pointer on the button, not under every box.
+    expect(draw.askTalk('line:x', 'jobs', 'A line')).not.toContain('<small>Claude reads this');
+    expect(draw.askTalk('line:x', 'jobs', 'A line')).toContain('data-help="Claude reads this card, the code, production and the logs');
   });
 });
 

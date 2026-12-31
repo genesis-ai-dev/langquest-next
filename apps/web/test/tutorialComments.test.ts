@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LinearError, linearIssues } from '../../../server/linear';
+import { dbIssues, IssueError, issuePage, type IssueRpc } from '../../../server/issues';
 import { FILE_MAX, freshReport, tendComments, type CommentsDeps } from '../../../server/tutorialCommentsModel';
 import { inputLink, issueOf, type FeedbackInput, type Suggestion } from '../../../server/tutorialFeedback';
 import { CHANNELS, newComments, type VideoComment } from '../../../server/youtube';
 
-/** The comments job (server/tutorialCommentsModel.ts, decisions.md 186) against a YouTube and Linear that answer by address, and its Linear issues. */
+/** The comments job (server/tutorialCommentsModel.ts, decisions.md 186) against a YouTube that answers by address and fake issues, and the issues on the database (server/issues.ts). */
 
 const thread = (id: string, at: string, over: { channel?: string; videoId?: string | null; text?: string } = {}) => ({
   id, snippet: { videoId: over.videoId === null ? undefined : over.videoId ?? 'dQw4w9WgXcQ', totalReplyCount: 1,
@@ -48,54 +48,56 @@ describe('newComments', () => {
   });
 });
 
-describe('linear', () => {
-  it('finds the team once, then files each issue in it', async () => {
-    const bodies: { query: string; variables: Record<string, unknown> }[] = [];
-    let n = 170;
-    const fetcher = async (_input: string, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body)) as { query: string; variables: Record<string, unknown> };
-      bodies.push(body);
-      return Response.json(body.query.includes('teams') ? { data: { teams: { nodes: [{ id: 'team-1' }] } } }
-        : { data: { issueCreate: { issue: { identifier: `LAN-${n}`, url: `https://linear.app/x/issue/LAN-${n++}` } } } });
-    };
-    const linear = linearIssues(fetcher, 'lin_key');
-    expect(await linear.create('Tutorial feedback: a', 'd')).toEqual({ identifier: 'LAN-170', url: 'https://linear.app/x/issue/LAN-170' });
-    expect(await linear.create('Tutorial feedback: b', 'd')).toEqual({ identifier: 'LAN-171', url: 'https://linear.app/x/issue/LAN-171' });
-    expect(bodies.filter((b) => b.query.includes('teams'))).toHaveLength(1);
-    expect(bodies[1]!.variables).toEqual({ input: { teamId: 'team-1', title: 'Tutorial feedback: a', description: 'd' } });
+describe('the issues on the database (server/issues.ts)', () => {
+  /** The doors' calls, as the database answers them. */
+  function fakeRpc(answers: Record<string, (args: Record<string, unknown>) => unknown>) {
+    const calls: [string, Record<string, unknown>][] = [];
+    const rpc: IssueRpc = async (name, args) => { calls.push([name, args]); return answers[name]?.(args) ?? null; };
+    return { rpc, calls };
+  }
+
+  it('files each issue with its writer, and names its page on the ops dashboard', async () => {
+    let n = 580;
+    const { rpc, calls } = fakeRpc({ ops_issue_new: () => ({ issue: `LAN-${n}`, number: n++ }) });
+    const issues = dbIssues(rpc, 'Tutorial films');
+    expect(await issues.create('Tutorial feedback: a', 'd')).toEqual({ identifier: 'LAN-580', url: issuePage('LAN-580') });
+    expect(await issues.create('Tutorial feedback: b', 'd')).toEqual({ identifier: 'LAN-581', url: 'https://app.langquest.org/ops-dashboard#g/issues/LAN-581' });
+    expect(calls[0]).toEqual(['ops_issue_new', { p: { title: 'Tutorial feedback: a', description: 'd', creator: 'Tutorial films' } }]);
   });
 
-  it('reads issues by their ids for the line of merges: title, when it was made, and whether its status closes it', async () => {
-    const bodies: { query: string; variables: Record<string, unknown> }[] = [];
-    const linear = linearIssues(async (_url, init) => {
-      bodies.push(JSON.parse(String(init?.body)));
-      return Response.json({ data: { issues: { nodes: [
-        { identifier: 'LAN-298', title: 'The v2 import failed', createdAt: '2026-11-17T22:34:00Z', state: { name: 'Live', type: 'completed' } },
-        { identifier: 'LAN-339', title: 'Sync stops', createdAt: '2026-11-25T18:40:36Z', state: { name: 'Outage', type: 'canceled' } }
-      ] } } });
-    }, 'lin_key');
-    expect(await linear.info(['LAN-298', 'LAN-339', 'LAN-298'])).toEqual([
+  it('reads issues by their ids for the line of merges: title, when it was made, and whether its state closes it', async () => {
+    const { rpc, calls } = fakeRpc({ ops_issue_list: () => [
+      { issue: 'LAN-298', title: 'The v2 import failed', createdAt: '2026-11-17T22:34:00Z', state: 'Live', stateType: 'completed', closed: true, closedAt: '2026-11-18T00:00:00Z' },
+      { issue: 'LAN-339', title: 'Sync stops', createdAt: '2026-11-25T18:40:36Z', state: 'Outage', stateType: 'canceled', closed: false, closedAt: null }
+    ] });
+    const issues = dbIssues(rpc);
+    expect(await issues.info(['LAN-298', 'LAN-339', 'lan-298'])).toEqual([
       { issue: 'LAN-298', title: 'The v2 import failed', createdAt: '2026-11-17T22:34:00Z', state: 'Live', closed: true },
       { issue: 'LAN-339', title: 'Sync stops', createdAt: '2026-11-25T18:40:36Z', state: 'Outage', closed: false }
     ]);
-    expect(bodies[0]!.variables).toEqual({ key: 'LAN', numbers: [298, 339] });
-    expect(await linear.info([])).toEqual([]);
+    expect(calls[0]).toEqual(['ops_issue_list', { p: { issues: ['LAN-298', 'LAN-339'], links: false, limit: 2 } }]);
+    expect(await issues.info([])).toEqual([]);
+    expect(calls).toHaveLength(1);
   });
 
-  it('reads issues\' states with their titles in Linear, without the watch\'s "User issue: "', async () => {
-    const linear = linearIssues(async () => Response.json({ data: { issues: { nodes: [
-      { identifier: 'LAN-315', title: 'User issue: Phones went quiet warns about phones that people put away', state: { name: 'Todo', type: 'unstarted' }, completedAt: null, canceledAt: null, attachments: { nodes: [] } },
-      { identifier: 'LAN-312', title: '  ', state: { name: 'Live', type: 'completed' }, completedAt: '2026-12-12T00:00:00Z', canceledAt: null, attachments: { nodes: [{ url: 'https://github.com/genesis-ai-dev/langquest-next/pull/725' }] } }
-    ] } } }), 'lin_key');
-    expect(await linear.states(['LAN-315', 'LAN-312'])).toEqual([
+  it('reads issues\' states with their titles, without the watch\'s "User issue: ", and the newest pull request', async () => {
+    const { rpc } = fakeRpc({ ops_issue_list: () => [
+      { issue: 'LAN-315', title: 'User issue: Phones went quiet warns about phones that people put away', state: 'Todo', stateType: 'unstarted', closed: false, closedAt: null, createdAt: 'x', links: [] },
+      { issue: 'LAN-312', title: '  ', state: 'Live', stateType: 'completed', closed: true, closedAt: '2026-12-12T00:00:00Z', createdAt: 'x',
+        links: ['https://github.com/genesis-ai-dev/langquest-next/pull/725', 'https://github.com/genesis-ai-dev/langquest-next/pull/731', 'https://example.org/pull/999'] }
+    ] });
+    expect(await dbIssues(rpc).states(['LAN-315', 'LAN-312'])).toEqual([
       { issue: 'LAN-315', state: 'Todo', closed: false, closedAt: null, fixedBy: null, title: 'Phones went quiet warns about phones that people put away' },
-      { issue: 'LAN-312', state: 'Live', closed: true, closedAt: '2026-12-12T00:00:00Z', fixedBy: 725, title: null }
+      { issue: 'LAN-312', state: 'Live', closed: true, closedAt: '2026-12-12T00:00:00Z', fixedBy: 731, title: null }
     ]);
   });
 
-  it('turns a refusal into a code', async () => {
-    const linear = linearIssues(async () => Response.json({ errors: [{ extensions: { code: 'AUTHENTICATION_ERROR' } }] }, { status: 400 }), 'bad');
-    await expect(linear.create('t', 'd')).rejects.toEqual(new LinearError('authentication_error'));
+  it('closes an issue as Live or Canceled, and says when there is no such issue', async () => {
+    const { rpc, calls } = fakeRpc({ ops_issue_update: (args) => (args['p_issue'] === 'LAN-7' ? { issue: 'LAN-7' } : null) });
+    const issues = dbIssues(rpc, 'Ops dashboard');
+    expect(await issues.close('LAN-7', 'canceled')).toBe('Canceled');
+    expect(calls[0]).toEqual(['ops_issue_update', { p_issue: 'LAN-7', p: { state: 'Canceled' }, p_actor: 'Ops dashboard' }]);
+    await expect(issues.close('LAN-8', 'completed')).rejects.toEqual(new IssueError('not_found'));
   });
 });
 
@@ -160,7 +162,7 @@ describe('tendComments', () => {
       known: async () => new Set(),
       read: async (channel, comments: VideoComment[]) => { marks.push(`read ${channel.language} ${comments.map((c) => c.id).join(',')}`); return comments.length; },
       toFile: async () => [suggestion()],
-      file: async (title) => { marks.push(`file ${title}`); return { identifier: 'LAN-170', url: 'https://linear.app/x/issue/LAN-170' }; },
+      file: async (title) => { marks.push(`file ${title}`); return { identifier: 'LAN-170', url: issuePage('LAN-170') }; },
       filed: async (id, identifier) => { marks.push(`filed ${id} ${identifier}`); },
       stopping: () => false,
       ...over
@@ -176,18 +178,18 @@ describe('tendComments', () => {
     expect(report).toEqual({ ...freshReport(), channels: 1, read: 1, filed: 1, firstError: 'youtube_not_connected' });
   });
 
-  it('without Linear, counts what waits and files nothing', async () => {
+  it('without a way to file, counts what waits and files nothing', async () => {
     const { d, marks } = deps({ file: null });
     const report = await tendComments(d, freshReport(), () => 'Spanish');
     expect(marks.filter((m) => m.startsWith('file'))).toEqual([]);
     expect(report.unfiled).toBe(1);
   });
 
-  it('stops filing when Linear refuses the key, and asks for no more than a run files', async () => {
+  it('stops filing when the database is out of reach, and asks for no more than a run files', async () => {
     let asked = 0;
     const { d } = deps({
       toFile: async (limit) => { asked = limit; return [suggestion(), suggestion({ id: '0d000000-0000-0000-0000-0000000000s2' })]; },
-      file: async () => { throw new LinearError('authentication_error'); }
+      file: async () => { throw new IssueError('db'); }
     });
     const report = await tendComments(d, freshReport(), () => 'Spanish');
     expect(asked).toBe(FILE_MAX);

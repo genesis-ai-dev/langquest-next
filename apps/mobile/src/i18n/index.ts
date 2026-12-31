@@ -2,14 +2,19 @@
 //
 // Every word the app shows or says is a key in `en.json` (English is the
 // source) and reaches the screen through `t('area.key')`. The other
-// catalogs beside it hold the same keys. Two parts keep their words apart,
-// under the same rules: the disguise (src/disguise/i18n) and nearby sync
-// (src/nearby/i18n), which the web loads only with its screens. apps/mobile/test/i18n.test.ts
+// catalogs beside it hold the same keys. Three parts keep their words apart,
+// under the same rules: the disguise (src/disguise/i18n), nearby sync
+// (src/nearby/i18n), which the web loads only with its screens, and backups
+// (src/backup/i18n), which it loads only with their fold. So does the web's
+// Bring in our own content (src/ownContent/i18n). apps/mobile/test/i18n.test.ts
 // fails on a word written straight into the code, a key used but missing,
 // a key no code uses, or a catalog that lacks or adds keys.
 //
 // - Interpolate, never concatenate: `t('passage.byWhom', { name })` with
 //   "Recorded by {{name}}", so each language can put the name where it goes.
+// - An Arabic line that starts with a name starts with the mark \u200f: a
+//   browser runs a line in the direction of its first letter, and the name
+//   may be in Latin letters (LAN-621).
 // - Counts: `t('map.passages', { count })` picks `passages_one`,
 //   `passages_other` (Arabic has six forms, Chinese one) and formats the
 //   number for the language with `{{count, number}}`.
@@ -65,6 +70,26 @@ export function currentLocale(): string {
 
 export function isRtl(): boolean {
   return languageInfo(currentLanguage()).dir === 'rtl';
+}
+
+/** Whether some letter of `text` is written from the right (Hebrew, Arabic and the scripts between). */
+export function hasRtl(text: string): boolean {
+  return /[\u0590-\u08ff]/.test(text);
+}
+
+/** A part of a line, and whether it is a name to keep to itself. */
+export type FactPart = readonly [text: string, alone: boolean];
+
+/**
+ * A right-to-left line of facts ("FIA study guides · 1 of 2" in Arabic) as
+ * its parts and the " · " between them, for ui/text.tsx to keep each part
+ * with letters written from the left to itself: a number after a Latin name
+ * was taken as part of the name, and "1 of 2" came apart. False for any other
+ * text, which is drawn as it is (a Bible's English words stay left to right).
+ */
+export function factParts(text: unknown): FactPart[] | false {
+  return typeof text === 'string' && text.includes(' · ') && hasRtl(text)
+    && text.split(/( · )/).map((part) => [part, /[^\P{L}\u0590-\u08ff]/u.test(part)]);
 }
 
 /** The catalogs handed to i18next so far: a language may already hold other words (addWords). */

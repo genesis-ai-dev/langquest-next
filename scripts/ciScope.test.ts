@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { changedFiles, eventRange, JOBS, ontoRelease, releaseScope, RULES, scopeFor, SHARED, workerServerFiles } from './ci-scope.mjs';
 import { releaseBranch } from './server-calls.mjs';
@@ -100,6 +102,16 @@ describe('the jobs that changed files need', () => {
       expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
   });
 
+  it('the backup module compiles the half that changed, or both for what they share', () => {
+    const M = 'apps/mobile/modules/backup-native';
+    for (const file of [`${M}/android/src/main/java/expo/modules/backupnative/Scrypt.kt`, `${M}/android/build.gradle`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
+    for (const file of [`${M}/ios/Pure/Scrypt.swift`, `${M}/BackupNative.podspec`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'ios-native']);
+    for (const file of [`${M}/test-vectors.json`, `${M}/src/BackupNativeModule.ts`, `${M}/expo-module.config.json`])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native', 'ios-native']);
+  });
+
   it('what the ONNX Runtime pods come from compiles the whole iPhone app', () => {
     for (const file of [
       'apps/mobile/modules/microphone-energy/MicrophoneEnergy.podspec',
@@ -126,7 +138,7 @@ describe('the jobs that changed files need', () => {
   it.skipIf(releaseBranch(process.env, branch))('what the Worker imports from server/ also runs the browser jobs, which serve that Worker', () => {
     const imported = workerServerFiles() as string[];
     // apps/web/worker/jobs.ts imports server/jobRuns; cardQuestions.ts imports server/cardQuestions, which imports more.
-    expect(imported).toEqual(expect.arrayContaining(['server/jobRuns.ts', 'server/cardQuestions.ts', 'server/linear.ts']));
+    expect(imported).toEqual(expect.arrayContaining(['server/jobRuns.ts', 'server/cardQuestions.ts', 'server/issues.ts']));
     expect(imported).not.toContain('server/v2.ts');
     expect(imported.every((f) => f.startsWith('server/'))).toBe(true);
     expect(needs('server/jobRuns.ts')).toEqual(SHARED);
@@ -148,6 +160,61 @@ describe('the jobs that changed files need', () => {
     expect(dependencyRule).toBeLessThan(appRule);
   });
 
+  it('the ops dashboard and the side workflows need only checks', () => {
+    for (const file of [
+      'apps/admin/src/sources/nightly.ts',
+      'apps/admin/test/nightly.test.ts',
+      'apps/admin/wrangler.jsonc',
+      'apps/admin/tsconfig.json',
+      '.github/workflows/user-issues.yml',
+      '.github/workflows/phone-tests.yml',
+      '.github/workflows/card-questions.yml',
+      'scripts/map-chat.mjs',
+    ])
+      expect(needs(file), file).toEqual([]);
+    // guardrails.yml and the actions it uses are what the shared jobs run, and every script, the agent team's and research team's too, keeps the shared jobs.
+    for (const file of [
+      '.github/workflows/guardrails.yml',
+      '.github/actions/playwright/action.yml',
+      'scripts/watch-model.mjs',
+      'scripts/linear-client.mjs',
+      'scripts/linear-sync.mjs',
+      'scripts/nightly-report.mjs',
+      'scripts/agent-team.sh',
+      'scripts/agent-research.mjs',
+      'scripts/research-team.mjs',
+      'scripts/userIssues.test.ts',
+      'scripts/merge-checks.mjs',
+    ])
+      expect(needs(file), file).toEqual(SHARED);
+  });
+
+  // A copy onto a release branch takes this test from main, with its own, older files (decisions.md 155).
+  it.skipIf(releaseBranch(process.env, branch))('no shared or browser job reaches the ops dashboard', () => {
+    const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+    const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
+    const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+    const isTracked = new Set(tracked);
+    const quiet = new Set(tracked.filter((file) => needs(file).length === 0));
+    // A file that a job beyond checks and unit runs must not import the ops dashboard. A unit test may: `unit` runs it, as it runs the dashboard's own.
+    const code = tracked.filter((file) => /\.(ts|tsx|mts|mjs|js|cjs)$/.test(file) && !/\.test\.ts$/.test(file) && !quiet.has(file));
+    const resolve = (from: string, spec: string) => {
+      const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+      return ['', '.ts', '.tsx', '.mjs', '.js', '.cjs', '/index.ts'].map((end) => base + end).find((f) => isTracked.has(f));
+    };
+    const reached: string[] = [];
+    for (const file of code) {
+      for (const [, spec] of read(file).matchAll(/(?:from|import\(|require\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+        const found = resolve(file, spec);
+        if (found && quiet.has(found) && found.startsWith('apps/admin/')) reached.push(`${file} -> ${found}`);
+      }
+    }
+    expect(reached).toEqual([]);
+    // Nor may guardrails.yml, its actions or the shell scripts run it.
+    const runners = tracked.filter((file) => /^\.github\/workflows\/guardrails\.yml$|^\.github\/actions\/|\.sh$/.test(file));
+    for (const file of runners) expect(read(file).includes('apps/admin/'), `${file} runs apps/admin`).toBe(false);
+  });
+
   it('names the first file that needs each job', () => {
     expect(scopeFor(['docs/a.md', 'apps/mobile/src/x.tsx', 'apps/mobile/src/y.tsx'])).toEqual({
       server: null,
@@ -165,7 +232,7 @@ describe('a copy onto a release branch', () => {
   it('is a pull request whose base is a release branch, and nothing else', () => {
     expect(ontoRelease('pull_request', pull('release/ios'))).toBe(true);
     expect(ontoRelease('pull_request', pull('release/android'))).toBe(true);
-    for (const ref of ['main', 'develop', 'claude/release/ios', 'releases']) expect(ontoRelease('pull_request', pull(ref)), ref).toBe(false);
+    for (const ref of ['main', 'claude/release/ios', 'releases']) expect(ontoRelease('pull_request', pull(ref)), ref).toBe(false);
     expect(ontoRelease('merge_group', { merge_group: {} })).toBe(false);
     expect(ontoRelease('schedule', {})).toBe(false);
   });

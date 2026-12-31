@@ -11,7 +11,7 @@ fixture and the role matrix apply to every test here.
 
 Code under test: `src/screens/translate.tsx` (Workspace),
 `src/simple/{recorder,publish,reference,verseParts,model,parts}.tsx`,
-`src/recording/*`, `src/useRecorder.ts`, `src/recordingJournal*.ts`, and the
+`src/recording/*`, and the
 passage record's published page (`src/screens/passage.tsx`).
 
 **Order and shared state.** Tests run in number order. REC-011 publishes
@@ -89,6 +89,21 @@ Expected:
 - The recorder shows one card "Parts 1–2" with "2 parts · {total length}" and a play button "Play Parts 1–2". The parts show under it at every size of the pane (decision 133), so its toggle reads "Hide the parts" ("Show the parts" when folded).
 - The footer reads "Part 3", and "Done" is enabled.
 - The "Tap the red button and speak…" hint is not shown.
+
+### REC-066 In Burmese, the parts cards keep room round their two lines
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+LAN-653: a Burmese line is almost twice as tall as a Latin one, and the second line of the next part's card ran into the card's border.
+
+Preconditions:
+- As REC-003, with the app in Burmese.
+
+Steps:
+1. Open P-DRAFT and tap its main button ("Continue recording").
+2. Tap the arrow on the parts' card, "Hide the parts".
+
+Expected:
+- The next part's card (Part 3, "Recording next") and the closed card of the parts show both their lines whole, with room between the words and the border above and below. The web test gives the titles the height a Burmese font draws, since the machine may have none.
 
 ---
 
@@ -184,7 +199,7 @@ Steps:
 5. Tap the Redo arrow beside it, then Undo again.
 
 Expected:
-- In step 2, sliding either way shows a red bin behind the row and stops there; a tap on the row closes it and nothing is deleted. Only a tap on the bin deletes.
+- In step 2, sliding either way shows a red bin behind the row and stops there; a tap on the row closes it and nothing is deleted. Only a tap on the bin deletes. No + mark lies on the bin: slid left, the row has none on the lines above and below it until it closes (in Arabic, slid right).
 - After step 2 no toast shows. Part 2's place stays, numbered ("Record Part 2 here"), as a pill with space around it, and the card reads "Parts 1–3, 2 parts". The Undo arrow is dark (its label "Undo: Part 2 deleted."), Redo is grey.
 - After step 3 Undo is still dark: the history is kept with the draft on this phone, through leaving the screen and the app being closed, until the draft is published or deleted.
 - After step 4 the card reads three parts again, in the original order, and Part 2 is shaded faintly red. Redo is dark. Playing Part 2 plays the second sentence again.
@@ -283,7 +298,7 @@ Steps:
 2. As REV, on a second device, Sync now and open My Work.
 
 Expected:
-- The Record step reads "Version 1 · 0:11" and the Done step "Published just now · asked {target}".
+- The Record step reads "Version 1 · Published just now · asked {target}". There is no Done step.
 - The record does not offer "Ask for the peer check" again.
 - REV finds P-NEW on My Work as a Peer check to do.
 
@@ -503,7 +518,7 @@ Expected:
 
 Phones: `apps/mobile/test/maestro/flows/REC-023.yaml`, on P-T (which no other phone flow touches; it starts empty, so the parts that ended are "Parts 1–2").
 
-Known issue (2026-10-12), still open 2026-10-13: the part being spoken when the app is killed (step 3) is lost. A part is written to the recording journal only once voice detection ends it (`useRecorder.ts` `deliver`), so audio still being captured has no journal entry to resume. The fix is native: the microphone module (`modules/microphone-energy`) keeps the open segment in memory; it would have to stream it to a staging file named in the journal when the segment starts, so a restart can ingest what was captured. The test passes if every part that ended before the kill is kept exactly once; it records the lost in-progress part as this known issue.
+Known issue (2026-10-12), still open 2026-10-13: the part being spoken when the app is killed (step 3) is lost. A part is written to the recording journal only once voice detection ends it (`useTakeDelivery.ts` `deliver`), so audio still being captured has no journal entry to resume. The fix is native: the microphone module (`modules/microphone-energy`) keeps the open segment in memory; it would have to stream it to a staging file named in the journal when the segment starts, so a restart can ingest what was captured. The test passes if every part that ended before the kill is kept exactly once; it records the lost in-progress part as this known issue.
 
 ### REC-024 A part killed while it was being saved is finished on the next launch
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Device
@@ -674,7 +689,7 @@ Expected:
 - If the part cannot be written, the recorder shows "A part did not save." with "Retry saving". The red button and "Done" are disabled while a part is unsaved.
 - If the part was saved but the draft could not be written, the recorder shows "Your takes are saved on this device but not yet in your draft. {reason}" with "Try again".
 - After step 3 the part is saved, the message goes away, and the part plays.
-- No earlier part was removed to make room (recordings are never evicted).
+- No earlier part was removed to make room (a recording goes only once its passage is finished and the server has confirmed it).
 - If storage cannot be opened at all, the app shows "LangQuest could not open its storage" instead of a crash.
 
 ### REC-033 Record and publish in airplane mode
@@ -893,6 +908,7 @@ Steps:
 Expected:
 - Step 2 shows the toast "Note added." and the note is first in the list, as yours.
 - The chip reads "Notes · {N+1}".
+- In Bahasa Indonesia and Português (Brasil), "Bible", "Key words" and "Notes · {N+1}" all show whole, with nothing past the screen's sides (LAN-647).
 - During step 3 "Add a note" is disabled.
 - REV sees the note in Background → Notes when reviewing P-Q3 (after it is published).
 

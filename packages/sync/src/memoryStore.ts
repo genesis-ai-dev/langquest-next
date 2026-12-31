@@ -264,6 +264,14 @@ export class MemoryStore implements EventStore {
     return [...use.values()];
   }
 
+  async unsentStreams(): Promise<{ orgId: string; streamId: string }[]> {
+    const seen = new Map<string, { orgId: string; streamId: string }>();
+    for (const l of this.events.values()) {
+      if (l.status !== 'confirmed') seen.set(`${l.event.orgId}/${l.event.streamId}`, { orgId: l.event.orgId, streamId: l.event.streamId });
+    }
+    return [...seen.values()].sort((a, b) => (`${a.orgId}/${a.streamId}` < `${b.orgId}/${b.streamId}` ? -1 : 1));
+  }
+
   async pendingStreamsBy(actorId: string): Promise<{ orgId: string; streamId: string }[]> {
     const seen = new Map<string, { orgId: string; streamId: string }>();
     for (const l of this.events.values()) {
@@ -356,6 +364,10 @@ export class MemoryStore implements EventStore {
     await this.writer.run(async () => {
       for (const key of [...this.metas.keys()]) if (key.startsWith(prefix)) this.metas.delete(key);
     });
+  }
+
+  async metaUnder(prefix: string): Promise<Map<string, string>> {
+    return new Map(prefix === '' ? [] : [...this.metas].filter(([key]) => key.startsWith(prefix)).map(([key, value]) => [key.slice(prefix.length), value]));
   }
 
   async rejected(orgId?: string, streamId?: string): Promise<LocalEvent[]> {

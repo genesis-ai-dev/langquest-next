@@ -5,8 +5,9 @@
 import { createHash } from 'node:crypto';
 import { ask as askGate, LOGS_URL, parseArgs as readArgs, post as postGate } from './prod-read.mjs';
 import { EMAIL, ISSUE_PREFIX, LESSON_MAX, PLAN_TEXT } from './watch-model.mjs';
+import { FLOW, limit } from './flow.mjs';
 import { decisionLines, planNext, readsOf, REPAIR_MAX, TRIES, verdictOf } from './agent-team.mjs';
-import { cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW } from './user-issues-text.mjs';
+import { claudeTakes, cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW, whoFacts } from './user-issues-text.mjs';
 import { SYNC_STATUSES } from './user-issues-linear.mjs';
 
 /** The steps to the screen of a display fix, as the manager writes them beside fix.json (never part of the change). */
@@ -20,21 +21,21 @@ export const PICTURE_SPEC = 'picture.spec.ts';
 // nothing of the patch pushes it and opens the pull request. Its checks run when a person marks
 // it Ready for review, since what people wrote shaped the code.
 
-/** At most this many new issues get a draft fix in one run; the rest are only filed. */
-export const FIX_MAX = 3;
+/** At most this many issues get a fix in one run, the most at each start of the flow's stage `fix`; the rest wait. */
+export const FIX_MAX = limit('fix', 'max');
 /**
  * The watch's own scripts: every file the workflow copies before Claude runs (.github/workflows/user-issues.yml),
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|flow(-code)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|chosen-steps|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
  */
 export const FIX_REFUSED = [
   /^\.github\//, /^\.githooks\//, /(^|\/)\.env/, /(^|\/)package(-lock)?\.json$/, /(^|\/)\.npmrc$/,
-  /^\.(agents|claude|hermes)\//, /^(AGENTS|CLAUDE)\.md$/, WATCH_SCRIPTS, /^\.user-issues\//,
+  /^\.(agents|claude|hermes)\//, /^(AGENTS|CLAUDE)\.md$/, WATCH_SCRIPTS, /^scripts\/flow\.json$/, /^\.user-issues\//,
   /(^|\/)\.git(\/|$)/,
   // No pictures or recordings: a screenshot or voice note a person sent must never reach this public repository.
   /\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i
@@ -123,7 +124,7 @@ export function refusalSaid(reason, again = false) {
  * "a person must decide" and "Claude wrote no answer"). It was not Claude's mistake, and nobody must act.
  */
 export function lostSaid(again) {
-  return `Claude worked on the fix, but the system lost Claude's work. No pull request was made. Claude did nothing wrong. ${again ? 'Claude now writes the fix again by itself, in the next 15 minutes.' : 'Claude tried 3 times. Send a new message on this card to make Claude try again.'}`;
+  return `Claude worked on the fix, but the system lost Claude's work. No pull request was made. Claude did nothing wrong. ${again ? 'Claude now writes the fix again by itself, in the next 15 minutes.' : `Claude tried ${TRIES} times. Send a new message on this card to make Claude try again.`}`;
 }
 
 /** The next step of a try whose work the workflow lost (lostSaid): Claude writes the fix again, up to TRIES tries. */
@@ -138,6 +139,25 @@ export function lostAgainOf(tryNo = 1) {
 
 /** The fix job's result when it stopped before it saved Claude's change (fixLost): it says so, and names the instructions it took. */
 export const LOST_NOFIX = 'The fix job stopped before it saved Claude\'s change.';
+
+/**
+ * The fix job's result when the Claude plan refused the manager before it did any work (scripts/claude-usage.mjs
+ * refusedOf): the plan filled between the watch's gate and the manager's start. It is not a try of the issue: the
+ * issue keeps its try number and the instruction stays unanswered, and the watch hands both back when the plan has
+ * room (docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md). The instruction was taken once by
+ * then, which is one of its two takes (ops._user_issue_note_tries); the gate keeps that to these few minutes.
+ */
+export const NO_START_NOFIX = 'Claude could not start: its plan is used up.';
+/** The card's words for such a run. */
+export const NO_START_SAID = 'Claude could not start, because its plan is used up. Nothing was done and nothing is lost. Claude starts on it by itself when the plan starts again.';
+/** Its next step: the same try again (fixTryOf reads the number back), as soon as the watch may hand it out. */
+export function noStartAgainOf(tryNo = 1) {
+  return {
+    do: `Claude writes the fix again (try ${Math.max(1, Math.min(tryNo, TRIES))} of ${TRIES}): its plan was used up before it could start.`,
+    steps: 'Start from the beginning: the last run did no work.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
+}
 
 /**
  * The next step of a fix the workflow did not keep (fixPaths refused it): the watch hands the issue back at its next
@@ -207,7 +227,7 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), closeDraft: o.closeDraft === true, ended: o.ended === true };
 }
 
 /**
@@ -218,6 +238,16 @@ export function checkFix(raw) {
 export function offerOf(raw) {
   const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
   return one ? cut(one, FIX_LIMITS.offer).replace(/@/g, ' at ') : null;
+}
+
+/**
+ * What the workflow adds to Claude's answer when an admin's message asks to take the draft fix back (`closeDraft` in
+ * fix.json; 2026-12-22, LAN-539: the offer was to undo the draft's change, and an empty change leaves the draft as it
+ * is). `pr`: the open draft fix; `closed`: whether GitHub closed it.
+ */
+export function closedSaid(pr, closed) {
+  if (!pr) return 'There is no open draft fix to close.';
+  return closed ? `I closed the draft fix, pull request ${pr}. Nothing in the app changed.` : `GitHub did not close the draft fix, pull request ${pr}. The draft fix is still open.`;
 }
 
 /**
@@ -263,7 +293,12 @@ export function cardOf(raw) {
   const causeProof = cut(redact(text(raw.causeProof)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
   // What the fix's test does not prove (LAN-378): the card says "Fix · not proven" with it.
   const notProven = cut(redact(text(raw.notProven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}) };
+  // What each picture shows, in one sentence, beside it on the card (Caleb Koster, 2026-12-21, on LAN-295: "This is
+  // what users see in the videos now... this is what they should see since the UI was changed on ___").
+  const beforeSays = cut(redact(text(raw.beforeSays)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const afterSays = cut(redact(text(raw.afterSays)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}),
+    ...(beforeSays ? { beforeSays } : {}), ...(afterSays ? { afterSays } : {}) };
   return card.problem && card.solution ? card : null;
 }
 
@@ -389,6 +424,21 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
 }
 
 /**
+ * The pull requests of this repository that an issue's links in Linear name, as numbers, newest first, without
+ * `skip` (the branch's own closed draft fix). Another pull request can fix an issue: on 2026-12-17 the manager proved
+ * LAN-387's fix, merged as PR 975 while its draft fix (PR 942) was closed, and the card stayed "not proven".
+ */
+export function linkedPulls(urls, skip = null) {
+  const re = new RegExp(`^https://github\\.com/${REPO.replace('/', '\\/')}/pull/(\\d+)(?:[/?#].*)?$`);
+  const out = new Set();
+  for (const u of urls ?? []) {
+    const n = Number(re.exec(String(u ?? '').trim())?.[1]);
+    if (n > 0 && n !== skip) out.add(n);
+  }
+  return [...out].sort((a, b) => b - a);
+}
+
+/**
  * The record of an answer that proved the cause or the fix and changed nothing: the draft fix that waits (`open`),
  * or the fix a person already merged (`merged`), with the manager's new card, so the card says what it proved.
  * Before, such an answer reached only the note: on 2026-12-16 the manager proved LAN-414's merged fix, and its
@@ -468,16 +518,37 @@ export function dueToTake(due, fixes) {
 export const noteIdsOf = (raw) => (Array.isArray(raw?.ids) ? [...new Set(raw.ids.filter((i) => typeof i === 'string' && NOTE_ID.test(i)))].slice(0, 20) : []);
 
 /**
+ * At most this many faults that Claude's look at the tutorial films handed over get a run at a time, so a night that
+ * finds many never takes the places of what people sent (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+ */
+export const FILM_FAULTS_MAX = 1;
+
+/**
  * Which issues with an admin's instruction get a run of the fix jobs: after the new issues, the
  * oldest instruction first, while FIX_MAX has room. Returns the issues to run and the ids of the
- * instructions those runs take; the rest wait for the next run.
+ * instructions those runs take; the rest wait for the next run. The faults that Claude's look at the
+ * films handed over (`claude`) come later: filmsToTake.
  */
 export function notesToTake(notes, fixes) {
+  return takeNotes((Array.isArray(notes) ? notes : []).filter((n) => isObj(n) && n.claude !== true), fixes, FIX_MAX);
+}
+
+/**
+ * Which faults of the app that Claude's look at the tutorial films handed over get a run, after what people asked and
+ * what can hurt the teams (hurtsTeams): the oldest first, at most FILM_FAULTS_MAX, while FIX_MAX has room, and none
+ * while more than FIX_PULLS_MAX fixes wait (docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md).
+ */
+export function filmsToTake(notes, fixes, waiting) {
+  if (Number(waiting) > FIX_PULLS_MAX) return { fixes: [...fixes], taken: [] };
+  return takeNotes((Array.isArray(notes) ? notes : []).filter((n) => isObj(n) && n.claude === true), fixes, FILM_FAULTS_MAX);
+}
+
+function takeNotes(rows, fixes, most) {
   const out = { fixes: [...fixes], taken: [] };
-  for (const n of Array.isArray(notes) ? notes : []) {
-    if (!isObj(n) || !ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
+  for (const n of rows) {
+    if (!ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
     const ids = noteIdsOf(n);
-    if (!ids.length || out.fixes.length >= FIX_MAX) continue;
+    if (!ids.length || out.fixes.length >= FIX_MAX || out.fixes.length - fixes.length >= most) continue;
     out.fixes.push(n.issue);
     out.taken.push(...ids);
   }
@@ -536,6 +607,60 @@ export function orderToTake(order, fixes) {
   return { take, handed };
 }
 
+/**
+ * The instructions and hand-overs that the flow's check "Who takes it?" gives to Claude: what an admin told Claude,
+ * and the faults of the app that Claude's look at the tutorial films found.
+ */
+export function notesForClaude(notes, flow = FLOW) {
+  return (Array.isArray(notes) ? notes : []).filter((n) => isObj(n) && claudeTakes(n.claude === true ? { film: true } : { told: true }, flow));
+}
+
+/**
+ * The rows of the order that the flow's check "Who takes it?" gives to Claude, by where each issue came from
+ * (`families`: the first part of the keys of its kinds). An issue whose plan's time came is Claude's already.
+ */
+export function orderForClaude(order, flow = FLOW) {
+  return (Array.isArray(order) ? order : []).filter((o) => isObj(o) && (o.from === 'plan' || claudeTakes(whoFacts(o), flow)));
+}
+
+/**
+ * The fix team's pull requests that wait for a developer before new fixes start (Caleb Koster, 2026-12-21, yes to
+ * "Stop new fix jobs while more than 10 fix pull requests wait"): from 18 to 20 December the team opened 25 draft
+ * fixes while none of its fixes merged, and each new fix used the Claude plan for work no one could take yet. The
+ * number is in the flow's stage `fix`.
+ */
+export const FIX_PULLS_MAX = limit('fix', 'pauseMax');
+const FIX_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
+
+/**
+ * The issues of the fix team's open pull requests (a branch user-issue/lan-N), from GitHub's list of open ones: one
+ * for each that waits. A pull request whose issue is in `closed` waits for no one, so it does not count.
+ */
+export function fixPullsWaiting(pulls, closed = []) {
+  return (Array.isArray(pulls) ? pulls : []).filter((p) => isObj(p) && p.state === 'open' && FIX_BRANCH.test(text(p.head?.ref)))
+    .map((p) => ISSUE_OF_BRANCH(p.head.ref.toLowerCase())).filter((id) => !closed.includes(id));
+}
+
+/**
+ * Whether an issue can hurt the teams: people can lose work, cannot work, or a stranger can see or change their data.
+ * Its priority says so, Urgent or High: the watch and the research set it when they file the issue, the strategist
+ * raises the ones they set too low (user-issues-plan.mjs), and a person can change it on the Issues page.
+ */
+export const hurtsTeams = (o) => o?.priority === 1 || o?.priority === 2;
+
+/** The rows of the order that go before a film's fault: what a person sent, and what can hurt the teams. */
+export const goesFirst = (o) => isObj(o) && (o.sent === true || hurtsTeams(o));
+
+/**
+ * The order the fix jobs may take from while `waiting` fix pull requests wait: all of it at FIX_PULLS_MAX or fewer;
+ * above it only what goes first (goesFirst). An admin's instruction and a pull request handed back to get into main
+ * are not in the order: they go on.
+ */
+export function orderWhilePullsWait(order, waiting) {
+  const rows = Array.isArray(order) ? order : [];
+  return Number(waiting) > FIX_PULLS_MAX ? rows.filter(goesFirst) : rows;
+}
+
 /** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */
 export function whyInOrder(o) {
   const n = (v, one, many) => (Number(v) > 0 ? `${Number(v)} ${Number(v) === 1 ? one : many}` : '');
@@ -577,7 +702,23 @@ export function repairOf(raw, id) {
 export function notMerging(notes) {
   if (notes?.saysMerge !== true || notes?.approved === true) return '';
   if (notes?.claimed === true) return 'A developer claimed this issue, so the draft fix does not merge by itself. Merge it on GitHub.';
+  if (notes?.changed === true) return 'The draft fix did not merge. Claude changed it, and did not confirm that it still does what you said yes to. Read the answer above. To merge the new version, say "merge it" again.';
   return 'The draft fix did not merge, because Claude did not find it ready to merge as it is. Read the answer above.';
+}
+
+/**
+ * The version of the fix a person said "merge it" to: the change on its branch (`ref`) at that moment, as a patch
+ * against the main it was written on. Null when the branch had no commit of the fix then, or when that commit is in
+ * main already: a "merge it" is for one fix, and that one merged. `git` runs git with a list of arguments.
+ */
+export function approvedVersion(git, ref, at) {
+  const commit = git(['rev-list', '-1', '--first-parent', `--before=${at.replace(/\.\d+/, '')}`, ref]).trim();
+  if (!commit) return null;
+  // The branch's own commits have main as a parent (a new version) or before them (the first): with none of them since
+  // it left main, the commit is main's.
+  const base = git(['merge-base', 'HEAD', commit]).trim();
+  if (!base || base === commit) return null;
+  return git(['diff', '--binary', base, commit]) || null;
 }
 
 /** Claude's answer without each sentence that says the fix merges: kept only when it does (notMerging). */

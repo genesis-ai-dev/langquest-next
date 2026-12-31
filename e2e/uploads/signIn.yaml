@@ -1,0 +1,21 @@
+# The phone of the upload test before its pile (pileOnPhone.ts): TRANS signs in and the
+# language comes down, so the app has its databases and its folder for audio.
+appId: com.frontierrnd.langquestnext
+name: "uploads: the translator signs in and the language is on the phone"
+---
+- runFlow: ../../apps/mobile/test/maestro/common/launch.yaml
+- runFlow:
+    file: ../../apps/mobile/test/maestro/common/sign-in.yaml
+    env:
+      EMAIL: ${TRANS_EMAIL}
+      PASSWORD: ${TRANS_PASSWORD}
+- runFlow: ../../apps/mobile/test/maestro/common/welcome-skip.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-me"
+    timeout: 60000
+- tapOn:
+    id: "tab-me"
+- extendedWaitUntil:
+    visible: ".*12 passages on this device.*"
+    timeout: 300000

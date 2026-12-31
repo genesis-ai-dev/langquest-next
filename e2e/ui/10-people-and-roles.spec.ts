@@ -496,6 +496,8 @@ test('PEOPLE-014 Who may help someone sign in', async ({ page, browser }) => {
   // A row that opens a sheet, so Save stays the page's one filled button (finding 99).
   const card = async (p: Page, who: string, first: string) => {
     await text(p, who).click();
+    // The name they sign in with, once they have set a password (59 as amended 2026-12-18).
+    await expect(text(p, /^Sign-in name: [a-z0-9-]+$/)).toBeVisible();
     await text(p, `Help ${first} sign in on a new device`).click();
     await expect(text(p, `${first} has no email. On a new device, show them a sign-in code.`)).toBeVisible();
     await expect(text(p, 'Their old device is lost or stolen: sign it out')).toBeVisible();
@@ -767,6 +769,10 @@ for (const who of ['ADMIN', 'COORD'] as const) {
     await text(p, rev).click();
     await expect(text(p, 'Reviewer · Alpha')).toBeVisible();
     await expect(text(p, 'Choose a role, then where it applies.')).toBeVisible();
+    // The initials in the person's circle have the font of the words beside them, not the browser's serif (LAN-531).
+    const font = (e: Element) => getComputedStyle(e).fontFamily;
+    const initials = p.locator('svg text').locator('visible=true').first();
+    expect(await initials.evaluate(font)).toBe(await text(p, 'Reviewer · Alpha').evaluate(font));
     const roles = await between(p, 'What will they do?', 'Where?');
     for (const r of ['Coordinator', 'Language Lead', 'Translator', 'Translator-Reviewer', 'Reviewer', 'Viewer']) expect(roles).toContain(r);
     if (who === 'COORD') expect(roles).not.toContain('Organization Admin');
@@ -875,7 +881,7 @@ test('PEOPLE-026 The only one who can manage roles keeps that role', async ({ pa
   // ADMIN's own row is "You".
   await text(page, 'You').first().click();
   await expect(text(page, 'You are the only one who can manage roles')).toBeVisible();
-  await expect(text(page, 'Give someone else a role with Manage roles first. Then this role can change, or be removed.')).toBeVisible();
+  await expect(text(page, 'First give someone else a role with “Make and change roles”. Then this role can change, or be removed.')).toBeVisible();
   await expect(text(page, 'Remove from organization')).toHaveCount(0);
   // A role without Manage roles cannot be saved.
   await page.getByRole('radio', { name: 'Coordinator', exact: true }).locator('visible=true').first().click();

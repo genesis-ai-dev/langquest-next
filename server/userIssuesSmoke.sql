@@ -533,6 +533,14 @@ begin
   -- An item whose repair needs a choice goes to the fix team too: it fixes it or asks a developer.
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'needs-a-choice', 'action', 'ask', 'issue', 'LAN-311', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-311/x'))));
   assert public.ops_research_waiting() = '["LAN-311"]'::jsonb, 'the recommended ask waits for the fix team';
+  -- The most serious first, then the oldest: a new one of high severity does not wait behind older, smaller ones.
+  perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(
+    item || jsonb_build_object('tag', 'order-low', 'issue', 'LAN-312', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-312/x', 'severity', 'low'),
+    item || jsonb_build_object('tag', 'order-medium', 'issue', 'LAN-313', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-313/x', 'severity', 'medium'),
+    item || jsonb_build_object('tag', 'order-high', 'issue', 'LAN-314', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-314/x', 'severity', 'high'))));
+  update ops.research_items set first_at = now() - interval '9 days' where tag = 'order-low';
+  assert public.ops_research_waiting() = '["LAN-314", "LAN-313", "LAN-311", "LAN-312"]'::jsonb, 'the most serious first, one with no severity before a low one';
+  delete from ops.research_items where tag in ('order-low', 'order-medium', 'order-high');
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'handed', jsonb_build_array('LAN-311')));
   delete from ops.research_items where tag = 'needs-a-choice';
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item - 'issue' - 'issueUrl' || jsonb_build_object('title', 'Words are cut off'))));
@@ -697,6 +705,10 @@ insert into diag.records (id, install_id, delivered_by, org_id, stream_id, kind,
   ('gp-7', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   ('gp-8', 'ui-b', 'ui-p2', 'ui-org', 'ui-s2', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   ('gp-9', 'ui-b', 'ui-p2', 'ui-org', 'ui-s2', 'sync', now() - interval '1 minute', now(), '{"offlineMs":600000}', '{"outcome":"ok"}', null),
+  -- Two first opens of 20 minutes, all online, that are no language's first download (diag.first_download,
+  -- LAN-426): the organization's stream, and a person's stream. Not slow downloads of a language.
+  ('gp-19', 'ui-b', 'ui-p2', 'ui-org', '_org', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
+  ('gp-20', 'ui-b', 'ui-p2', '_person', 'ui-p2', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   -- A fill over a day; a file over 2 minutes.
   ('gp-10', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'fill', now(), now(), '{"ms":90000000}', '{"event":"done"}', null),
   ('gp-11', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'transfer', now(), now(), '{"count":2,"maxMs":200000}', '{"dir":"down","src":"lang"}', null),
@@ -726,7 +738,7 @@ begin
     'error:RangeError@map:-'], 'the new kinds: %', keys;
   assert (v->>'waiting')::int = 0, 'nothing waits: %', v->>'waiting';
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:open:first';
-  assert x->'installIds' = '["ui-a"]'::jsonb, 'only the download that was slow online: %', x;
+  assert x->'installIds' = '["ui-a"]'::jsonb and (x->>'count')::int = 1, 'only the language download that was slow online: %', x;
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:load:open:ok';
   assert x->'installIds' = '["ui-a"]'::jsonb, 'only the slow open: %', x;
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'audio:playNotHere';
@@ -812,6 +824,29 @@ do $$ begin
   assert public.ops_user_issue_plans_due(2) = '["LAN-901", "LAN-902"]'::jsonb, 'at the limit, still due';
 end $$;
 reset role;
+-- The limits of the approved flow (migration 20261224224500_flow_limits.sql): 3 until the Worker writes them, and only
+-- the service role writes them. Where an open issue came from.
+do $$ begin
+  assert ops._user_issue_plan_tries() = 3 and ops._merge_check_tries() = 3 and ops._note_tries(true) = 3 and ops._note_tries(false) = 2 and ops._tutorial_change_tries() = 3, 'the limits before the Worker wrote them';
+end $$;
+set local role service_role;
+do $$ begin
+  perform public.ops_flow_limits_set('{"tries": 4, "checks": 2, "changes": 5}');
+  assert public.ops_user_issue_families() -> 'LAN-901' is not null, 'the families of an open issue: %', public.ops_user_issue_families();
+end $$;
+reset role;
+do $$ begin
+  assert ops._user_issue_plan_tries() = 4 and ops._merge_check_tries() = 2 and ops._note_tries(true) = 4 and ops._note_tries(false) = 2 and ops._tutorial_change_tries() = 5, 'the limits the Worker wrote';
+  begin
+    perform public.ops_flow_limits_set('{"tries": 300}');
+    raise exception 'a limit out of its range was kept';
+  exception when check_violation then null;
+  end;
+end $$;
+set local role service_role;
+do $$ begin perform public.ops_flow_limits_set('{"tries": 3, "checks": 3, "changes": 3}'); end $$;
+reset role;
+
 -- The third try stops the timer (migration 20261217053000_plan_tries_stop.sql): only a new fact starts the next try. A try
 -- an admin's instruction started counts no try. The run's own plan keeps a stopped plan stopped.
 update ops.user_issue_plans set tries = 2 where issue = 'LAN-901';
@@ -846,6 +881,53 @@ do $$ begin
 end $$;
 reset role;
 rollback to savepoint plans;
+
+-- A failure that comes back is one of the three tries (migration 20261221214500_back_counts_as_a_try.sql): three
+-- hand-overs in a row for a comeback, then only a new fact (an admin's instruction) hands the issue over again; a
+-- stopped plan stops the comebacks too. now() stands still in this transaction: the comeback a minute later stays
+-- newer than each hand-over.
+savepoint backs;
+insert into ops.user_issues (key, verdict, issue, issue_url) values ('error:Back@x:-', 'filed', 'LAN-950', 'https://linear.app/x/issue/LAN-950');
+insert into ops.user_issue_logs (key, at, why, logs) values ('error:Back@x:-', now() + interval '1 minute', 'back', '[]'::jsonb);
+set local role service_role;
+do $$
+declare
+  i int;
+begin
+  for i in 1..3 loop
+    assert exists (select 1 from jsonb_array_elements(public.ops_user_issue_order()) o where o->>'issue' = 'LAN-950' and o->>'from' = 'back'),
+      'comeback % is handed over: %', i, public.ops_user_issue_order();
+    perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/95' || i, 'tried', jsonb_build_array('LAN-950')));
+  end loop;
+  assert not exists (select 1 from jsonb_array_elements(public.ops_user_issue_order()) o where o->>'issue' = 'LAN-950'),
+    'the fourth comeback waits for a new fact: %', public.ops_user_issue_order();
+end $$;
+reset role;
+do $$ begin
+  assert (select backs from ops.user_issue_tries where issue = 'LAN-950') = 3, 'three comebacks counted';
+end $$;
+-- An admin's instruction is a new fact: its run counts no comeback and starts the count again.
+insert into ops.user_issue_notes (issue, text, by, taken_at, tries, run_url)
+  values ('LAN-950', 'Read the job''s logs.', gen_random_uuid(), now(), 1, 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/954');
+set local role service_role;
+do $$ begin
+  perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/954', 'tried', jsonb_build_array('LAN-950')));
+  assert exists (select 1 from jsonb_array_elements(public.ops_user_issue_order()) o where o->>'issue' = 'LAN-950' and o->>'from' = 'back'),
+    'after the instruction a comeback is handed over again';
+end $$;
+reset role;
+do $$ begin
+  assert (select backs from ops.user_issue_tries where issue = 'LAN-950') = 0, 'an instruction starts the count again';
+end $$;
+-- A plan stopped at its three tries stops the comebacks too.
+insert into ops.user_issue_plans (issue, next, next_at, tries) values ('LAN-950', 'Probe the job.', 'infinity', 3);
+set local role service_role;
+do $$ begin
+  assert not exists (select 1 from jsonb_array_elements(public.ops_user_issue_order()) o where o->>'issue' = 'LAN-950'),
+    'a stopped plan is not handed over for a comeback';
+end $$;
+reset role;
+rollback to savepoint backs;
 
 -- The order the fix team takes the issues that wait (migration 20261122044500_user_issue_order.sql):
 -- Linear's priority, then people, kinds, places, times, and the oldest; an instruction is not in it.

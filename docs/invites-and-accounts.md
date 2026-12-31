@@ -256,7 +256,10 @@ A helper opens Members → the person → **Help {name} sign in on a new
 device** → **Help them sign in** (with "Their
 old phone is lost" when it is) → a QR. The person taps **Scan a code** on
 Sign In → signed in, with nothing to type; their Settings says who helped.
-(Before 59: they chose a new password.)
+(Before 59: they chose a new password.) The row also shows their sign-in name
+(`sign_in_name_for`), for someone who has set a password: they can sign in
+with the name and that password instead, with no helper (59 as amended
+2026-12-18).
 
 **G. Lost password (own email).** Sign In → **Forgot password?** → their
 email → **Send link**. The `password-reset` function emails a one-time link

@@ -91,6 +91,12 @@ export interface NearbyLibrary {
   includes?(): Promise<ContentIncludes | null>;
   /** Sizes between phones (`doc-sizes`): served to a teammate and asked of one. Absent, neither. */
   sizes?: NearbySizes;
+  /**
+   * Whether this phone lacks text its person's choice includes that this teammate, by install key, is known or asked to
+   * bring (Carl, 2026-12-22): worth the link that moves files, as Bluetooth takes `NEARBY_TOP_UP_PIPE_CHARS` a session and a
+   * publisher's guides are tens of MB. Absent, text alone never brings that link up.
+   */
+  wantsText?(installKey: string): Promise<boolean>;
 }
 
 /**
@@ -443,10 +449,24 @@ async function docsWalkOf(library: NearbyLibrary): Promise<{ list: string[]; hea
  * (2026-11-24, review item 15).
  */
 export async function docsLackingOf(library: NearbyLibrary): Promise<string[]> {
+  return (await docsLackingSince(library, null)).lacking;
+}
+
+/**
+ * The same, with those of them a change of choice asked for (`added`, Carl, 2026-12-22): what the choice before it
+ * (`was`, null where none was read) left out and the choice now includes. Someone who switched a type on with a
+ * teammate near is waiting for that text, and not for text no teammate may have, which was lacking before.
+ */
+export async function docsLackingSince(library: NearbyLibrary, was: ContentIncludes | null): Promise<{ lacking: string[]; added: string[] }> {
   const { list, heads } = await docsWalkOf(library);
   const unreadable = await library.docs.unreadable?.().catch(() => null) ?? new Set<string>();
   const leftOut = await docsLeftOutOf(library, list, heads);
-  return list.filter((h) => heads.get(h) === null && !unreadable.has(h) && !leftOut.has(h));
+  const lacking = list.filter((h) => heads.get(h) === null && !unreadable.has(h) && !leftOut.has(h));
+  const org = library.org();
+  if (!was || !org || lacking.length === 0) return { lacking, added: [] };
+  const state = withKeptLinks(library.language(), await library.keptPassageLinks?.());
+  const before = docsChoiceLeavesOut(org, state, list, (h) => heads.get(h) ?? null, was);
+  return { lacking, added: lacking.filter((h) => before.has(h)) };
 }
 
 /** Of a phone's list, the documents its person's choice leaves out (`NearbyLibrary.includes`): none where it has no say. */

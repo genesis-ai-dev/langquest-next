@@ -52,3 +52,16 @@ post-processor is there as `fitNames`. "l’" stays French's alone, in
 a ti", "Grabado por ti"): its in-sentence word is "ti", which every caller
 asking for it puts after one, and the same table names the prepositions
 after which the post-processor writes "ti" for a "Tú" given alone.
+
+Amended (2026-12-24, LAN-623 fix by the agent team): "vers" also takes the
+article. Claude's nightly look at the tutorial films found "de Kabwa vers
+anglais" on the passage page, where French writes "vers l’anglais" and "vers le
+français" (LAN-623). `ownWords.ts` puts "le" after "vers" before a name the app
+itself gives, and the elision makes it "l’" before a vowel. A name a team typed
+stays as it is ("vers Kabwa"): the code cannot know its article. The rule for
+names in h stands in `elision.ts`, as their letters do not say; but the app
+knows its own three, so after "vers" it writes "l’hébreu", "le haoussa" and "le
+hindi". A check's name is saved in the words of its day, so
+`checks/stepNames.ts` (`isReviewLabel`) still knows one saved as "… vers
+Anglais" or "… vers anglais" for the app's own. A first visit's budget rose by
+400 bytes. Rejected: "le {{into}}" in the catalog, which gives "vers le Kabwa".

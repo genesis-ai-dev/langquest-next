@@ -1,13 +1,13 @@
 import {
-  accessToken, addToPlaylist, brandChannel, brandOf, channelFull, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
+  accessToken, addToPlaylist, brandChannel, brandOf, channelFull, channelViews, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
   homeOf, homeRows, removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch
 } from './youtube';
 
 /**
  * What the publish job does (server/tutorialPublish.ts, decisions.md 180),
  * with the database and the files given in so a test can play YouTube: each
- * video a Publish chose goes up on its language's channel, in the plan's
- * order, and the database is told which YouTube video it became as soon as
+ * video a Publish chose goes up on its language's channel, in the order of
+ * its score (docs/decisions/2026-12-28-the-upload-order-is-a-score.md), and the database is told which YouTube video it became as soon as
  * it is up, so a later failure never puts it up twice. A new version takes
  * the old one's place in its playlist, and the old one is unlisted with a
  * line pointing to the new one. The trailer (decisions.md 189) goes first in
@@ -22,9 +22,10 @@ import {
  * playlists are put in order too (`tidyChannel`): what an upload left undone,
  * its playlist place or its old version unlisted, is done on the next run.
  *
- * YouTube allows 100 uploads a day for the whole Google Cloud project, all
- * channels together, and 10,000 units for everything else (a video and its
- * playlist place cost about 100). Out of either, the run stops and the rest
+ * YouTube allows the whole Google Cloud project a number of uploads a day, all
+ * channels together, and of units for everything else (100 and 10,000 until
+ * Google gives more; a video and its playlist place cost about 100). The run
+ * knows neither number: when YouTube refuses for the day, it stops and the rest
  * wait for the next day's run. Each channel has its own limit too, lower for
  * a new channel (Arabic's first morning stopped at 10): a channel that
  * reaches it waits, and the others go on.
@@ -78,6 +79,8 @@ interface PublisherDeps {
   branded(channel: Channel, brand: string | null, failed: string | null): Promise<void>;
   /** The home page's rows now on the channel (youtube.ts `homeOf`). */
   homed(channelId: string, home: string): Promise<void>;
+  /** All views of the channel, which the order of `due` reads. */
+  viewed(channelId: string, views: number): Promise<void>;
   /** How many comments the channel holds for review. */
   held(channel: Channel, count: number): Promise<void>;
   due(limit: number): Promise<Due[]>;
@@ -123,6 +126,12 @@ export interface PublishReport {
   outOfQuota: boolean;
   /** Channels that reached their own day's limit, each counted once a run: their videos wait, the others went on. */
   channelsFull: number;
+  /**
+   * Of `failed`, `incomplete` and `brandFailed`, the steps YouTube refused only
+   * because the project's day was out (`quotaExceeded`): the run stops at the
+   * first, so it is 0 or 1. Not a failure of the job's (`publishOutcome`).
+   */
+  dayEnded: number;
   /** Channels whose home page was laid out again, because its rows changed or were never put there. */
   homed: number;
   /** Why each home page row was put again, in a few words (youtube.ts `setHome`), for the job's log. */
@@ -131,8 +140,24 @@ export interface PublishReport {
   firstError: string | null;
 }
 
-/** Most a run takes on: YouTube's day of uploads. */
-const DAY_UPLOADS = 100;
+/**
+ * The job run's outcome. `partial` is work the job could have done and did
+ * not: a failed upload, a step left undone, a channel whose look it could not
+ * set, or a run stopped from outside. YouTube's day ending, for the project
+ * or for one channel, is how the publish goes by design (decisions.md 180,
+ * 192: a full set takes a week, and the rest go up the next day), so a run
+ * that stopped only there is `ok`, with `out_of_quota` and `channels_full`
+ * still counted. A video kept waiting too long shows on the dashboard as
+ * stuck (apps/admin/src/sources/ops.ts `videos-stuck`). Until 2026-12-15 each
+ * such run was `partial`: every run of the week before was, and the ops
+ * dashboard said each day that the job did only part of its work (LAN-295).
+ */
+export function publishOutcome(report: PublishReport, failed: boolean, stopping: boolean): 'ok' | 'partial' | 'error' {
+  if (failed) return report.published === 0 ? 'error' : 'partial';
+  if (stopping) return 'partial';
+  return report.failed + report.incomplete + report.brandFailed - report.dayEnded > 0 ? 'partial' : 'ok';
+}
+
 /** How many due versions are asked for at once: enough to reach every language past the channels that are full. */
 const ASKED = 500;
 /** A channel's own limit counts its uploads of the last 24 hours (youtube.ts `channelFull`). */
@@ -151,18 +176,23 @@ export const failureCode = (e: unknown) => (e instanceof YouTubeError ? e.code :
 
 /**
  * Puts up what is due, then asks again, so videos chosen while it ran go up
- * in the same run; each version is tried once a run, and no more than a
- * day's uploads are tried. When only full channels have videos left, the run
- * waits for room on the one whose room comes first, when it comes soon
- * (`waitForRoom`): on 2026-12-15 the run reached Spanish two seconds before
- * the day-old uploads left Spanish's 24 hours, and no Spanish video went up
- * that day (LAN-300).
+ * in the same run; each version is tried once a run. The run has no most of
+ * its own: it goes on until YouTube refuses, so a larger allowance from Google
+ * is used in full the day it comes. As soon as a full channel's room comes
+ * (`roomCame`), the run asks for the list again and tries that channel's
+ * videos first, wherever the order put them (`hasRoom`). When only full
+ * channels have videos left, the run waits for room on the one whose room
+ * comes first, when it comes soon (`waitForRoom`): on 2026-12-15 the run
+ * reached Spanish two seconds before the day-old uploads left Spanish's 24
+ * hours, and no Spanish video went up that day (LAN-300).
  */
 export async function publishTutorials(deps: PublisherDeps, report: PublishReport): Promise<PublishReport> {
-  const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map(), upOn: new Map(), freedAt: new Map(), noRoom: new Set(), waited: 0 };
+  const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Map(), newPlaylists: new Map(), upOn: new Map(), freedAt: new Map(), noRoom: new Set(), waited: 0 };
+  const now = deps.now ?? Date.now;
   await tendChannels(deps, run, report);
-  while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
+  while (!report.outOfQuota && !deps.stopping()) {
     const asked = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)));
+    for (const channelId of [...run.full.keys()]) hasRoom(run, channelId, now());
     const due = asked.filter((v) => !run.full.has(v.channelId));
     if (due.length) {
       await publishSome(deps, run, due, report);
@@ -185,6 +215,17 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
 
 const key = (v: Due) => `${v.tutorial}/${v.language}/${v.sha256}`;
 
+/**
+ * After a step that `failed`, `incomplete` or `brandFailed` counted: true when
+ * YouTube refused it only because the project's day was out, which ends the run.
+ */
+function dayOut(report: PublishReport, e: unknown): boolean {
+  if (!outOfQuota(e)) return false;
+  report.outOfQuota = true;
+  report.dayEnded += 1;
+  return true;
+}
+
 interface Run {
   /** Per channel: its access token (an hour's, asked again past 45 minutes) or why there is none. */
   tokens: Map<string, { token: string; at: number } | { failed: string }>;
@@ -192,8 +233,11 @@ interface Run {
   playlists: Map<string, string>;
   /** The versions tried this run, each once. */
   tried: Set<string>;
-  /** The channels at their own day's limit. */
-  full: Set<string>;
+  /**
+   * The channels at their own day's limit, with when each has room again: when
+   * the oldest of its uploads of the last 24 hours leaves them (`roomAt`).
+   */
+  full: Map<string, number>;
   /** The channels that got a playlist this run, whose home pages want its row. */
   newPlaylists: Map<string, ChannelLanguage>;
   /** Per channel: how many videos this run put up on it. */
@@ -207,25 +251,62 @@ interface Run {
 }
 
 /**
+ * When a channel YouTube just found full has room again: 24 hours (and the
+ * margin) after the oldest of its uploads the database has in the last 24
+ * hours, as YouTube counts its limit. Never in this run when the database has
+ * none: YouTube counts uploads it does not know.
+ */
+async function roomAt(deps: PublisherDeps, channelId: string): Promise<number> {
+  const since = (deps.now ?? Date.now)() - DAY_MS;
+  let oldest = Infinity;
+  for (const upload of await deps.recent()) {
+    const at = Date.parse(upload.at);
+    if (upload.channelId === channelId && at > since) oldest = Math.min(oldest, at);
+  }
+  return oldest + DAY_MS + ROOM_MARGIN_MS;
+}
+
+/**
+ * Whether the run may try a video on the channel now: it is not full, or its
+ * room came (it is then tried again, once, before YouTube finds it full again
+ * with no upload between, `noRoom`). On 2026-12-19 Arabic and Indonesian were
+ * full at the start of the morning run; their rooms came from 08:08, a minute
+ * in, but the run tried them again only after every other channel, and
+ * YouTube's units for the day were spent at 08:13: neither got a video that
+ * day.
+ */
+function hasRoom(run: Run, channelId: string, now: number): boolean {
+  const at = run.full.get(channelId);
+  if (at === undefined) return true;
+  if (run.noRoom.has(channelId) || now < at) return false;
+  run.full.delete(channelId);
+  run.freedAt.set(channelId, run.upOn.get(channelId) ?? 0);
+  return true;
+}
+
+/**
+ * Whether a full channel's room came, so the run asks for the due list again
+ * and frees the channel. On 2026-12-21 every Tagalog video came first in the
+ * order, as none was up; Tagalog was full at the start of the morning run, and
+ * its room came two minutes in, when the run had passed Tagalog's place in the
+ * list: the other channels used YouTube's units for the day, and Tagalog got
+ * no video that day.
+ */
+function roomCame(run: Run, now: number): boolean {
+  for (const [channelId, at] of run.full) if (!run.noRoom.has(channelId) && now >= at) return true;
+  return false;
+}
+
+/**
  * Waits for room on the full channel among `channels` whose room comes
- * first: when the oldest of its uploads of the last 24 hours passes them.
- * True when it waited and the channel may be tried again; false when the
- * room comes later than the run's ROOM_WAIT_MS of waits allow, or the run
+ * first. True when it waited and the channel may be tried again; false when
+ * the room comes later than the run's ROOM_WAIT_MS of waits allow, or the run
  * was asked to stop.
  */
 async function waitForRoom(deps: PublisherDeps, run: Run, channels: Set<string>): Promise<boolean> {
   const now = deps.now ?? Date.now;
-  const since = now() - DAY_MS;
-  const oldest = new Map<string, number>();
-  for (const upload of await deps.recent()) {
-    const at = Date.parse(upload.at);
-    if (!channels.has(upload.channelId) || !(at > since)) continue;
-    oldest.set(upload.channelId, Math.min(at, oldest.get(upload.channelId) ?? Infinity));
-  }
-  const [channelId, at] = [...oldest].sort((a, b) => a[1] - b[1])[0] ?? [];
-  if (channelId === undefined || at === undefined) return false;
-  const until = at + DAY_MS + ROOM_MARGIN_MS;
-  if (until - now() > ROOM_WAIT_MS - run.waited) return false;
+  const [channelId, until] = [...run.full].filter(([c]) => channels.has(c)).sort((a, b) => a[1] - b[1])[0] ?? [];
+  if (channelId === undefined || until === undefined || until - now() > ROOM_WAIT_MS - run.waited) return false;
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   // In steps, so a SIGTERM during the wait ends it.
   while (now() < until) {
@@ -234,9 +315,7 @@ async function waitForRoom(deps: PublisherDeps, run: Run, channels: Set<string>)
     await wait(step);
     run.waited += step;
   }
-  run.full.delete(channelId);
-  run.freedAt.set(channelId, run.upOn.get(channelId) ?? 0);
-  return true;
+  return hasRoom(run, channelId, now());
 }
 
 /**
@@ -303,18 +382,25 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       const code = failureCode(e);
       report.brandFailed += 1;
       report.firstError ??= code;
-      report.outOfQuota ||= outOfQuota(e);
+      dayOut(report, e);
       // The channel keeps which field YouTube refused, when it says, so the dashboard shows it.
       await deps.branded(channel, null, e instanceof YouTubeError ? e.codeWhere : code);
       continue;
+    }
+    try {
+      // Before the first `due`, whose order is a score of these views. Without them the last ones count.
+      await deps.viewed(channel.channelId, await channelViews(deps.fetcher, token));
+    } catch (e) {
+      report.firstError ??= failureCode(e);
+      report.outOfQuota ||= outOfQuota(e);
+      if (report.outOfQuota) return;
     }
     try {
       await tidyChannel(deps, token, channel, up.filter((v) => v.channelId === channel.channelId), report);
     } catch (e) {
       report.incomplete += 1;
       report.firstError ??= failureCode(e);
-      report.outOfQuota ||= outOfQuota(e);
-      if (report.outOfQuota) return;
+      if (dayOut(report, e)) return;
     }
     try {
       await layOutHome(deps, report, token, channel);
@@ -390,7 +476,9 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
   };
 
   for (const video of due) {
-    if (deps.stopping() || run.tried.size >= DAY_UPLOADS) break;
+    if (deps.stopping()) break;
+    // Back to the list, so the channel's videos are tried first wherever the order put them.
+    if (roomCame(run, (deps.now ?? Date.now)())) return;
     if (run.full.has(video.channelId)) continue;
     run.tried.add(key(video));
     report.due += 1;
@@ -409,15 +497,12 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
         run.tried.delete(key(video));
         if (!run.freedAt.has(video.channelId)) report.channelsFull += 1;
         else if (run.freedAt.get(video.channelId) === (run.upOn.get(video.channelId) ?? 0)) run.noRoom.add(video.channelId);
-        run.full.add(video.channelId);
+        run.full.set(video.channelId, await roomAt(deps, video.channelId));
         report.firstError ??= failureCode(e);
         continue;
       }
       await fail(video, e);
-      if (outOfQuota(e)) {
-        report.outOfQuota = true;
-        break;
-      }
+      if (dayOut(report, e)) break;
       continue;
     }
     await deps.published(video, youtubeId, null);
@@ -444,10 +529,7 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
     } catch (e) {
       report.incomplete += 1;
       report.firstError ??= failureCode(e);
-      if (outOfQuota(e)) {
-        report.outOfQuota = true;
-        break;
-      }
+      if (dayOut(report, e)) break;
     }
   }
 }

@@ -1,4 +1,4 @@
-// The key-word recordings a set of kept passages takes along
+// The key-word recordings and pictures a set of kept passages takes along
 // (docs/offline-content-plan.md section 8): of each key-word list the
 // passage's download includes, the recordings of the words linked to its
 // chapters (wordFilesModel.ts). Loaded by WordFilesFinder.tsx only where
@@ -9,6 +9,7 @@ import type { Ctx } from '../shell/ctx';
 import { chaptersOf, unitCoordinates } from '../sources/model';
 import { isStoredFormat } from '../storage/storedFormat';
 import type { GuideFile } from '../study/guideFilesAhead';
+import { teamLanguages } from '../reference/languages';
 import { useKeyWordLists } from './useKeyWordLists';
 import { wordFilesByChapter, wordFilesFor } from './wordFilesModel';
 
@@ -20,8 +21,9 @@ export type UnitIncludes = (unitId: string, type: ContentTypeId, itemId?: string
 
 export function useWordFilesAhead(ctx: Ctx, unitIds: readonly string[], includes: UnitIncludes): WordFilesAhead {
   const { lists, loading } = useKeyWordLists(ctx);
-  // Each list's links are read once, not once a passage.
-  const indexes = useMemo(() => lists.map((l) => ({ itemId: l.itemId, byChapter: wordFilesByChapter(l.words) })), [lists]);
+  // Each list's links are read once, not once a passage. Only the pictures in the team's languages, or in none, come.
+  const languagesKey = teamLanguages(ctx.org.state, ctx.language.state, ctx.language.languageId).join(',');
+  const indexes = useMemo(() => lists.map((l) => ({ itemId: l.itemId, byChapter: wordFilesByChapter(l.words, languagesKey.split(',')) })), [lists, languagesKey]);
   const byUnit = useMemo(() => {
     const out = new Map<string, GuideFile[]>();
     for (const unitId of unitIds) {

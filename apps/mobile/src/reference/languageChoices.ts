@@ -9,6 +9,9 @@ import type { LibraryDoc } from '@langquest-next/core';
 import { setKindOf, type GuideSet, type SetMember } from './guideSets';
 import { docCodes, sameCodes, sameLanguage } from './languages';
 
+/** How many languages are listed before searching: those with the most to read. */
+export const TOP_LANGUAGES = 10;
+
 export interface LanguageChoice {
   /** ISO 639-3 (or a glottocode for a language searched for). */
   language: string;
@@ -35,7 +38,7 @@ const amount = (c: LanguageChoice) => c.sets.reduce((n, s) => n + s.passages, 0)
  * outside the sets, Bibles and guides alike; `named`, the languages the
  * library has book names in.
  */
-export function languageChoices(sets: readonly GuideSet[], docs: readonly (LibraryDoc | null)[], keep: readonly string[], named: readonly string[] = []): LanguageChoice[] {
+export function languageChoices(sets: readonly GuideSet[], docs: readonly (LibraryDoc | null)[], keep: readonly string[], named: readonly string[] = [], listed: readonly string[] = []): LanguageChoice[] {
   const out: LanguageChoice[] = [];
   const at = (language: string) => {
     let c = out.find((x) => sameLanguage(x.language, language));
@@ -70,6 +73,7 @@ export function languageChoices(sets: readonly GuideSet[], docs: readonly (Libra
       c.bibles++;
     } else if (doc.format !== 'material@1' || doc.kind !== 'questions') at(language).other++;
   }
+  for (const language of listed) if (language !== 'zxx') at(language).other++;
   for (const language of named) at(language).names = true;
   const sorted = out.sort((a, b) => amount(b) - amount(a) || a.language.localeCompare(b.language));
   for (const language of keep) if (language && !sorted.some((c) => sameLanguage(c.language, language))) sorted.push(blank(language));

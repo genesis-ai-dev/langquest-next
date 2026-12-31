@@ -21,6 +21,7 @@ export function fieldName(f: Pick<KeyTermField, 'fieldId' | 'name' | 'source'>):
   switch (f.fieldId) {
     case 'recording': return t('keyWordFields.builtIn.recording');
     case 'definition': return t('keyWordFields.builtIn.definition');
+    case 'picture': return t('keyWordFields.builtIn.picture');
     case 'properNoun': return t('keyWordFields.builtIn.properNoun');
     case 'status': return t('keyWordFields.builtIn.status');
     case 'otherForms': return t('keyWordFields.builtIn.otherForms');
@@ -33,7 +34,7 @@ export function fieldName(f: Pick<KeyTermField, 'fieldId' | 'name' | 'source'>):
 
 export function fieldIcon(f: Pick<KeyTermField, 'fieldId' | 'kind' | 'source'>): IconName {
   if (f.source === 'builtIn') {
-    const icons: Record<string, IconName> = { recording: 'mic', definition: 'book', properNoun: 'user', status: 'star', otherForms: 'layers', notes: 'chat', linkNotes: 'link', history: 'history' };
+    const icons: Record<string, IconName> = { recording: 'mic', definition: 'book', picture: 'media', properNoun: 'user', status: 'star', otherForms: 'layers', notes: 'chat', linkNotes: 'link', history: 'history' };
     return icons[f.fieldId] ?? 'list';
   }
   return kindIcon(f.kind as KeyTermFieldKind);

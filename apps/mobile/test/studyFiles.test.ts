@@ -5,7 +5,9 @@ const disk = new Map<string, string>();
 const sizes = new Map<string, number>();
 const times = new Map<string, number>();
 const room = { free: 10 * 1024 * 1024 * 1024 };
-const net = { down: new Set<string>(), refused: new Map<string, number>(), fetched: [] as string[], hold: null as null | Promise<void> };
+const net = { down: new Set<string>(), refused: new Map<string, number>(), failWith: new Map<string, Error>(), fetched: [] as string[], hold: null as null | Promise<void> };
+/** What the folder counted as expected (`noteExpected`): where, and the code. */
+const noted: { where: string; code?: string }[] = [];
 // What the phone keeps between runs: each language's wish list, and when the lists were first kept.
 const kv = new Map<string, string>();
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -18,9 +20,11 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => {} }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string, _e: unknown, code?: string) => { noted.push({ where, code }); } }));
 vi.mock('../src/diagnostics/diagnostics', () => ({ timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>) => run() }));
 vi.mock('expo-file-system', () => {
+  // Kept before any test takes the clock over.
+  const later = setTimeout;
   class File {
     name: string;
     constructor(dir: { path: string } | string, name?: string) {
@@ -31,11 +35,15 @@ vi.mock('expo-file-system', () => {
     get size() { return sizes.get(this.name) ?? 1; }
     get modificationTime() { return times.get(this.name) ?? 0; }
     delete() { disk.delete(this.name); }
-    move(dest: File) { disk.set(dest.name, disk.get(this.name) ?? ''); disk.delete(this.name); times.set(dest.name, Date.now()); }
+    /** As the library's: the file moves on another thread, some time after this answers. */
+    async move(dest: File) { await new Promise((done) => { later(done, 50); }); this.moveSync(dest); }
+    moveSync(dest: File) { disk.set(dest.name, disk.get(this.name) ?? ''); disk.delete(this.name); times.set(dest.name, Date.now()); }
     static async downloadFileAsync(url: string, dest: File) {
       net.fetched.push(url);
       if (net.hold) await net.hold;
       if (net.down.has(url)) throw new Error('offline');
+      const failure = net.failWith.get(url);
+      if (failure) throw failure;
       // What expo-file-system says when the server answers with an error status.
       const status = net.refused.get(url);
       if (status) throw new Error(`Unable to download a file: response has status: ${status}`);
@@ -67,7 +75,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 describe('study files kept for offline (decisions.md 61)', () => {
   beforeEach(async () => {
     disk.clear(); sizes.clear(); times.clear(); kv.clear(); room.free = 10 * 1024 * 1024 * 1024;
-    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
+    net.down.clear(); net.refused.clear(); net.failWith.clear(); noted.length = 0; net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
     // Their Bible text is worked out, and they have none: these are about their study files.
     (await import('../src/sync/bibleTextCounts')).publishBibleText({ known: new Set(['mat13', 'luke1', 'luke2']) });
   });
@@ -141,6 +149,24 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.refusedBy(new Error('timed out'))).toBe(false);
   });
 
+  // LAN-440: 224 failed downloads in a month were counted only under Expo's catch-all ERR_UNEXPECTED, which names no cause.
+  it('a failed download is counted under its cause: refused, its class, or the platform\'s own name for it', async () => {
+    vi.useFakeTimers();
+    const f = await import('../src/study/studyFiles');
+    net.refused.set('https://x/gone.jpg', 404);
+    net.down.add('https://x/offline.jpg');
+    // How Android's file download rejects: Expo's catch-all code, and the native exception after "Caused by:".
+    net.failWith.set('https://x/closed.jpg', Object.assign(new Error('Unable to download a file: → Caused by: java.io.IOException: closed'), { code: 'ERR_UNEXPECTED' }));
+    // The one with no connection last: it stops the pass, and the others are tried first.
+    f.setStudyWanted(new Map([['mat17', ['https://x/gone.jpg', 'https://x/closed.jpg', 'https://x/offline.jpg']]]), true, null, ['mat17']);
+    await vi.advanceTimersByTimeAsync(10);
+    const codes = noted.filter((n) => n.where === 'study file download').map((n) => n.code);
+    expect(codes).toContain('refused');
+    expect(codes).toContain('offline');
+    expect(codes).toContain('IOException');
+    expect(codes).not.toContain('ERR_UNEXPECTED');
+  });
+
   it('takes step audio, pictures and glossary audio along, but not films', async () => {
     const { studyUrls } = await import('../src/study/studyFiles');
     expect(studyUrls(guide({ step: 'https://x/a.mp3', photo: 'https://x/p.jpg', film: 'https://x/f.mp4', term: 'https://x/t.mp3' })).sort())
@@ -172,7 +198,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
   it('counts the files a team\'s guide names by hash with the rest, as the download ahead tells them', async () => {
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3']]]), false);
-    f.countStoredStudyFiles((unitId) => ({ ...f.noStudyCounts(), ...(unitId === 'luke1' ? { guides: { here: 1, total: 3 } } : {}) }));
+    f.countStoredStudyFiles({ counts: (units) => ({ ...f.noStudyCounts(), ...(units === 'luke1' ? { guides: { here: 1, total: 3 } } : {}) }), coming: () => false, comingCount: () => 0 });
     expect(f.studyCounts('luke1')).toMatchObject({ here: 1, total: 4, refused: 0 });
     expect(f.studyCounts('other')).toMatchObject({ here: 0, total: 0, refused: 0 });
   });
@@ -375,20 +401,22 @@ describe('study files kept for offline (decisions.md 61)', () => {
 
   it('a kept passage is ready only when its guide is known and its files are here', async () => {
     const f = await import('../src/study/studyFiles');
-    const { withStudy, offlineWords } = await import('../src/sync/offlineText');
+    const { withStudy } = await import('../src/sync/offlineText');
+    const { offlineLook } = await import('../src/sync/offlineModel');
+    const said = (u: ReturnType<typeof withStudy>) => offlineLook(u, { offline: false, downloading: false }).label;
     // Its reference audio is worked out, and it has none: this is about its study guide.
     (await import('../src/sync/referenceCounts')).publishReference({ known: new Set(['luke1', 'luke2']) });
     const audio = { reason: 'chosen' as const, audio: 1, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
     // Its guide has not been looked up: its recordings are here, and it is not called ready. Nothing is coming down, so its row says checking.
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, studyUnknown: true, studyTotal: 0 });
-    expect(offlineWords(withStudy(audio, 'luke1'))).toBe('Checking this device…');
+    expect(said(withStudy(audio, 'luke1'))).toBe('Checking this device…');
     // Looked up, one file wanted and not here: not ready, and no longer unknown.
     f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3']]]), false, null, ['luke1', 'luke2']);
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, studyUnknown: false, studyHere: 0, studyTotal: 1 });
     // Looked up and it has no guide: ready on its recordings.
     expect(withStudy(audio, 'luke2')).toMatchObject({ ready: true, studyUnknown: false, studyTotal: 0 });
-    expect(offlineWords(withStudy(audio, 'luke2'))).toBe('On this device');
-    expect(offlineWords(withStudy(audio, 'luke1'))).toBe('Downloading for offline');
+    expect(said(withStudy(audio, 'luke2'))).toBe('On this device');
+    expect(said(withStudy(audio, 'luke1'))).toBe('Only 1 of 2 files on this device');
     // The person's own work takes its study guide too.
     expect(withStudy({ ...audio, reason: 'asked' }, 'luke1')).toMatchObject({ ready: false, studyTotal: 1 });
     // Not kept: nothing of its study guide is counted.
@@ -406,12 +434,14 @@ describe("a kept passage's reference audio", () => {
 
   it('keeps a passage from being ready until it is worked out and here', async () => {
     const r = await import('../src/sync/referenceCounts');
-    const { withStudy, offlineWords } = await import('../src/sync/offlineText');
+    const { withStudy } = await import('../src/sync/offlineText');
+    const { offlineLook } = await import('../src/sync/offlineModel');
+    const said = (u: ReturnType<typeof withStudy>) => offlineLook(u, { offline: false, downloading: false }).label;
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map(), false, null, ['luke1']);
     // Not worked out yet: its recordings are here, and it is not called ready.
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, refUnknown: true });
-    expect(offlineWords(withStudy(audio, 'luke1'))).toBe('Checking this device…');
+    expect(said(withStudy(audio, 'luke1'))).toBe('Checking this device…');
     // Two chapters wanted, one here: not ready, and counted.
     r.publishReference({ wanted: new Map([['luke1', ['bb:F:LUK:1', 'bb:F:LUK:2']]]), known: new Set(['luke1']), here: new Set(['bb:F:LUK:1']) });
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, refUnknown: false, refHere: 1, refTotal: 2 });
@@ -484,13 +514,40 @@ describe("a kept passage's files by type, and its Bible text", () => {
 
   it("counts its files named by address as its guide's, and those named by hash as the type each comes with", async () => {
     const f = await import('../src/study/studyFiles');
-    f.countStoredStudyFiles(() => ({ guides: { here: 1, total: 1 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 2 } }));
+    f.countStoredStudyFiles({ counts: () => ({ guides: { here: 1, total: 1 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 2 } }), coming: () => false, comingCount: () => 0 });
     f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3', 'https://x/b.jpg']]]), false, null, ['luke1']);
     expect(f.studyCounts('luke1')).toEqual({
       here: 3, total: 8, refused: 0, by: { guides: { here: 1, total: 3 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 2 } }
     });
     const { withStudy } = await import('../src/sync/offlineText');
     expect(withStudy(audio, 'luke1')).toMatchObject({ studyHere: 3, studyTotal: 8, studyBy: { helps: { here: 2, total: 3 } } });
+  });
+
+  // A book's one Bible text document counted 28 times, and its picture for each passage that shows it: more files to come than there were.
+  it('counts a file that several passages share once, when they are counted together', async () => {
+    const f = await import('../src/study/studyFiles');
+    const { materialOf } = await import('../src/sync/offlineText');
+    f.setStudyWanted(new Map([['luke1', ['https://x/map.jpg', 'https://x/a.mp3']], ['luke2', ['https://x/map.jpg']]]), false, null, ['luke1', 'luke2']);
+    (await import('../src/sync/bibleTextCounts')).publishBibleText({ wanted: new Map([['luke1', ['text:doc:B']], ['luke2', ['text:doc:B']]]), known: new Set(['luke1', 'luke2']), here: new Set() });
+    (await import('../src/sync/referenceCounts')).publishReference({ wanted: new Map([['luke1', ['bb:F:LUK:1']], ['luke2', ['bb:F:LUK:1', 'bb:F:LUK:2']]]), known: new Set(['luke1', 'luke2']), here: new Set(['bb:F:LUK:1']) });
+    expect(materialOf(['luke1', 'luke2'])).toEqual({
+      study: { ...f.noStudyCounts(), guides: { here: 0, total: 2 } }, reference: { here: 1, total: 2 }, text: { here: 0, total: 1 }, cannot: 0
+    });
+    expect(materialOf(['luke2'])).toMatchObject({ study: { guides: { here: 0, total: 1 } }, reference: { here: 1, total: 2 }, text: { here: 0, total: 1 } });
+  });
+
+  // Nothing said a guide's files named by hash, or Bible text, were on their way: a book read "Waiting to download" while they came.
+  it('says a passage is coming down while its files named by hash or its Bible text are', async () => {
+    const f = await import('../src/study/studyFiles');
+    const text = await import('../src/sync/bibleTextCounts');
+    f.countStoredStudyFiles({ counts: () => f.noStudyCounts(), coming: (id) => id === 'luke1', comingCount: () => 2 });
+    expect([f.studyComing('luke1'), f.studyComing('luke2'), f.studyComingCount()]).toEqual([true, false, 2]);
+    text.publishBibleText({ wanted: new Map([['luke2', ['text:doc:B', 'text:doc:C']]]), known: new Set(['luke2']), here: new Set() });
+    text.bibleTextComes(['text:doc:B', 'text:doc:C']);
+    expect([text.bibleTextComing('luke2'), text.bibleTextComing('luke1'), text.bibleTextComingCount()]).toEqual([true, false, 2]);
+    text.bibleTextArrived(['text:doc:B']);
+    text.bibleTextFailed('text:doc:C');
+    expect([text.bibleTextComing('luke2'), text.bibleTextComingCount()]).toEqual([false, 0]);
   });
 
   it('keeps a passage from being ready until its Bible text is worked out and here, and names what cannot come', async () => {
@@ -531,7 +588,7 @@ describe('study files a phone clears (decision 2026-11-23-study-files-are-cleare
   const flush = async () => { for (let i = 0; i < 8; i++) await settle(); };
   beforeEach(() => {
     disk.clear(); sizes.clear(); times.clear(); kv.clear(); room.free = 10 * 1024 * 1024 * 1024;
-    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
+    net.down.clear(); net.refused.clear(); net.failWith.clear(); noted.length = 0; net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
   });
 
   it('clears a let-go passage\'s files when the device is short of room, and keeps the kept passage\'s', async () => {

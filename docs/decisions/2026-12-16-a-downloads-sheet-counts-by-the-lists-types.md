@@ -44,3 +44,9 @@ is ready only with its Bible text too). What was built is docs/book-download-pla
 
 Reverse if: a passage reads "Downloading" for long while only its Bible text is missing and
 nothing can bring it, or people read the rows as switches they can still change.
+
+Amended (2026-12-23, Carl Sauder): a file that several passages use counts
+once in its row, so a book's one Bible text document is one file and not one for
+each passage; and a recording its own device has not uploaded is counted in the
+row for what cannot come, not among those to come
+(docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).

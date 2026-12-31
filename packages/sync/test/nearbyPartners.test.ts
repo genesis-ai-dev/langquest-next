@@ -51,6 +51,16 @@ describe('choosePartner', () => {
     expect(choosePartner(me, [{ ...same, docsAgain: true, listed: true }])).toBeNull();
   });
 
+  // 2026-12-21: recordings that waited for Wi-Fi leave the pair finished, and turning Wi-Fi on changes no summary.
+  it('a teammate a tapped share is for is worth a session whatever the two finished with, with the tags saying who connects, never a listed one', () => {
+    const same = peer('000000000009', { summary: me.summary, finished: { mine: me.summary, theirs: me.summary } });
+    expect(choosePartner(me, [same])).toBeNull();
+    expect(choosePartner(me, [{ ...same, shareDue: true }])).toEqual({ partner: '000000000009', connect: true });
+    expect(choosePartner(me, [{ ...same, tag: '000000000001', shareDue: true }])).toEqual({ partner: '000000000001', connect: false });
+    expect(choosePartner(me, [{ ...same, tag: '000000000001', shareDue: true }], { waited: true })?.connect).toBe(true);
+    expect(choosePartner(me, [{ ...same, shareDue: true, listed: true }])).toBeNull();
+  });
+
   // 2026-11-30: a transfer cut partway left summaries and a finished record that say nothing of the files still to come.
   it('a teammate whose last session was cut partway is worth another, a moment after, with the tags saying who connects, never a listed one', () => {
     const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });

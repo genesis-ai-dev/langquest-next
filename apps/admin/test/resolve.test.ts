@@ -99,7 +99,7 @@ describe('the Resolved button and list (pageResolve.ts RESOLVE_SCRIPT)', () => {
     const b = draw.resolveButton([usage], 'capacity', 'go');
     expect(b).toContain('data-resolve="[{&#34;line&#34;:&#34;usage-billed:R2 class A operations&#34;');
     expect(b).toContain('data-help-key="Resolved button"');
-    expect(b).toMatch(/>Resolved<\/button>$/);
+    expect(b).toMatch(/>Mark resolved<\/button>$/);
     expect(draw.resolveButton([{ key: 'unreadable', subject: 'jobs', level: 'watch' }], 'jobs', 'go')).toBe('');
   });
 

@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerProblems, CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, FACE_LIMITS, fileProblems, firstSentenceProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { answerProblems, CARD_FACE_WORDS, causeProblems, chainProblems, cardWordProblems, chatProblems, CLAUDE_WHY, FACE_LIMITS, fileProblems, firstSentenceProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -221,6 +221,30 @@ describe('every card starts from the people and their data', () => {
   });
 });
 
+describe('a reply in Talk with Claude and the words beside its button (LAN-539, 2026-12-22)', () => {
+  const answer = 'No. I could not make the test fail again, so the cause is still unknown.\n\nOn December 18, a nightly test tapped the close button on the recording screen, and the screen stayed open. Today I ran the test 11 times, and the screen closed each time.\n\nYou do not need to do anything.';
+  const offer = 'Close the draft fix, pull request 1342, because its reason is wrong. Nothing changes for translators, and the cause of the failed test stays unknown.';
+
+  it('lets a reply that stands alone through, with commands and code marks', () => {
+    expect(chatProblems(answer, offer)).toEqual([]);
+    expect(chatProblems('I cannot find the account from here.\n\n1. Run this command.\n```\nnpm run diag -- --hosted timeline\n```\n2. Read the `profile_id` in the first line.')).toEqual([]);
+    expect(chatProblems('', null)).toEqual([]);
+  });
+
+  it('refuses the offer that Caleb could not read, and a bare yes or no', () => {
+    const p = chatProblems(answer, 'Put back main\'s steps in the microphone test, so that the test keeps no wait that was made for the wrong reason.');
+    for (const w of [/^offer: Says "main's"/, /^offer: Says only what Claude does/, /^offer: Names no person/]) expect(p.some((x) => w.test(x))).toBe(true);
+    expect(chatProblems('No.')).toEqual(['answer: Has no subject. Say in a whole sentence what the yes or no is about.']);
+    expect(chatProblems('No. The pull request is in main since Monday, and the main cause of main effects stays.')).toEqual([]);
+  });
+
+  it('is part of the check of fix.json, once', () => {
+    const p = fileProblems({ verdict: 'unconfirmed', answer: 'No. On main the uploadBlob() call fails.', offer });
+    expect(p.filter((x) => /^answer: /.test(x)).length).toBe(new Set(p.filter((x) => /^answer: /.test(x))).size);
+    expect(p.some((x) => /^answer: Says "On main"/.test(x))).toBe(true);
+  });
+});
+
 describe('a long answer to an admin\'s question (Ask Claude)', () => {
   const good = [
     'Each upload of a recording costs 2 class A operations, so 1,000 uploads cost less than 1 cent.',
@@ -248,5 +272,65 @@ describe('a long answer to an admin\'s question (Ask Claude)', () => {
     expect(foundFixProblems({ title: 'Translators wait twice as long for uploads', problem: 'A translator uploads recordings on a slow network. Each upload repeats once.' })).toEqual([]);
     expect(foundFixProblems({ title: 'Fix uploadBlob()', problem: 'The code sends twice.' }).length).toBeGreaterThan(1);
     expect(fileProblems([{ id: 'a', answer: good, fix: { title: '', problem: '' } }])).toEqual(['[0].fix.title: Missing.', '[0].fix.problem: Missing.']);
+  });
+});
+
+// Caleb Koster, 2026-12-21, on the LAN-295 card: "Is it saying that this is the reason why all of the nightly films are
+// failing each night, or one in particular? ... the card doesn't explain the connection between that and films
+// failing." (docs/card-words.md "A new reader follows the chain")
+describe('the face of a card is one chain from cause to effect', () => {
+  const before = {
+    verdict: 'fix',
+    card: {
+      problem: 'LangQuest\'s own admins see the nightly test that films the tutorial videos fail on the ops dashboard since Dec 18. The test drives the web app.',
+      known: 'On Dec 18 a passage\'s page dropped the words "Then ask for the peer check" and numbered its review checks. The test\'s scripts stop.',
+      causeProof: 'The Dec 20 run logs show these 3 films failing in 15 languages, and 1 in English.',
+      solution: 'Translators who tap Watch how in the phone or web app get new films of three videos.',
+      proven: 'A new test finds a numbered check in 4 app languages: it fails without the fix and passes with it.'
+    }
+  };
+  const after = {
+    ...before,
+    card: {
+      ...before.card,
+      problem: 'Translators who tap Watch how still see old films of 3 videos, which show the passage page before Dec 18. Since then the nightly test that films the videos stops in these 3.',
+      known: 'The test that films a video finds each step by its words on screen, so the passage page\'s new words stop it. Record a passage looks for "Then ask for the peer check".',
+      solution: 'Translators who tap Watch how get new films of the 3 videos, with the numbered checks.'
+    }
+  };
+
+  it('rejects the LAN-295 card of 2026-12-21: a change with no link, and a fix for people the card never named', () => {
+    expect(chainProblems(before)).toEqual([
+      expect.stringMatching(/^card\.known: The first sentence says what changed, but not what that change did/),
+      expect.stringMatching(/^card\.solution: Names translators, but the first sentence of card\.problem does not/)
+    ]);
+    // "dropped the words" is a figure of speech: the page did not drop anything.
+    expect(cardWordProblems(before.card.known).join(' ')).toContain('figure of speech ("dropped the words")');
+    expect(fileProblems(before).filter((p) => /figure of speech|what that change did|Names translators/.test(p))).toHaveLength(3);
+  });
+
+  it('lets through the same card written as one chain', () => {
+    expect(chainProblems(after)).toEqual([]);
+    expect(fileProblems(after).filter((p) => /figure of speech|what that change did|Names translators/.test(p))).toEqual([]);
+  });
+
+  it('asks for the link only for a proven cause, and the same people only for a fix', () => {
+    expect(chainProblems({ ...before, card: { ...before.card, causeProof: '' } }).some((p) => p.startsWith('card.known'))).toBe(false);
+    expect(chainProblems({ ...before, verdict: 'not_a_bug' }).some((p) => p.startsWith('card.known'))).toBe(false);
+    expect(chainProblems({ ...before, verdict: 'unconfirmed' }).some((p) => p.startsWith('card.solution'))).toBe(false);
+    expect(chainProblems({ verdict: 'fix' })).toEqual([]);
+  });
+});
+
+describe('the words under the two pictures', () => {
+  const base = { verdict: 'review', card: { problem: 'Translators who watch the video see a page the app no longer shows.', solution: 'Translators see the page of the app in the video.' } };
+  it('asks for both or neither', () => {
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'What translators see in the video now.' } })).toEqual([
+      'card.afterSays: Missing. Write the words under both pictures or under neither: "What translators see in the video now." and "What the app shows since Dec 18."']);
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'What translators see in the video now.', afterSays: 'What the app shows since Dec 18.' } })).toEqual([]);
+  });
+  it('asks whose screen each picture is', () => {
+    expect(chainProblems({ ...base, card: { ...base.card, beforeSays: 'Before the change.', afterSays: 'What the app shows since Dec 18.' } })).toEqual([
+      'card.beforeSays: Say whose screen the picture is: what a person sees now, or what the app or video shows.']);
   });
 });

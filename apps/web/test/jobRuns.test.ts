@@ -239,6 +239,10 @@ describe('the Worker request tally', () => {
     expect(routeClass('GET', '/ops-dashboard')).toBe('ops');
     expect(routeClass('GET', '/ops-dashboard/x')).toBe('ops');
     expect(routeClass('GET', '/ops/api/runs')).toBe('ops');
+    // The read gate, only the agent team's: its failed reads of outside logs are not the dashboard failing (LAN-327).
+    expect(routeClass('POST', '/ops/api/read')).toBe('reads');
+    expect(routeClass('POST', '/ops/api/read/logs')).toBe('reads');
+    expect(routeClass('GET', '/ops/api/reads')).toBe('ops');
     // Bible Brain's answers wait on Faith Comes By Hearing when they are not cached: apart from people's pages (LAN-328).
     expect(routeClass('GET', '/api/bible/x')).toBe('bible');
     expect(routeClass('GET', '/api/bible/audio/ENGESVO1DA/EXO/1')).toBe('bible');

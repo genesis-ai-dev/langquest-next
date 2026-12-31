@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { PUSH_WORDS } from '../server/pushWords';
 import { deliverPushes, expoErrorCode, pushFailureClass, pushRunCounts, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts } from '../server/pushDelivery';
 
 /**
@@ -6,7 +7,7 @@ import { deliverPushes, expoErrorCode, pushFailureClass, pushRunCounts, UNAUTHOR
  * and what it records. `recordFails` stands for a database where
  * record_notification_pushes does not exist yet.
  */
-function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens: Record<string, string[]>; recordFails?: boolean; badges?: Record<string, number> | null }) {
+function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens: Record<string, string[]>; recordFails?: boolean; badges?: Record<string, number> | null; languages?: Record<string, string | null> }) {
   const recorded: unknown[] = [];
   // Each phone's number on its app icon (next_push_badge); null stands for a database without it yet.
   const badges = o.badges === undefined ? {} as Record<string, number> : o.badges;
@@ -23,7 +24,7 @@ function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens:
     // Every claimed person's phones in one query (deliverPushes).
     q['in'] = async (col: string, values: unknown[]) => {
       if (table === 'push_tokens' && col === 'profile_id') {
-        return { data: values.flatMap((p) => (o.tokens[String(p)] ?? []).map((token) => ({ token, profile_id: p }))), error: null };
+        return { data: values.flatMap((p) => (o.tokens[String(p)] ?? []).map((token) => ({ token, profile_id: p, ...(o.languages ? { ui_language: o.languages[token] ?? null } : {}) }))), error: null };
       }
       return { data: [], error: null };
     };
@@ -105,6 +106,31 @@ describe('an alert carries the number for the app icon (2026-12-16)', () => {
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).not.toHaveProperty('badge');
     expect(counts).toMatchObject({ sent: 1, failed: 0 });
+  });
+});
+
+describe('an alert comes in the language the app shows on that phone (2026-12-23)', () => {
+  const words = async (languages?: Record<string, string | null>) => {
+    const { service } = fakeService({ claimed: [{ id: 'n1', profile_id: 'a' }], tokens: { a: ['phone', 'tablet'] }, ...(languages ? { languages } : {}) });
+    const said: Record<string, string> = {};
+    await deliverPushes(service, async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      said[body.to] = body.body;
+      return Response.json({ data: { status: 'ok', id: `ticket-${body.to}` } });
+    });
+    return said;
+  };
+
+  it('is each phone\'s own, for a person with two', async () => {
+    expect(await words({ phone: 'am', tablet: 'ar' })).toEqual({ phone: PUSH_WORDS.am, tablet: PUSH_WORDS.ar });
+  });
+
+  it('is English for a phone that said none, and for one the server has no words for', async () => {
+    expect(await words({ phone: null, tablet: 'xx' })).toEqual({ phone: PUSH_WORDS.en, tablet: PUSH_WORDS.en });
+  });
+
+  it('is English, and still goes, while the database keeps no language', async () => {
+    expect(await words()).toEqual({ phone: PUSH_WORDS.en, tablet: PUSH_WORDS.en });
   });
 });
 

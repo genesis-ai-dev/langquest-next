@@ -25,17 +25,18 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_Q1.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_Q1.split(':')[0]}
+      ROW: ${P_Q1}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_Q1}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # The Record step row (the main button may read "Study" where FIA has a guide).
 - tapOn: "1\\. Record\\..*"

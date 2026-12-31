@@ -188,7 +188,7 @@ describe('the answer', () => {
 
   it('keeps only production updates and finished production builds from Expo', () => {
     const made = expoMade({ data: { app: { byId: {
-      updateBranches: [{ name: 'production', updateGroups: [[{ id: '0193abcd-x', platform: 'IOS', createdAt: 'a', gitCommitHash: 's1' }]] }, { name: 'preview', updateGroups: [[{ id: 'ffffffff-y', platform: 'IOS', createdAt: 'b' }]] }],
+      updateBranches: [{ name: 'production', updateGroups: [[{ id: '0193abcd-x', platform: 'IOS', createdAt: 'a', gitCommitHash: 's1' }]] }, { name: 'development', updateGroups: [[{ id: 'ffffffff-y', platform: 'IOS', createdAt: 'b' }]] }],
       builds: [{ platform: 'ANDROID', status: 'FINISHED', createdAt: 'c', appBuildVersion: '68', gitCommitHash: 's2', buildProfile: 'production' }, { platform: 'IOS', status: 'ERRORED', createdAt: 'd', appBuildVersion: '81', gitCommitHash: 's3', buildProfile: 'production' }]
     } } } });
     expect(made).toEqual({ updates: [{ key: '0193abcd', os: 'ios', at: 'a', sha: 's1' }], builds: [{ os: 'android', at: 'c', build: '68', sha: 's2' }] });

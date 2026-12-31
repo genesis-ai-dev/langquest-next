@@ -33,23 +33,28 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [id(page, 'path-step-record'), page.getByText(uiPattern('passage.path.thenAskFor')).locator('visible=true').first()],
+      // Record, then the first check of the path: the line "Then ask for the peer check" went on 2026-12-18
+      // (docs/decisions/2026-12-18-the-path-shows-its-order-by-number.md), and the checks are numbered rows. The
+      // Peer check shares its step's one border with the back translation, so the light holds the whole border: on
+      // the Peer check alone it cut through the border (the frame check held the Spanish film, 2026-12-22).
+      part: (page) => [id(page, 'path-step-record'), page.getByTestId('path-same-time').locator('visible=true').first()],
       say: 'First you record the passage in your own language. Then you finish it, and ask for a check.'
     },
     {
       screen: 'passage_record',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Record.',
+      say: 'To start your recording, tap Record.',
       tap: true,
       until: (page) => shows(page, 'record-button'),
       stay: 0.8
     },
     {
       screen: 'workspace',
-      // The card and the verses showing above the divider (13:33 is under the parts); the Bible is in English in every film.
+      // The whole card of the Bible (its play button alone left the card's title outside the light, and the frame check
+      // held the film), and the verses showing above the divider (13:33 is under the parts); the Bible is in English in
+      // every film.
       part: (page) => [
-        page.getByRole('button', { name: uiPattern('recording.player.playTitle') }).locator('visible=true').first(),
-        button(page, uiText('recording.player.addNoteHere')),
+        page.getByRole('button', { name: uiPattern('recording.player.playTitle') }).locator('visible=true').first().locator('xpath=../..'),
         page.getByText(/Go tell that fox/).locator('visible=true').first()
       ],
       say: 'The Bible for this passage is at the top. Read it, or tap play to hear it, before you speak.',
@@ -66,7 +71,7 @@ export const recordAPassage: Tutorial = {
     {
       screen: 'workspace',
       atSpeech: 6.2,
-      say: 'Solid bars are your voice being kept. Faint bars are quiet.',
+      say: 'The solid bars are your voice. The faint bars are the quiet parts.',
       help: 'recording.recorder.nextRecordingHelp'
     },
     {
@@ -86,7 +91,9 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => id(page, 'live-part-1'),
+      // With the handle on its right edge, which stands half outside the part: the light on the part alone cut the handle
+      // in two (the frame check held the film in eight languages, 2026-12-23).
+      part: (page) => [id(page, 'live-part-1'), id(page, 'live-edge-1-to')],
       say: 'Tap a part to hear it.',
       help: 'recording.recorder.stoppedHelp',
       tap: true,
@@ -106,13 +113,13 @@ export const recordAPassage: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => id(page, 'saved-mark'),
-      say: "Your recording is kept on this phone as you go, and only you can see it until you finish. There's nothing to save.",
+      say: 'Your recording is kept on this phone as you go, even when you are not online. Only you can see it until you finish.',
       help: 'saved.draftHelp'
     },
     {
       screen: 'workspace',
       part: (page) => id(page, 'publish-button'),
-      say: "When every part is recorded, tap Done to finish this version and send it to its next check. The video 'Finish and ask for a check' shows how. That video is linked in the description below.",
+      say: 'When every part is recorded, tap Done to finish this version and send it to its next check. To see how to finish and ask for a check, see the video linked in the description below.',
       videos: ['finish-and-ask-for-a-check'],
       help: 'recording.recorder.doneHelp',
       stay: 1.2

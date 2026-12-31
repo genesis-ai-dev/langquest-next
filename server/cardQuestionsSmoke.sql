@@ -31,6 +31,20 @@ begin
   select diag.ops_card_questions() into v_seen;
   select e into v_q from jsonb_array_elements(v_seen->'line:capacity-r2-class-a') e where e->>'id' = v_id;
   assert v_q->>'state' = 'working', 'a taken question is working';
+
+  -- The steps Claude chose for it: only from the run that has it, and shown to the page's live read.
+  assert public.ops_card_question_steps(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123/attempts/2',
+    'steps', jsonb_build_array(jsonb_build_object('id', v_id, 'kind', 'a question about cost', 'steps', '[{"words": "Count the uploads", "state": "running"}]'::jsonb)))) = 1, 'the steps are kept';
+  assert public.ops_card_question_steps(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/124',
+    'steps', jsonb_build_array(jsonb_build_object('id', v_id, 'steps', '[{"words": "Another run", "state": "running"}]'::jsonb)))) = 0, 'not from another run';
+  assert diag.ops_card_question_steps('line:capacity-r2-class-a', now()) ? 'steps', 'the page reads the steps of a question';
+  assert (select kind = 'a question about cost' and steps->0->>'words' = 'Count the uploads' from ops.card_questions where id = v_id::uuid), 'with what Claude read it as';
+  begin
+    perform public.ops_card_question_steps(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123',
+      'steps', jsonb_build_array(jsonb_build_object('id', v_id, 'steps', '[{"words": "x", "state": "maybe"}]'::jsonb))));
+    raise exception 'a step with an unknown state was kept';
+  exception when sqlstate '22023' then null;
+  end;
   v_done := public.ops_card_questions_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123',
     'questions', jsonb_build_array(jsonb_build_object('id', v_id, 'taken', false, 'result', 'answered', 'answer', 'About $20 so far. Uploads list each file first.'))));
   assert (v_done->>'answered')::int = 1, 'a run answers a question';
@@ -65,6 +79,7 @@ grant diag_reader to postgres;
 set local role diag_reader;
 do $$ begin
   assert jsonb_typeof(diag.ops_card_questions()) = 'object', 'diag_reader reads the questions';
+  perform diag.ops_card_question_steps('page:storage', now());
 end $$;
 reset role;
 

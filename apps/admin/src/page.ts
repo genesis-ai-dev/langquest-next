@@ -1,8 +1,8 @@
 /**
  * The page: one HTML document, no build step, like the app Worker's
  * /connect (apps/web/worker/agent/connectPage.ts). It signs in with
- * Supabase from the browser, keeps the session in this tab only
- * (sessionStorage), and loads each section from /ops/api/* on its own, so a slow
+ * Supabase from the browser, keeps the session in its open tabs only
+ * (server/dashboardSession.ts), and loads each section from /ops/api/* on its own, so a slow
  * or unconfigured source never holds up the rest. Everything it shows comes
  * from the API as data and is escaped before it reaches the page.
  */
@@ -14,7 +14,10 @@ import { ICONS, SHELL_HTML } from './pageShell';
 import { OVERVIEW_HTML } from './pageOverview';
 import { HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { MINE_HTML } from './pageMine';
-import { SESSION_LOGIC } from './pageSession';
+import { ASK_HTML } from './pageAsk';
+import { SYSMAP_HTML } from './pageSysMap';
+import { PLAN_HTML } from './pagePlanLine';
+import { SESSION_LOGIC } from '../../../server/dashboardSession';
 import { RLINE_HTML } from './pageReleaseLine';
 import { CSS_PARTS, SCRIPT_PARTS } from './pageParts';
 import { RENDER_SCRIPT } from './pageRender';
@@ -43,12 +46,15 @@ ${SHELL_HTML}
   <form class="look" id="start-look" role="search"><label for="start-q" hidden>Look up</label>
     <input id="start-q" type="search" placeholder="Look up E-7K2Q01, an install id, an email or a name" required><button type="submit">Look up</button></form>
   <span class="tools"><button id="expand-all" type="button" hidden>Expand all</button><button id="collapse-all" type="button" hidden>Collapse all</button></span>
+  ${ASK_HTML}
   ${MINE_HTML}
+  ${PLAN_HTML}
   <button id="refresh" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS.refresh}</svg>Refresh <small id="checked"></small></button>
   <button id="signout" type="button" hidden>Sign out</button>
 </header>
 <main>
   <div id="out" role="status" aria-live="polite"></div>
+  <div id="claude-limit" role="status" hidden></div>
   <form id="signin" class="signin" hidden>
     <h2>Sign in</h2>
     <p class="muted">With your Global Viewer account. Only LangQuest Global Viewers, on a session verified with their authenticator, can see this page.</p>
@@ -70,8 +76,13 @@ ${START_HTML}
       <ul id="attention-list"></ul>
     </section>
     <section class="card wide" id="org" hidden></section>
-${RLINE_HTML}
+    <div id="fold" hidden></div>
+    <div id="stagesv" hidden></div>
+    <div id="mapv" hidden>
+      ${SYSMAP_HTML}
+    </div>
     <div id="sum"></div>
+${RLINE_HTML}
     <div class="grid" id="grid"></div>
   </div>
 </main>
@@ -117,16 +128,23 @@ const since = (iso) => iso ? 'since ' + day(iso) : 'span unknown';
 /** A queue's span: how long its oldest item has waited. */
 const oldest = (iso, none) => iso ? 'oldest ' + ago(iso) : (none || 'none waiting');
 const reviewSpan = (r) => r && r.count ? num(r.count) + ' reviews ' + since(r.since) : '';
+/**
+ * A table shows its first TABLE_ROWS rows; the rest wait behind one button, so a long list does not push the
+ * page's other parts off the screen. A table a person opened stays open over a refresh (by its headings).
+ */
+const TABLE_ROWS = 20;
+const tablesOpen = new Set();
 function table(cols, rows) {
   if (!rows.length) return '<p class="muted">Nothing here.</p>';
+  const sig = cols.map((c) => c.h).join('|');
+  const all = rows.length <= TABLE_ROWS + 5 || tablesOpen.has(sig);
   return '<div class="scroll"><table><thead><tr>' + cols.map((c) => '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>').join('') + '</tr></thead><tbody>' +
-    rows.map((r) => '<tr>' + cols.map((c) => '<td' + (c.n ? ' class="n"' : '') + (c.h ? ' data-h="' + esc(c.h) + '"' : '') + '>' + c.v(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+    rows.map((r, i) => '<tr' + (!all && i >= TABLE_ROWS ? ' hidden' : '') + '>' + cols.map((c) => '<td' + (c.n ? ' class="n"' : '') + (c.h ? ' data-h="' + esc(c.h) + '"' : '') + '>' + c.v(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
+    (all ? '' : '<button type="button" class="morerows" data-more-rows="' + esc(sig) + '">Show all ' + num(rows.length) + ' rows</button>');
 }
 const short = (id) => id ? '<code title="' + esc(id) + '">' + esc(String(id).slice(0, 8)) + '</code>' : '–';
 
 // ---- the session ----------------------------------------------------------------
-function session() { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; } }
-function keep(s) { sessionStorage.setItem(KEY, JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at })); }
 /** The page's answer at the top: it stays in view while the page scrolls, until the next answer or its Close. */
 function say(text, tone) { $('out').innerHTML = text ? '<p class="notice ' + (tone || '') + '"' + (tone === 'red' ? ' role="alert"' : '') + '><span>' + esc(text) + '</span><button type="button" data-close-out aria-label="Close">×</button></p>' : ''; }
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-close-out]')) say(''); });
@@ -141,31 +159,16 @@ async function auth(grant, body) {
   return s;
 }
 
-function claims(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } }
-function borrowed() {
-  try {
-    const s = JSON.parse(localStorage.getItem(APP_KEY) || 'null');
-    if (!s || !s.access_token || (s.expires_at || 0) * 1000 <= Date.now() + 60000) return null;
-    return claims(s.access_token).aal === 'aal2' ? s.access_token : null;
-  } catch { return null; }
-}
-
-// ---- one renewal of the sign-in at a time (pageSession.ts) ----
+// ---- one sign-in for the open tabs, renewed once at a time (server/dashboardSession.ts) ----
 ${SESSION_LOGIC}
-/**
- * A live access token: this tab's own, renewed with its refresh token when it is about to run out
- * (once, however many reads ask at the same time), else the app's while it lasts.
- */
-const token = sessionTokens({
-  read: session, borrowed, keep, now: () => Date.now(),
-  drop: () => sessionStorage.removeItem(KEY),
-  post: async (refreshToken) => {
-    const res = await fetch(CFG.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST', headers: { apikey: CFG.anonKey, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: refreshToken })
-    });
-    return { status: res.status, body: await res.json().catch(() => ({})) };
-  }
+/** Another tab's sign-in arrived while this one asked for it. */
+function signedInElsewhere() { if (!$('signin').hidden || !$('mfa').hidden) { $('password').value = ''; start(); } }
+const { tab, token, borrowed } = pageSession({
+  supabaseUrl: CFG.supabaseUrl, anonKey: CFG.anonKey, key: KEY, appKey: APP_KEY,
+  opened: signedInElsewhere,
+  ended: () => { showSignIn(); say('You signed out in another tab.'); }
 });
+const session = tab.read, keep = tab.keep;
 
 async function api(path) {
   const t = await token();
@@ -174,7 +177,7 @@ async function api(path) {
   let res;
   try { res = await fetch(path, { headers: { authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(60000) }); }
   catch (err) { throw new Error(err && err.name === 'TimeoutError' ? 'No answer within 60 s.' : 'Could not reach the dashboard API: ' + (err && err.message)); }
-  if (res.status === 401) { sessionStorage.removeItem(KEY); showSignIn('Your sign-in ended. Sign in again.'); throw new Error('Signed out'); }
+  if (res.status === 401) { tab.refuse(t); showSignIn('Your sign-in ended. Sign in again.'); throw new Error('Signed out'); }
   const body = await res.json().catch(() => ({}));
   if (res.status === 403 && body.need === 'code' && session()) { askCode(); throw new Error('Not an admin'); }
   if (res.status === 403) { denied(body); throw new Error('Not an admin'); }
@@ -183,7 +186,7 @@ async function api(path) {
 }
 
 function showSignIn(message) {
-  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true;
+  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true; $('ask-top').hidden = true; $('ask-panel').hidden = true; $('plan').hidden = true;
   $('signin').hidden = false; say(message || '', message ? 'red' : '');
 }
 
@@ -231,8 +234,7 @@ $('mfa').addEventListener('submit', async (e) => {
   catch (err) { askCode(err.message); }
 });
 $('signout').addEventListener('click', async () => {
-  const t = (session() || {}).access_token;
-  sessionStorage.removeItem(KEY);
+  const t = (tab.end() || {}).access_token;
   if (t) fetch(CFG.supabaseUrl + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: CFG.anonKey, authorization: 'Bearer ' + t } }).catch(() => {});
   showSignIn();
 });
@@ -310,10 +312,10 @@ function pill(g) {
   return ['ok', 'OK'];
 }
 
-/** A part as it reads inside its section: its sub-heading when the section has others, then its body, or why there is none. */
-function partHtml(g, id) {
+/** A part as it reads inside its section: its sub-heading when the section has others (not under its own tab: the tab names it), then its body, or why there is none. */
+function partHtml(g, id, tabbed) {
   const s = results[id];
-  const head = g.parts.length > 1 ? '<h3 class="part"><span data-help-key="section:' + id + '">' + esc(PART_TITLE[id] || id) + '</span></h3>' : '';
+  const head = g.parts.length > 1 && !tabbed ? '<h3 class="part"><span data-help-key="section:' + id + '">' + esc(PART_TITLE[id] || id) + '</span></h3>' : '';
   if (!s) return head + skel('lines');
   if (s.state === 'off') return head + '<p class="setup muted">Not connected. ' + esc(s.setup) + '</p>';
   // Each line is a card (pageCards.ts); the container's answer has no part of its own (show), so its lines read with the jobs'.
@@ -347,6 +349,15 @@ document.addEventListener('toggle', (e) => {
   if (!d.matches || !d.matches('details.numbers')) return;
   if (d.open) openNumbers.add(d.dataset.part); else openNumbers.delete(d.dataset.part);
 }, true);
+// The rest of a long table (table): one tap shows every row, and the table stays open over a refresh.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-more-rows]');
+  if (!b) return;
+  tablesOpen.add(b.dataset.moreRows);
+  const box = b.previousElementSibling;
+  if (box) for (const tr of box.querySelectorAll('tr[hidden]')) tr.hidden = false;
+  b.remove();
+});
 
 /** A part the database counts every 10 minutes (docs/decisions/2026-11-17-ops-phone-counts-every-10-minutes.md): when, and late past 25 minutes. */
 function counted(d) {
@@ -377,31 +388,25 @@ const drawnHtml = new WeakMap();
 function fieldKey(el) {
   return el.tagName + el.getAttributeNames().filter((a) => !/^(checked|value|style|class|tabindex|aria-|data-help|data-wired)/.test(a)).sort().map((a) => a + '=' + el.getAttribute(a)).join(' ');
 }
-function keyed(els, keyOf) {
-  const seen = {};
-  return els.map((el) => { const k = keyOf(el); seen[k] = (seen[k] || 0) + 1; return [k + '#' + seen[k], el]; });
-}
 function redraw(el, html) {
   if (!el || drawnHtml.get(el) === html) return false;
-  const summary = (d) => { const s = d.querySelector('summary'); return s ? s.textContent.trim() : ''; };
-  const opened = new Map(keyed([...el.querySelectorAll('details')], summary).map(([k, d]) => [k, d.open]));
-  const fields = new Map(keyed([...el.querySelectorAll('textarea, input, select')], fieldKey).map(([k, f]) => [k, f.type === 'checkbox' || f.type === 'radio' ? f.checked : f.value]));
-  const sideways = [...el.querySelectorAll('*')].filter((x) => x.scrollLeft > 0).map((x) => [fieldKey(x), x.scrollLeft]);
-  const a = document.activeElement, focus = a && a !== el && el.contains(a) ? keyed([...el.querySelectorAll(a.tagName)], fieldKey).find(([, x]) => x === a) : null;
+  // Each part the person opened stays open in its own card, wherever the card comes in the list now (pageHold.ts).
+  const kept = keepOf(el);
+  const fields = new Map(keepNamed([...el.querySelectorAll('textarea, input, select')], fieldKey).map(([k, f]) => [k, f.type === 'checkbox' || f.type === 'radio' ? f.checked : f.value]));
+  const a = document.activeElement, focus = a && a !== el && el.contains(a) ? keepNamed([...el.querySelectorAll(a.tagName)], fieldKey).find(([, x]) => x === a) : null;
   const sel = focus && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
   // The card the person reads keeps its list's order and its place on the screen (pageHold.ts).
   const seen = holdBefore(el);
   el.innerHTML = html;
   holdAfter(el, seen);
   drawnHtml.set(el, html);
-  for (const [k, d] of keyed([...el.querySelectorAll('details')], summary)) if (opened.has(k)) d.open = opened.get(k);
-  for (const [k, f] of keyed([...el.querySelectorAll('textarea, input, select')], fieldKey)) {
+  keepBack(el, kept);
+  for (const [k, f] of keepNamed([...el.querySelectorAll('textarea, input, select')], fieldKey)) {
     if (!fields.has(k)) continue;
     if (f.type === 'checkbox' || f.type === 'radio') f.checked = fields.get(k); else f.value = fields.get(k);
   }
-  for (const [k, left] of sideways) { const x = [...el.querySelectorAll('*')].find((y) => fieldKey(y) === k); if (x) x.scrollLeft = left; }
   if (focus) {
-    const x = keyed([...el.querySelectorAll(a.tagName)], fieldKey).find(([k]) => k === focus[0]);
+    const x = keepNamed([...el.querySelectorAll(a.tagName)], fieldKey).find(([k]) => k === focus[0]);
     if (x) { x[1].focus({ preventScroll: true }); if (sel) try { x[1].setSelectionRange(sel[0], sel[1]); } catch {} }
   }
   return true;
@@ -414,8 +419,12 @@ function show(id, s) {
   if (s !== results[id] || !(id in RAW)) RAW[id] = s;
   results[id] = withoutResolved(RAW[id]);
   s = results[id];
-  if (id === 'videos' && s && s.state === 'ok') VIDEOS = s.data;
+  if (id === 'videos' && s && s.state === 'ok') { VIDEOS = s.data; stagesVideos(); }
+  // The top line's Claude plan button says how much of the week is used (pagePlanLine.ts).
+  if (id === 'claudeplan') planNow(s);
   if (SENDS.size) pruneSends();
+  // The Claude plan at its limit: one line on every page, and the buttons Claude would lose are off (pageLimit.ts).
+  if (id === 'claudeplan') drawLimit();
   const g = groupOf(id);
   if (!g) return;
   const [cls, text] = pill(g);
@@ -435,10 +444,39 @@ function show(id, s) {
   renderStart();
 }
 
+/**
+ * A section with tabs (pageOps.ts GROUPS tabs) shows one part at a time on its own page: the part chosen
+ * here, its first until a tap. On All sections every part shows, as before.
+ */
+const partTab = {};
+const tabbed = (g) => Boolean(g.tabs) && view().name === 'group';
+const partShown = (g) => (g.parts.includes(partTab[g.id]) ? partTab[g.id] : g.parts[0]);
+function partTabs(g) {
+  const on = partShown(g);
+  return '<div class="ptabs" role="tablist" aria-label="Parts of this page">' + g.parts.map((p) => {
+    const n = ((results[p] && results[p].alerts) || []).length;
+    return '<button type="button" role="tab" aria-selected="' + (p === on) + '" data-ptab="' + esc(g.id + ':' + p) + '">' + esc(PART_TITLE[p] || p) + (n ? '<span class="cnt">' + num(n) + '</span>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+/** Shows a section's part: a tap on its tab, or a link that needs what the part holds (pageBlocks.ts, pageCards.ts). */
+function showPart(id, part) {
+  const g = SECTIONS.find((s) => s.id === id);
+  if (!g || !g.tabs || partShown(g) === part) return;
+  partTab[id] = part;
+  drawBody(g);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ptab]');
+  if (!b) return;
+  const [id, part] = b.dataset.ptab.split(':');
+  showPart(id, part);
+});
+
 /** A section's card from its parts' answers, drawn over the old one in place. */
 function drawBody(g) {
   // The container's answer lives in the Jobs table, not as a part of its own.
-  if (redraw($('body-' + g.id), g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join(''))) {
+  const html = tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join('');
+  if (redraw($('body-' + g.id), html)) {
     wirePictures();
     if (g.parts.includes('tutorials')) layoutTimelines();
     // The User issues page's timeline, and a card open over it (pageIssueLine.ts).
@@ -612,7 +650,6 @@ const stands = (id) => SLOW.includes(id) && !!results[id] && results[id].state !
 async function loadSmall() {
   const d = await api('/ops/api/start').catch(() => ({}));
   if (d.glance) glanceData = d.glance;
-  takeNavHist(d.navcounts);
   takeResolves(d.resolves);
   // Draws the Overview, with the pictures and the resolves too.
   takeQuestions(d.questions);
@@ -637,6 +674,8 @@ async function load(fresh) {
     rlineLoad(fresh),
     // Every step of each user issue, only while the User issues page shows its timeline (pageIssueLine.ts).
     ilLoad(fresh),
+    // The map of the videos and the issues reads its own numbers; Refresh asks for new ones (pageStageMap.ts).
+    stagesLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
     // The User issues page says each issue's pull request, so it is drawn again with them.
     api('/ops/api/fixes' + q).then((d) => { fixData = d; if (results.userissues) show('userissues', results.userissues); else { renderStart(); attention(); } })
@@ -655,7 +694,7 @@ async function start() {
   // server checks the sign-in. Every call checks it again, so the reads start now too: a refused
   // sign-in hides the page and asks for it (api), and nothing waits for one answer before the rest.
   $('signin').hidden = true; $('mfa').hidden = true; say('');
-  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('mine').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
+  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('mine').hidden = false; $('ask-top').hidden = false; $('plan').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
   if (!$('grid').children.length) layout();
   route();
   const me = api('/ops/api/me').catch(() => null);
@@ -668,12 +707,13 @@ async function start() {
 // Every five minutes while the tab is in front.
 setInterval(() => { if (document.visibilityState === 'visible' && !$('board').hidden) load(false); }, 300000);
 // While Claude owes an answer to an instruction on a user issue, the issues are read again each minute,
-// so its state (works on it now, answered) shows without a reload.
+// so its state (works on it now, answered) shows without a reload. The videos too, for the steps Claude chose there.
 setInterval(() => {
-  if (document.visibilityState !== 'visible' || $('board').hidden || loading || !issueWaits()) return;
-  api('/ops/api/userissues').then((d) => show('userissues', d)).catch(() => {});
+  if (document.visibilityState !== 'visible' || $('board').hidden || loading) return;
+  if (issueWaits()) api('/ops/api/userissues').then((d) => show('userissues', d)).catch(() => {});
+  if (videoWaits()) api('/ops/api/videos').then((d) => show('videos', d)).catch(() => {});
 }, 60000);
-if (session() || borrowed()) start(); else showSignIn();
+if (session() || borrowed()) start(); else tab.ask().then((found) => { if (found) start(); else showSignIn(); });
 </script>
 </body>
 </html>`;

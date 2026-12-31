@@ -5,12 +5,13 @@
 // tall, overlapping both panes, with a visible grip; a screen reader adjusts
 // it one snap at a time. A pane at an end snap shows a one-line version of
 // itself, so neither is ever hidden (splitModel.ts).
-import { useRef, useState, type ReactNode } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, View, type KeyDownEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { useInsertionEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View, type KeyDownEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { HelpBadge, HelpQuiet } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { C, radius, target } from '../ui/theme';
+import { usePanResponder } from '../ui/usePanResponder';
 import {
   DEFAULT_SPLIT, DIVIDER, fractionAfterDrag, MIN_BOTTOM, nearestSnap, paneHeights, rememberedSplit, rememberSplit, splitValueText, stepSnap
 } from './splitModel';
@@ -42,7 +43,7 @@ export function SplitPane(props: {
   const minBottom = props.minBottom ?? MIN_BOTTOM;
   const heights = paneHeights(available, fraction, minBottom);
   const latest = useRef({ available, heights, key: props.memoryKey, onFraction: props.onFraction });
-  latest.current = { available, heights, key: props.memoryKey, onFraction: props.onFraction };
+  useInsertionEffect(() => { latest.current = { available, heights, key: props.memoryKey, onFraction: props.onFraction }; });
   const start = useRef(0);
 
   const settle = (to: number) => {
@@ -56,7 +57,7 @@ export function SplitPane(props: {
     const { available: room, heights: h } = latest.current;
     return room > 0 ? h.top / room : fraction;
   };
-  const pan = useRef(PanResponder.create({
+  const pan = usePanResponder(() => ({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
     onPanResponderTerminationRequest: () => false,
@@ -74,7 +75,7 @@ export function SplitPane(props: {
     onPanResponderMove: (_, g) => setFraction(fractionAfterDrag(start.current, g.dy, latest.current.available)),
     onPanResponderRelease: (_, g) => { setDragging(false); settle(fractionAfterDrag(start.current, g.dy, latest.current.available)); },
     onPanResponderTerminate: () => { setDragging(false); settle(start.current); }
-  })).current;
+  }));
 
   // The web has no screen-reader swipe for everyone: the arrow keys move the divider a stop, Home and End to its ends.
   const keys = Platform.OS === 'web' ? {
@@ -92,6 +93,7 @@ export function SplitPane(props: {
   const render = (c: PaneContent, compact: boolean, height: number, room: () => void) => (typeof c === 'function' ? c({ compact, open, room, height }) : c);
   return (
     <View style={styles.split} onLayout={(e) => setAvailable(Math.max(0, e.nativeEvent.layout.height - DIVIDER))}>
+      {/* eslint-disable-next-line react-hooks/refs -- the pane is only given `room`, and calls it on a tap */}
       <View style={[styles.pane, measured ? { height: heights.top } : { flex: fraction }, props.topStyle]}>{render(props.top, fraction <= 0, heights.top, () => settle(1))}</View>
       <View style={styles.divider} {...(help.id ? {} : pan.panHandlers)}
         accessible accessibilityRole="adjustable"
@@ -112,6 +114,7 @@ export function SplitPane(props: {
           </Pressable>
         ) : null}
       </View>
+      {/* eslint-disable-next-line react-hooks/refs -- the pane is only given `room`, and calls it on a tap */}
       <View style={[styles.pane, measured ? { height: heights.bottom } : { flex: 1 - fraction }, props.bottomStyle]}>{render(props.bottom, fraction >= 1, heights.bottom, () => settle(0))}</View>
     </View>
   );

@@ -23,10 +23,18 @@ The screen (docs/decisions/2026-11-18-sync-and-offline-one-screen.md):
   the "Share nearby" row (where this phone may share). Each thing is said in
   one of them
   (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md): what
-  is coming down is on "Ready for offline"'s line. The running build is not
+  is coming down is on "Ready for offline"'s line. The picture has no numbers
+  (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md). The running build is not
   here: it is the last thing on Me (ACCT-001).
 - Only "Refused by the server" and the fold a link asks for arrive open.
   Nothing is remembered between visits.
+- On the web it is titled "Sync", and has a card, "If the connection drops",
+  in place of "Ready for offline": the web app cannot open without a
+  connection, so it offers nothing to keep for offline
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`,
+  WEB-029). Tests here about downloads and Ready for offline are a phone's;
+  their web tests open the page as one (`e2e/asPhone.ts`). Read "Sync" for
+  "Sync and offline" in the others on the web.
 
 How to go offline:
 - iOS simulator: turn off the Mac's network for the simulator (Network Link
@@ -63,9 +71,9 @@ Expected:
   "Refused by the server" fold.
 - The folds "Uploads" and "Ready for offline", each one line. "Uploads"
   says "All uploaded". "Ready for offline" says how many passages are on
-  this device and, while files still come down, "{n} recordings to receive"
-  (or "files") and how fast. "Always on this device" does not show until
-  step 2.
+  this device and, while files still come down, "{size} of audio to
+  download", "Downloading for offline" and how fast. "Always on this device"
+  does not show until step 2. No card in it says "Kept passages".
 - No "Downloads" and no "Details", and no build line (it is on Me,
   ACCT-001).
 - Step 2: "Always on this device" and "Needs a connection" (details in
@@ -113,11 +121,12 @@ Expected:
 - Step 2: "Uploads" says "1 passage waiting to upload · Saved on this
   device" in amber: three notes on one passage are one passage waiting
   (docs/decisions/2026-12-01-sync-counts-work-by-passage.md). Opened,
-  "Waiting to upload" lists P-SUBMITTED once, "Saved on this device". No
-  event's name shows.
+  "Waiting to upload" lists P-SUBMITTED once, with no second "Saved on this
+  device" (a passage with recordings waiting says "0 of {n} recordings
+  uploaded"). No event's name shows.
 - On a phone others have used, another person's work still waiting is one
   row, "Other people's work on this device". It is not in the count: it is
-  theirs to send (decision 60).
+  theirs to upload (decision 60).
 - Step 3: the row goes, and "Uploads" says "All uploaded".
 
 ### SYNC-004 The event count (retired)
@@ -152,11 +161,11 @@ Steps:
 
 Expected:
 - The header's sync icon is an amber cloud with a down arrow, named
-  "Update to receive", not "Not syncing" (UI audit, finding 119).
-- The status says "Update to receive", and under it one sentence, "Update
+  "Update the app", not "Not syncing" (UI audit, finding 119).
+- The status says "Update the app", and under it one sentence, "Update
   the app to sync." (below the minimum version set in app_versions instead:
-  "This app is too old to receive your team's changes. Your own work still
-  goes out.").
+  "This app is too old to download your team's changes. Your own work still
+  uploads.").
 - On a phone the main button is "Update", which opens the store page; on
   the web "Sync now" is disabled.
 - Work made now still saves on the device and shows as waiting.
@@ -178,7 +187,8 @@ Steps:
 Expected:
 - Step 1: no chip.
 - Step 2: a chip "Offline".
-- Step 3: the chip says "1 to send" (or the number of waiting events).
+- Step 3: the icon says "Offline, 1 passage waiting to upload", and its ring
+  does not turn: nothing moves while the device is offline.
 - Step 4: opens "Sync and offline".
 - Step 5: no chip.
 - When the server refuses the account (SYNC-018), the chip says "Not
@@ -350,8 +360,8 @@ Preconditions:
 
 Steps:
 1. Tap "Me" at once and read "Sync and offline".
-2. Wait until the downloads finish ("Ready for offline" says nothing more
-   "to receive"). Read it again.
+2. Wait until the downloads finish ("Ready for offline" no longer says
+   "Downloading for offline"). Read it again.
 3. Open the Map for LANG-A and count the passages with the kept mark.
 4. On Me, tap "Sync and offline". Read "Ready for offline", tap it, then
    tap "What works offline".
@@ -365,12 +375,11 @@ Expected:
   P-NEEDS.
 - An account with no kept passages (VIEW) sees "No passages kept on this
   device yet".
-- With work waiting to send or refused, the row says that first instead
+- With work waiting to upload or refused, the row says that first instead
   (ACCT-011).
 - Step 4: "Sync and offline" opens. "Ready for offline" says "{n} passages
-  on this device" too. Opened, it says "All {n} kept passages are on this
-  device.", and "What works offline" shows "Always on this device" and
-  "Needs a connection".
+  on this device" too. Opened, nothing says it again, and "What works
+  offline" shows "Always on this device" and "Needs a connection".
 
 ### SYNC-016 Keep a passage offline, and stop keeping it
 Roles: REV · Priority: P1 · Platforms: iOS, Android · Run: Auto
@@ -390,8 +399,8 @@ Expected:
 - Step 1: "Download for offline", with an outline download button
   (decision 166).
 - Step 2: the toast "Kept on this device. It downloads while you are
-  connected." The line says "Downloading for offline · {here} of {total}"
-  with an arrow wave.
+  connected." The line says "Downloading for offline · {here} of {total}
+  files" with an arrow wave.
 - Step 3: "On this device", green. Me's count went up by one.
 - Step 4: the toast "No longer kept. Its audio may be removed to make
   room." Me's count goes back down.
@@ -399,28 +408,28 @@ Expected:
   "Kept because you were asked to work on it." and it stays kept.
 
 ### SYNC-017 The Sync screen lists what is always here and what needs a connection
-Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
 
 Preconditions:
-- On a phone, at least one kept passage is still downloading.
+- At least one kept passage is still downloading.
 
 Steps:
 1. Open "Sync and offline" online. Read the "Ready for offline" line, then
    tap it.
 2. Go offline and read it again.
 3. Tap "What works offline".
-4. Run the test on the web.
 
 Expected:
 - Step 1: the line says what Me's row says ("{ready} of {n} passages ready
-  on this device"), in amber, then how much is still coming down ("{n} files
-  to receive · {speed}"). Opened: "Kept passages", with the counts as
-  a sentence, then "Stay connected until this finishes." and a bar. During
-  a language's first download the sentence is "{filled} of {total}
-  passages are on this device." instead, and the line counts those too.
+  on this device"), in amber, then what is left ("{size} of audio to
+  download") and, while files come down, "Downloading for offline · {speed}".
+  During a language's first download it counts all the language's passages
+  ("{filled} of {total} passages ready on this device") and says
+  "Downloading this language". Opened, no card says any of it again.
 - "Always on this device" and "Needs a connection" do not show until
   step 3.
-- Step 2: the sentence ends "Connect to finish before you travel."
+- Step 2: the line ends "Connect to finish downloading", and nothing says
+  "Downloading for offline".
 - Step 3: "Always on this device": "Every passage's text, status and
   history in Alpha. Audio, study pictures, maps and study audio of
   passages you were asked to work on, have worked on, or chose to keep."
@@ -430,15 +439,12 @@ Expected:
   - "Study films." (phones)
   - "Reports."
   - "Other languages. Open one while connected to bring it up to date."
-- Web: "Always on this device" names only text, status, history and audio;
-  "Needs a connection" says "Audio of passages not downloaded." and
-  "Study pictures, maps and study audio, in the web app." instead of
-  "Study films.".
+- Web: none of this shows (WEB-029).
 - When a kept passage holds a recording that has not reached the server:
-  "1 recording in your kept passages hasn't been sent from the device that
+  "1 recording in your kept passages hasn't been uploaded from the device that
   made it yet, so no device can download it."
 - Android, for someone who can let a new person in (Share nearby offers
-  it): under the kept passages, "Install file for a new person" says
+  it): in the fold, "Install file for a new person" says
   whether this phone has the install file for this version. Online, "Get
   the install file" opens its screen; offline, "Getting the install file
   needs the internet." The "Ready for offline" line adds "Install file for
@@ -447,7 +453,7 @@ Expected:
   those instead, still in amber.
 
 ### SYNC-036 What your passages take along: the person's own choice, for offline
-Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 Under Ready for offline, the types of reference material the person's own
 passages (asked of them, or worked on) download for offline with, and a
@@ -482,6 +488,79 @@ Expected:
   Study guides."
 - Step 4: the same words.
 - Step 5: "Bible text" in the sheet's list starts off.
+
+### SYNC-038 Which passages this device keeps, with their sizes
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android · Run: Auto
+
+Under Ready for offline, the passages of the open language that this device
+keeps, in the language's order, with the size of each. The sizes count
+recordings, reference audio and study files; Bible text is not counted. The
+web test is in `e2e/ui/12-offline-content.spec.ts`.
+
+Preconditions:
+- VIEW keeps no passage on this device.
+
+Steps:
+1. VIEW: Me → Sync and offline. Open "Ready for offline".
+2. Open P-SUBMITTED and tap "Download for offline". Wait for "On this
+   device".
+3. Open "Ready for offline" again.
+4. Tap the download button on P-SUBMITTED's row, then tap it again.
+5. Tap the row.
+
+Expected:
+- Step 1: no list of kept passages.
+- Step 3: "Passages kept on this device · {size}", and P-SUBMITTED's name
+  with "{size} on this device". A passage with audio still to come adds
+  "{size} of audio to download"; one with no files says "No files yet".
+- Step 4: the row says "No longer kept. Its audio may be removed to make
+  room." and stays in its place; the second tap keeps the passage again. A
+  passage that is the person's own work stays kept, and its button says why.
+- Step 5: P-SUBMITTED opens.
+- More than 5 kept passages: the first 5 show, with "Show … more" under
+  them. Where passages share a file: "A file that several passages use
+  counts in the size of each, and once in the total."
+
+### SYNC-039 The space used by organization, language, book and passage: remove some, and never work not uploaded
+Roles: TRANS · Priority: P0 · Platforms: iOS, Android · Run: Auto
+
+"Space used on this device" under Ready for offline. The web test is in
+`e2e/ui/12-offline-content.spec.ts`. The test gives the device 620 MB
+of free space; the marks on the lines need a full phone, and are checked by
+hand.
+
+Preconditions:
+- P-DONE is on this device. The device cannot upload recordings.
+
+Steps:
+1. TRANS: record and publish P-NEW. It stays on this device alone.
+2. Me → Sync and offline. Open "Ready for offline". Open the language, then
+   Luke.
+3. Tap the trash button of P-DONE, then Cancel. Tap it again and confirm.
+4. Tap the trash button of P-NEW.
+5. Tap the trash button of the organization and confirm.
+6. Close the app and open it again. Open "Ready for offline".
+7. Let the device upload. Tap "Sync now".
+8. By hand: fill the phone until less than 1 GB is free. Open the app.
+
+Expected:
+- Step 2: the organization, its languages, their books (or the template's
+  folders) and passages, each with its size, the largest organization and
+  language first. The lines above P-NEW say "1 passage has work that isn't
+  uploaded yet".
+- Step 3: the sheet says how much goes, and that the server keeps
+  everything. Cancel removes nothing. After confirming, P-DONE is gone from
+  the list, and "{size} removed from this device." shows.
+- Step 4: "Nothing can be removed now.", with no red button.
+- Step 5: the sheet names P-NEW as staying. Only P-NEW is left.
+- Step 6: nothing that was removed came back.
+- Step 7: P-NEW's recordings reach the server.
+- Step 8: an amber mark on the sync cloud, on "Ready for offline" with the
+  free space, and on the organization, language and book that use the most.
+  Where LangQuest uses little, it says to remove photos, videos or other
+  apps, and marks no line.
+- On a phone, a bar shows the whole storage: LangQuest, other and free, each
+  with its size.
 
 ---
 
@@ -697,8 +776,8 @@ Steps:
 2. Watch Device 1's "Ready for offline" line.
 
 Expected:
-- It adds "1 recording to receive · {speed}", then drops it (P-SUBMITTED is
-  kept on TRANS's device).
+- It adds "{size} of audio to download · Downloading for offline · {speed}",
+  then drops it (P-SUBMITTED is kept on TRANS's device).
 - The voice note then plays on Device 1 offline.
 
 ---
@@ -713,7 +792,7 @@ local server is cut between them (its header says how). VIEW stays manual.
 
 Preconditions:
 - Signed in, and the home screen was reached online at least once.
-- One note is waiting to send.
+- One note is waiting to upload.
 
 Steps:
 1. Kill the app. Go offline.
@@ -722,7 +801,7 @@ Steps:
 Expected:
 - It opens on the remembered home: TRANS on "My Work", VIEW on "All
   Languages". It does not wait on a spinner or go to Sign In.
-- My Work shows the chip "1 to send" (TRANS).
+- My Work's sync icon says "Offline, 1 passage waiting to upload" (TRANS).
 - Passages, the Map and Me work from what is on the device.
 - Going online sends the note.
 - Web: a reload needs a connection to load the page (no offline start on
@@ -751,10 +830,9 @@ Expected:
 
 ## The update banner
 
-These need a build with updates turned on (a preview build, not a dev
-client). Publishing an update is a release step: publish only to the
-preview channel, with the developer's go-ahead (AGENTS.md: ask before
-pushing to EAS).
+These need a build with updates turned on: a store build (TestFlight or
+internal testing), not a dev client. Its next update is the one a merge into
+`main` publishes; never publish one by hand.
 
 ### SYNC-029 A new update downloads and restarts on a tap
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Manual
@@ -790,6 +868,10 @@ Expected:
   belongs: the sync icon, with its number when anything waits.
 - Step 2: the app checks again; a download shows "Downloading update…",
   then "Update ready — tap to restart".
+- The line adds a percentage that follows the bytes that came
+  ("Downloading update… 42%"), never more than 99%
+  (`updateDownloadModel.ts`). An iPhone build from before 2026-12-26 shows no
+  number.
 
 ### SYNC-031 A failed update says nothing on screen
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
@@ -852,14 +934,14 @@ Expected:
   (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md);
   the web, where this test runs, never can.
 - Step 2: the toast ends "Your team gets it when this device is connected."
-  The sync icon says "Offline, {n} to send" (the recording and its version
+  The sync icon says "Offline, {n} passage(s) waiting to upload" (the recording and its version
   are one passage), and no bar above the screen says it
   (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
   Nothing says "Uploading". On Sync and offline, Uploads says the same, and P-Q4's row
   "0 of {n} recording(s) uploaded".
 - Step 3: "Ready for offline" says how many passages are on this device
-  (and "{n} recordings to receive", the files this device already knows it
-  must fetch, with no speed). Nothing says "Up to date": what is new on the
+  and, where some are not ready, "Connect to finish downloading", never that
+  it downloads. Nothing says "Up to date": what is new on the
   server cannot be known. Nowhere says "All uploaded".
 - Online, "Uploading" and a moving download show only while a file is
   going up or coming down, and a kept passage says "On this device" only
@@ -885,6 +967,34 @@ Expected:
   it is connected. The app asks the server itself after 20 seconds with no
   answer and waits 8 seconds (decision 166).
 - Step 2: "Offline" goes within half a minute, and sync carries on.
+
+### SYNC-037 A sync that spans a frozen hidden tab is not read as slow
+Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
+
+Preconditions:
+- The device has caught up: its next sync has nothing to move.
+- The web test holds the language's next pull, and holds the app's first
+  diagnostics delivery until the end, so the records written meanwhile go
+  in the deliveries after it (the app delivers at most every 10 minutes).
+
+Steps:
+1. A sync starts, and its pull is out. Leave the tab for another; the
+   browser freezes the hidden tab (the test says the tab is hidden and stops
+   the page's JavaScript with the debugger, as headless Chromium neither
+   hides nor freezes a tab).
+2. About 12 seconds later the pull is answered, the tab runs again, and
+   the translator comes back to it.
+3. Another device adds a note to P-SUBMITTED, and this one pulls it.
+
+Expected:
+- No `sync` record of the language from step 1 on says the sync took
+  10 seconds or more of its own: `ms`, `applyMs` and `pullNetMs` are each
+  under 10 s (docs/diagnostics.md). The frozen time was nobody's wait.
+- The frozen sync moved nothing, so it has a record only when its own time
+  was 2 s or more; then it gives the time the tab was hidden as `awayMs`,
+  10 s or more.
+- Step 3's sync has its record (it pulled the note), which shows the
+  deliveries held every record written before it.
 
 ### SYNC-035 The day to update by, and the days before the minimum version stops downloads
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual

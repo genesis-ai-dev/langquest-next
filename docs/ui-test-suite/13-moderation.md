@@ -590,7 +590,7 @@ Expected:
   this organization. · Tap to try again" and the badge "Not sent".
 - Step 4: it tries again and fails the same way; nothing crashes.
 - Step 5: the 51st shows "That is a lot of reports for one day. Email
-  admin@frontierrnd.com instead. · Tap to try again", badge "Not sent".
+  contact@langquest.org instead. · Tap to try again", badge "Not sent".
 - "You cannot block yourself." and "You cannot report yourself." cannot be
   reached: there is no flag on your own work.
 

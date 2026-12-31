@@ -167,8 +167,13 @@ export class YouTubeError extends Error {
   }
 }
 
-/** Out of the project's units for today: nothing more is done until midnight Pacific. */
-export const outOfQuota = (e: unknown) => e instanceof YouTubeError && /quota|rateLimit/i.test(e.reason);
+/**
+ * Out of the project's units for today: nothing more is done until midnight
+ * Pacific. Only `quotaExceeded` and `dailyLimitExceeded` say that: a
+ * `rateLimitExceeded` or `userRateLimitExceeded` passes in moments, so it
+ * fails only the one call, and the run goes on (LAN-344).
+ */
+export const outOfQuota = (e: unknown) => e instanceof YouTubeError && /^(quotaExceeded|dailyLimitExceeded)/.test(e.reason);
 
 /**
  * The channel has put up as many videos as YouTube lets it in a day (its own
@@ -256,6 +261,14 @@ export async function myChannel(fetcher: Fetch, token: string): Promise<{ id: st
   const channel = got.items?.[0];
   if (!channel) throw new YouTubeError(404, 'no_channel');
   return { id: channel.id, title: channel.snippet.title };
+}
+
+/** All views of the channel the token is for: the upload order's second half (docs/decisions/2026-12-28-the-upload-order-is-a-score.md). One unit. */
+export async function channelViews(fetcher: Fetch, token: string): Promise<number> {
+  const got = await answer<{ items?: { statistics?: { viewCount?: string } }[] }>(await fetcher(`${API}/channels?part=statistics&mine=true`, { headers: json(token) }));
+  const views = Number(got.items?.[0]?.statistics?.viewCount);
+  if (!Number.isSafeInteger(views) || views < 0) throw new YouTubeError(404, 'no_views');
+  return views;
 }
 
 /** A token given for a channel that is not one of LangQuest's, handed back so Google forgets it. */

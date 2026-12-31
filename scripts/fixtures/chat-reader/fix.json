@@ -1,0 +1,8 @@
+{
+  "verdict": "unconfirmed",
+  "answer": "No. The failure did not happen again in 11 Android runs today, and the draft fix's reason is wrong.\n\nAndroid asked again at once in all 11 runs, and close went back each time. A tap outside Android's question leaves the question open, so the question cannot take the close tap. The Dec 18 run keeps its phone log in a stored archive that I cannot open.",
+  "offer": "Put back main's steps in the microphone test, so that the test keeps no wait that was made for the wrong reason.",
+  "summary": "Only the phone flow changes; the app does not. REC-020 failed on the Android emulator on 1 of 8 nights (Dec 18). It passed on Dec 11 to 17, and the iPhone passed on the same night. After the second tap on Record, Android asks for the microphone again. A question that opens late can take the tap on ✕ for itself: Android closes the question on a tap outside it, and the tap never reaches the app. The record screen then stays with the microphone message, as the nightly's picture showed. The flow now waits up to 15 s for Android's second question, answers it, and waits until it is gone before it taps ✕.",
+  "cause": "A guess, not proven: on Dec 18 the question opened after that window and took the tap on ✕, so the app never got it. The guess explains 1 failure in 8 nights.",
+  "noFix": "The cause is not proven."
+}

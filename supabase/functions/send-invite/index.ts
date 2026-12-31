@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
 import { sendsNoEmail } from '../_shared/storeReview.ts';

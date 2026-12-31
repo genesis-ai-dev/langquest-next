@@ -19,7 +19,7 @@ it('an upload to EAS leaves out no tracked file but the encrypted env files', ()
   const r = spawnSync('git', ['ls-files', '--cached', '--ignored', '--exclude-from=.easignore'], { cwd: root, encoding: 'utf8' });
   expect(r.status).toBe(0);
   const left = r.stdout.split('\n').filter(Boolean);
-  expect(left.filter((file) => !/(^|\/)\.env\.(development|preview|production)$/.test(file))).toEqual([]);
+  expect(left.filter((file) => !/(^|\/)\.env\.(development|production)$/.test(file))).toEqual([]);
   expect(left).toContain('apps/mobile/.env.production');
 });
 
@@ -44,6 +44,7 @@ const SAMPLES: Record<string, string> = {
   '.gitignore|.dev.vars.*': 'apps/web/.dev.vars.production',
   '.gitignore|apps/invite-email/worker-configuration.d.ts': 'apps/invite-email/worker-configuration.d.ts',
   '.gitignore|apps/web/dist/': 'apps/web/dist/index.html',
+  '.gitignore|scripts/open-media/generated/public/': 'scripts/open-media/generated/public/v1/latest.json',
   '.gitignore|.glance/': '.glance/state.json',
   '.gitignore|apps/mobile/credentials.json': 'apps/mobile/credentials.json',
   '.gitignore|*.p12': 'apps/mobile/dist.p12',
@@ -60,6 +61,7 @@ const SAMPLES: Record<string, string> = {
   '.gitignore|/.old-sync/': '.old-sync/a.ts',
   '.gitignore|eval/key-terms/*/': 'eval/key-terms/run-1/out.json',
   '.gitignore|.cc-writes/': '.cc-writes/a.txt',
+  '.gitignore|/.stuck/': '.stuck/facts.json',
   'apps/mobile/.gitignore|node_modules/': 'apps/mobile/node_modules/x/index.js',
   'apps/mobile/.gitignore|.expo/': 'apps/mobile/.expo/settings.json',
   'apps/mobile/.gitignore|dist/': 'apps/mobile/dist/index.html',
@@ -87,7 +89,8 @@ const SAMPLES: Record<string, string> = {
   'apps/mobile/.gitignore|.env': 'apps/mobile/.env',
   'apps/mobile/.gitignore|/modules/*/android/build': 'apps/mobile/modules/nearby-link/android/build/a.class',
   'apps/mobile/.gitignore|/modules/*/android/.cxx': 'apps/mobile/modules/nearby-link/android/.cxx/a.o',
-  'apps/mobile/modules/nearby-link/ios/.gitignore|.build/': 'apps/mobile/modules/nearby-link/ios/.build/debug/a.o',
+  'apps/mobile/modules/backup-native/ios/.gitignore|.build/': 'apps/mobile/modules/backup-native/ios/.build/a.o',
+  'apps/mobile/modules/nearby-link/ios/.gitignore|.build/': 'apps/mobile/modules/nearby-link/ios/.build/a.o',
   'apps/mobile/modules/nearby-link/ios/.gitignore|.swiftpm/': 'apps/mobile/modules/nearby-link/ios/.swiftpm/config',
   'apps/mobile/modules/nearby-link/ios/.gitignore|Package.resolved': 'apps/mobile/modules/nearby-link/ios/Package.resolved',
   'e2e/.gitignore|results/': 'e2e/results/run-1/video.webm',
@@ -98,7 +101,10 @@ const SAMPLES: Record<string, string> = {
   'supabase/.gitignore|.temp': 'supabase/.temp/x',
   'supabase/.gitignore|.env.keys': 'supabase/.env.keys',
   'supabase/.gitignore|.env.local': 'supabase/.env.local',
-  'supabase/.gitignore|.env.*.local': 'supabase/.env.production.local'
+  'supabase/.gitignore|.env.*.local': 'supabase/.env.production.local',
+  'tools/fia-align/.gitignore|build/': 'tools/fia-align/build/lib/fia_align/cli.py',
+  'tools/fia-align/.gitignore|*.egg-info/': 'tools/fia-align/fia_align.egg-info/PKG-INFO',
+  'tools/fia-align/.gitignore|__pycache__/': 'tools/fia-align/tests/__pycache__/conftest.cpython-312.pyc'
 };
 
 /** The paths that ignore rules (`git check-ignore --no-index`, which reads no file) keep out. */

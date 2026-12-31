@@ -18,10 +18,13 @@ final class NetTransport: Transport {
   private var broken = false
   private var closed = false
   private var timeout = 0
+  /** What the link needed kept on while it lived: called once, when it closes. */
+  private let onClose: () -> Void
 
   /** `connection` is ready, and its queue is the one it started on. */
-  init(_ connection: NWConnection) {
+  init(_ connection: NWConnection, onClose: @escaping () -> Void = {}) {
     self.connection = connection
+    self.onClose = onClose
     connection.stateUpdateHandler = { [weak self] state in
       switch state {
       case .failed, .cancelled: self?.broke()
@@ -119,7 +122,9 @@ final class NetTransport: Transport {
     closed = true
     cond.broadcast()
     cond.unlock()
-    if !already { connection.cancel() }
+    if already { return }
+    connection.cancel()
+    onClose()
   }
 }
 
@@ -183,6 +188,51 @@ enum NetLinks {
       connection.cancel()
       throw (error as? Missed) ?? Missed(error: nil)
     }
+  }
+
+  /** How long a connection waits for a network before it is told to try again (`connectHeld`). */
+  static let restartMs: Int64 = 1_000
+
+  /**
+   * One connection kept until the deadline: while it waits it is told to try again each `restartMs`, and is never thrown
+   * away for waiting, which is how it says the network is not up yet (`nw_connection_state_waiting`). Nil when it failed,
+   * at the deadline, or once stopped; `NO_PERMISSION` when Local Network access was refused.
+   */
+  static func connectHeld(_ endpoint: NWEndpoint, _ params: NWParameters, _ deadline: Int64, stopped: () -> Bool) throws -> NWConnection? {
+    let connection = NWConnection(to: endpoint, using: params)
+    let up = Future<Bool>()
+    let waitingSince = Locked<Int64?>(nil)
+    connection.stateUpdateHandler = { state in
+      switch state {
+      case .ready: up.complete(true)
+      case let .waiting(error):
+        if refused(error) { up.fail(NearbyError(NearbyCode.NO_PERMISSION, "Local Network access is off")) }
+        waitingSince.set(nowMs())
+      case let .failed(error):
+        if refused(error) { up.fail(NearbyError(NearbyCode.NO_PERMISSION, "Local Network access is off")) }
+        up.complete(false)
+      case .cancelled: up.complete(false)
+      default: waitingSince.set(nil)
+      }
+    }
+    connection.start(queue: DispatchQueue(label: "nearby-link.connection"))
+    while !up.isDone && nowMs() < deadline && !stopped() {
+      pause(50)
+      if let since = waitingSince.get, nowMs() - since >= restartMs {
+        waitingSince.set(nowMs())
+        connection.restart()
+      }
+    }
+    do {
+      if up.isDone, try up.get() { return connection }
+    } catch {
+      connection.stateUpdateHandler = nil
+      connection.cancel()
+      throw error
+    }
+    connection.stateUpdateHandler = nil
+    connection.cancel()
+    return nil
   }
 
   /**

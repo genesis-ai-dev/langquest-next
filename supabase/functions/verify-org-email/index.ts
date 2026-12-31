@@ -4,7 +4,7 @@
 // role only, so no client ever holds a code it was not emailed), and the
 // invite-email Worker sends it. The app then confirms it with
 // org_verification_confirm, as the person.
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
 import { reply, headers, serviceClient } from '../_shared/session.ts';

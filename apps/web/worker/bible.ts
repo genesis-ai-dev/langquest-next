@@ -21,6 +21,12 @@ const DAY = 86_400;
 const WEEK = 7 * DAY;
 const AUDIO_TTL = 3 * 3600;
 /**
+ * How long a refusal of `/download` (401/403) is believed before it is asked again. Bible Brain has refused one
+ * machine every Bible for half an hour (LAN-517), and a refusal believed a day told every phone to delete a Bible's
+ * saved chapters and keep none (LAN-558). An allowance is still believed a day.
+ */
+const REFUSED_TTL = 3600;
+/**
  * How long one call to FCBH may take, its body included, before the route answers 502. Its answers come in a
  * second or two; a call that hangs would hold the phone's request until the app's own 2-minute limit
  * (docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md).
@@ -383,7 +389,7 @@ class BibleBrain {
         return { body: { rows }, maxAge: 3600 };
       }
       case 'audio': {
-        const a = await this.audio(route.fileset, route.book, route.chapter);
+        const a = await this.audio(route.fileset, route.book, route.chapter, q.get('offline') === '1');
         return { body: a, maxAge: Math.max(0, Math.min(3600, Math.floor((Date.parse(a.expiresAt) - this.now()) / 1000) - 3600)) };
       }
       case 'audioSizes': return { body: { chapters: await this.audioSizes(route.fileset, route.book) }, maxAge: 3600 };
@@ -398,7 +404,7 @@ class BibleBrain {
    * fileset FCBH lets us download, and nothing is kept on the way.
    */
   async file(fileset: string, book: string, chapter: number): Promise<Response> {
-    const a = await this.audio(fileset, book, chapter);
+    const a = await this.audio(fileset, book, chapter, true);
     if (!a.offline) throw new Answer(403, 'This Bible can be heard here, but not kept.');
     return passAudioThrough(this.fetchImpl, a.url);
   }
@@ -570,7 +576,9 @@ class BibleBrain {
   }
 
   private async bible(bibleId: string): Promise<BibleDetail> {
-    return this.cached(`bible/${bibleId}`, DAY, async () => {
+    // A Bible that says a medium may not be kept is asked again as soon as the refusal is (REFUSED_TTL).
+    const refuses = (d: BibleDetail) => (hasSome(d.text) && !d.offline.text) || (hasSome(d.audio) && !d.offline.audio);
+    return this.cached(`bible/${bibleId}`, (d) => (refuses(d) ? REFUSED_TTL : DAY), async () => {
       const data = await this.dbpData(`/bibles/${encodeURIComponent(bibleId)}`);
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw notFound();
       const b = data as Record<string, unknown>;
@@ -617,8 +625,9 @@ class BibleBrain {
 
   /**
    * Whether `/download` answers for our key, probed once per fileset (with the
-   * chapter at hand) and cached a day. Only a refusal (401/403) says no; a
-   * missing chapter says nothing about the fileset.
+   * chapter at hand): an allowance is cached a day, a refusal (401/403) an hour
+   * (REFUSED_TTL). Only a refusal says no; a missing chapter says nothing about
+   * the fileset.
    */
   private async offlineAllowed(fileset: string, book: string, chapter: number): Promise<boolean> {
     const known = await this.knownOffline(fileset);
@@ -637,7 +646,7 @@ class BibleBrain {
   }
 
   private async rememberOffline(fileset: string, allowed: boolean): Promise<boolean> {
-    return this.cached(`offline/${fileset}`, DAY, async () => allowed);
+    return this.cached(`offline/${fileset}`, allowed ? DAY : REFUSED_TTL, async () => allowed);
   }
 
   private text(fileset: string, book: string, chapter: number) {
@@ -701,23 +710,36 @@ class BibleBrain {
     return { chapter: 1, verses: verses.length, bytes: new TextEncoder().encode(JSON.stringify({ verses })).length };
   }
 
-  private audio(fileset: string, book: string, chapter: number) {
+  /**
+   * A chapter's audio link. `keep`: the caller asks in order to keep the file (`?offline=1`, the `file` route), and a
+   * phone told `offline: false` deletes every chapter it kept of the fileset. So such a caller hears it only when
+   * Bible Brain refuses (401/403); a `/download` that failed, or has not got the chapter, is an error (LAN-607).
+   * Whoever only listens gets the streaming link either way.
+   */
+  private audio(fileset: string, book: string, chapter: number, keep: boolean) {
     type Audio = { url: string; durationMs?: number; bytes?: number; expiresAt: string; offline: boolean };
-    return this.cached<Audio>(`audio/${fileset}/${book}/${chapter}`, (a) => Math.min(AUDIO_TTL, Math.floor((Date.parse(a.expiresAt) - this.now()) / 1000) - 3600), async () => {
+    // A streaming-only link is kept no longer than the refusal behind it, so a phone hears soon that it may keep it.
+    // One given because /download failed is not kept: the next phone that asks to keep the chapter would read it as a refusal.
+    let refused = false;
+    const ttl = (a: Audio) => (!a.offline && !refused ? 0 : Math.min(a.offline ? AUDIO_TTL : REFUSED_TTL, Math.floor((Date.parse(a.expiresAt) - this.now()) / 1000) - 3600));
+    return this.cached<Audio>(`audio/${fileset}/${book}/${chapter}`, ttl, async () => {
       const path = `${encodeURIComponent(fileset)}/${book}/${chapter}`;
       let row: Record<string, unknown> | undefined;
       let offline = false;
       // Whether /download is allowed is learnt from the request itself the first time.
       const known = await this.knownOffline(fileset);
-      if (known !== false) {
+      refused = known === false;
+      if (!refused) {
         const r = await this.dbp(`/download/${path}`);
         if (r.status === 200) {
           row = arr((r.body as { data?: unknown })?.data)[0];
           offline = true;
           if (known === undefined) await this.rememberOffline(fileset, true);
         } else if (r.status === 401 || r.status === 403) {
+          refused = true;
           await this.rememberOffline(fileset, false);
         }
+        if (keep && !row && !refused) throw r.status === 200 || r.status === 404 ? notFound('Bible Brain has no audio to keep for this chapter.') : upstreamFailed();
       }
       if (!row) {
         offline = false;
@@ -739,4 +761,5 @@ class BibleBrain {
   }
 }
 
+const hasSome = (t: Testaments) => !!(t.OT || t.NT);
 const arr = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);

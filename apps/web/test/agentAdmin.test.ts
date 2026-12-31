@@ -3,9 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { foldOrg, languageOfOrgEvent, privilegeAllows, privilegeFor, privilegesFor, SEED_ROLES, type AnyEvent } from '@langquest-next/core';
 import { MemoryStore as EventMemoryStore, type AppendResult } from '@langquest-next/sync';
+import { BadDigest } from '../worker/blobs';
 import { handleAgentApi, type AgentDeps, type OrgStub } from '../worker/agent/http';
 import { AgentOrg } from '../worker/agent/org';
-import { EVENTS_PER_APPEND, runAdmin, type AdminDeps } from '../worker/agent/admin';
+import { DOCUMENTS_PER_HOUR, EVENTS_PER_APPEND, runAdmin, type AdminDeps } from '../worker/agent/admin';
 import { HANDLERS } from '../worker/agent/adminBuild';
 import { ADMIN_OPS } from '../worker/agent/adminOps';
 import { KEYWORDS, problem } from '../worker/agent/adminSchema';
@@ -58,6 +59,9 @@ function setup(log: Log = world()) {
   const documents = new Map<string, string>();
   /** Each call the Worker made to append_events_for_token. */
   const appends: AnyEvent[][] = [];
+  /** The library's files in R2, by key, and what record_blob was told. */
+  const stored = new Map<string, Uint8Array>();
+  const recorded: string[] = [];
   /** The next calls to append fail this way: the database is down, or a later call of a change is refused. */
   let failAppends: { after: number; error: Error } | null = null;
   const live = (tokenId: string) => {
@@ -66,7 +70,7 @@ function setup(log: Log = world()) {
     return t;
   };
   /** The database's doors as migration 20261201010000 makes them: the token, its scopes and its reach first, then what its person may do; whole or not at all. */
-  const doors: Pick<AdminDeps, 'appendForToken' | 'putDocument' | 'documents'> = {
+  const doors: Pick<AdminDeps, 'appendForToken' | 'putDocument' | 'putDocuments' | 'documents'> = {
     appendForToken: async (tokenId, events): Promise<AppendResult[]> => {
       const t = live(tokenId);
       if (failAppends && appends.length >= failAppends.after) throw failAppends.error;
@@ -101,6 +105,12 @@ function setup(log: Log = world()) {
       documents.set(hash, body);
       return hash;
     },
+    putDocuments: async (tokenId, bodies) => {
+      live(tokenId);
+      const hashes = await Promise.all(bodies.map((b) => sha256Hex(b)));
+      hashes.forEach((h, i) => documents.set(h, bodies[i]!));
+      return hashes;
+    },
     documents: async (tokenId, hashes) => {
       live(tokenId);
       return new Map(hashes.filter((h) => documents.has(h)).map((h) => [h, documents.get(h)!]));
@@ -119,6 +129,21 @@ function setup(log: Log = world()) {
     profileOf: async (jwt) => (jwt.startsWith('jwt:') ? jwt.slice(4) : null),
     org: (orgId) => (orgId === ORG ? agent : { access: async () => null }) as OrgStub,
     saveVoiceNote: null,
+    files: {
+      // As R2: it takes only bytes that hash to the name they come under.
+      bucket: {
+        put: async (key, body, length, sha256) => {
+          const bytes = new Uint8Array(await new Response(body as BodyInit).arrayBuffer());
+          if (bytes.length !== length || (await sha256Hex(bytes)) !== sha256) throw new BadDigest('did not match');
+          stored.set(key, bytes);
+          return { size: bytes.length };
+        },
+        get: async () => null, head: async () => null, delete: async () => undefined, list: async () => ({ objects: [] })
+      },
+      // blob_access for a guide file: whoever manages or fills the library.
+      mayUse: async (_key, profileId, write) => write && (['manage_reference', 'fill_reference'] as const).some((p) => privilegesFor(foldOrg(log.streams.get('_org') ?? []), profileId).has(p)),
+      record: async (orgId, streamId, hash, size) => { recorded.push(`${orgId}/${streamId}/${hash}:${size}`); }
+    },
     now: () => now
   };
   const call = async (method: string, at: string, auth?: string, body?: unknown, key?: string) => {
@@ -152,8 +177,16 @@ function setup(log: Log = world()) {
     return ((await res.json()) as { result: any }).result;
   };
   const events = (streamId: string) => (log.streams.get(streamId) ?? []);
+  /** PUT /files/{name}, checked against the OpenAPI document as every call is. */
+  const upload = async (auth: string, name: string, bytes: Uint8Array<ArrayBuffer>, length = String(bytes.length)) => {
+    const res = await handleAgentApi(new Request(`https://lq.test/api/v1/files/${name}`, { method: 'PUT', headers: { authorization: `Bearer ${auth}`, ...(length ? { 'content-length': length } : {}) }, body: bytes }), deps);
+    const out = { status: res.status, body: (await res.json()) as any };
+    const bad = check('PUT', `/api/v1/files/${name}`, out.status, out.body, bytes);
+    if (bad) throw new Error(bad);
+    return out;
+  };
   return {
-    log, store, call, ok, token, made, mcp, events, appends, documents, agent, doors,
+    log, store, call, ok, token, made, mcp, events, appends, documents, agent, doors, stored, recorded, upload,
     advance: (ms: number) => { now += ms; },
     failAppendsAfter: (after: number, error: Error) => { failAppends = { after, error }; },
     appendsWork: () => { failAppends = null; }
@@ -309,6 +342,85 @@ describe('the library', () => {
       .toEqual({ code: 'reach', error: 'This changes what the whole organization shares, so it needs a token that reaches every language.' });
     // It still reads the library, to choose from it.
     expect((await s.ok('GET', '/library', dinkaOnly)).items.length).toBeGreaterThan(0);
+  });
+});
+
+describe('files and whole sets (docs/decisions/2026-12-28-the-api-takes-files-and-whole-sets.md)', () => {
+  const bytes = (t: string) => new TextEncoder().encode(t);
+  const fileOf = async (s: ReturnType<typeof setup>, auth: string, name: string, format: string) => {
+    const b = bytes(name);
+    const r = await s.upload(auth, `${await sha256Hex(b)}.${format}`, b);
+    expect(r.status, name).toBe(200);
+    return r.body.file as { hash: string; format: string; bytes: number };
+  };
+
+  it('takes pictures, videos and audio, then the guides that show them, then the set as one item', async () => {
+    const s = setup();
+    const admin = await s.token('admin', { scopes: ALL });
+    const numbering = (await s.ok('POST', '/library', admin, { kind: 'versification', name: 'English numbering', document: eng })).item.current;
+    const picture = await fileOf(s, admin, 'a well', 'jpg');
+    const film = await fileOf(s, admin, 'a walk to the well', 'mp4');
+    const audio = await fileOf(s, admin, 'step one, read aloud', 'mp3');
+    expect(picture).toEqual({ hash: await sha256Hex(bytes('a well')), format: 'jpg', bytes: 6 });
+    // Each is one of the organization's guide files, and the log hears of it.
+    expect([...s.stored.keys()]).toEqual([`${ORG}/_org/${picture.hash}.jpg`, `${ORG}/_org/${film.hash}.mp4`, `${ORG}/_org/${audio.hash}.mp3`]);
+    expect(s.recorded[0]).toBe(`${ORG}/_org/${picture.hash}:6`);
+
+    const guide = (ref: string) => ({
+      format: 'study@2', title: ref, pattern: 'Wells', about: '', source: 'Wells', language: 'eng', ref, versification: numbering,
+      steps: [{ id: 's1', title: 'Listen', text: 'Listen.', audio }],
+      resources: [{ ref: 'm1', kind: 'media', title: 'The well', media: [
+        { id: 'p', kind: 'photo', title: 'A well', caption: '', file: picture }, { id: 'v', kind: 'video', title: 'The walk', caption: '', file: film }
+      ] }],
+      terms: []
+    });
+    const before = s.events('_org').length;
+    const guides = await s.ok('POST', '/library/documents', admin, { documents: [guide('RUT 1:1-7'), guide('RUT 1:8-22')] });
+    expect(guides.documents.map((d: any) => d.format)).toEqual(['study@2', 'study@2']);
+    expect(JSON.parse(s.documents.get(guides.documents[1].hash)!)).toMatchObject({ title: 'RUT 1:8-22', deps: [numbering] });
+    // On their own they are no change anyone sees.
+    expect(s.events('_org')).toHaveLength(before);
+
+    const set = {
+      format: 'collection@1', title: 'Wells', description: '', language: 'eng', pattern: 'Wells', versification: numbering,
+      entries: [{ ref: 'RUT 1:1-7', title: 'One', doc: guides.documents[0].hash }, { ref: 'RUT 1:8-22', title: 'Two', doc: guides.documents[1].hash }]
+    };
+    const item = (await s.ok('POST', '/library', admin, { kind: 'material', name: 'Wells', document: set })).item;
+    expect(JSON.parse(s.documents.get(item.current)!).deps).toHaveLength(3);
+  });
+
+  it('refuses a list with one bad document, naming it, and stores none', async () => {
+    const s = setup();
+    const admin = await s.token('admin', { scopes: ALL });
+    const note = { format: 'material@1', kind: 'document', title: 'Note' };
+    expect((await s.call('POST', '/library/documents', admin, { documents: [note, { format: 'material@1', kind: 'document' }] })).body)
+      .toMatchObject({ code: 'bad_document', error: expect.stringMatching(/^"documents\[1\]" is not valid/) });
+    expect((await s.call('POST', '/library/documents', admin, { documents: [] })).body.code).toBe('bad_request');
+    expect((await s.call('POST', '/library/documents', admin, { documents: Array.from({ length: 201 }, () => note) })).body.code).toBe('bad_request');
+    const flowsOnly = await s.token('admin', { scopes: ['manage:flows'] });
+    expect((await s.call('POST', '/library/documents', flowsOnly, { documents: [eldersFlow, note] })).body).toMatchObject({ code: 'scope', error: expect.stringContaining('manage:reference') });
+    expect(s.documents.size).toBe(0);
+  });
+
+  it('takes a file only under its own hash, from a token and a person who may add to the library', async () => {
+    const s = setup();
+    const admin = await s.token('admin', { scopes: ALL });
+    const b = bytes('a well');
+    const name = `${await sha256Hex(b)}.jpg`;
+    const says = async (auth: string, n: string, length?: string) => { const r = await s.upload(auth, n, b, length); return [r.status, r.body.code]; };
+    expect(await says(admin, `${'a'.repeat(64)}.jpg`)).toEqual([422, 'wrong_hash']);
+    expect(await says(admin, 'well.jpg')).toEqual([400, 'bad_file_name']);
+    expect(await says(admin, name.replace('.jpg', '.exe'))).toEqual([400, 'bad_file_name']);
+    expect(await says(admin, name, '')).toEqual([411, 'no_length']);
+    expect(await says(admin, name, String(51 * 1024 * 1024))).toEqual([413, 'too_large']);
+    expect(await says(await s.token('admin', { scopes: ['read', 'manage:flows'] }), name)).toEqual([403, 'scope']);
+    expect(await says(await s.token('admin', { scopes: ALL, languageIds: ['din'] }), name)).toEqual([403, 'reach']);
+    expect(s.stored.size).toBe(0);
+    expect(await says(admin, name)).toEqual([200, undefined]);
+    // Sent again, it is the same file.
+    expect(await says(admin, name)).toEqual([200, undefined]);
+    expect(s.stored.size).toBe(1);
+    expect((await s.call('GET', `/files/${name}`, admin)).status).toBe(405);
   });
 });
 
@@ -789,7 +901,7 @@ describe('E. key words', () => {
     const first = await s.ok('GET', '/languages/din/key-words?limit=2', tr);
     expect(first.keyWords.map((k: any) => k.term)).toEqual(['altar', 'grace']);
     expect(first.nextAfter).toBe('2');
-    expect(first.fields.map((f: any) => f.fieldId)).toEqual(['recording', 'definition', 'properNoun', 'status', 'otherForms', 'notes', 'linkNotes', 'history']);
+    expect(first.fields.map((f: any) => f.fieldId)).toEqual(['recording', 'definition', 'picture', 'properNoun', 'status', 'otherForms', 'notes', 'linkNotes', 'history']);
     const second = await s.ok('GET', `/languages/din/key-words?limit=2&after=${first.nextAfter}`, tr);
     expect([second.keyWords.map((k: any) => k.term), second.nextAfter]).toEqual([['mercy'], null]);
     expect((await s.call('GET', '/languages/din/key-words?limit=0', tr)).body.code).toBe('bad_request');
@@ -999,7 +1111,7 @@ describe('what holds for every change', () => {
         orgState: async () => foldOrg(s.events('_org')),
         records: (id) => (s.agent as unknown as { deps: { records(id: string): ReturnType<AdminDeps['records']> } }).deps.records(id),
         appendForToken: async (_t, events) => events.map((e, i) => ({ id: e.id, accepted: false, serverSeq: null, reason: i === 0 ? reason : 'not written: another event of this change was refused' })),
-        putDocument: s.doors.putDocument, documents: s.doors.documents, now: () => T0 + 10_000_000, allowWrite: () => true, allowDocument: () => true
+        putDocument: s.doors.putDocument, putDocuments: s.doors.putDocuments, documents: s.doors.documents, now: () => T0 + 10_000_000, allowWrite: () => true, allowDocuments: () => true
       }, { tokenId: 'tok1', orgId: ORG, profileId: 'admin', scopes: ALL, languageIds: null } as Grant, {
         op: 'updateLanguage', params: { languageId: 'din' }, query: {}, body: { name: 'Dinka Bor', country: 'SS' }, idempotencyKey: null
       });
@@ -1015,14 +1127,16 @@ describe('what holds for every change', () => {
   it('counts a token\'s writes and the documents it stores, each hour', async () => {
     const s = setup();
     const admin = await s.token('admin', { scopes: ALL });
-    // 60 documents an hour: the 61st is refused before it is stored.
-    for (let i = 0; i < 60; i += 1) {
-      const r = await s.call('POST', '/library', admin, { kind: 'material', name: `Note ${i}`, document: { format: 'material@1', kind: 'document', title: `Note ${i}`, body: `Text ${i}` } });
-      expect(r.status, `document ${i}`).toBe(200);
+    const note = (n: number) => ({ format: 'material@1', kind: 'document', title: `Note ${n}`, body: `Text ${n}` });
+    for (let page = 0; page < DOCUMENTS_PER_HOUR / 200; page += 1) {
+      const r = await s.call('POST', '/library/documents', admin, { documents: Array.from({ length: 200 }, (_, i) => note(page * 200 + i)) });
+      expect(r.status, `page ${page}`).toBe(200);
     }
+    // The next one is refused before it is stored, on its own or with others.
     const over = await s.call('POST', '/library', admin, { kind: 'material', name: 'One more', document: { format: 'material@1', kind: 'document', title: 'One more', body: 'Text' } });
     expect([over.status, over.body.code]).toEqual([429, 'rate_limited']);
-    expect(s.documents.size).toBe(60);
+    expect((await s.call('POST', '/library/documents', admin, { documents: [note(-1)] })).body.code).toBe('rate_limited');
+    expect(s.documents.size).toBe(DOCUMENTS_PER_HOUR);
     // An hour later it stores again.
     s.advance(3_600_001);
     expect((await s.call('POST', '/library', admin, { kind: 'material', name: 'One more', document: { format: 'material@1', kind: 'document', title: 'One more', body: 'Text' } })).status).toBe(200);

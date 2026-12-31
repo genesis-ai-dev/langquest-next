@@ -175,6 +175,27 @@ describe('the nearby identity', () => {
     expect(fake.calls[3]!.languages).toContain('o1/L3');
   });
 
+  it('asks for a language\'s key again after a call that failed or was put off, in the same run', async () => {
+    const p = await load();
+    p.flag.heardUserState(ME, { orgFeatures: { o1: ['nearby'] } });
+    // The certificate comes at sign-in, before the language with no key opens.
+    expect(await input(p)).toBe(true);
+    const opened = { org: org(['L1', 'L2', 'L3']), languageId: 'L3' };
+    fake.answer = async () => { throw new Error('no connection'); };
+    expect(await input(p, opened)).toBe(false);
+    fake.answer = async () => ({ kind: 'later', status: 429 });
+    expect(await input(p, opened)).toBe(false);
+    expect(p.phone.holdsCertificate(ME, 'o1')).toBe(true);
+    expect(Object.keys(findKeys())).toEqual(['o1/L1']);
+    fake.answer = issued();
+    expect(await input(p, opened)).toBe(true);
+    expect(fake.calls).toHaveLength(4);
+    expect(Object.keys(findKeys()).sort()).toEqual(['o1/L1', 'o1/L3']);
+    // Answered: nothing is left to ask.
+    expect(await input(p, opened)).toBe(true);
+    expect(fake.calls).toHaveLength(4);
+  });
+
   it('keeps no chain the Worker\'s bundled keys do not sign, and so no discovery key', async () => {
     const p = await load();
     fake.answer = issued({ signer: rogue });

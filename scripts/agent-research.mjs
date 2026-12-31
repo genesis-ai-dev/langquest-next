@@ -2,12 +2,11 @@
 // The research team, around Claude (.github/workflows/user-issues.yml job
 // `research`, docs/research-team.md). Plain Node, no packages.
 //
-// One time each day two kinds of team (Claude) work, one after the other (scripts/research-run.mjs runs both):
+// One time each week two kinds of team (Claude) work, one after the other (scripts/research-run.mjs runs both):
 // - the search for the same mistake in other places (docs/agent-team.md "The research team"): a lead reads
 //   what the team fixed and each fix's change, and its scouts look in the code for the same mistake;
 // - the team that looks ahead (scripts/research-team.mjs, scripts/research-run.mjs): a team for each topic of the
-//   day (a lead and its scouts) looks at known security holes, new versions and two more topics each day, and an
-//   editor writes the day's report.
+//   week (a lead and its scouts) looks for lost work, privacy and security, and an editor writes the report.
 // The script presents what both found to the developers on the ops dashboard's Research page.
 //
 //   node scripts/agent-research.mjs facts <dir>    what each lead reads, from the app's Worker (the watch's issues
@@ -27,9 +26,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEAM_KEY } from './linear-client.mjs';
 import { runUrl } from './tutorial-review.mjs';
-import { modeHere } from './agent-team.mjs';
+import { TEAM_WORKS } from './agent-team.mjs';
 import { call } from './user-issues-evidence.mjs';
-import { linearClient } from './user-issues-linear.mjs';
+import { issuesDoor } from './issues-door.mjs';
+import { watchIssues } from './user-issues-linear.mjs';
 import { redact, stepsOf } from './user-issues-text.mjs';
 import { beatsFor, beatsMarkdown, BEATS, checkTeamReport, contextMarkdown, counts, factsMarkdown, gatherFacts, PRIORITY, reportFromScouts, sessionOf, teamItemDescription, TWINS } from './research-team.mjs';
 
@@ -117,8 +117,10 @@ const git = (args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ign
 async function facts(dir) {
   mkdirSync(dir, { recursive: true });
   // Without its own Claude token (AGENT_TEAM_CLAUDE_TOKEN, docs/agent-team.md) the team does nothing, as when off.
-  if (modeHere() === 'off' || process.env.HAS_TEAM_TOKEN !== 'true') {
-    console.log(modeHere() === 'off' ? 'the agent team is off: no research' : 'the agent team has no AGENT_TEAM_CLAUDE_TOKEN: no research');
+  // While the team's Claude plan is full (the workflow's gate, scripts/claude-plan.mjs) no session could start: the
+  // research runs again tomorrow.
+  if (!TEAM_WORKS || process.env.HAS_TEAM_TOKEN !== 'true' || process.env.CLAUDE_PLAN_FULL === 'true') {
+    console.log(!TEAM_WORKS ? 'the agent team is off: no research' : process.env.HAS_TEAM_TOKEN !== 'true' ? 'the agent team has no AGENT_TEAM_CLAUDE_TOKEN: no research' : 'the agent team\'s Claude plan is full: no research today');
     output({ work: 0, team: 0 });
     return;
   }
@@ -215,10 +217,8 @@ async function report(dir) {
   }
 
   const run = runUrl(process.env);
-  const key = process.env.LINEAR_API_KEY;
   const toFile = [...(twins?.items ?? []), ...(team?.items ?? [])].filter((i) => i.decision === 'recommend' && !i.issue);
-  if (toFile.length && !key) throw new Error('No LINEAR_API_KEY: the research cannot file what it recommends.');
-  const api = toFile.length ? linearClient(key) : null;
+  const api = toFile.length ? watchIssues(issuesDoor({ workflow: 'user-issues.yml', as: 'Claude (research)' })) : null;
   const linearTeam = api ? await api.team() : null;
   const urls = new Map();
   let failed = 0;
@@ -252,11 +252,11 @@ async function report(dir) {
     const done = await call('POST', { sha: git(['rev-parse', 'HEAD']), runUrl: run, looked: [], grew: [], states: [], research, ...(reportOut ? { report: reportOut } : {}) });
     console.log(`told the Worker: ${done.research ?? 0} items${reportOut ? ', and the day\'s report' : ''}`);
   }
-  // Only counts reach this public log: the words go to the Worker and to Linear.
+  // Only counts reach this public log: the words go to the Worker and to the issues.
   const all = [...(twins?.items ?? []), ...(team?.items ?? [])];
   const c = counts(all);
   console.log(`research: ${c.recommended} recommended for the fix team (${c.toAsk} need a choice), ${c.watching} to watch, ${c.rejected} rejected`);
-  if (failed) throw new Error(`${failed} Linear calls failed; those items are filed by the next run`);
+  if (failed) throw new Error(`${failed} issue calls failed; those items are filed by the next run`);
 }
 
 const COMMANDS = { facts, report };

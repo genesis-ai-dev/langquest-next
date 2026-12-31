@@ -53,11 +53,10 @@ begin
   assert public.ops_suggestion_fix_in_app('0f000000-0000-0000-0000-000000000003', admin)->>'result' = 'decided', 'a rejected suggestion';
   assert public.ops_suggestion_fix_in_app(gen_random_uuid(), admin)->>'result' = 'not_found', 'not found';
 
-  -- The video fix run hands over a change whose cause is in the app, only for a person's yes.
+  -- The video fix run hands over a change whose cause is in the app.
   assert public.ops_tutorial_fix_to_app('0f000000-0000-0000-0000-000000000006') = 'handed', 'handed over';
   assert (select app_handed and app_asked_by = admin from ops.tutorial_suggestions where id = '0f000000-0000-0000-0000-000000000006'), 'as the admin who accepted it';
   assert public.ops_tutorial_fix_to_app('0f000000-0000-0000-0000-000000000006') = 'already', 'once only';
-  assert public.ops_tutorial_fix_to_app('0f000000-0000-0000-0000-000000000007') = 'refused', 'a clear fix Claude accepted itself waits for a person';
   assert public.ops_tutorial_fix_to_app('0f000000-0000-0000-0000-000000000005') = 'refused', 'its change to the video did not fail';
   assert not exists (select 1 from jsonb_array_elements(public.ops_tutorial_fixes(10)->'toFix') x where x->>'id' = '0f000000-0000-0000-0000-000000000006'), 'the video fix run does not take it again';
 
@@ -116,6 +115,72 @@ begin
   -- The dashboard's record of the action.
   perform public.ops_record_action(admin, 'suggestion_fix', code::text, 'ok', 'LAN-400');
   assert diag.ops_card_record('video') @> '[{"what": "suggestion_fix", "key": "consultant-check/fr"}]'::jsonb, 'the tap on the card';
+end $$;
+
+-- A fault of the app that Claude's look at the films hands over with no person (migration *_film_faults_to_the_app_team.sql,
+-- docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+do $$
+declare
+  clear_one constant uuid := '0f000000-0000-0000-0000-000000000007';
+  look constant jsonb := jsonb_build_object('sha', repeat('b', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/912');
+  arrow uuid; rep uuid; asked uuid; edited uuid; person uuid; made uuid; comment_id uuid;
+  r jsonb; v jsonb; t text; i int;
+begin
+  -- The video fix run: a clear change that Claude accepted itself, whose cause is in the app. No admin asked.
+  assert public.ops_tutorial_fix_to_app(clear_one) = 'handed', 'handed over with no person';
+  assert (select app_by_claude and app_handed and app_asked_by is null and decided_by is null from ops.tutorial_suggestions where id = clear_one), 'as Claude''s own';
+  perform public.ops_suggestion_filed(clear_one, 'LAN-920', 'https://app.langquest.org/ops-dashboard#g/issues/LAN-920');
+  t := (select text from ops.user_issue_notes where issue = 'LAN-920' and claude and go and named and by is null and thread is null);
+  assert t like 'From Claude''s look at the tutorial films%' and t like '%The word comes from the app.%', format('Claude''s own instruction: %s', t);
+
+  -- The look: `app` on an accept, of any kind about a video, once for a problem.
+  insert into ops.tutorial_suggestions (kind, tutorial, title, detail, issue, issue_url)
+    values ('screen', 'key-words', 'The arrow covers the card', 'x', 'LAN-921', 'https://app.langquest.org/ops-dashboard#g/issues/LAN-921') returning id into arrow;
+  insert into ops.tutorial_suggestions (kind, tutorial, language, title, detail, problem, issue, issue_url)
+    values ('screen', 'key-words', 'es', 'The arrow again', 'x', arrow, 'LAN-921', 'https://app.langquest.org/ops-dashboard#g/issues/LAN-921') returning id into rep;
+  insert into ops.tutorial_suggestions (kind, tutorial, title, detail) values ('code', 'key-words', 'A viewer asks', 'x') returning id into asked;
+  insert into ops.tutorial_suggestions (kind, tutorial, title, detail, edited_at, edited_by) values ('code', 'key-words', 'Edited', 'x', now(), '0d000000-0000-0000-0000-0000000000aa') returning id into edited;
+  insert into ops.tutorial_suggestions (kind, tutorial, title, detail, decision, decided_at, decided_by) values ('code', 'key-words', 'A person has it', 'x', 'accepted', now(), '0d000000-0000-0000-0000-0000000000aa') returning id into person;
+  insert into ops.tutorial_inputs (kind, ref, channel_id, language, tutorial, text, at) values ('comment', 'smoke-app', 'UC' || repeat('a', 22), 'fr', 'key-words', 'Change it', now()) returning id into comment_id;
+  insert into ops.tutorial_suggestion_inputs (suggestion, input) values (asked, comment_id);
+  r := public.ops_tutorial_reviewed(look || jsonb_build_object('accept', (select jsonb_agg(jsonb_build_object('suggestion', x, 'app', true)) from unnest(array[arrow, rep, asked, edited, person]) x)));
+  assert (r->>'toApp')::int = 1 and (r->>'accepted')::int = 0 and (r->>'skipped')::int = 4, format('only the arrow, once: %s', r);
+  assert (select decision = 'accepted' and app_by_claude and not clear and waits_why is null from ops.tutorial_suggestions where id = arrow), 'accepted by Claude, not as a clear change';
+  assert (select count(*) from ops.user_issue_notes where issue = 'LAN-921' and claude) = 1, 'its issue is known: the instruction waits at once';
+  assert not exists (select 1 from jsonb_array_elements(public.ops_tutorial_fixes(10)->'toFix') x where (x->>'id')::uuid = arrow), 'the video fix run leaves it';
+
+  -- A new one: a code suggestion about a video; never one a comment asked for, and without `app` it waits as before.
+  r := public.ops_tutorial_reviewed(look || jsonb_build_object('suggestions', jsonb_build_array(
+    jsonb_build_object('kind', 'code', 'tutorial', 'key-words', 'app', true, 'title', 'Letters in another style', 'detail', 'x', 'inputs', '[]'::jsonb),
+    jsonb_build_object('kind', 'code', 'tutorial', 'key-words', 'app', true, 'title', 'As a viewer asks', 'detail', 'x', 'inputs', jsonb_build_array(comment_id)),
+    jsonb_build_object('kind', 'code', 'tutorial', 'key-words', 'title', 'A choice', 'detail', 'x', 'inputs', '[]'::jsonb))));
+  assert (r->>'toApp')::int = 1, format('one new one: %s', r);
+  assert (select count(*) from ops.tutorial_suggestions where title in ('As a viewer asks', 'A choice') and decision is null and app_asked_at is null) = 2, 'the others wait for a person';
+  select id into made from ops.tutorial_suggestions where title = 'Letters in another style' and app_by_claude;
+  assert exists (select 1 from jsonb_array_elements(public.ops_suggestions_to_file(50)) x where (x->>'id')::uuid = made and x->'app'->>'byClaude' = 'true'), 'it needs an issue';
+
+  -- The watch: people's instructions first, and Claude's own marked. The run takes Claude's three times, not two.
+  v := public.ops_user_issue_notes_waiting();
+  assert (select bool_and((x->>'claude')::boolean = (x->>'issue' in ('LAN-920', 'LAN-921'))) from jsonb_array_elements(v) x), format('marked: %s', v);
+  assert (v->-1->>'claude')::boolean and not (v->0->>'claude')::boolean, 'people first';
+  for i in 1..3 loop
+    assert (select count(*) from jsonb_array_elements(public.ops_user_issue_notes_waiting()) x where x->>'issue' = 'LAN-921') = 1, format('it waits before try %s', i);
+    perform public.ops_user_issue_notes_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/913',
+      'notes', (select jsonb_agg(jsonb_build_object('id', id, 'taken', true)) from ops.user_issue_notes where issue = 'LAN-921')));
+    v := public.ops_user_issue_notes('LAN-921')->'waiting';
+    assert jsonb_array_length(v) = 1 and (v->0->>'tries')::int = i and (v->0->>'claude')::boolean, format('the fix job reads try %s: %s', i, v);
+  end loop;
+  assert not exists (select 1 from jsonb_array_elements(public.ops_user_issue_notes_waiting()) x where x->>'issue' = 'LAN-921'), 'and then no more';
+
+  -- The team learns only from people, and the dashboard says whose instruction it is.
+  update ops.user_issue_notes set answered_at = now(), result = 'answered', answer = 'Done.' where issue = 'LAN-921';
+  assert not exists (select 1 from jsonb_array_elements(public.ops_agent_choices()->'answers') x where x->>'issue' = 'LAN-921'), 'no lesson from Claude''s own words';
+  assert diag.ops_user_issue_notes()->'LAN-921'->0->>'claude' = 'true' and diag.ops_issue_flow('LAN-921')->'notes'->0->>'claude' = 'true', 'the dashboard reads it';
+  begin
+    insert into ops.user_issue_notes (issue, text, by, claude) values ('LAN-921', 'x', '0d000000-0000-0000-0000-0000000000aa', true);
+    raise exception 'a note of two writers';
+  exception when check_violation then null;
+  end;
 end $$;
 
 do $$ begin

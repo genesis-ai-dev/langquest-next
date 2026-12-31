@@ -4,7 +4,9 @@ import { REPORT_LOGIC } from '../src/pageReports';
 
 /** The User reports page (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md). */
 type Row = Record<string, unknown>;
-const logic = new Function(`${REPORT_LOGIC}; return { reportTab, reportOrder, reportTabs, reportTitle, reportsOpen };`)() as {
+const logic = new Function(`${REPORT_LOGIC}; return { reportTab, reportOrder, reportTabs, reportTitle, reportsOpen, emailTab, emailTabs };`)() as {
+  emailTab: (e: Row) => string;
+  emailTabs: (emails: Row[], chosen: string | null) => { count: Record<string, number>; tab: string };
   reportTab: (r: Row) => string;
   reportOrder: (reports: Row[]) => Row[];
   reportTabs: (reports: Row[], chosen: string | null) => { count: Record<string, number>; tab: string };
@@ -13,6 +15,32 @@ const logic = new Function(`${REPORT_LOGIC}; return { reportTab, reportOrder, re
 };
 
 const report = (o: Row): Row => ({ id: String(o.id ?? 'r'), at: '2026-11-20T10:00:00Z', kind: 'bug', says: 'It broke', verdict: null, issue: null, closedAt: null, priority: null, ...o });
+
+describe('a mark staff gave (docs/decisions/2026-12-21-staff-mark-reports-and-emails-and-the-watch-reads-emails.md)', () => {
+  it('puts a report in its tab first: Archived its own, Resolved with the closed ones, In progress where it was', () => {
+    expect(logic.reportTab(report({ issue: 'LAN-1', mark: 'archived' }))).toBe('archived');
+    expect(logic.reportTab(report({ kind: 'idea', mark: 'resolved' }))).toBe('closed');
+    expect(logic.reportTab(report({ issue: 'LAN-1', mark: 'in_progress' }))).toBe('open');
+    expect(logic.reportTab(report({ verdict: 'noise', mark: 'open' }))).toBe('noise');
+    expect(logic.reportsOpen([report({ issue: 'LAN-1', mark: 'resolved' }), report({ mark: 'archived' }), report({})])).toBe(1);
+  });
+
+  it('puts an email in its tab: a mark first, then what Claude decided', () => {
+    const email = (o: Row): Row => ({ id: 1, verdict: null, issue: null, closedAt: null, mark: null, ...o });
+    expect(logic.emailTab(email({}))).toBe('waiting');
+    expect(logic.emailTab(email({ mark: 'in_progress' }))).toBe('open');
+    expect(logic.emailTab(email({ verdict: 'noise' }))).toBe('noise');
+    expect(logic.emailTab(email({ verdict: 'filed', issue: 'LAN-2' }))).toBe('open');
+    expect(logic.emailTab(email({ verdict: 'filed', issue: 'LAN-2', closedAt: '2026-12-20T00:00:00Z' }))).toBe('closed');
+    expect(logic.emailTab(email({ verdict: 'fixed' }))).toBe('closed');
+    expect(logic.emailTab(email({ verdict: 'noise', mark: 'archived' }))).toBe('archived');
+    expect(logic.emailTab(email({ verdict: 'filed', issue: 'LAN-2', mark: 'resolved' }))).toBe('closed');
+    const t = logic.emailTabs([email({ verdict: 'noise' }), email({ mark: 'archived' })], null);
+    expect(t.count).toEqual({ all: 2, open: 0, waiting: 0, closed: 0, noise: 1, archived: 1 });
+    expect(t.tab).toBe('noise');
+    expect(logic.emailTabs([email({ verdict: 'noise' }), email({ mark: 'archived' })], 'archived').tab).toBe('archived');
+  });
+});
 
 describe('a report on the User reports page', () => {
   it('has the tab of where it is', () => {
@@ -42,7 +70,7 @@ describe('a report on the User reports page', () => {
   it('counts each tab and opens the first that holds a report', () => {
     const reports = [report({ issue: 'LAN-1' }), report({}), report({ kind: 'idea' }), report({ verdict: 'noise' })];
     const t = logic.reportTabs(reports, null);
-    expect(t.count).toEqual({ all: 4, open: 1, waiting: 1, idea: 1, closed: 0, noise: 1 });
+    expect(t.count).toEqual({ all: 4, open: 1, waiting: 1, idea: 1, closed: 0, noise: 1, archived: 0 });
     expect(t.tab).toBe('open');
     expect(logic.reportTabs(reports, 'idea').tab).toBe('idea');
     expect(logic.reportTabs(reports, 'closed').tab).toBe('open');

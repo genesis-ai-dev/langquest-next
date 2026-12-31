@@ -17,12 +17,21 @@
 import { createClient } from '@supabase/supabase-js';
 import { errorClassOf, noJobRuns } from './jobRuns';
 import { recordCrashes } from './jobCrash';
-import { chosenOnIntake, filmName, intakeCode, manifestName, takeInFilms, TUTORIALS_RELEASE, type Film, type IntakeReport } from './tutorialIntakeModel';
+import { chosenOnIntake, filmName, intakeCode, languageOfAsset, manifestName, takeInFilms, TUTORIALS_RELEASE, tutorialsRelease, type Film, type IntakeReport } from './tutorialIntakeModel';
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
 const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
 const apiUrl = process.env['API_URL']?.replace(/\/+$/, '');
 const release = process.env['TUTORIALS_RELEASE'] ?? TUTORIALS_RELEASE;
+/** A release asset of the tutorials: from its language's own release, else from the shared one (tutorialIntakeModel.ts `tutorialsTag`). */
+async function fromRelease(name: string): Promise<Response> {
+  const language = languageOfAsset(name);
+  if (language) {
+    const own = await fetch(`${tutorialsRelease(language, release)}/${name}`);
+    if (own.status !== 404) return own;
+  }
+  return fetch(`${release}/${name}`);
+}
 if (!key || !apiUrl) {
   console.error('SUPABASE_SERVICE_ROLE_KEY and API_URL are required');
   process.exit(1);
@@ -48,7 +57,7 @@ let error: unknown;
 try {
   await takeInFilms({
     manifest: async (language) => {
-      const response = await fetch(`${release}/${manifestName(language)}`);
+      const response = await fromRelease(manifestName(language));
       if (response.status === 404) return null;
       if (!response.ok) throw failed('manifest', response.status);
       return response.json();
@@ -60,7 +69,7 @@ try {
       return true;
     },
     download: async (language, film) => {
-      const response = await fetch(`${release}/${filmName(language, film.tutorial, film.sha256)}`);
+      const response = await fromRelease(filmName(language, film.tutorial, film.sha256));
       if (!response.ok) throw failed('download', response.status);
       return new Uint8Array(await response.arrayBuffer());
     },
@@ -82,13 +91,13 @@ try {
     wait: () => new Promise((resolve) => setTimeout(resolve, 30_000)),
     held: {
       status: async (language) => {
-        const response = await fetch(`${release}/status-${language}.json`);
+        const response = await fromRelease(`status-${language}.json`);
         if (response.status === 404) return null;
         if (!response.ok) throw failed('held_status', response.status);
         return response.json();
       },
       asset: async (name) => {
-        const response = await fetch(`${release}/${name}`);
+        const response = await fromRelease(name);
         if (!response.ok) throw failed('held_download', response.status);
         return new Uint8Array(await response.arrayBuffer());
       },

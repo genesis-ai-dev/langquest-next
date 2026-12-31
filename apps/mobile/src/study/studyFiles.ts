@@ -6,7 +6,7 @@
 // take along by default.
 //
 // Phones only. The web app needs a connection to open (decisions.md 58), so
-// there study media stay on the web and the offline card says so.
+// there study media stay on the web.
 //
 // A file no kept passage needs, in any language on this phone, is cleared
 // when the device is short of the room it keeps for recording, or, online,
@@ -18,7 +18,7 @@
 // language's clearing never takes another's files; a file from before this
 // build kept those lists is never cleared, since a language not opened since
 // may need it and nothing on the phone says.
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { classifyTransferFailure, transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
@@ -61,7 +61,7 @@ class StudyTimeout extends Error {
  */
 const STUDY_SPARE_BYTES = 256 * 1024 * 1024;
 /** Each language's last whole wish list, by file name: `study-files:wants:<org>/<language>`. */
-const WANTS_PREFIX = 'study-files:wants:';
+export const STUDY_WANTS = 'study-files:wants:';
 /** When this phone first ran a build that keeps those lists: files written before it are never cleared. */
 const SINCE_KEY = 'study-files:since';
 
@@ -268,29 +268,40 @@ export type StudyType = 'guides' | 'helps' | 'videos';
 export type StudyTypeCounts = Record<StudyType, { here: number; total: number }>;
 export const noStudyCounts = (): StudyTypeCounts => ({ guides: { here: 0, total: 0 }, helps: { here: 0, total: 0 }, videos: { here: 0, total: 0 } });
 
-/** The files a kept passage's guide names by hash, counted with its study files by type (guideFilesAhead.ts tells them). */
-let storedCounts: ((unitId: string) => StudyTypeCounts) | null = null;
-export function countStoredStudyFiles(counts: (unitId: string) => StudyTypeCounts): void {
-  storedCounts = counts;
+/** What the download of the files kept passages name by hash tells (guideFilesAhead.native.ts): how many of them are here, and which are coming now. */
+interface StoredStudyFiles {
+  /** Of these passages, each file once, by the type it is taken for. */
+  counts: (units: string | readonly string[]) => StudyTypeCounts;
+  /** Is one of this passage's coming now? */
+  coming: (unitId: string) => boolean;
+  /** How many are coming now, for every kept passage. */
+  comingCount: () => number;
+}
+let stored: StoredStudyFiles | null = null;
+export function countStoredStudyFiles(files: StoredStudyFiles): void {
+  stored = files;
   changed();
 }
 
 /**
- * How many of a passage's study files are here: those named by address, and those a team's own
- * guide names by hash (2026-11-24 review, item 20), in all and by type (`by`): those named by address are
- * its guide's. `total` 0 when it has no guide or its guide is not known yet.
+ * How many study files are here of a passage, or of several counted together, a file more than one of
+ * them needs once: those named by address, and those named by hash (2026-11-24 review, item 20), in
+ * all and by type (`by`): those named by address are a guide's. `total` 0 when none has a guide or
+ * its guide is not known yet.
  */
-export function studyCounts(unitId: string): { here: number; total: number; refused: number; by: StudyTypeCounts } {
-  const urls = wanted.get(unitId) ?? [];
+export function studyCounts(units: string | readonly string[]): { here: number; total: number; refused: number; by: StudyTypeCounts } {
+  const urls = typeof units === 'string' ? wanted.get(units) ?? [] : new Set(units.flatMap((u) => wanted.get(u) ?? []));
   let here = 0;
   let refused = 0;
+  let total = 0;
   for (const url of urls) {
+    total++;
     if (hasStudyFile(url)) here++;
     else if (refusedAt.has(url)) refused++;
   }
-  const by = storedCounts?.(unitId) ?? noStudyCounts();
+  const by = stored?.counts(units) ?? noStudyCounts();
   // A file its source refused is not counted as one to come: no wait will bring it (`refused` says how many).
-  by.guides = { here: by.guides.here + here, total: by.guides.total + urls.length - refused };
+  by.guides = { here: by.guides.here + here, total: by.guides.total + total - refused };
   const all = Object.values(by).reduce((n, c) => ({ here: n.here + c.here, total: n.total + c.total }), { here: 0, total: 0 });
   return { ...all, refused, by };
 }
@@ -316,6 +327,7 @@ export function refusedBy(e: unknown): boolean {
  * coming now.
  */
 export function studyComing(unitId: string): boolean {
+  if (stored?.coming(unitId)) return true;
   if (!running || !online) return false;
   return (wanted.get(unitId) ?? []).some((url) => queued.has(url) || inFlight.has(url));
 }
@@ -323,11 +335,10 @@ export function studyComing(unitId: string): boolean {
 /**
  * How many study files are coming down now, for every kept passage: waiting their turn in this
  * download or being fetched, while the device is connected (as `studyComing` asks of one passage).
- * Sync and offline counts them with the recordings coming (syncScreenModel.ts `downloadsNow`).
+ * The sync icon's ring counts them with the recordings coming (syncStanding.ts `downloadsNow`).
  */
 export function studyComingCount(): number {
-  if (!running || !online) return 0;
-  return new Set([...queued, ...inFlight]).size;
+  return (stored?.comingCount() ?? 0) + (running && online ? new Set([...queued, ...inFlight]).size : 0);
 }
 
 /**
@@ -372,7 +383,7 @@ export function setStudyWanted(
 /** Save this language's whole wish list by file name, for clearing in any language to keep. */
 async function rememberWants(language: { orgId: string; streamId: string }): Promise<void> {
   if (!DIR) return;
-  const key = `${WANTS_PREFIX}${language.orgId}/${language.streamId}`;
+  const key = `${STUDY_WANTS}${language.orgId}/${language.streamId}`;
   const text = JSON.stringify([...new Set([...wanted.values()].flat().map(nameOf))].sort());
   if (savedWants.get(key) === text) return;
   savedWants.set(key, text);
@@ -398,7 +409,7 @@ async function sweep(): Promise<void> {
     const needed = new Set<string>();
     for (const urls of wanted.values()) for (const url of urls) needed.add(nameOf(url));
     for (const url of movingSoon()) needed.add(nameOf(url));
-    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(WANTS_PREFIX));
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(STUDY_WANTS));
     for (const [, raw] of await AsyncStorage.multiGet(keys)) {
       for (const name of JSON.parse(raw ?? '[]') as string[]) needed.add(name);
     }
@@ -424,6 +435,35 @@ async function sweep(): Promise<void> {
     sweeping = false;
     if (sweepAgain) { sweepAgain = false; void sweep(); }
   }
+}
+
+/** Each study file here kept by its address, by its name in the folder, with its size. */
+export function studyFileSizes(): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!DIR) return out;
+  load();
+  for (const name of present.keys()) { try { out.set(name, new File(DIR, name).size ?? 0); } catch { /* gone meanwhile */ } }
+  return out;
+}
+
+/**
+ * A person removed offline content by hand (offlineSpace/removeSpace.ts): these files go now, whatever room there is, and
+ * the passages removed want none until the prefetcher's next list. The caller has checked that no kept passage of any
+ * language needs them, and changes the saved lists: each is written again here when its language next has one.
+ */
+export function removeStudyFiles(names: readonly string[], units: ReadonlySet<string>): void {
+  if (!DIR) return;
+  load();
+  const goes = new Set(names);
+  wanted = new Map([...wanted].filter(([unitId]) => !units.has(unitId)));
+  queue = queue.filter((url) => !goes.has(nameOf(url)));
+  queued = new Set(queue);
+  savedWants.clear();
+  for (const name of names) {
+    if (!present.has(name)) continue;
+    try { new File(DIR, name).delete(); present.delete(name); } catch (e) { noteExpected('study files: removing', e); }
+  }
+  changed();
 }
 
 /** The same passages wanting the same addresses in the same order. */
@@ -501,7 +541,7 @@ async function fetchOne(url: string): Promise<void> {
     ]);
     const dest = new File(DIR, name);
     if (dest.exists) dest.delete();
-    staged.move(dest);
+    staged.moveSync(dest);
     return { bytes: dest.size, uri: dest.uri };
   };
   const where = tallyAs;
@@ -517,7 +557,7 @@ async function fetchOne(url: string): Promise<void> {
     // Offline or a dead link: expected in the field. Tried again after RETRY_MS; one its source
     // refused, after REFUSED_RETRY_MS, and it stops counting as a file to come (`studyCounts`); one that
     // found no connection, when the pass goes on (`offlineRetryMs`).
-    noteExpected('study file download', e, refusedBy(e) ? 'refused' : undefined);
+    noteExpected('study file download', e, refusedBy(e) ? 'refused' : transferFailureCode(e));
     if (refusedBy(e)) {
       const first = !refusedAt.has(url);
       refusedAt.set(url, Date.now());

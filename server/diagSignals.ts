@@ -111,6 +111,21 @@ export function batteryWords(t: Partial<Record<NearbyBatteryField, number>> | nu
   return `${used}% of the battery over ${min} min on battery${rate}`;
 }
 
+/** Where sessions' time went and how much crossed the radio (2026-12-23): sessions and quiet rooms both total these. */
+export type NearbySpentField = 'linkUpMs' | 'docsMs' | 'filesMs' | 'ownMs' | 'filesInKb' | 'filesOutKb' | 'textInKb' | 'textOutKb';
+
+/**
+ * Where sessions' time went, of `ms` in all, and how much came and went, or null from an app older than 2026-12-23. The
+ * phone's own work falls inside the rest, so the parts are no sum.
+ */
+export function spentWords(t: Partial<Record<NearbySpentField | 'ms', number>> | null | undefined): string | null {
+  if (t?.filesMs === undefined) return null;
+  const s = (ms = 0) => `${Math.round(ms / 1000)} s`;
+  const mb = (kb = 0) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`);
+  return `time bringing links up ${s(t.linkUpMs)}, on documents ${s(t.docsMs)}, on files ${s(t.filesMs)}, the phone's own work ${s(t.ownMs)}`
+    + `; files ${mb(t.filesInKb)} in, ${mb(t.filesOutKb)} out, the rest ${mb(t.textInKb)} in, ${mb(t.textOutKb)} out`;
+}
+
 /** Library documents a session took from a teammate, and library files it got and served (2026-11-24): sessions and quiet rooms both total these. */
 export type NearbyLibraryField = 'docsKept' | 'docsRefused' | 'docsMissing' | 'docsCapped' | 'docsUnreadable' | 'libGot' | 'libServed';
 
@@ -144,10 +159,10 @@ export interface NearbySummary {
   rooms?: NearbyRoom[] | null;
   roomTotals?: Partial<Record<'ms' | 'heard' | 'echoed' | 'alone' | 'maybe' | 'taps' | 'pipeFails' | 'strangers' | 'busy' | 'noAnswer' | 'sessions' | 'done' | NearbyBatteryField, number>> | null;
   sessionTotals?: Partial<Record<'count' | 'ms' | 'fallbacks' | 'events' | 'sent' | 'files' | 'served' | 'fileFails' | 'refused' | 'overBudget'
-    | 'keyRefused' | 'farAhead' | 'noRoom' | 'cutBackups' | 'older' | 'clockOff' | 'newerApp' | NearbyLibraryField | 'libHeld' | 'libTheirs' | NearbyCopyField, number>> | null;
+    | 'keyRefused' | 'farAhead' | 'noRoom' | 'cutBackups' | 'older' | 'clockOff' | 'newerApp' | NearbyLibraryField | 'libHeld' | 'libTheirs' | NearbyCopyField | NearbySpentField, number>> | null;
   /** Rooms while LangQuest was open (15.8): their totals, how many, and how many met anyone. Their finished sessions are summed here, not in `ends`. */
   openTotals?: Partial<Record<'count' | 'met' | 'openMin' | 'scanMin' | 'pauseMin' | 'syncMin' | 'heard' | 'sessions' | 'done' | 'events' | 'sent' | 'files' | 'served'
-    | 'fileFails' | 'fallbacks' | 'viaDirect' | 'maxMeetMs' | 'filesCapped' | NearbyLibraryField | NearbyBatteryField
+    | 'fileFails' | 'fallbacks' | 'viaDirect' | 'maxMeetMs' | 'filesCapped' | NearbyLibraryField | NearbyBatteryField | NearbySpentField
     | 'refused' | 'overBudget' | 'keyRefused' | 'farAhead' | 'noRoom' | 'clockOff' | 'older' | 'cutBackups', number>> | null;
   /** Waits of a minute or more while LangQuest was open (2026-11-25): how many, the longest, what held them and why rests began, summed; `why` counts missing pieces' reasons. */
   openWaits?: Partial<Record<'count' | 'waitMs' | 'maxWaitMs' | OpenWaitField, number>> & { why?: Record<string, number> | null } | null;

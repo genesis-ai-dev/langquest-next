@@ -368,7 +368,7 @@ test('MOD-010 A blocked person\'s updates leave the Inbox', async ({ page }) => 
       await expect(text(page, /^Peer check/)).toBeVisible();
       const all = await screenText(page);
       // Where each step stands, without names, avatars, times or what is on this device.
-      return ['Version 1', 'Published', 'Peer check asked', 'Back translation same time', 'Community check after the peer check', 'Do the peer check']
+      return ['Version 1', 'Published', 'Peer check asked', 'Community check', 'Do the peer check']
         .filter((s) => all.includes(s));
     };
     const before = await standing();

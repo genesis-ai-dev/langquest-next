@@ -177,5 +177,22 @@
     "sendFailed": "Not sent. Try again.",
     "close": "Close",
     "privacy": "Privacy"
+  },
+  "contentKey": {
+    "pageTitle": "Enter the key",
+    "language": "Language",
+    "lead": "{{org}} wants to show its content in LangQuest, an app for teams that translate the Bible. LangQuest needs a key to read the content.",
+    "address": "Address of the website or API",
+    "key": "Key",
+    "keyHint": "A key, or a name and a password: name:password",
+    "save": "Save the key",
+    "private": "Nobody can read the key after you save it. LangQuest uses it only to read this content.",
+    "saved": "The key is saved",
+    "savedMore": "We told {{org}}. You can close this page.",
+    "refused": "This address did not accept the key. Check the key and the address.",
+    "unreachable": "This address did not answer. Check the address.",
+    "gone": "This link does not work any more",
+    "goneMore": "A link works once, for 7 days. Ask the person who sent it for a new link.",
+    "busy": "Too many tries. Wait a minute."
   }
 }

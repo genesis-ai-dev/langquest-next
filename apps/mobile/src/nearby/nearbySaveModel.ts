@@ -1,4 +1,5 @@
-import type { DownloadParts, PartCount } from '../sync/bookDownloadModel';
+import { countTogether } from '@langquest-next/core';
+import { partsTotal, type DownloadParts, type WaitReason } from '../sync/bookDownloadModel';
 import type { KeptOffline } from '../sync/offlineText';
 
 /**
@@ -27,6 +28,27 @@ export const NEARBY_SAVE_SHOWN_MS = 10 * 60_000;
  * a passage this phone cannot work out offline does not hold back the recordings and files of the rest.
  */
 export const NEARBY_SAVE_SETTLE_MS = 30_000;
+/**
+ * The least a save waits, once a session brought text it needed, before it asks for the files that text names (Carl,
+ * 2026-12-22): a Bible's chapters and a set of notes' pictures are worked out 5 and 6 seconds after their text comes
+ * (`PASS_AFTER_MS` in sources/useSourceOffline.ts and helps/useHelpsAhead.ts), and a passage counts as worked out meanwhile.
+ */
+export const NEARBY_SAVE_TEXT_SETTLE_MS = 10_000;
+
+/** How long the needs have to stand still before `needsSettled` takes them for worked out: a book's guides are read one after another. */
+const NEEDS_QUIET_MS = 2_000;
+
+/**
+ * Documents a teammate's phone gave came `waitedMs` ago (2026-12-23): whether what this phone's kept passages need of them
+ * is worked out by now, so the session may ask for those files before it ends. The times are those a save waits: the
+ * passes that find a Bible's chapters and the notes' pictures begin a while after the text (`NEARBY_SAVE_TEXT_SETTLE_MS`),
+ * and one guide no phone here holds does not hold back the rest (`NEARBY_SAVE_SETTLE_MS`). A phone that keeps no passage
+ * needs nothing of them.
+ */
+export function needsSettled(o: { waitedMs: number; kept: number; workedOut: number; quietMs: number }): boolean {
+  if (o.kept === 0 || o.waitedMs >= NEARBY_SAVE_SETTLE_MS) return true;
+  return o.waitedMs >= NEARBY_SAVE_TEXT_SETTLE_MS && o.workedOut >= o.kept && o.quietMs >= NEEDS_QUIET_MS;
+}
 
 export interface NearbyInRange {
   tag: string;
@@ -63,7 +85,7 @@ export interface NearbySave {
   phase: NearbySavePhase;
   /** When the phase began. */
   at: number;
-  /** When the person asked for it. */
+  /** When the person asked for it, or, once a session brought text it needed, when that session ended. */
   since: number;
   /**
    * When the room was asked to meet the teammate for it; null while it waits for this phone to work out what its passages
@@ -76,18 +98,29 @@ export interface NearbySave {
    * the teammate's (`there`), which its sheet asks for. Between an iPhone and an Android, under the switch.
    */
   tap?: 'here' | 'there';
+  /** The teammate's phone answered that it is in a session with another: its sheet says so while it waits (2026-12-23). */
+  busy?: true;
   /** The save started a full-speed share with its teammate (`saveShareDue`): only once. */
   shared?: true;
+  /**
+   * The text the save needs and this phone lacks (Carl, 2026-12-22), as after a type switched on in a kept book's list: the
+   * documents that name a type's files, so what its passages need cannot be worked out without them. `working` until it is
+   * known which; then those still to come (`left`), and whether a session has asked for them (`asked`). Absent, it needs none.
+   */
+  text?: 'working' | { left: readonly string[]; asked: boolean };
 }
 
 /**
  * What the room says, as far as a save reads it. `sinceAsk`: the session that ended began after the save asked the room,
  * so it asked the teammate for everything the save's passages need. `tap`: whose tap would bring a faster link up for the
- * files the session left waiting (sync's `NearbyTapNeed`), null where none waited.
+ * files the session left waiting (sync's `NearbyTapNeed`), null where none waited. `text`: the documents it brought. `turn`:
+ * it ended with files still to come, so that a phone that waits could go next (sync's `turnMs`).
  */
 type NearbySaveRoomEvent =
   | { t: 'session'; tag: string | null }
-  | { t: 'ended'; key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null }
+  | { t: 'ended'; key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null; text: number; turn?: boolean }
+  /** Turned away `busy` by the phone heard as `key`. */
+  | { t: 'busy'; key: string | null }
   | { t: 'stopped' };
 
 const waitingOrMoving = (s: NearbySave) => s.phase === 'waiting' || s.phase === 'moving';
@@ -97,6 +130,27 @@ export function inRangeNow(heard: ReadonlyMap<string, NearbyInRange>, now: numbe
   const out = new Map<string, NearbyInRange>();
   for (const [key, h] of heard) if (now - h.at < NEARBY_IN_RANGE_MS) out.set(key, h);
   return out;
+}
+
+/**
+ * The teammate in range a waiting line names, where no one in range is known to hold what waits: one whose phone has not
+ * said what it holds first (`said` false), since it may have it; else the one heard last, whose phone has none of it. The
+ * line said a phone did not have a book that phone had, when it had only never said so (Carl, 2026-12-29). Null with nobody.
+ */
+export function nearestOf(
+  inRange: ReadonlyMap<string, NearbyInRange>, lists: ReadonlyMap<string, ReadonlySet<string>>, library: ReadonlyMap<string, ReadonlySet<string>>
+): (NearbyInRange & { said: boolean }) | null {
+  let best: (NearbyInRange & { said: boolean }) | null = null;
+  for (const [key, h] of inRange) {
+    const said = lists.has(key) && library.has(key);
+    if (!best || (best.said && !said) || (best.said === said && h.at > best.at)) best = { ...h, said };
+  }
+  return best;
+}
+
+/** What a line says of the teammate `nearestOf` names, or that nobody is in range. */
+export function nearWaitOf(near: { said: boolean } | null, name: string): WaitReason {
+  return near ? { t: near.said ? 'near' : 'unsaid', name } : { t: 'nobody' };
 }
 
 /**
@@ -145,6 +199,17 @@ export function holdersOf(
   return out;
 }
 
+/** The teammates in range, the one who said their phone holds most of the library's files first, the one heard last where two hold as many. */
+export function byStock(inRange: ReadonlyMap<string, NearbyInRange>, lists: ReadonlyMap<string, ReadonlySet<string>>): NearbyHolder[] {
+  const files = (key: string) => lists.get(key)?.size ?? 0;
+  return [...inRange].sort(([a, x], [b, y]) => files(b) - files(a) || y.at - x.at).map(([key, h]) => ({ key, tag: h.tag, profileId: h.profileId }));
+}
+
+/** The teammate in range a kept book's list is added to from, offline (Carl, 2026-12-22): the first by `byStock`. Null with nobody in range. */
+export function bestStocked(inRange: ReadonlyMap<string, NearbyInRange>, lists: ReadonlyMap<string, ReadonlySet<string>>): NearbyHolder | null {
+  return byStock(inRange, lists)[0] ?? null;
+}
+
 /** The rows of a download's sheet a library file counts in (sync/bookDownloadModel.ts): Bible text comes as documents, never as files. */
 export type LibraryPart = 'bible-audio' | 'guides' | 'helps' | 'videos';
 
@@ -152,12 +217,16 @@ export type LibraryPart = 'bible-audio' | 'guides' | 'helps' | 'videos';
  * What this phone knows a teammate's phone holds, for a save from it (`partsFromTeammate`): the passages it said it holds
  * whole (`units`), its library files by the start of each key (`library`, `prefix`), each undefined where it never said;
  * and what each kept passage here lacks of the library (`lacking`), with the row each key counts in (`parts`, key for key).
+ * `heardAt`: when it said its library files, by this phone's clock. `workedOut`: the kept passages whose needs this phone
+ * has worked out, so `lacking` says all of them.
  */
 export interface TeammateHolds {
   units: ReadonlySet<string> | undefined;
   library: ReadonlySet<string> | undefined;
+  heardAt: number | undefined;
   lacking: ReadonlyMap<string, readonly string[]>;
   parts: ReadonlyMap<string, readonly LibraryPart[]>;
+  workedOut: ReadonlySet<string>;
   prefix: (key: string) => string;
 }
 
@@ -170,21 +239,21 @@ export interface TeammateHolds {
  * this phone from nowhere now stays apart (`cannot`). Done or partial is still every file of the passages (`saveComplete`).
  */
 export function partsFromTeammate(parts: DownloadParts, unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>, holds: TeammateHolds): DownloadParts {
-  const short: Record<string, number> = {};
-  const lack = (row: string, n: number) => { short[row] = (short[row] ?? 0) + n; };
+  // Uploaded to the server or not: a teammate's phone may hold a recording no server has.
+  const brings = countTogether(unitIds.flatMap((unitId) => (holds.units?.has(unitId) ? counted.get(unitId) ?? [] : [])));
+  // Each file that phone did not say it holds, once, with the row it counts in: several passages may lack the same one.
+  const lacks = new Map<string, LibraryPart>();
   for (const unitId of unitIds) {
-    const u = counted.get(unitId);
-    if (!u) continue;
-    if (!holds.units?.has(unitId)) lack('recordings', Math.max(0, u.audio - u.here));
-    lack('bible-text', Math.max(0, u.textTotal - u.textHere));
-    const keys = holds.lacking.get(unitId) ?? [];
     const rows = holds.parts.get(unitId) ?? [];
-    keys.forEach((key, i) => { if (!holds.library?.has(holds.prefix(key))) lack(rows[i] ?? 'guides', 1); });
+    (holds.lacking.get(unitId) ?? []).forEach((key, i) => { if (!holds.library?.has(holds.prefix(key))) lacks.set(key, rows[i] ?? 'guides'); });
   }
-  const less = (c: PartCount, row: string): PartCount => ({ here: c.here, total: Math.max(c.here, c.total - (short[row] ?? 0)) });
-  const types = { ...parts.types };
-  for (const id of Object.keys(types) as (keyof typeof types)[]) types[id] = less(types[id], id);
-  return { ...parts, recordings: less(parts.recordings, 'recordings'), types };
+  const types = { ...parts.types, 'bible-text': { here: parts.types['bible-text'].here, total: parts.types['bible-text'].here } };
+  for (const id of ['bible-audio', 'guides', 'helps', 'videos'] as const) {
+    const { here, total } = types[id];
+    types[id] = { here, total: Math.max(here, total - [...lacks.values()].filter((row) => row === id).length) };
+  }
+  const { here } = parts.recordings;
+  return { ...parts, recordings: { here, total: here + brings.toFetch + brings.notSent }, notUploaded: 0, types };
 }
 
 /** What a save asks a session for of the library, first and outside its limit: the lacking keys of its passages. */
@@ -238,10 +307,85 @@ export const saveComplete = (p: { here: number; total: number } | 'checking'): b
  * each of its passages needs (`workedOut`: each guide looked up and its reference audio worked out, with the library files
  * they lack), or `NEARBY_SAVE_SETTLE_MS` has passed since it was asked for. A session asks for what the save names when it
  * begins, so one that met the teammate before then asked for the passages' recordings alone (Carl, 2026-12-02).
+ *
+ * A save that needs text this phone lacks asks at once: only that text says what its passages need, so waiting would work
+ * nothing out. Once a session brought it (`saveAfter`), it asks again for the files, after `NEARBY_SAVE_TEXT_SETTLE_MS`.
  */
 export function saveAskDue(save: NearbySave, workedOut: ReadonlySet<string>, now: number): boolean {
   if (save.asked !== null || !waitingOrMoving(save)) return false;
-  return save.unitIds.every((u) => workedOut.has(u)) || now - save.since >= NEARBY_SAVE_SETTLE_MS;
+  const waited = now - save.since;
+  if (waited >= NEARBY_SAVE_SETTLE_MS) return true;
+  if (save.text === 'working') return false;
+  if (save.text && !save.text.asked) return true;
+  if (save.text && waited < NEARBY_SAVE_TEXT_SETTLE_MS) return false;
+  return save.unitIds.every((u) => workedOut.has(u));
+}
+
+/**
+ * The text a save from a teammate's phone waits for, of what this phone lacks: what that phone said it holds (`offered`),
+ * and what the save it goes on from still waited for. Where it described nothing that the person's choice just added
+ * (`added`), all of that: it may have it. Never the rest of what is lacking, which nobody here may hold: a save would end
+ * short of done for it.
+ */
+export function saveTextFrom(o: { lacking: readonly string[]; added: readonly string[]; offered: Pick<ReadonlyMap<string, unknown>, 'has'>; still: readonly string[] }): string[] {
+  const more = new Set(o.added.some((h) => o.offered.has(h)) ? o.still : [...o.still, ...o.added]);
+  return o.lacking.filter((h) => o.offered.has(h) || more.has(h));
+}
+
+/**
+ * The text a save still needs, once worked out and as it comes, whatever brings it: the same save where nothing changed. One
+ * found to need none is as any other.
+ */
+export function saveTextAre(save: NearbySave, left: readonly string[]): NearbySave {
+  const { text, ...rest } = save;
+  if (text === undefined) return save;
+  if (text === 'working') return left.length === 0 ? rest : { ...rest, text: { left, asked: false } };
+  return left.length === text.left.length ? save : { ...rest, text: { ...text, left } };
+}
+
+/** Text the save needs was not asked for yet: the files its passages are known to need are not all of them. */
+function saveTextWaits(save: NearbySave): boolean {
+  return waitingOrMoving(save) && (save.text === 'working' || save.text?.asked === false);
+}
+
+/**
+ * A save's parts as its sheet counts them (`partsFromTeammate`), or 'checking' while its total is not known. In Carl's test
+ * of 2026-12-29 a phone that had just joined offline showed no total for a book of 442 files until the last had come. While
+ * the save goes on, there is no total:
+ * - until its teammate's phone has said what it holds, early in their first session over Wi-Fi: until then only what came
+ *   counts, and "100 of 100" reads as all of it;
+ * - while this phone works out what the passages need, `NEARBY_SAVE_SETTLE_MS` at most, since one may never be worked out;
+ * - while every file known of is here, which would read as finished, and more may be named: text is to come
+ *   (`saveTextWaits`), or what that phone holds was last heard before the save, as in an earlier session, and it may hold
+ *   more since. Known files still to come are counted meanwhile: more only adds to them.
+ */
+export function saveCounts(save: NearbySave, parts: DownloadParts, holds: TeammateHolds, now: number): DownloadParts | 'checking' {
+  if (!waitingOrMoving(save)) return parts;
+  if (holds.library === undefined || saveNeedsWait(save, holds.workedOut, now)) return 'checking';
+  const { here, total } = partsTotal(parts);
+  const mayNameMore = saveTextWaits(save) || holds.heardAt === undefined || holds.heardAt < save.since;
+  return here >= total && mayNameMore ? 'checking' : parts;
+}
+
+/** This phone is still working out what the save's passages need: time alone ends it, `NEARBY_SAVE_SETTLE_MS` on. */
+export function saveNeedsWait(save: NearbySave, workedOut: ReadonlySet<string>, now: number): boolean {
+  return waitingOrMoving(save) && now - save.since < NEARBY_SAVE_SETTLE_MS && !save.unitIds.every((u) => workedOut.has(u));
+}
+
+/**
+ * Whether the save's text is no reason to hold back "done": it needs none, or all of it is here and, while the save goes on,
+ * the room was asked since for the files it names.
+ */
+function textDone(save: NearbySave): boolean {
+  if (save.text === undefined) return true;
+  if (save.text === 'working' || save.text.left.length > 0) return false;
+  return !waitingOrMoving(save) || (save.text.asked && save.asked !== null);
+}
+
+/** What Continue saves of a save that stopped: its passages still to come, or all of them while text no passage counts is missing. */
+export function saveRest(save: NearbySave, counted: ReadonlyMap<string, KeptOffline>): readonly string[] {
+  const short = save.text === 'working' || (save.text?.left.length ?? 0) > 0;
+  return short ? save.unitIds : stillComing(save.unitIds, counted);
 }
 
 /**
@@ -254,9 +398,19 @@ export function saveAskDue(save: NearbySave, workedOut: ReadonlySet<string>, now
  * transfer then went on and finished by itself (2026-12-02). A session that began before the save asked the room
  * (`sinceAsk` false) did not ask for all it needs, so short of done or no room it waits on too, for one that does.
  * Another teammate's session, or the room stopping, puts a moving save back to waiting.
+ *
+ * A save that needed text (`NearbySave.text`) has its first whole session for that text, and goes on after it, and after
+ * each that brought more: a session brings text last, after the files, and asks for the files it names before it ends only
+ * where both phones do (`files-after-docs`, 2026-12-23), as far as they were worked out by then. Each brings at least one
+ * document, so it ends.
  */
-export function saveAfter(save: NearbySave, e: NearbySaveRoomEvent, now: number, complete: boolean): NearbySave {
-  if (!waitingOrMoving(save)) return save;
+export function saveAfter(held: NearbySave, e: NearbySaveRoomEvent, now: number, complete: boolean): NearbySave {
+  if (!waitingOrMoving(held)) return held;
+  if (e.t === 'busy') return e.key !== held.key ? held : { ...held, busy: true, ...(held.phase === 'waiting' ? {} : { phase: 'waiting' as const, at: now }) };
+  // A session with that phone: it is busy with no other now.
+  const { busy, ...rest } = held;
+  const theirs = e.t === 'session' ? e.tag === held.tag || e.tag === null : e.t === 'ended' && e.key === held.key;
+  const save: NearbySave = busy && theirs ? rest : held;
   const to = (phase: NearbySavePhase): NearbySave => (phase === save.phase ? save : { ...save, phase, at: now });
   switch (e.t) {
     case 'session':
@@ -268,7 +422,13 @@ export function saveAfter(save: NearbySave, e: NearbySaveRoomEvent, now: number,
       // Its files waited for a faster link: never asked of that phone, so it waits for the tap that brings one, and is not
       // partial (2026-12-16).
       if (e.tap !== null) return withTap(to('waiting'), e.tap === 'there' ? 'there' : 'here');
-      return withTap(to(e.sinceAsk && e.how === 'done' ? 'partial' : 'waiting'), undefined);
+      // Its turn was over: the rest comes from the same phone, once it has shared with the one that waited.
+      if (e.turn) return withTap({ ...to('waiting'), busy: true }, undefined);
+      const whole = e.sinceAsk && e.how === 'done';
+      if (whole && save.text && save.text !== 'working' && (!save.text.asked || e.text > 0)) {
+        return withTap({ ...save, phase: 'waiting', at: now, since: now, asked: null, text: { ...save.text, asked: true } }, undefined);
+      }
+      return withTap(to(whole ? 'partial' : 'waiting'), undefined);
     }
     case 'stopped':
       return to('waiting');
@@ -299,7 +459,7 @@ export function saveShareDue(save: NearbySave): boolean {
  */
 export function saveNow(save: NearbySave, now: number, complete: boolean, lastHeard: number | null): NearbySave | null {
   // Counts catch up a moment after a session ends, so a save said to be partial may turn out done.
-  if (save.phase !== 'done' && complete) return { ...save, phase: 'done', at: now };
+  if (save.phase !== 'done' && complete && textDone(save)) return { ...save, phase: 'done', at: now };
   if (save.phase === 'waiting' && now - Math.max(save.at, lastHeard ?? 0) >= NEARBY_SAVE_WAIT_MS) return { ...save, phase: 'gone', at: now };
   if (!waitingOrMoving(save) && now - save.at >= NEARBY_SAVE_SHOWN_MS) return null;
   return save;
@@ -321,9 +481,9 @@ const NONE: ReadonlySet<string> = new Set();
  * with how many files it brought and when the last came, so a link gone quiet shows as a last file minutes ago. One
  * that ended short of done says how, for a while: `cut` (the link went, or the teammate stopped; the room tries again
  * by itself), `capped` (the session's share while LangQuest is open was used, and the rest waits for the next
- * meeting), `noRoom`. A session that ended done says nothing here: the book's own counts say what came.
+ * meeting), `turn` (another phone waited, so it goes next and the rest comes after), `noRoom`. A session that ended done says nothing here: the book's own counts say what came.
  */
-type TransferPhase = 'meeting' | 'cut' | 'capped' | 'noRoom';
+type TransferPhase = 'meeting' | 'cut' | 'capped' | 'turn' | 'noRoom';
 
 export interface TeammateTransfer {
   phase: TransferPhase;
@@ -343,7 +503,7 @@ export interface TeammateTransfer {
 export type TransferRoomEvent =
   | { t: 'session'; tag: string | null; key: string | null; profileId: string | null }
   | { t: 'progress'; got: number }
-  | { t: 'ended'; tag: string | null; key: string | null; profileId: string | null; got: number; cut: boolean; capped: boolean; noRoom: boolean }
+  | { t: 'ended'; tag: string | null; key: string | null; profileId: string | null; got: number; cut: boolean; capped: boolean; turn?: boolean; noRoom: boolean }
   | { t: 'stopped' };
 
 /** A room's event, for what its sessions are doing for this phone's files. */
@@ -355,7 +515,7 @@ export function transferAfter(t: TeammateTransfer | null, e: TransferRoomEvent, 
       return t?.phase === 'meeting' && e.got > t.got ? { ...t, got: e.got, lastFileAt: now } : t;
     case 'ended': {
       const meeting = t?.phase === 'meeting' ? t : null;
-      const phase: TransferPhase | null = e.noRoom ? 'noRoom' : e.cut ? 'cut' : e.capped ? 'capped' : null;
+      const phase: TransferPhase | null = e.noRoom ? 'noRoom' : e.cut ? 'cut' : e.turn ? 'turn' : e.capped ? 'capped' : null;
       if (!phase) return null;
       const got = Math.max(e.got, meeting?.got ?? 0);
       return {
@@ -369,6 +529,9 @@ export function transferAfter(t: TeammateTransfer | null, e: TransferRoomEvent, 
   }
 }
 
+/** While files come, the Map hears of them this often (`nearbySaveProgress`). */
+export const NEARBY_SAVE_PROGRESS_MS = 2_000;
+
 /** As time passes: how a session ended is said for `NEARBY_SAVE_SHOWN_MS`, then goes. A session under way stays. */
 export function transferNow(t: TeammateTransfer | null, now: number): TeammateTransfer | null {
   return t && t.phase !== 'meeting' && now - t.at >= NEARBY_SAVE_SHOWN_MS ? null : t;
@@ -376,6 +539,16 @@ export function transferNow(t: TeammateTransfer | null, now: number): TeammateTr
 
 /** Files are coming from a teammate's phone now: a session under way has brought at least one. */
 export const transferMoving = (t: TeammateTransfer | null): boolean => t?.phase === 'meeting' && t.got > 0;
+
+/**
+ * These passages are coming already: every one is kept here, and a session is bringing files from a teammate's phone. A
+ * download from a teammate would add nothing, since a session asks for all that kept passages lack, so none is offered
+ * and the progress shows in its place (Carl's test of three phones, 2026-12-23: "Download from Sam's phone" stood beside
+ * "Getting files from Sam's phone"). With a passage not kept, a download still adds it.
+ */
+export function comingAlready(unitIds: readonly string[], keptUnits: ReadonlySet<string>, t: TeammateTransfer | null): boolean {
+  return transferMoving(t) && unitIds.length > 0 && unitIds.every((u) => keptUnits.has(u));
+}
 
 /**
  * A session under way with this teammate, as a save reads one (`saveAfter`): under its tag, or with a phone not named yet. A
@@ -426,13 +599,15 @@ const TRANSFER_WORDS = {
   getting: { title: 'nearby.transfer.gettingTitle', sub: 'nearby.transfer.lastFile' },
   cut: { title: 'nearby.transfer.cutTitle', sub: 'nearby.transfer.cutSub' },
   capped: { title: 'nearby.transfer.cappedTitle', sub: 'nearby.transfer.cappedSub' },
+  turn: { title: 'nearby.transfer.cappedTitle', sub: 'nearby.save.busySub' },
   noRoom: { title: 'nearby.save.noRoomTitle', sub: 'nearby.save.noRoomSub' }
 } as const;
 
 /**
  * What the transfer's line says (`TRANSFER_WORDS`), and whether it offers "Try again": a save from that teammate's phone
  * (`useNearbySaveStart`), which the room meets at once, past its back-off, and whose files have no limit. Not with no
- * room, which a try would not change, nor while a session is under way, nor for a teammate not known.
+ * room, which a try would not change, nor while a session is under way, nor for a teammate not known, nor after a turn:
+ * a try would take the place of the phone that waited.
  */
 export function transferWords(t: TeammateTransfer): (typeof TRANSFER_WORDS)[keyof typeof TRANSFER_WORDS] & { retry: boolean } {
   const retry = t.key !== null;
@@ -443,6 +618,8 @@ export function transferWords(t: TeammateTransfer): (typeof TRANSFER_WORDS)[keyo
       return { ...TRANSFER_WORDS.cut, retry };
     case 'capped':
       return { ...TRANSFER_WORDS.capped, retry };
+    case 'turn':
+      return { ...TRANSFER_WORDS.turn, retry: false };
     case 'noRoom':
       return { ...TRANSFER_WORDS.noRoom, retry: false };
   }
@@ -477,15 +654,17 @@ export const SAVE_DOWNLOAD_WORDS = {
  * (`bibleAudioLater`), a line under it that says so (Carl, 2026-12-03): Matthew said it was on the phone, and once online
  * the phone downloaded many of its files again, with nothing to say why.
  */
-export function saveDownloadWords(phase: NearbySavePhase, bibleLater: boolean, tap?: NearbySave['tap']): SaveWords {
+export function saveDownloadWords(phase: NearbySavePhase, bibleLater: boolean, tap?: NearbySave['tap'], busy = false): SaveWords {
   if (bibleLater && (phase === 'done' || phase === 'partial')) return BIBLE_LATER_WORDS[phase];
   // Its files wait for the teammate to tap Share recordings (2026-12-16).
+  if (phase === 'waiting' && busy) return BUSY_WORDS;
   if (phase === 'waiting' && tap === 'there') return TAP_THERE_WORDS;
   return SAVE_DOWNLOAD_WORDS[phase];
 }
+const BUSY_WORDS = { title: 'nearby.save.waitingTitle', sub: 'nearby.save.busySub' } as const;
 const TAP_THERE_WORDS = { title: 'nearby.save.waitingTitle', sub: 'nearby.save.tapThereSub' } as const;
 const BIBLE_LATER_WORDS = {
   done: { title: 'nearby.save.doneTitle', sub: 'nearby.save.doneBibleLaterSub' },
   partial: { title: 'nearby.save.partialTitle', sub: 'nearby.save.partialBibleLaterSub' }
 } as const;
-type SaveWords = (typeof SAVE_DOWNLOAD_WORDS)[NearbySavePhase] | (typeof BIBLE_LATER_WORDS)[keyof typeof BIBLE_LATER_WORDS] | typeof TAP_THERE_WORDS;
+type SaveWords = (typeof SAVE_DOWNLOAD_WORDS)[NearbySavePhase] | (typeof BIBLE_LATER_WORDS)[keyof typeof BIBLE_LATER_WORDS] | typeof TAP_THERE_WORDS | typeof BUSY_WORDS;

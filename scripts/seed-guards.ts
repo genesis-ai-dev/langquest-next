@@ -35,6 +35,7 @@ export function argsProblem(argv: readonly string[]): string | null {
  * checks, the upload through the Worker, and the library's sources. Tests and notes are not.
  */
 export const SEED_PATHS = [
+  'scripts/open-media', 'server/aquiferUbs.ts', 'server/languoidLink.ts',
   'scripts/library-seed.ts', 'scripts/local-supabase.ts', 'scripts/fia-*.ts', 'scripts/seed-*.ts', 'scripts/sources-seed.ts',
   'packages/core/src', 'packages/sync/src/workerBlobs.ts', 'library', ':(exclude)*.test.ts', ':(exclude)*.md'
 ];

@@ -1,7 +1,7 @@
 // The rules the watches' scripts and the server share, in one place: the watch for user issues
 // (scripts/user-issues.mjs and the files it is split into, scripts/agent-research.mjs), the nightly look
 // at the tutorial videos (scripts/tutorial-review.mjs), and what the app's Worker checks of what they send
-// (server/userIssues.ts, server/linear.ts, server/tutorialFeedback.ts import these). Plain Node with no
+// (server/userIssues.ts, server/issues.ts, server/tutorialFeedback.ts import these). Plain Node with no
 // import at all, as scripts/card-words.mjs is: the workflows copy it beside the scripts before Claude runs
 // (.github/workflows/user-issues.yml, tutorial-review.yml), so the steps after Claude run a trusted copy.
 // Types: watch-model.d.mts.
@@ -15,7 +15,7 @@
  * (scripts/user-issues-text.mjs agentIssuesToAdd), so the fix team takes it as any other issue. `found`: an issue
  * another agent of the dashboard found and filed with the label FOUND_LABEL (Ask Claude), taken the same way.
  */
-export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly', 'found'];
+export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly', 'found', 'email'];
 
 /**
  * A kind of problem, as the database names it: its family, then the record's code-like tags
@@ -55,6 +55,30 @@ export const LESSON_MAX = 300;
  */
 export const PLAN_TEXT = { next: 300, steps: 600, probe: 6000 };
 
+// ---- the steps Claude chose for an admin's message ------------------------------------------------
+
+/**
+ * What a list of Claude's steps may hold, for a user issue, a question on a card and an instruction on a tutorial video
+ * (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md). `kind` is what Claude read the message as.
+ */
+export const STEPS_MAX = { steps: 12, words: 120, kind: 80 };
+export const STEP_STATES = ['waiting', 'running', 'done', 'skipped'];
+
+/** The kind and the steps in what a workflow sent, checked; `wrong` makes the error that its door knows. */
+export function parseChosenSteps(input, wrong) {
+  const kind = input.kind === undefined || input.kind === '' ? null : input.kind;
+  if (kind !== null && (typeof kind !== 'string' || kind.length > STEPS_MAX.kind || EMAIL.test(kind))) throw wrong(`kind: at most ${STEPS_MAX.kind} characters, no address`);
+  const raw = input.steps;
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > STEPS_MAX.steps) throw wrong(`steps: a list of 1 to ${STEPS_MAX.steps}`);
+  const steps = raw.map((x, n) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) throw wrong(`steps[${n}]: an object`);
+    if (typeof x.words !== 'string' || !x.words.trim() || x.words.length > STEPS_MAX.words || EMAIL.test(x.words)) throw wrong(`steps[${n}].words: 1 to ${STEPS_MAX.words} characters, no address`);
+    if (!STEP_STATES.includes(x.state)) throw wrong(`steps[${n}].state: one of ${STEP_STATES.join(', ')}`);
+    return { words: x.words.trim(), state: x.state };
+  });
+  return { kind, steps };
+}
+
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b/gi;
 const PHONE_NUMBER = /\+\d[\d ().-]{6,}\d/g;
@@ -87,3 +111,16 @@ export const isClosedState = (state) => state?.type === 'completed' || ((state?.
  * reply or suggestion shows or explains it (Caleb, 2026-10-29): a public how-to teaches anyone to see through it.
  */
 export const DISGUISE = /\b(disguis\w*|calculators?|notepads?)\b/i;
+
+const TRIED_AGAIN = /^why=(filmHeld|checksFailed|tooSlow|broke)\b/;
+/**
+ * Whether Claude takes a video change that failed again by itself, as ops.tutorial_fix_retries says: fewer than `most`
+ * tries (the approved flow's number: flow-code.mjs videoTries), in the last 3 days, and its film, checks, merge or job
+ * stopped it, or a nightly look started it again (`again`,
+ * docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+ */
+export function triesAgain(fix, now, most) {
+  if (fix?.state !== 'failed' || !((fix.tries ?? most) < most)) return false;
+  const fresh = (at) => now - Date.parse(at) < 3 * 24 * 3600_000;
+  return (!!fix.again && Date.parse(fix.again) >= Date.parse(fix.at) && fresh(fix.again)) || (TRIED_AGAIN.test(fix.note ?? '') && fresh(fix.at));
+}

@@ -51,3 +51,17 @@ Amended (2026-11-30, Carl Sauder): each row also says when this phone last
 finished a session with that teammate, or "unknown" with none in 14 days, and
 flags a later try that did not finish. Its help is `nearby.last.help`, which
 replaces the fold's help (docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md).
+
+Amended (2026-12-21, Carl Sauder): a teammate's row is the only place on Share
+nearby that says how sharing with them stands and what went across. In Carl's
+test the numbers for the other phone stood in three or four places (the card at
+the top, the row, and a "What was shared" card for every session), and nothing
+said plainly that a recording was sent or received. He asked for one place. The
+row now counts recordings sent and received first, then changes and the rest,
+each only once there is one, as they move and after, added up over every
+session with that teammate since LangQuest opened. Why the last session ended
+short, and what did not come, are lines under them. "What was shared" and the
+"Up to date" banner go: the badge says it, and the switch's line still does. A
+teammate whose recordings wait is not "Up to date": an amber line says so. The
+badge sits under the name, since beside the counts it left them too little
+width on a small phone. A teammate shared with keeps a row after they leave.

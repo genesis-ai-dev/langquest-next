@@ -315,10 +315,15 @@ export function summarizeBooks(entries: Entry[], filter: MapFilter, forYou: Set<
   return [...canonBooks().flatMap((b) => by.get(b.id) ?? []), ...(by.get(OTHER) ? [by.get(OTHER)!] : [])];
 }
 
+/** The counts of a language's map, as its Filter sheet says them: "6 of 97 recorded · 1 done · 2 with reviewers". The done count chooses the plural form ("1 listo", "2 listos"). */
+export function homeSummary(p: Pick<LanguageProgress, 'total' | 'recorded' | 'done' | 'waiting'>): string {
+  return t('map.home.summary', { count: p.done, recorded: fmt(p.recorded), total: fmt(p.total), done: fmt(p.done), waiting: fmt(p.waiting) });
+}
+
 /** What a book row says under its name, and how it reads aloud: "25/97", with a filter set how many match. */
 export function bookRowWords(b: BookSummary, filter: MapFilter): { sub: string; label: string } {
   const sub = b.waiting ? t('map.waiting') : b.recorded > 0
-    ? b.done ? t('map.book.recordedDone', { recorded: fmt(b.recorded), total: fmt(b.total), done: fmt(b.done) }) : t('map.book.recorded', { recorded: fmt(b.recorded), total: fmt(b.total) })
+    ? b.done ? t('map.book.recordedDone', { count: b.done, recorded: fmt(b.recorded), total: fmt(b.total), done: fmt(b.done) }) : t('map.book.recorded', { recorded: fmt(b.recorded), total: fmt(b.total) })
     : t('map.book.notStarted');
   const label = sentences([b.name, sub, ...(filter !== 'all' ? [matchingWords(filter, b.matching)] : []),
     // With the feedback filter set, "N with feedback" is said once, as the match count.
@@ -329,17 +334,6 @@ export function bookRowWords(b: BookSummary, filter: MapFilter): { sub: string; 
 /** An outline language (lessons, stories): passages in no book, none waiting to be broken up (MAP-6). */
 export function isOutline(entries: readonly Entry[], waiting: readonly string[]): boolean {
   return entries.length > 0 && waiting.length === 0 && entries.every((e) => !e.place.bookId);
-}
-
-/** An outline language's folders, each with its items, in the order they first appear. */
-export function outlineSections(entries: readonly Entry[]): [string, Entry[]][] {
-  const by = new Map<string, Entry[]>();
-  for (const e of entries) {
-    const list = by.get(e.place.bookLabel);
-    if (list) list.push(e);
-    else by.set(e.place.bookLabel, [e]);
-  }
-  return [...by.entries()];
 }
 
 /** What the map's search finds: books by name, or, once a chapter is typed, the passages there. */
@@ -471,34 +465,31 @@ export function chapterRows(chapters: readonly ChapterTile[], cols: number): Cha
 
 /**
  * A tile's spoken label: the chapter and its state, then what the three
- * marks leave out (parts, for you, kept on this device, changed since
- * recorded, outside the filter). `kept` is the chapter's passages that are
- * kept on this device; the mark is green only when every kept one is ready
- * (decisions.md 61).
+ * marks leave out (parts, for you, changed since recorded, outside the
+ * filter). Whether its passage is on this device is its download button's to
+ * say, a stop of its own on the tile: the label said "kept (downloading)"
+ * for one that waited offline.
  */
-export function tileLabel(c: ChapterTile, kept: readonly { ready: boolean }[], changed: boolean): string {
+export function tileLabel(c: ChapterTile, changed: boolean): string {
   const parts = c.list.length;
-  const keptWhere = kept.length === parts ? (parts > 1 ? t('map.tile.keptAll') : t('map.tile.kept')) : t('map.tile.keptSome', { count: parts, kept: fmt(kept.length) });
-  const keptLabel = kept.length === 0 ? null : kept.every((u) => u.ready) ? keptWhere : t('map.tile.downloading', { kept: keptWhere });
   const state = c.tone === 'review' && c.steps
     ? t('map.tile.stateSteps', { state: toneLabel(c.tone), cleared: fmt(c.cleared), steps: fmt(c.steps) }) : toneLabel(c.tone);
   return clauses([
     t('map.tile.chapter', { n: fmt(c.n), state }),
     ...(parts > 1 ? [t('map.tile.parts', { count: parts })] : []),
     ...(c.mine ? [t('map.tile.forYou')] : []),
-    ...(keptLabel ? [keptLabel] : []),
     ...(changed ? [t('map.tile.changedSinceRecorded')] : []),
     ...(c.matches ? [] : [t('map.tile.outsideFilter')])
   ]);
 }
 
-/** What help mode says a chapter tile does, and what the marks on it mean: the corner shows the kept mark, else the changed flag. */
-export function tileHelp(c: ChapterTile, kept: readonly { ready: boolean }[], changed: boolean): string {
+/** What help mode says a chapter tile does, and what the marks on it mean. */
+export function tileHelp(c: ChapterTile, changed: boolean): string {
   const parts = c.list.length;
   return [
     parts > 1 ? t('map.tile.pickHelp', { count: parts }) : parts === 1 ? t('map.tile.openHelp') : t('map.tile.noneHelp'),
     parts ? t('map.tile.marksHelp') : null,
-    kept.length ? (kept.every((u) => u.ready) ? t('map.marks.keptHelp') : t('map.marks.downloadingHelp')) : changed ? t('map.marks.changedHelp') : null,
+    changed ? t('map.marks.changedHelp') : null,
     c.matches ? null : t('map.tile.outsideHelp')
   ].filter(Boolean).join(' ');
 }

@@ -23,9 +23,9 @@
 // (reviewing/reviewVoice.tsx), and the parts', words' and notes' buttons.
 // Where they play differently, an option of ClipOptions says how.
 import { isStored, type BlobRef } from '@langquest-next/core';
-import { classifyTransferFailure, type AudioCounter } from '@langquest-next/sync';
+import { transferFailureCode, type AudioCounter } from '@langquest-next/sync';
 import { createAudioPlayer } from 'expo-audio';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState, type RefObject } from 'react';
 import { Platform } from 'react-native';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
@@ -127,7 +127,7 @@ export function usePlayback(o: PlaybackOptions): Playback {
   // Report only real changes, so a stop that was already stopped never resumes recording twice.
   const reported = useRef(false);
   const opts = useRef(o);
-  opts.current = o;
+  useInsertionEffect(() => { opts.current = o; });
 
   const setPlaying = (on: boolean) => {
     setPlayingState(on);
@@ -306,8 +306,8 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
   /** Who says what plays (nowPlaying.ts): this clip, the same object while it is on screen. */
   const [owner] = useState(() => ({}));
   const indexRef = useRef(0);
-  /** A seek is loading a clip it will leave paused: wanted, but nothing is meant to be playing. */
-  const loadingPaused = useRef(false);
+  /** The run in which a seek loads a clip it will leave paused: wanted, but nothing is meant to be playing. */
+  const pausedRun = useRef<number | null>(null);
   const signature = uriProp ?? hashes.join(':');
   const live = useRef({ language, hashes, opts });
   live.current = { language, hashes, opts };
@@ -315,6 +315,8 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
     language, listen: opts.listen, disabled: opts.disabled, unlock: !opts.published, afterMic: opts.published, letGo: opts.letGo,
     onHalt: () => pauseNowPlaying(owner)
   });
+  /** Only while that run is the newest: a later jump or Play is a run of its own. */
+  const loadingPaused = () => pausedRun.current !== null && pb.current(pausedRun.current);
   useFilesHere(language.blobs.store, uriProp ? NO_FILES : hashes);
   useEffect(() => {
     pb.reset();
@@ -358,7 +360,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
       uri = (ref && lang.blobs.uriFor(ref)) || undefined;
       if (!uri && ref && !o.hereOnly && lang.state && isStored(lang.state, hash)) {
         try { uri = await pb.link(WHOLE_BEFORE_PLAY && !o.published ? lang.blobs.wholeUri(ref) : lang.blobs.streamUri(ref)); } catch (err) {
-          noteExpected(`${where} stream`, err, classifyTransferFailure(err));
+          noteExpected(`${where} stream`, err, transferFailureCode(err));
           pb.count('streamFail');
           if (pb.current(run)) pb.stopped(t('common.audioCouldNotLoad'));
           return;
@@ -411,7 +413,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
 
   async function toggle(handed?: PlayWait) {
     if (opts.disabled || (!available && !opts.hereOnly)) { handed?.end(); return; }
-    if (pb.wants() && !loadingPaused.current) { handed?.end(); pb.halt(); return; }
+    if (pb.wants() && !loadingPaused()) { handed?.end(); pb.halt(); return; }
     if (opts.hereOnly && !hereNow()) {
       // Said at once, before anything shows as playing.
       stopAudioPlayback();
@@ -451,14 +453,15 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
       try { await p.seekTo(within); setAt(within); } catch (err) { pb.setError(t('recording.player.couldNotSeek', { code: reportError(`${where} seek`, err) })); }
       return;
     }
-    // Another clip: load it there, playing only if it was playing.
-    const was = pb.wants();
+    // Another clip: load it there, playing only if it was playing. One tap on the bar jumps twice (as the finger
+    // touches and as it lifts), so an earlier jump may still be loading paused: that is not playing.
+    const was = pb.wants() && !loadingPaused();
     const run = pb.move();
     if (!was) {
       // Load paused: play then pause once it is ready. Play pressed meanwhile starts a run of its own
       // (toggle) and this one must not stop it (A11Y-015: a key press right after a seek).
-      loadingPaused.current = true;
-      try { await playFrom(i, within, run); } finally { loadingPaused.current = false; }
+      pausedRun.current = run;
+      try { await playFrom(i, within, run); } finally { if (pausedRun.current === run) pausedRun.current = null; }
       if (!pb.current(run)) return;
       pb.halt();
       setIndex(i); indexRef.current = i; setAt(within);
@@ -475,7 +478,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
   }
 
   return {
-    playing: pb.playing, loading: pb.playing && !pb.sounding && !loadingPaused.current, available, error: pb.error, elapsed, total, lengths,
+    playing: pb.playing, loading: pb.playing && !pb.sounding, available, error: pb.error, elapsed, total, lengths,
     toggle: () => void toggle(), playWaited: (w) => void toggle(w), stop: pb.halt, seekTo: (s) => void seekTo(s), back10: () => void seekTo(elapsed - 10),
     skip: (s) => void skip(s)
   };

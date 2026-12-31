@@ -86,3 +86,8 @@ not reach the app); filming again at the next night (up to a day late).
 
 Reverse if: a fix that merged this way breaks something people use, or
 admins find that they want to read each change before it merges.
+
+Amended (2026-12-22, Caleb Koster): a fault of the app that Claude's look at
+the films finds, and a clear fix whose cause is in the app, go to the agent
+team without an admin's Fix it
+(`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).

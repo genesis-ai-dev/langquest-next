@@ -42,3 +42,15 @@ page (a read each 10 seconds is enough for stages that take minutes).
 
 Reverse if: GitHub's API limits stop the reads (one read each 10 seconds for
 each open card with a run), or the work moves off GitHub Actions.
+
+Amended (2026-12-21, LAN-327 fix by the agent team): the page reads a run
+only until it sees the run end, since GitHub never changes an ended run. On 2026-12-21 an admin
+told Claude to merge the fixes of 13 cards in 15 minutes. Their runs had all ended by 14:51,
+but each card waited for an answer that did not come, because the watch's
+Claude failed each run until 16:51. So the page read every ended run each
+10 seconds, in two tabs, until the cards' 2 hours ran out at about 16:45.
+That is two GitHub calls each read, against the dashboard's 5,000 an hour.
+The Worker answered 6,741 of the reads with an error, in waves that start
+each hour and stop near its end, as GitHub's hourly allowance runs out and
+comes back. The reverse condition above came true. The
+reads of runs that still run stay as they were.

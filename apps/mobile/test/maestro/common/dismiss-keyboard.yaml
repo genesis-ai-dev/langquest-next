@@ -10,6 +10,16 @@ appId: com.frontierrnd.langquestnext
       platform: Android
     commands:
       - hideKeyboard
+# iOS's "Save Password?" box for the sign-in can come minutes late, with the
+# keyboard: over the Map's search it hid LABEL, and the tap failed
+# (P0-coordinator-ask-override, iOS nightly 2026-12-19, LAN-553). Say no, as
+# sign-in.yaml does. The run also turns AutoFill Passwords off (maestro-ui.mjs).
+- runFlow:
+    when:
+      platform: iOS
+      visible: "Save Password\\?"
+    commands:
+      - tapOn: "Not Now"
 - runFlow:
     when:
       platform: iOS

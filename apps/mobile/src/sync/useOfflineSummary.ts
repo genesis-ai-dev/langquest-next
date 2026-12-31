@@ -1,6 +1,7 @@
 // What is kept on this phone, for screens to follow (sync/offline.tsx).
 import { useMemo, useSyncExternalStore } from 'react';
-import { keptOfflineMap, referenceStanding, type OfflineOverview } from './offlineText';
+import type { OfflineSummary } from '@langquest-next/core';
+import { keptOfflineMap, referenceStanding } from './offlineText';
 import { useSyncStatus } from './useSyncStatus';
 import { onStudyFiles, studyRevision } from '../study/studyFiles';
 import { onReferenceFiles, referenceRevision } from './referenceCounts';
@@ -10,15 +11,14 @@ import { onReferenceOrStudy } from './referenceNews';
 /**
  * The whole scope: the audio counts worked out from the phone's table after
  * changes (decisions.md 143), with passages counted ready only once their
- * study files are here too. Null until first counted.
+ * reference material is here too. Null until first counted.
  */
-export function useOfflineSummary(): OfflineOverview | null {
+export function useOfflineSummary(): OfflineSummary | null {
   const { offlineSummary: audio, keptOffline } = useSyncStatus();
   const rev = useReferenceRevision();
   return useMemo(() => {
     if (!audio) return null;
-    const kept = [...keptOfflineMap(keptOffline).values()];
-    return { ...audio, ready: kept.filter((u) => u.ready).length, studyToFetch: kept.reduce((n, u) => n + u.studyTotal - u.studyHere, 0) };
+    return { ...audio, ready: [...keptOfflineMap(keptOffline).values()].filter((u) => u.ready).length };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rev is the reference material's news, which keptOfflineMap reads
   }, [audio, keptOffline, rev]);
 }

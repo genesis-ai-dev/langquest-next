@@ -2,15 +2,17 @@
 // SETUP-049 to SETUP-057, SETUP-081 for key word fields, and SETUP-082 for shared key words). The local library has FIA's study guides and
 // LangQuest's question sets, but no Bible (no source@1 is seeded), so the
 // Bible rows are checked as far as an empty list goes.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { commands } from '@langquest-next/core';
 import {
-  back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, primary, screenText, syncNow, test, text,
+  back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, pathTo, primary, screenText, syncNow, test, text,
   useWorld
 } from './support';
-import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languagePage, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
+import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languagePage, openKind, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
 import { act, langAs } from './reviewing-helpers';
+import { catalog, say } from './account-helpers';
 
 const world = useWorld();
 
@@ -21,6 +23,29 @@ async function alphaReference(page: Page, who: 'ADMIN' | 'COORD' = 'ADMIN'): Pro
   await languagePage(page, w, 'Alpha');
   await referenceLibrary(page);
   await expectOnScreen(page, 'Reference material', 'What translators are offered');
+}
+
+/** The names of the buttons and fields in sight that a control's touch area lies over (a list's rows end where the list does). */
+function coveredBy(control: Locator): Promise<string[]> {
+  return control.evaluate((el) => {
+    const a = el.getBoundingClientRect();
+    const names: string[] = [];
+    for (const other of document.querySelectorAll<HTMLElement>('[role="button"], button, input, textarea')) {
+      if (other === el || el.contains(other) || other.contains(el) || !other.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const b = other.getBoundingClientRect();
+      let { top, bottom } = b;
+      for (let up = other.parentElement; up; up = up.parentElement) {
+        if (getComputedStyle(up).overflowY === 'visible') continue;
+        const clip = up.getBoundingClientRect();
+        top = Math.max(top, clip.top);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+      if (b.width > 0 && bottom - top > 0.5 && Math.min(bottom, a.bottom) - Math.max(top, a.top) > 0.5 && Math.min(b.right, a.right) - Math.max(b.left, a.left) > 0.5) {
+        names.push(other.getAttribute('aria-label') ?? other.textContent ?? other.tagName);
+      }
+    }
+    return names;
+  });
 }
 
 for (const who of ['ADMIN', 'COORD'] as const) {
@@ -48,6 +73,14 @@ test('SETUP-050 Bibles: the organization\'s and a language\'s', async ({ page })
   await orgHome(page, w);
   await setup(page);
   await text(page, 'Reference material').click();
+  const media = byId(page, 'open-media');
+  await expect(media).toHaveAttribute('aria-checked', 'true');
+  await media.click();
+  await expect(media).toHaveAttribute('aria-checked', 'false');
+  await expectOrgSent(page, w);
+  await media.click();
+  await expect(media).toHaveAttribute('aria-checked', 'true');
+  await expectOrgSent(page, w);
   await text(page, 'Bibles').click();
   await expectOnScreen(page, 'What the organization recommends to every language.', /Recommended · \d+/i);
   await back(page).click();
@@ -56,7 +89,7 @@ test('SETUP-050 Bibles: the organization\'s and a language\'s', async ({ page })
   await referenceLibrary(page);
   await text(page, 'Bibles').click();
   await expectOnScreen(page, 'What this language’s team is offered', /Recommended · \d+/i);
-  // No Bible is in the local library: Recommend here and Stop recommending here need the preview environment.
+  // No Bible is in the local library, so Recommend here and Stop recommending here are not covered.
   await expectOnScreen(page, /No Bible is recommended here yet\.|Not recommended here/);
 });
 
@@ -168,6 +201,15 @@ test('SETUP-056 Write a guide and publish it', async ({ page }) => {
   await primary(page).click();
   await text(page, 'Write a guide').click();
   await expectOnScreen(page, 'Write a guide', 'Details', 'Steps', 'Media', 'Glossary');
+  // The page is longer than the screen: its round down arrow covers no choice, at any height of the window (LAN-479).
+  const arrow = byId(page, 'more-below');
+  const size = page.viewportSize()!;
+  for (const less of [0, 16, 32, 48, 64]) {
+    await page.setViewportSize({ width: size.width, height: size.height - less });
+    await expect(arrow).toBeVisible();
+    await expect.poll(() => coveredBy(arrow), `${less} shorter`).toEqual([]);
+  }
+  await page.setViewportSize(size);
   await button(page, 'Done').click();
   await expectToast(page, /things? to fix before publishing\./);
   await expectOnScreen(page, 'Before publishing', 'Give the guide a title.');
@@ -193,6 +235,40 @@ test('SETUP-056 Write a guide and publish it', async ({ page }) => {
   await expectOrgSent(page, w);
   expect(await orgRefused(page, w)).toEqual([]);
 });
+
+/** Choices whose pill runs past a side of the window, by name; each must be on the screen at all. */
+async function pastTheEdge(page: Page, names: string[]): Promise<string[]> {
+  const past: string[] = [];
+  for (const name of names) {
+    const chip = button(page, name);
+    await expect(chip, name).toBeVisible();
+    const box = (await chip.boundingBox())!;
+    if (box.x < 0 || box.x + box.width > page.viewportSize()!.width) past.push(name);
+  }
+  return past;
+}
+
+// The step choices stood in a row that scrolls sideways: in Tagalog the second one was cut at the screen's edge (LAN-605).
+for (const code of ['tl', 'pt']) {
+  test(`SETUP-056 ${code} every step, language and licence choice of a new guide is in sight`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD', { path: pathTo('org-language') });
+    await text(page, say(words, 'org.language.referenceMaterial')).click();
+    await text(page, say(words, 'getReady.helps.all')).click();
+    await expect(text(page, say(words, 'config.reference.addMaterial'))).toBeVisible();
+    await primary(page).click();
+    await text(page, say(words, 'config.reference.writeGuide')).click();
+    const steps = [say(words, 'guides.methods.fia'), say(words, 'guides.methods.blank')];
+    const licences = ['allRightsReserved', 'ccByNcNd', 'ccByNcSa', 'ccBySa', 'ccBy', 'cc0'].map((l) => say(words, `core.licenses.${l}.name`));
+    for (const width of [430, 360]) {
+      await page.setViewportSize({ width, height: 932 });
+      await expect.poll(() => pastTheEdge(page, steps), `step choices at ${width}`).toEqual([]);
+      await expect.poll(() => pastTheEdge(page, [say(words, 'reference.language.another')]), `language choices at ${width}`).toEqual([]);
+      await expect.poll(() => pastTheEdge(page, licences), `licence choices at ${width}`).toEqual([]);
+    }
+  });
+}
 
 test('SETUP-057 Edit a guide; a draft is kept', async ({ page }) => {
   await alphaReference(page);
@@ -223,6 +299,7 @@ test('SETUP-081 Key word fields: hide one in a language, add one, set it on a wo
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
+  await openKind(page, 'words');
   await text(page, 'Key word fields').click();
   await expectOnScreen(page, 'Recording', 'Definition', 'Proper noun', 'Status', 'Other forms', 'Notes on this word', 'History');
   // Hidden in Alpha only, it differs from the organization; on again, Alpha follows the organization.
@@ -253,6 +330,24 @@ test('SETUP-081 Key word fields: hide one in a language, add one, set it on a wo
   await expectOnScreen(page, 'Noun');
   await expectSent(page, w);
   await expectNothingRefused(page, w);
+});
+
+test.describe('in Bangla', () => {
+  test.use({ locale: 'bn-BD' });
+  test('SETUP-081 The Key word fields row counts in Bangla digits', async ({ page }) => {
+    const w = world();
+    const bn = JSON.parse(readFileSync(new URL('../../apps/mobile/src/i18n/bn.json', import.meta.url), 'utf8'));
+    const counted = /^[০-৯]+টির মধ্যে [০-৯]+টি দেখানো হচ্ছে$/;
+    await openAs(page, w, 'COORD');
+    await languagePage(page, w, 'Alpha');
+    await text(page, bn.org.language.referenceMaterial).click();
+    await byId(page, 'material-words').click();
+    await expect(byId(page, 'key-word-fields').getByText(counted)).toBeVisible();
+    // All reference material has the same row.
+    await text(page, bn.getReady.helps.all).click();
+    await expect(text(page, bn.config.reference.keyTermsSection)).toBeVisible();
+    await expect(byId(page, 'key-word-fields').getByText(counted)).toBeVisible();
+  });
 });
 
 test('SETUP-082 Shared key words: add two, put them in a row, put a word of Alpha\'s in the row, note on the row', async ({ page }) => {
@@ -310,6 +405,7 @@ test('SETUP-082 Shared key words: add two, put them in a row, put a word of Alph
   // Alpha's word goes in the Nepali word's row, so the English word is in it too (docs/decisions/2026-12-07-key-words-in-rows.md).
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
+  await openKind(page, 'words');
   await text(page, /with a Alpha word$/).click();
   await text(page, word).click();
   await button(page, 'Link to a shared word').click();

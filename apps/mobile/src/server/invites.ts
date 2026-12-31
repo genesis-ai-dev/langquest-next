@@ -40,6 +40,10 @@ export function canHelpSignIn(profileId: string) {
   return supabase.rpc('can_help_sign_in', { p_profile: profileId });
 }
 
+export function signInNameFor(profileId: string) {
+  return supabase.rpc('sign_in_name_for', { p_profile: profileId });
+}
+
 /** An Edge Function (`join`, `sign-in-code`, `send-invite`); a refusal comes back as `error` with the response as its context. */
 export function invokeFunction(name: string, body: Record<string, unknown>) {
   return supabase.functions.invoke(name, { body });

@@ -1,0 +1,13 @@
+# On Sync and offline, bring the Backup fold up and open it.
+appId: com.frontierrnd.langquestnext
+---
+- scrollUntilVisible:
+    element:
+      id: "sync-backup"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "sync-backup"
+- scrollUntilVisible:
+    element: "Restore from a backup"
+    direction: DOWN

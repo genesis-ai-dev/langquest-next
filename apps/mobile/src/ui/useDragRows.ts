@@ -3,7 +3,7 @@
 // way, and the list scrolls while it is held near the top or bottom of the
 // pane. Dropping says where the row landed among the rows; dragModel.ts
 // holds the rules.
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, PanResponder, type PanResponderInstance, Platform, type ViewInstance } from 'react-native';
 import { dropPlan, edgeSpeed, type DropPlan, type RowBox } from './dragModel';
 
@@ -49,12 +49,14 @@ export function useDragRows(keys: readonly string[], enabled: boolean, onDrop: (
   show?: { key: string; at: number } | null): DragRows {
   const scroll = useContext(DragScrollContext);
   const boxes = useRef(new Map<string, RowBox>());
-  const [drag, setDrag] = useState<{ key: string; dy: number } | null>(null);
+  // The row being dragged, how far, and where it would land, worked out as it moves from where the rows are then.
+  const [drag, setDrag] = useState<{ key: string; dy: number; plan: DropPlan | null } | null>(null);
+  const moveTo = (key: string, dy: number) => setDrag({ key, dy, plan: dropPlan(laidOut(), key, dy) });
   // The gesture's own movement and what the pane scrolled under it since it began.
   const live = useRef({ key: '', moved: 0, scrolled: 0, fingerY: 0, at: 0 });
   const [tapped, setTapped] = useState<{ key: string; at: number } | null>(null);
   const latest = useRef({ enabled, onDrop, scroll, keys });
-  latest.current = { enabled, onDrop, scroll, keys };
+  useInsertionEffect(() => { latest.current = { enabled, onDrop, scroll, keys }; });
   /** The laid-out rows still on the card (a deleted part's row is gone). */
   const laidOut = () => latest.current.keys.flatMap((k) => { const b = boxes.current.get(k); return b ? [b] : []; });
   const frame = useRef<number | null>(null);
@@ -77,7 +79,7 @@ export function useDragRows(keys: readonly string[], enabled: boolean, onDrop: (
     return () => cancelAnimationFrame(id);
   }, [showKey, showAt]);
 
-  const plan = useMemo<DropPlan | null>(() => (drag ? dropPlan(laidOut(), drag.key, drag.dy) : null), [drag]);
+  const plan = drag?.plan ?? null;
 
   const stopScrolling = () => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -92,7 +94,7 @@ export function useDragRows(keys: readonly string[], enabled: boolean, onDrop: (
     const moved = s.by(speed);
     if (moved !== 0) {
       live.current.scrolled += moved;
-      setDrag({ key: live.current.key, dy: live.current.moved + live.current.scrolled });
+      moveTo(live.current.key, live.current.moved + live.current.scrolled);
     }
     frame.current = requestAnimationFrame(edgeLoop);
   };
@@ -125,12 +127,12 @@ export function useDragRows(keys: readonly string[], enabled: boolean, onDrop: (
           if (Platform.OS === 'web') remeasure();
           live.current = { key, moved: 0, scrolled: 0, fingerY: g.y0, at: Date.now() };
           latest.current.scroll?.hold(true);
-          setDrag({ key, dy: 0 });
+          moveTo(key, 0);
         },
         onPanResponderMove: (_e, g) => {
           live.current.moved = g.dy;
           live.current.fingerY = g.moveY;
-          setDrag({ key, dy: g.dy + live.current.scrolled });
+          moveTo(key, g.dy + live.current.scrolled);
           if (frame.current === null) frame.current = requestAnimationFrame(edgeLoop);
         },
         onPanResponderRelease: () => finish(true),

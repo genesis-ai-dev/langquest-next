@@ -19,7 +19,8 @@ appId: com.frontierrnd.langquestnext
     text: "${PASSAGE}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - tapOn: "1\\. Record\\..*"
 - extendedWaitUntil:

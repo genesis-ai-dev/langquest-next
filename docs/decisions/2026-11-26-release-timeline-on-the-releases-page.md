@@ -61,3 +61,7 @@ their height from the tallest bar on screen, not from every day read. Caleb
 saw that one old hour of over 8,800 failures kept today's 100 failures an hour
 almost flat. The heights change as the line scrolls or zooms. The overview
 above the line still shows every day read, so it keeps the tallest bar of all.
+
+Amended (2026-12-21, Carl Sauder): the line of merges sits under the
+page's summary, not above it, so the page opens on where each build is and
+what the stores say (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).

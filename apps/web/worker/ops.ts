@@ -18,9 +18,8 @@ const plain = (text: string) => new Response(text, {
 });
 
 /**
- * The request, passed on unchanged. Without the binding (preview, which has
- * no database of its own yet, and a local Worker started without the admin
- * one) it says so instead of falling through to the page. When the bound
+ * The request, passed on unchanged. Without the binding (a local Worker
+ * started without the admin one) it says so instead of falling through to the page. When the bound
  * Worker throws (it is only the placeholder `npm run secrets` makes, before
  * `npm run admin:deploy`, as happened on 2026-10-23) the page says it is not
  * deployed, rather than Cloudflare's error 1101 for this whole Worker; the

@@ -37,6 +37,35 @@ pause, but they should not have to.
    finger moves. No list read aloud without saying why it matters. Made-up people
    are introduced by what they do ("your team leader, here Daniel").
 
+## Where the light goes
+
+The light tells the viewer where to look, so it must agree with the voice at
+every moment, not only in the middle of a line.
+
+- **Light only what the voice names now.** One line, one part. When a line names
+  two parts, make two steps, so that the light goes to each as it is named.
+- **Light the whole thing the viewer needs**: the button or the card, not one
+  word in it, and not the whole list when the voice names one row.
+- **Look for the part inside what is open.** A sheet or a dialog often shows the
+  same words as the row behind it. Find the part in the sheet
+  (`page.getByRole('dialog')`), or the light goes to the row that nobody can see.
+- **Find a row of a list by its place, not by its name**, when the app sorts the
+  list by name (languages, people). The names are translated, so the order is
+  another one in each language: a light "from English to Bislama" was on four
+  rows in English and on one wrong row in Burmese.
+- **Say what a line is about when nothing on the screen is it.** A line that
+  explains, and names no part, lights nothing (leave out `part`).
+- **One person, one part.** When the viewers do different things (one starts an
+  organization, one has an invite), say first which part is for whom. Then give
+  each person their whole way in one part, with its own title (`chapter`). Never
+  put one person's steps between another's.
+- **Open with one sentence on what the video shows, then name the first part**
+  ("Here's how to invite your team. Tap Manage."). The film lights the part at
+  the second sentence.
+- **Say the word that is on the button**, in each language too. "Tap Import"
+  beside a button that says another word sends the eye away from the light.
+- **Do not add a pause or a step only to move the light.** The film moves it.
+
 ## Limits
 
 - **Truth first.** Every claim is checked against the app. Labels are quoted

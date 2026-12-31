@@ -38,7 +38,8 @@ export type Random = (n: number) => Uint8Array;
  * patterns fall in any case; what holds them is the Keychain or Keystore
  * and the waits after wrong guesses. Stored per wrap, so it can change.
  */
-const ITERATIONS = 10_000;
+/** The rounds a new wrap stretches its secret with (stored per wrap, so a wrap made with other counts still opens). */
+export const ITERATIONS = 10_000;
 
 export function newDataKey(random: Random): string {
   return bytesToHex(random(32));
@@ -48,6 +49,9 @@ export function newDataKey(random: Random): string {
 const pause = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
 const ROUNDS_BETWEEN_PAUSES = 2_000;
 
+/** Told, at each pause and at the end, how many rounds of stretching went by since it was last told: for a bar. */
+export type Rounds = (rounds: number) => void;
+
 /**
  * PBKDF2-HMAC-SHA256 for one 32-byte block, as `pbkdf2Async` of
  * @noble/hashes computes it (the tests hold the two equal). That one pauses
@@ -55,7 +59,7 @@ const ROUNDS_BETWEEN_PAUSES = 2_000;
  * stood still for the seconds it took; this one pauses on a timer, so
  * "Signing out…" shows and the screen keeps moving.
  */
-export async function pbkdf2Sha256(password: string, salt: Uint8Array, iterations: number, wait: () => Promise<void> = pause): Promise<Uint8Array> {
+export async function pbkdf2Sha256(password: string, salt: Uint8Array, iterations: number, wait: () => Promise<void> = pause, rounds?: Rounds): Promise<Uint8Array> {
   const prf = hmac.create(sha256, utf8ToBytes(password));
   const first = new Uint8Array(salt.length + 4);
   first.set(salt);
@@ -63,34 +67,40 @@ export async function pbkdf2Sha256(password: string, salt: Uint8Array, iteration
   const u = prf.clone().update(first).digest();
   const out = u.slice();
   let work = prf.clone();
+  let told = 0;
   for (let i = 1; i < iterations; i++) {
     work = prf._cloneInto(work);
     work.update(u).digestInto(u);
     for (let j = 0; j < out.length; j++) out[j] ^= u[j]!;
-    if (i % ROUNDS_BETWEEN_PAUSES === 0) await wait();
+    if (i % ROUNDS_BETWEEN_PAUSES === 0) {
+      rounds?.(i - told);
+      told = i;
+      await wait();
+    }
   }
+  rounds?.(Math.max(iterations, 1) - told);
   return out;
 }
 
-function derive(secret: string, salt: string, iterations: number): Promise<Uint8Array> {
-  return pbkdf2Sha256(secret.normalize('NFC'), hexToBytes(salt), iterations);
+function derive(secret: string, salt: string, iterations: number, rounds?: Rounds): Promise<Uint8Array> {
+  return pbkdf2Sha256(secret.normalize('NFC'), hexToBytes(salt), iterations, pause, rounds);
 }
 
 /** Wrap the data key under a password or pattern, replacing any earlier wrap of the same kind. */
-export async function withWrap(lock: Lock, kind: Wrap['kind'], secret: string, dataKey: string, random: Random, iterations = ITERATIONS): Promise<Lock> {
+export async function withWrap(lock: Lock, kind: Wrap['kind'], secret: string, dataKey: string, random: Random, iterations = ITERATIONS, rounds?: Rounds): Promise<Lock> {
   const salt = bytesToHex(random(16));
   const nonce = random(12);
-  const key = await derive(secret, salt, iterations);
+  const key = await derive(secret, salt, iterations, rounds);
   const sealed = gcm(key, nonce).encrypt(hexToBytes(dataKey));
   const wrap: Wrap = { kind, salt, iterations, nonce: bytesToHex(nonce), sealed: bytesToHex(sealed) };
   return { ...lock, wraps: [...lock.wraps.filter((w) => w.kind !== kind), wrap] };
 }
 
 /** The data key, if the secret opens one of this lock's wraps of that kind; null otherwise. */
-export async function openWrap(lock: Lock, kind: Wrap['kind'], secret: string): Promise<string | null> {
+export async function openWrap(lock: Lock, kind: Wrap['kind'], secret: string, rounds?: Rounds): Promise<string | null> {
   for (const w of lock.wraps.filter((x) => x.kind === kind)) {
     try {
-      const key = await derive(secret, w.salt, w.iterations);
+      const key = await derive(secret, w.salt, w.iterations, rounds);
       return bytesToHex(gcm(key, hexToBytes(w.nonce)).decrypt(hexToBytes(w.sealed)));
     } catch {
       // A wrong secret fails the GCM tag check.

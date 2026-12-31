@@ -59,7 +59,9 @@ export const SCREEN_IDS = [
   // App only: the fields a key word holds, chosen at the organization and in a language (docs/decisions/2026-11-30-key-word-fields.md)
   'key_word_fields',
   // App only: the organization's shared key words, which each language links its own words to (docs/decisions/2026-11-30-shared-key-words.md)
-  'shared_key_words', 'shared_key_word'
+  'shared_key_words', 'shared_key_word',
+  // App only: an organization's files become its guides, notes and key words, on a computer (docs/own-content.md)
+  'own_content'
 ] as const;
 
 export type ScreenId = (typeof SCREEN_IDS)[number];
@@ -481,6 +483,11 @@ export const EDGES: Edge[] = [
   e('key_word_fields', 'reference_home', 'back'), // tap Back
   e('get_ready', 'key_word_fields', undefined, 'manageReference'), // tap Key word fields, beside the team's key words
   e('key_word_fields', 'get_ready', 'back'), // tap Back
+  // App only: Bring in our own content, from the organization's Reference material (docs/own-content.md)
+  e('reference_home', 'own_content', undefined, 'manageReference'), // tap Bring in our own content
+  e('own_content', 'reference_home', 'back'), // tap Back, or Done
+  e('inbox_home', 'own_content', undefined, 'manageReference'), // tap LangQuest's answer about the organization's content
+  e('own_content', 'inbox_home', 'back'), // tap Back
   // App only: Shared key words, from Reference material and a language's key words, and a word's links (docs/decisions/2026-11-30-shared-key-words.md)
   e('reference_home', 'shared_key_words'), // tap Shared key words
   e('shared_key_words', 'reference_home', 'back'), // tap Back
@@ -526,5 +533,10 @@ export function screenTitle(id: ScreenId): string {
 
 /** A screen's name as the web app's tab shows it (web/webPaths.ts names its address). */
 export function titleFor(screen: ScreenId): string {
-  return `${screenTitle(screen)} · LangQuest`;
+  return titleOf(screenTitle(screen));
+}
+
+/** The browser tab's title for a screen of this name. */
+export function titleOf(name: string): string {
+  return `${name} · LangQuest`;
 }

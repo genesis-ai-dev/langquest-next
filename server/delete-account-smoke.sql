@@ -54,6 +54,12 @@ insert into public.install_key_revocations (org_id, seq, public_key, profile_id)
   ('del-test-org', 1, rpad('delkeya', 43, 'A'), 'd0000000-0000-0000-0000-00000000000a');
 insert into v2_import.arrivals (profile_id, projects) values
   ('d0000000-0000-0000-0000-00000000000a', '[{"id":"p1","name":"Leaver Project"}]'), ('d0000000-0000-0000-0000-00000000000b', '[]');
+-- Backups each uploaded through the web app: the leaver's are dated now, so the Worker deletes
+-- their files and rows at its next tick (apps/web/worker/backups.ts); one being opened keeps its date.
+insert into public.backup_uploads (backup_id, part, uploaded_by, org_ids, size_bytes, status) values
+  (repeat('a', 32), 1, 'd0000000-0000-0000-0000-00000000000a', '{del-test-org}', 10, 'uploading'),
+  (repeat('b', 32), 1, 'd0000000-0000-0000-0000-00000000000a', '{del-test-org}', 10, 'done'),
+  (repeat('c', 32), 1, 'd0000000-0000-0000-0000-00000000000b', '{del-test-org}', 10, 'uploading');
 insert into v2_import.people_links (v2_id, next_id, email, confirmed_by) values
   ('del-test-v2-a', 'd0000000-0000-0000-0000-00000000000a', 'leaver@example.org', 'caleb'),
   ('del-test-v2-b', 'd0000000-0000-0000-0000-00000000000b', 'stayer@example.org', 'caleb');
@@ -98,6 +104,8 @@ begin
     then raise exception 'someone else''s v2 rows went too'; end if;
   if exists (select 1 from public.profiles where id = a) then raise exception 'profile kept'; end if;
   if exists (select 1 from public.push_tokens where profile_id = a) then raise exception 'push token kept'; end if;
+  if exists (select 1 from public.backup_uploads where uploaded_by = a and expires_at > now()) then raise exception 'backup upload kept past the next tick'; end if;
+  if not exists (select 1 from public.backup_uploads where uploaded_by = b and expires_at > now()) then raise exception 'someone else''s backup upload went too'; end if;
   if exists (select 1 from public.push_receipts where token = 'ExponentPushToken[leaver]') then raise exception 'receipt kept'; end if;
   if exists (select 1 from public.notifications where profile_id = a) then raise exception 'inbox kept'; end if;
   if exists (select 1 from public.join_requests where profile_id = a) then raise exception 'join request kept'; end if;
@@ -150,6 +158,14 @@ do $$ declare b text := 'd0000000-0000-0000-0000-00000000000b'; begin
      or public._revoked_seq('del-test-org') <> 3 then
     raise exception 'a revocation after the deletion reused a number: %',
       (select array_agg(seq order by seq) from public.install_key_revocations where org_id = 'del-test-org');
+  end if;
+end $$;
+
+-- The Worker deletes an expired upload's row once its file is gone.
+do $$ begin
+  if not has_table_privilege('service_role', 'public.backup_uploads', 'delete') then raise exception 'the Worker cannot delete a backup upload''s row'; end if;
+  if has_table_privilege('authenticated', 'public.backup_uploads', 'select') or has_table_privilege('anon', 'public.backup_uploads', 'select') then
+    raise exception 'the app reads backup uploads';
   end if;
 end $$;
 

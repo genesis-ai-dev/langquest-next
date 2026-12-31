@@ -72,4 +72,4 @@ tags:
     visible: "Waiting on ${TRANS_NAME} to answer the Peer check feedback\\."
     timeout: 20000
 # Back on the record: the check reads as needs changes.
-- assertVisible: "Peer check, needs changes"
+- assertVisible: "\\d+\\. Peer check, needs changes"

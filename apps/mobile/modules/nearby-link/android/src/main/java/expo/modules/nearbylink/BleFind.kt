@@ -139,14 +139,14 @@ class BleFind(
     if (held) stopScan() else startScan()
   }
 
-  fun stop() {
+  /** Find is over: nothing advertised, nothing scanned for. Pipes already open go on, so their links can still say goodbye. */
+  fun quiet() {
     handler.removeCallbacks(rotate)
     handler.removeCallbacks(restartScan)
     handler.removeCallbacks(startScanLater)
     handler.removeCallbacks(notConnectable)
     stopScan()
     stopSet()
-    pipes.unserve()
     matcher?.clear()
     matcher = null
     kFind?.fill(0)
@@ -160,6 +160,12 @@ class BleFind(
     rotationDue = false
     rotating = false
     scanHeld = false
+  }
+
+  /** `quiet`, and the service of the pipes goes too: a phone that was called hears and says nothing more on them. */
+  fun stop() {
+    quiet()
+    pipes.unserve()
   }
 
   /** The key a pipe to a phone heard under `scanKeys[scan]` is opened with. */

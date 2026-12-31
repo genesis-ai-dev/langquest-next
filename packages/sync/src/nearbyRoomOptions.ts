@@ -53,6 +53,20 @@ export interface NearbyRoomFacts {
    * never met the teammate that held them. Left out, none.
    */
   libraryWanted?(): Promise<(key: string) => readonly string[]>;
+  /**
+   * Read once a turn (2026-12-29): whether this phone keeps a list of the library files a teammate holds, while a passage
+   * kept here lacks some; null while none does. A known teammate without one is worth a session once a run, as for
+   * `unitsKnown`: nothing else brings two phones up to date with each other to say what they hold, so a book kept "when
+   * possible" waited beside a phone that had it. Left out, every teammate counts as known.
+   */
+  libraryKnown?(): Promise<((key: string) => boolean) | null>;
+  /**
+   * Read once a turn (Carl, 2026-12-22): the library documents this phone's choice includes and it lacks that a teammate said
+   * its phone holds (`doc-sizes`), by hash. Wanted as those files are, with them (`PartnerInRange.wantedHeld`): a type
+   * switched on in a kept book's list left two phones up to date with each other, and its text, which names the files the
+   * type needs, never came. Left out, none.
+   */
+  docsWanted?(): Promise<(key: string) => readonly string[]>;
 }
 
 /** What the room needs to build a session; the caller adds the store, the files and the crypto. */
@@ -69,6 +83,8 @@ export interface NearbyRoomSessionArgs {
   radios: Radios;
   onOpened?: () => boolean;
   otherWaiting: () => boolean;
+  /** Another phone waits for this one, which was turned away `busy` or is heard (2026-12-23). `partner`: the session's own teammate's tag. */
+  someoneWaits: (partner: string | null) => boolean;
 }
 
 export interface NearbyRoomSession {
@@ -106,6 +122,12 @@ export interface NearbyRoomTunables {
   /** The higher tag waits this long for the lower to connect, then may connect itself. */
   waitToConnectMs: number;
   /**
+   * The same for a teammate that answered `busy`, or whose turn with this phone ended with files still to come (2026-12-23):
+   * it may not know that this phone waits for it, since files wanted here show in no summary. Short, so that with the
+   * back-off (`busyRetryMaxMs`) it comes within `yieldMs`, and not none, so that two that called each other at once do not again.
+   */
+  waitAgainMs: number;
+  /**
    * An iPhone waits this long for an Android to connect to it, then connects itself (2026-12-11). An Android connects
    * to an iPhone, since the other way round made some Androids pair and the link died; the iPhone connecting is for an
    * Android that could not read its name. An iPhone cannot tell that Android from one in a session with someone else,
@@ -116,6 +138,29 @@ export interface NearbyRoomTunables {
   /** A failed connect backs off from this, doubling, so a replay cannot hold off "Up to date". */
   retryMs: number;
   retryMaxMs: number;
+  /**
+   * The same after a teammate answered `busy` (2026-12-23): it is there and its link works, so the wait stays short, however
+   * often it was busy. Before, it doubled as after a failure, and a new person's phone, turned away while two teammates
+   * shared, waited longer the longer they took. At most `busyRetryMaxMs`, which is under `yieldMs`.
+   */
+  busyRetryMs: number;
+  busyRetryMaxMs: number;
+  /**
+   * After a session in which another phone was turned away `busy`, by either of the two (`someoneWaits`), they leave each
+   * other alone for this long, so that phone goes next (2026-12-23). A teammate the person asked to save from is not held.
+   */
+  yieldMs: number;
+  /**
+   * How long after a teammate last answered `busy` it is waited for while it is still heard: meanwhile the room is not "Up to date",
+   * which said a phone that lacked a whole book had everything, and it goes on looking. Its advert's echo of this phone goes
+   * when this phone's salt turns, since a phone in a session hears nobody; once it is free it echoes again.
+   */
+  busyWaitMs: number;
+  /**
+   * A phone in a session looks up: once the pair is on Wi-Fi and Bluetooth is free, it scans for `onMs` of every `everyMs`,
+   * so its advert echoes who came since, and they can say that they wait (`busy`, then `turnMs`). `everyMs` 0, never.
+   */
+  lookUp: { onMs: number; everyMs: number };
   /** Two phones with nothing to swap connect anyway, once, after this long without an exchange. */
   dueAfterMs: number;
   /** A phone that cannot advertise has no salt to echo, so it connects as phones do today. False makes it a tap. */
@@ -137,6 +182,13 @@ export interface NearbyRoomTunables {
    */
   cutAgainMax: number;
   /**
+   * In a tapped share, recordings left waiting because no Wi-Fi link came up are tried again after this long, doubling to
+   * `waitingRetryMaxMs` (2026-12-21; starting guesses). The longest is under `NEARBY_RUN_LEVEL_MS` and `partnerGapMs`: a
+   * person watching sees another try about once a minute.
+   */
+  waitingRetryMs: number;
+  waitingRetryMaxMs: number;
+  /**
    * Connections to this phone whose opening has not checked yet, held at once. Anyone in range may connect and say
    * nothing, and each such holds a session waiting out its reply time: past this many, a new one is closed unanswered.
    * A teammate turned away so finds the pipe gone and tries again after its back-off, as after any pipe that failed.
@@ -145,8 +197,8 @@ export interface NearbyRoomTunables {
 }
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
-  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
-  partnerGapMs: 150_000, cutAgainMax: 3, strangersMax: 8
+  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitAgainMs: 4_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, busyRetryMs: 8_000, busyRetryMaxMs: 16_000, yieldMs: 25_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
+  partnerGapMs: 150_000, cutAgainMax: 3, waitingRetryMs: 10_000, waitingRetryMaxMs: 60_000, strangersMax: 8, busyWaitMs: 10 * 60_000, lookUp: { onMs: 6_000, everyMs: 45_000 }
 };
 
 /** `rest`: stopped by its caller to rest (the quiet mode, docs/nearby-sync-plan.md 15.8); `asked`, any other stop it was asked for. */
@@ -224,10 +276,17 @@ export interface NearbyRoomOptions {
   /** Which way the room runs, for its record when it stops: on Share nearby, or quietly while LangQuest is open. */
   mode?: NearbyRoomMode;
   /**
-   * The teammates, by install key, a share the person tapped is for (a `run`, 2026-12-16): on an iPhone, an Android among
+   * The teammates, by install key, a share the person tapped is for (a `run`, 2026-12-16). Each is worth one session in it,
+   * whatever the two last finished with (`PartnerInRange.shareDue`, 2026-12-21), and more while its recordings wait for a
+   * Wi-Fi link that did not come up (`waitingRetryMs`). On an iPhone, an Android among
    * them is called with the iPhone's name and connects at once, as one the room is asked to meet is (`NearbyRoom.ask`).
    */
   callFor?: (installKey: string) => boolean;
+  /**
+   * This phone is here only to finish its own starting copy (Joining offline, 2026-12-23): an iPhone, which gives none, is
+   * never picked, so the Android that can finish it is not kept waiting. One that connects by itself is still answered.
+   */
+  copyOnly?: boolean;
 }
 
 /**

@@ -27,7 +27,6 @@
  * runs and no language list is loaded under its smokes; a web Worker left running would still project
  * (they count snapshots and Inbox rows), so stop it first.
  * `npm run guardrails -- --all` runs db:start after it, before the UI tests.
- * Nothing here is in `seed.sql`, which preview branches run too.
  *
  * `npm run dev` is the whole local stack in one command: the web Worker serves
  * Reports and the Bible routes and runs the projection pass (apps/web,

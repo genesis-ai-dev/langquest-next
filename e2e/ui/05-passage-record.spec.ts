@@ -9,12 +9,13 @@
 // world until PASS-066 adds a note last.
 // The tests that change passages are in 05-passage-actions.spec.ts and
 // 05-passage-checks.spec.ts, each with a world of its own.
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { back, button, byId, expect, screenText, test, text, type AccountKey } from './support';
+import { back, button, byId, expect, screenText, tab, test, text, type AccountKey } from './support';
 import { offerExampleGuides, useRunWorld } from './reviewing-helpers';
 import {
   actAs, closeSheet, expand, header, id, mainButton, openTeamRow, pathStep, recordAs, sheet, sheetButtons, sheetText, shows, somethingElse,
-  teamRow, teamRows, versionsPage, type Passage
+  ORDER_WORDS, stepsApart, teamRow, teamRows, teamRowsNumbered, unnumbered, versionsPage, type Passage
 } from './05-passage-helpers';
 
 // One world for the run, kept when a failed test restarts the worker; it follows LangQuest's example
@@ -41,11 +42,12 @@ test('PASS-001 TRANS P-NEW: not started, asked of TRANS @p0', async ({ browser }
   expect(rec).not.toMatch(/\bdue\b/);
   expect(rec).toContain('Tell it in your language.');
   expect(rec).not.toContain('beside you');
-  expect(await screenText(page)).toContain('Done Then ask for the peer check');
-  expect(await teamRows(page)).toEqual([
-    "Peer check, once you're done", 'Record Alpha to English back translation, same time', 'Community check, after the peer check',
-    'Consultant check, after the community check', 'Final approval, after the consultant check'
-  ]);
+  // The numbers on the path say the order; no words do (Caleb Koster, 2026-12-18).
+  expect(await screenText(page)).not.toMatch(ORDER_WORDS);
+  const rows = await teamRowsNumbered(page);
+  expect(unnumbered(rows)).toEqual(['Peer check', 'Record Alpha to English back translation', 'Community check', 'Consultant check', 'Final approval']);
+  // The peer check and the back translation happen at the same time: one number.
+  expect(stepsApart(rows)).toEqual([0, 0, 1, 2, 3]);
   // Nothing to check yet: the cards do not open (LAN-127).
   for (const row of ['Peer check', 'Back translation']) await expect(teamRow(page, row), row).toBeDisabled();
   expect(await mainButton(page)).toBe('Record');
@@ -70,17 +72,34 @@ test('PASS-003 TRANS P-SUBMITTED: Version 1, Peer check asked of REV @p0', async
   // The worked study comes first, passed ("–"): recording has started.
   await expect(pathStep(page, 'Study')).toHaveAttribute('aria-label', /^1\. Study\. .+ guide · 0 of \d+ steps$/, { timeout: 30_000 });
   // Version 1 plays on the passage itself, under Record (LAN-128).
-  expect(await screenText(page)).toMatch(/Record Version 1 · \d+:\d\d Version 1 \d+:\d\d \d+:\d\d 10 Done Published .+ · asked Rita Reviewer/);
-  expect(await teamRows(page)).toEqual([
-    `Peer check, asked ${rev}`, 'Record Alpha to English back translation, same time', 'Community check, after the peer check',
-    'Consultant check, after the community check', 'Final approval, after the consultant check'
-  ]);
+  // Done is the button in the recording, not a step: Record says when it was published and who was asked.
+  expect(await screenText(page)).toMatch(/Record Version 1 · Published .+ · asked Rita Reviewer Version 1 \d+:\d\d \d+:\d\d/);
+  await expect(pathStep(page, 'Done')).toHaveCount(0);
+  const rows = await teamRowsNumbered(page);
+  expect(unnumbered(rows)).toEqual([`Peer check, asked ${rev}`, 'Record Alpha to English back translation', 'Community check', 'Consultant check', 'Final approval']);
+  expect(stepsApart(rows)).toEqual([0, 0, 1, 2, 3]);
   // TRANS's button goes to the ask page.
   expect(await mainButton(page)).toBe('Ask for the back translation');
   await byId(page, 'primary-action').click();
   await expect(header(page)).toHaveText('Ask for a check');
   await byId(page, 'header-close').click();
   await expect(header(page)).toHaveText(L);
+});
+
+test("PASS-003 TRANS P-SUBMITTED: the Map's badge counts the numbers on the page @p0", async ({ browser }) => {
+  const L = label('P-SUBMITTED');
+  const page = await recordAs(browser, world(), 'TRANS', 'P-SUBMITTED');
+  await expect(pathStep(page, 'Study')).toHaveAttribute('aria-label', /^1\. Study\./, { timeout: 30_000 });
+  const last = /^(\d+)\. Final approval/.exec((await teamRowsNumbered(page)).at(-1)!)![1];
+  expect(last).toBe('6');
+  await expect(async () => {
+    if (!await tab(page, 'map').isVisible()) await back(page).click();
+    await tab(page, 'map').click();
+    await expect(byId(page, 'map-search')).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await byId(page, 'map-search').fill('Luke 15');
+  // Study was left behind and Record is done: past 2 of the 6.
+  await expect.poll(() => screenText(page)).toContain(`2/${last} ${L}`);
 });
 
 test('PASS-003 REV P-SUBMITTED: Do the peer check opens the review @p0', async ({ browser }) => {
@@ -100,10 +119,10 @@ test('PASS-004 TRANS P-NEEDS: feedback waiting for TRANS @p0', async ({ browser 
   const rev = nameOf('REV');
   const page = await recordAs(browser, world(), 'TRANS', 'P-NEEDS');
   const hear = (await pathStep(page, 'Hear the feedback').getAttribute('aria-label')) ?? '';
-  expect(hear).toMatch(/^3\. Hear the feedback\. Peer check · needs changes$/);
+  expect(hear).toMatch(/^2\. Hear the feedback\. Peer check · needs changes$/);
   // The note's length shows only when the app knows it (a voice note's length is not in the log).
   expect(await screenText(page)).toMatch(new RegExp(`${rev}( · 0:0\\d)? “Verse 18 is too fast”`));
-  expect(await pathStep(page, 'Fix it, or keep it and say why').getAttribute('aria-label')).toBe('4. Fix it, or keep it and say why. Then it goes back to the check');
+  expect(await pathStep(page, 'Fix it, or keep it and say why').getAttribute('aria-label')).toBe('3. Fix it, or keep it and say why');
   expect((await teamRows(page))[0]).toBe('Peer check, needs changes');
   expect(await mainButton(page)).toBe('Hear the feedback');
   await byId(page, 'primary-action').click();
@@ -122,8 +141,8 @@ test('PASS-005 REV P-BT: Back translation asked of REV @p0', async ({ browser })
 test('PASS-006 TRANS P-CHECK: at the Consultant check checkpoint @p0', async ({ browser }) => {
   const page = await recordAs(browser, world(), 'TRANS', 'P-CHECK');
   expect(await teamRows(page)).toEqual([
-    'Peer check, looks good', 'Record Alpha to English back translation, made', 'Community check, looks good', 'Consultant check, next',
-    'Final approval, after the consultant check'
+    'Peer check, looks good', 'Record Alpha to English back translation, made', 'Community check, looks good', 'Consultant check',
+    'Final approval'
   ]);
   expect(await mainButton(page)).toBe('Ask for the consultant check');
 });
@@ -150,6 +169,44 @@ test('PASS-008 TRANS P-DONE: every check complete @p0', async ({ browser }) => {
   expect(all).toContain('Record a new version');
 });
 
+/**
+ * The team-card texts a phone flow looks for, as Maestro reads them: each selector a regular expression that
+ * must match a card's whole spoken label, case ignored (Maestro's Filters.textMatches).
+ */
+function flowCardSelectors(flow: string, about: RegExp): RegExp[] {
+  const yaml = readFileSync(new URL(`../../apps/mobile/test/maestro/flows/${flow}`, import.meta.url), 'utf8');
+  return [...yaml.matchAll(/^\s*-?\s*(?:assertVisible|element|tapOn): "(.*)"$/gm)].map((m) => m[1]!.replace(/\\\\/g, '\\'))
+    .filter((pattern) => about.test(pattern)).map((pattern) => new RegExp(`^(?:${pattern})$`, 'is'));
+}
+
+/** Every team card's spoken label on the open passage, the back translation's two among them (decision 252). */
+async function cardLabels(page: Page): Promise<string[]> {
+  await expect(teamRow(page, 'Final approval')).toBeVisible();
+  return page.locator('[data-testid^="team-row-"]:not([data-testid="team-row-icon"])').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+}
+
+/** The selectors that find no card, with the cards' labels to say why. */
+async function unmatched(page: Page, selectors: RegExp[]): Promise<{ missing: string[]; cards: string }> {
+  const cards = await cardLabels(page);
+  return { missing: selectors.filter((re) => !cards.some((card) => re.test(card))).map(String), cards: cards.join(' | ') };
+}
+
+test('PASS-008 VIEW P-DONE: the phone flow finds each of the viewer\'s cards (LAN-552)', async ({ browser }) => {
+  const page = await recordAs(browser, world(), 'VIEW', 'P-DONE');
+  const selectors = flowCardSelectors('P0-viewer-done.yaml', /check|approval|back translation/);
+  expect(selectors.length).toBeGreaterThanOrEqual(6);
+  const { missing, cards } = await unmatched(page, selectors);
+  expect(missing, cards).toEqual([]);
+});
+
+test('PASS-068 TRANS P-SUBMITTED: the phone flow finds the back translation\'s card (LAN-552)', async ({ browser }) => {
+  const page = await recordAs(browser, world(), 'TRANS', 'P-SUBMITTED');
+  const selectors = flowCardSelectors('PASS-068.yaml', /Record .* back translation/);
+  expect(selectors.length).toBe(2);
+  const { missing, cards } = await unmatched(page, selectors);
+  expect(missing, cards).toEqual([]);
+});
+
 test('PASS-009 VIEW The viewer\'s record is read-only', async ({ browser }) => {
   const page = await recordAs(browser, world(), 'VIEW', 'P-SUBMITTED');
   expect(await mainButton(page)).toBeNull();
@@ -157,9 +214,6 @@ test('PASS-009 VIEW The viewer\'s record is read-only', async ({ browser }) => {
   await expect(button(page, 'Play Version 1')).toBeVisible();
   for (const row of ['Peer check', 'Community check', 'Final approval']) await expect(teamRow(page, row), row).toBeDisabled();
   await pathStep(page, 'Record').click();
-  await expect(header(page)).toHaveText('Version 1');
-  await back(page).click();
-  await pathStep(page, 'Done').click();
   await expect(header(page)).toHaveText('Version 1');
   await back(page).click();
   await somethingElse(page);
@@ -178,15 +232,15 @@ test('PASS-009 VIEW The viewer\'s record is read-only', async ({ browser }) => {
 
 // ---- the path -------------------------------------------------------------------------------
 
-test('PASS-010 TRANS Steps, "Then the team", and what each tap opens', async ({ browser }) => {
+test('PASS-010 TRANS Steps, the team\'s checks, and what each tap opens', async ({ browser }) => {
   const L = label('P-SUBMITTED');
   const page = await recordAs(browser, world(), 'TRANS', 'P-SUBMITTED');
   await pathStep(page, 'Study').click();
   // The study opens (08 STUDY): the record's path is gone.
-  await expect(text(page, 'Then the team')).toHaveCount(0);
+  await expect(teamRow(page, 'Peer check')).toHaveCount(0);
   await back(page).click();
   await expect(header(page)).toHaveText(L);
-  for (const step of ['Record', 'Done']) {
+  for (const step of ['Record']) {
     await pathStep(page, step).click();
     await expect(header(page), step).toHaveText('Version 1');
     await back(page).click();
@@ -196,7 +250,7 @@ test('PASS-010 TRANS Steps, "Then the team", and what each tap opens', async ({ 
   // The step's own name; an ordinary step is just its checks, with no sub (decision 91).
   expect(await sheetText(page)).toMatch(/^Peer check and back translation Peer check /);
   await closeSheet(page);
-  // P-NEW: Record opens the workspace; Done, with nothing recorded, does nothing.
+  // P-NEW: Record opens the workspace; Done is the button in the recording, not a step.
   const n = await recordAs(browser, world(), 'TRANS', 'P-NEW');
   await expect(pathStep(n, 'Done')).toHaveCount(0);
   await pathStep(n, 'Record').click();
@@ -227,8 +281,8 @@ test('PASS-021 REV What a step offers', async ({ browser }) => {
 
 test('PASS-026 TRANS Something else? on a passage nobody has recorded', async ({ browser }) => {
   const page = await recordAs(browser, world(), 'TRANS', 'P-NEW');
-  // Whether it comes along offline is at the top of the passage now, not under Something else? (decisions.md 166).
-  await expect(byId(page, 'passage-offline')).toHaveAttribute('aria-label', /^(On this device|Download for offline|Downloading for offline|Only \d+ of \d+ files|Not on this device yet|Checking this device…)/);
+  // Whether it comes along offline is at the top of the passage on a phone (MAP-035), not under Something else? (decisions.md 166); a browser offers none of it (WEB-029).
+  await expect(byId(page, 'passage-offline')).toHaveCount(0);
   await somethingElse(page);
   const all = await screenText(page);
   expect(all).toContain(`Something else? ${label('P-NEW')} · Record`);
@@ -238,8 +292,8 @@ test('PASS-026 TRANS Something else? on a passage nobody has recorded', async ({
   expect(all).toContain('Add a note');
   expect(all).toContain('What helps here');
   expect(all, 'no offline card here').not.toMatch(/Keep offline|Not kept on this device/);
-  // Nothing recorded yet, so the checks under "Then the team" do not open (LAN-127): the line that says to tap them is not here.
-  expect(all).not.toContain('Each check under "Then the team" has its own options too');
+  // Nothing recorded yet, so the checks on the path do not open (LAN-127): the line that says to tap them is not here.
+  expect(all).not.toContain('Each check on the path has its own options too');
   expect(all).toContain('Say it instead A voice note on this passage. Your team hears it here.');
 });
 
@@ -316,7 +370,7 @@ test('PASS-034 COORD What helps here (the passage\'s reference)', async ({ brows
 
 test('PASS-052 TRANS A checkpoint is a hard stop @p0', async ({ browser }) => {
   const page = await recordAs(browser, world(), 'TRANS', 'P-CHECK');
-  expect((await teamRows(page))[4]).toBe('Final approval, after the consultant check');
+  expect((await teamRows(page))[4]).toBe('Final approval');
   await openTeamRow(page, 'Final approval');
   expect(await sheetText(page)).toBe('Final approval Waits for the Consultant check checkpoint. Final approval Starts after the Consultant check checkpoint');
   await expect(sheet(page).getByLabel('Waits for checkpoint')).toBeVisible();
@@ -338,7 +392,7 @@ test('PASS-055 LADMIN A language lead may not move past a checkpoint @p0', async
   await openTeamRow(page, 'Consultant check');
   expect(await sheetButtons(page)).toEqual(['Review it now', 'Already happened', 'Ask someone']);
   await closeSheet(page);
-  expect((await teamRows(page))[4]).toBe('Final approval, after the consultant check');
+  expect((await teamRows(page))[4]).toBe('Final approval');
   await somethingElse(page);
   expect(await screenText(page)).not.toContain('Move past a checkpoint');
 });

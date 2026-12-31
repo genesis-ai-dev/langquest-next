@@ -1,4 +1,4 @@
-# P0 smoke on phones (decision 95): signing out with work still to send
+# P0 smoke on phones (decision 95): signing out with work waiting to upload
 # hands it over (decisions 60, 87; JRN-013). On Android the phone goes
 # offline (airplane mode), TRANS adds a note to P-Q3, signs out, and the
 # sign-out says the note will still be sent as them; back online, REV signs
@@ -29,17 +29,18 @@ tags:
 # Open P-Q3 while online, so its record is on the phone.
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_Q3.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_Q3.split(':')[0]}
+      ROW: ${P_Q3}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_Q3}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - runFlow:
     when:
@@ -115,7 +116,7 @@ tags:
     when:
       platform: Android
     commands:
-      - assertVisible: "Still to send: .*All of it will still be sent, as you, when this device is online\\..*"
+      - assertVisible: "Waiting to upload: .*All of it will still be uploaded, as you, when this device is online\\..*"
 - assertVisible:
     text: "Sign Out"
     enabled: true
@@ -141,17 +142,18 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_Q3.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_Q3.split(':')[0]}
+      ROW: ${P_Q3}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_Q3}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # The note went out as TRANS's, not REV's.
 - tapOn: "Versions and history"

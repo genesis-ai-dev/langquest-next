@@ -18,7 +18,7 @@ enum NearbyCode: String, CaseIterable {
   case ADVERTISE_FAILED
   case SCAN_FAILED
   case FIND_NOT_RUNNING
-  /** The phone heard is not there, or offers no service under that salt. */
+  /** The phone heard is not there, or offers no service under that salt; between two iPhones, the host's direct Wi-Fi was never seen (`Awdl.join`). */
   case PEER_GONE
   case PIPE_FAILED
   case PIPE_TIMEOUT

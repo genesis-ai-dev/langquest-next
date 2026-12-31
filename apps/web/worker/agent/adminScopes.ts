@@ -27,6 +27,7 @@ export const ADMIN_EVENT_SCOPE: Readonly<Record<string, ManageScope | typeof BY_
   'v1.ClusterNamed': 'manage:languages', 'v1.LanguageClusterSet': 'manage:languages',
   'v1.LibraryItemDefined': BY_KIND, 'v1.LibraryVersionPublished': BY_KIND, 'v1.LibrarySharingSet': BY_KIND, 'v1.LibraryItemArchived': BY_KIND,
   'v1.TemplateSelected': 'manage:templates', 'v1.UnitAdded': 'manage:templates', 'v1.UnitHidden': 'manage:templates',
+  'v1.UnitRenamed': 'manage:templates', 'v1.UnitPlaced': 'manage:templates',
   'v1.BookNameSet': 'manage:templates', 'v1.BookNamesSelected': 'manage:templates',
   'v1.FlowSelected': 'manage:flows', 'v1.FlowStepSet': 'manage:flows', 'v1.FlowStepRemoved': 'manage:flows', 'v1.ReviewKindDefined': 'manage:flows',
   'v1.FlowStepLinksSet': 'manage:flows', 'v1.CheckHelpSet': 'manage:flows', 'v1.CheckShowsSet': 'manage:flows',

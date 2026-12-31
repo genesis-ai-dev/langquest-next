@@ -49,11 +49,11 @@ describe('the first load shows each box loading, never an empty page', async () 
   });
 
   it('puts a shape, not grey words, where a part, a summary or the Overview waits', () => {
-    expect(between(html, 'function partHtml(g, id) {', '\n}')).toMatch(/if \(!s\) return head \+ skel\('lines'\)/);
+    expect(between(html, 'function partHtml(g, id, tabbed) {', '\n}')).toMatch(/if \(!s\) return head \+ skel\('lines'\)/);
     expect(SUMMARY_SCRIPT).toContain("skel('cards')");
     expect(SUMMARY_SCRIPT).not.toContain("'<p class=\"sempty\">Loading…</p>'");
-    expect(OVERVIEW_SCRIPT).toContain("skel('chart')");
-    expect(OVERVIEW_SCRIPT).not.toContain('Loading the charts…');
+    expect(OVERVIEW_SCRIPT).toContain("skel('cards')");
+    expect(OVERVIEW_SCRIPT).toContain("skel('lines')");
   });
 
   it('offers Try again on a part that failed, and reads it with the parts read together', () => {

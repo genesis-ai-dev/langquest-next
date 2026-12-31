@@ -7,9 +7,8 @@
 // stopped. It draws behind what the row holds and takes no touches. On a
 // phone the band slides in on the native side, so it costs JavaScript nothing
 // while a part plays and keeps moving while JavaScript is busy.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { isRtl } from '../i18n';
 import { C, withAlpha } from '../ui/theme';
 import { touches } from '../ui/touches';
 
@@ -19,7 +18,7 @@ export function PlayingFill(props: {
   /** Where it may draw, when that is not the whole of what holds it: a card's round corners. */
   style?: StyleProp<ViewStyle>;
 }) {
-  const share = useRef(new Animated.Value(0)).current;
+  const [share] = useState(() => new Animated.Value(0));
   const [width, setWidth] = useState(0);
   const { at, length, playing } = props;
   useEffect(() => {
@@ -29,8 +28,9 @@ export function PlayingFill(props: {
     run.start();
     return () => run.stop();
   }, [at, length, playing, share]);
-  // The whole band, off the side it starts from until it has played: a slide runs on the native side, and a width cannot.
-  const slide = share.interpolate({ inputRange: [0, 1], outputRange: [isRtl() ? width : -width, 0] });
+  // The whole band, off the left until it has played: a slide runs on the native side, and a width cannot. From the left
+  // in every language, as the player's bar runs (audio/clipPlayer.tsx).
+  const slide = share.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
   return (
     <View style={[touches.none, StyleSheet.absoluteFill, { overflow: 'hidden' }, props.style]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

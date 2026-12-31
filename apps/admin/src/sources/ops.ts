@@ -2,7 +2,9 @@ import { REDUCER_VERSION } from '@langquest-next/core';
 import { SNAPSHOT_SCHEDULE } from '@langquest-next/sync/server';
 import { isMissing, type Query } from '../db';
 import { failed, many, ok, off, type Alert, type Section } from '../section';
+import { isEmailKind, type EmailKind } from '../../../../server/teamEmails';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
+import type { Growth } from './growth';
 import type { FeedbackInput, Suggestion } from '../../../../server/tutorialFeedback';
 
 /**
@@ -448,7 +450,7 @@ interface Integrations {
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
 const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'bible_brain', 'ops', 'other'] as const;
+const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'bible_brain', 'reads', 'ops', 'other'] as const;
 
 interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
@@ -473,8 +475,9 @@ export function routeRows(totals: Record<string, number>): RouteRow[] {
  * `bible_brain`, a Bible request that waited on Bible Brain, an outside service: 1.3 to 2.3 s for a Bible list
  * or a Bible's details not yet in our cache, 0.17 to 0.32 s from it (2026-12-12 and 2026-12-15). `bible`, the answers from our
  * cache, still warns when slow (LAN-382).
+ * `reads`, the agent team's read gate: a log read waits on the provider it asks, up to 20 s (LAN-327).
  */
-const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs', 'bible_brain']);
+const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs', 'bible_brain', 'reads']);
 
 export function workerAlerts(rows: RouteRow[]): Alert[] {
   const out: Alert[] = [];
@@ -569,6 +572,29 @@ export interface Support {
    * migration 20261208231500.
    */
   languageRequests?: LanguageRequestRow[] | null;
+  /**
+   * Organizations that sent their own files for the LangQuest team to bring in, open or ended in the last 30 days
+   * (docs/own-content.md): the organization, its words and ours, never who by name. Missing before migration 20261229001500.
+   */
+  contentRequests?: ContentRequestRow[] | null;
+  /** What the assistant of Bring in our own content cost each organization today, in dollars (docs/own-content.md). Missing before migration 20261229040000. */
+  assistant?: AssistantUse | null;
+}
+
+/** From this share of its limit an organization is near it: the app's bar turns amber there too (apps/mobile/src/ownContent/assistantModel.ts). */
+export const ASSISTANT_NEAR = 0.8;
+
+export interface AssistantUse {
+  limit: number; again: string;
+  /** Answers that failed today, by kind: the service's status, `timeout`, `rules`. */
+  faults: Record<string, number>;
+  orgs: { orgId: string; orgName: string | null; used: number; limit: number; month: number; answers: number; own: boolean }[];
+}
+
+export interface ContentRequestRow {
+  id: string; orgId: string; orgName: string | null; what: string; files: number; bytes: number; status: 'sent' | 'making' | 'ready' | 'done' | 'closed';
+  dueOn: string; sentAt: string; endedAt: string | null; hasRules: boolean; filesGone: boolean;
+  messages: { fromTeam: boolean; body: string; step: string | null; dueOn: string | null; answers: string[]; at: string }[];
 }
 
 interface LanguageRequestRow {
@@ -591,6 +617,19 @@ export function supportAlerts(s: Support, now = Date.now()): Alert[] {
   if (waiting) out.push({ level: 'watch', key: 'blue-check-waiting', ...many(waiting), text: `${plural(waiting, 'organization')} waiting for a blue check (Support, Blue check requests).` });
   const languages = (s.languageRequests ?? []).filter((r) => r.status === 'waiting').length;
   if (languages) out.push({ level: 'watch', key: 'language-request-waiting', ...many(languages), text: `${plural(languages, 'pending language')} waiting for a check (Support, Language requests).` });
+  // Ours to do: a request with no answer, one past its day, and one whose last words are the organization's.
+  const asked = (s.contentRequests ?? []).filter((r) => !r.endedAt);
+  const late = asked.filter((r) => (r.status === 'sent' || r.status === 'making') && now > Date.parse(`${r.dueOn}T23:59:59Z`)).length;
+  const waits = asked.filter((r) => r.status === 'sent' || r.messages.at(-1)?.fromTeam === false).length;
+  if (late) out.push({ level: 'problem', key: 'content-request-late', ...many(late), text: `${plural(late, 'content request')} past the day we gave the organization (Support, Content requests).` });
+  else if (waits) out.push({ level: 'watch', key: 'content-request-waiting', ...many(waits), text: `${plural(waits, 'organization')} waiting for our answer about their content (Support, Content requests).` });
+  if (s.assistant) {
+    const { faults, orgs } = s.assistant;
+    const noKey = num(faults['401']) + num(faults['403']), noMoney = num(faults['402']);
+    if (noKey || noMoney) out.push({ level: 'problem', key: 'assistant-key', text: noMoney ? 'The content assistant has no credit left at OpenRouter: add credit there.' : 'OpenRouter refused the key of the content assistant (OPENROUTER_API_KEY).' });
+    const near = orgs.filter((o) => num(o.used) >= ASSISTANT_NEAR * num(o.limit) && num(o.used) > 0).length;
+    if (near) out.push({ level: 'watch', key: 'assistant-limit', ...many(near), text: `${plural(near, 'organization')} near or at the assistant's limit for today (Support, Assistant use today).` });
+  }
   if (s.reports.open > 0 && hours >= REPORT_DUE_HOURS) {
     out.push({ level: 'problem', key: 'content-report-due', text: `A content report has waited ${Math.round(hours)} hours; the Terms promise action within 24 (npm run moderation -- --hosted).` });
   } else if (s.reports.staffOnly > 0) {
@@ -716,7 +755,7 @@ export function feedbackOf(row: Feedback): Feedback {
 export function feedbackAlerts(f: Feedback): Alert[] {
   const out: Alert[] = [];
   if (f.open) out.push({ level: 'watch', key: 'suggestions-wait', ...many(f.open), text: `${plural(f.open, 'suggestion')} for the tutorial videos ${f.open === 1 ? 'waits' : 'wait'} for a yes or no (Tutorial videos).` });
-  if (f.unfiled) out.push({ level: 'watch', key: 'changes-not-filed', ...many(f.unfiled), text: `${plural(f.unfiled, 'accepted code change')} not in Linear yet (Tutorial videos).` });
+  if (f.unfiled) out.push({ level: 'watch', key: 'changes-not-filed', ...many(f.unfiled), text: `${plural(f.unfiled, 'accepted code change')} not issues yet (Tutorial videos).` });
   return out;
 }
 
@@ -766,6 +805,8 @@ interface UserIssueNote {
   answeredAt: string | null; result: 'changed' | 'answered' | 'none' | null; answer: string | null; pr: number | null; runUrl: string | null;
   /** A developer's Claude thread wrote it: the GitHub login that sent it (migration 20261214223000_thread_notes.sql). */
   thread?: string | null;
+  /** Claude's look at the tutorial films wrote it: a fault of the app that a film shows (migration 20261223010000_film_faults_to_the_app_team.sql). */
+  claude?: boolean;
 }
 
 /**
@@ -824,7 +865,7 @@ interface UserIssueFix {
    * The card the issue manager wrote once it knew the cause (server/userIssues.ts IssueCard). It replaces the
    * watch's first words on the card (withCards). Absent before migration 20261204170000_user_issue_fix_card.sql.
    */
-  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null; also?: string | null; proven?: string | null; causeProof?: string | null; notProven?: string | null } | null;
+  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null; also?: string | null; proven?: string | null; causeProof?: string | null; notProven?: string | null; beforeSays?: string | null; afterSays?: string | null } | null;
 }
 
 /**
@@ -896,9 +937,9 @@ export function researchAlerts(r: Research): Alert[] {
   const waiting = researchWaiting(r).length;
   if (waiting) out.push({ level: 'watch', key: 'research-waits', ...many(waiting), text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });
   const newest = r.reports?.[0];
-  // The run is each day at 13:23 UTC: two days with no new report means it stopped. Before its first report there
+  // The run is each Sunday at 13:23 UTC: 8 days with no new report means it stopped. Before its first report there
   // is nothing to say (a failed run is the workflow's own line).
-  if (newest && Date.now() - Date.parse(newest.at) > 50 * 3_600_000) out.push({ level: 'watch', key: 'research-stopped', text: 'The research team wrote no report in 2 days (Research).' });
+  if (newest && Date.now() - Date.parse(newest.at) > 8 * 86_400_000) out.push({ level: 'watch', key: 'research-stopped', text: 'The research team wrote no report in 8 days (Research).' });
   return out;
 }
 
@@ -961,7 +1002,7 @@ export function userIssuesOf(row: UserIssues): UserIssues {
 
 export function userIssueAlerts(u: UserIssues): Alert[] {
   const out: Alert[] = [];
-  if (u.open) out.push({ level: 'watch', key: 'user-issues-open', ...many(u.open), text: `${plural(u.open, 'user issue')} open in Linear (User issues).` });
+  if (u.open) out.push({ level: 'watch', key: 'user-issues-open', ...many(u.open), text: `${plural(u.open, 'user issue')} open (User issues).` });
   if (num(u.waiting) > 0) out.push({ level: 'watch', key: 'user-issues-waiting', ...many(num(u.waiting)), text: `${plural(num(u.waiting), 'problem')} the watch found ${num(u.waiting) === 1 ? 'waits' : 'wait'} for a later run: it looks at 20 each run (User issues).` });
   if (u.last && u.last.outcome !== 'ok') out.push({ level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' });
   return out;
@@ -982,14 +1023,108 @@ interface UserReport {
   problem: string | null; known: string | null; solution: string | null;
   /** Linear's priority as the watch last read it: 0 none, 1 Urgent, 2 High, 3 Medium, 4 Low. */
   priority: number | null;
+  /** A staff member's newest mark and when (ops.report_marks); absent or null for none, and before migration 20261221170000. */
+  mark?: ReportMark | null; markedAt?: string | null;
 }
+/** A mark staff give a report or an email on the User reports page; open is none (migration 20261221170000_report_marks.sql). */
+export type ReportMark = 'open' | 'in_progress' | 'resolved' | 'archived';
 /** diag.ops_user_reports(): the reports of the last 90 days, the newest first, and how many came from test accounts. */
 export interface UserReports { reports: UserReport[]; test: number }
 
+/**
+ * One email sent to contact@langquest.org (diag.ops_contact_emails,
+ * docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md): who sent it, to whom, its subject,
+ * its text and its files' names. Unlike the reports above, it names the sender: staff answer them from the mailbox.
+ */
+export interface ContactEmail {
+  id: number; mailbox: string; receivedAt: string; sentAt: string | null;
+  senderName: string | null; senderEmail: string | null; replyEmail: string | null;
+  recipients: { name: string | null; address: string }[];
+  subject: string; body: string; cut: boolean; files: { name: string; type: string; bytes: number }[];
+  /**
+   * A staff member's newest mark, and what the watch for user issues decided about the email (as a report's verdict),
+   * with its Linear issue and the issue's state. Absent before migration 20261221170000_report_marks.sql.
+   */
+  mark?: ReportMark | null; markedAt?: string | null;
+  verdict?: 'filed' | 'known' | 'fixed' | 'noise' | null; note?: string | null; lookedAt?: string | null;
+  issue?: string | null; issueUrl?: string | null; title?: string | null; state?: string | null; closedAt?: string | null; fixedBy?: number | null;
+}
+/** When the job last read a mailbox, and why it last could not (contact-emails.yml). */
+export interface ContactMailbox { mailbox: string; readAt: string | null; failedAt: string | null; failure: string | null }
+/** diag.ops_contact_emails(): the emails of the last 90 days, the newest first (at most 200), and each mailbox's last read. */
+export interface ContactEmails { emails: ContactEmail[]; total: number; week: number; mailboxes: ContactMailbox[] }
+
+/** The job reads every 10 minutes; GitHub can start a scheduled run late. */
+export const CONTACT_LATE_MS = 2 * 60 * 60_000;
+
+/**
+ * The job's failure (scripts/contact-emails.mjs failureOf) as the staff who read this page need it: what went wrong,
+ * then who does what next. The job's public log names the mailbox's GitHub secret for a developer; this page names no
+ * secret, and says that a developer sets the password (LAN-560). Words already said this way stay as they are.
+ */
+export function contactFailureSaid(failure: string | null): string | null {
+  if (!failure) return failure;
+  if (/password|sign-in/i.test(failure)) {
+    const what = /refused/i.test(failure) ? 'The mail server refused the sign-in.' : 'The job has no password for the mailbox.';
+    return `${what} A developer gives the job the mailbox's password in GitHub.`;
+  }
+  if (/run's log/i.test(failure)) return "Reading the mailbox failed. A developer reads the job's log on GitHub for the cause.";
+  return failure;
+}
+
+export function contactEmailAlerts(c: ContactEmails, now = Date.now()): Alert[] {
+  const out: Alert[] = [];
+  for (const m of c.mailboxes) {
+    const read = m.readAt ? Date.parse(m.readAt) : 0;
+    const failed = m.failedAt ? Date.parse(m.failedAt) : 0;
+    if (failed > read) {
+      out.push({ level: 'problem', key: 'contact-mailbox-failed', subject: m.mailbox, text: `Emails to ${m.mailbox} do not reach this page: ${contactFailureSaid(m.failure) ?? 'the job could not read the mailbox'} (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
+    } else if (read && now - read > CONTACT_LATE_MS) {
+      out.push({ level: 'watch', key: 'contact-mailbox-late', subject: m.mailbox, text: `The job last read ${m.mailbox} ${Math.round((now - read) / 3_600_000)} hours ago: newer emails are not on this page yet (User reports).`, link: 'https://github.com/genesis-ai-dev/langquest-next/actions/workflows/contact-emails.yml' });
+    }
+  }
+  return out;
+}
+
+/**
+ * diag.ops_forwarding(): the addresses that get emails to the team, each with its kinds (server/teamEmails.ts), and the
+ * emails of the last 7 days (docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md). A failed one
+ * missed every address 3 times, or (partly) went to some and missed the others; error is Cloudflare's code.
+ */
+export interface Forwarding {
+  to: { email: string; addedAt: string; kinds: EmailKind[] }[];
+  sent: number;
+  failed: { kind: EmailKind; at: string; error: string | null; tries: number; partly: boolean }[];
+}
+/**
+ * diag.ops_forward_history(): the emails to one address, or of one kind, the newest 200 of the last year
+ * (docs/decisions/2026-12-30-each-email-to-the-team-is-kept-for-its-history.md). title: what it was about, null when
+ * the thing itself is deleted; error: why it did not go.
+ */
+export interface EmailHistory { total: number; sends: { kind: EmailKind; to: string; at: string; error: string | null; title: string | null }[] }
+/** What a history asks for: one address or one kind; null for anything else. */
+export function historyAsk(params: URLSearchParams): { to: string | null; kind: EmailKind | null } | null {
+  const to = params.get('to'), kind = params.get('kind');
+  if (to !== null) return kind === null && to.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(to) ? { to, kind: null } : null;
+  return isEmailKind(kind) ? { to: null, kind } : null;
+}
+export const emailHistory = (query: Query, ask: { to: string | null; kind: EmailKind | null }) =>
+  query<EmailHistory>("select diag.ops_forward_history(nullif($1::text, ''), nullif($2::text, '')) as v", [ask.to ?? '', ask.kind ?? '']);
+/** What an address got before it had checkmarks (migration 20261229213000_team_emails.sql). */
+const KINDS_BEFORE: EmailKind[] = ['feedback', 'email'];
+export function forwardingAlerts(f: Forwarding): Alert[] {
+  if (!f.failed.length) return [];
+  const n = f.failed.length;
+  return [{ level: 'problem', key: 'forward-failed', text: `${n} ${n === 1 ? 'email' : 'emails'} to the team did not reach every address on the list in the last 7 days: ${f.failed[0]!.error ?? 'no reason'} (Emails to the team).` }];
+}
+
+const CONTACT_EMAILS_MIGRATION = 'Needs migration 20261218190000_contact_emails.sql on this database.';
+const FORWARDING_MIGRATION = 'Needs migration 20261218220000_forward_reports.sql on this database.';
 const USER_ISSUES_MIGRATION = 'Needs migration 20261103204500_user_issues_fixed.sql on this database.';
 const USER_REPORTS_MIGRATION = 'Needs migration 20261124061500_user_reports.sql on this database.';
 const RESEARCH_MIGRATION = 'Needs migration 20261119234319_agent_research.sql on this database.';
 const NEARBY_MIGRATION = 'Needs migration 20261124110000_ops_nearby.sql on this database.';
+const GROWTH_MIGRATION = 'Needs migration 20261226213700_ops_growth.sql on this database.';
 const UPLOADS_MIGRATION = 'Needs migration 20261211194500_ops_uploads.sql on this database.';
 
 // ---- one load ---------------------------------------------------------------------------------
@@ -997,7 +1132,7 @@ const UPLOADS_MIGRATION = 'Needs migration 20261211194500_ops_uploads.sql on thi
 export interface OpsSections {
   fleet: Section; safety: Section; people: Section; cron: Section; dbdetail: Section;
   push: Section; worker: Section; integrations: Section; support: Section; security: Section; tutorials: Section; videofeedback: Section;
-  userissues: Section; userreports: Section; research: Section; nearby: Section; uploads: Section;
+  userissues: Section; userreports: Section; contactemails: Section; forwarding: Section; research: Section; nearby: Section; uploads: Section; growth: Section;
 }
 
 /** What the User issues part is made of, each read on its own. */
@@ -1035,7 +1170,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, nearby, languageRequests, floors, uploads] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, assistant, floors, uploads, growth] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1063,10 +1198,15 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<QuietAccounts>(query, `select diag.ops_quiet_accounts() as v`),
     part<Research>(query, `select diag.ops_research() as v`),
     part<UserReports>(query, `select diag.ops_user_reports() as v`),
+    part<ContactEmails>(query, `select diag.ops_contact_emails() as v`),
+    part<Forwarding>(query, `select diag.ops_forwarding() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
+    part<ContentRequestRow[]>(query, `select diag.ops_content_requests() as v`),
+    part<AssistantUse>(query, `select diag.ops_content_assistant() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
-    part<Uploads>(query, `select diag.ops_uploads() as v`)
+    part<Uploads>(query, `select diag.ops_uploads() as v`),
+    part<Growth>(query, `select diag.ops_growth() as v`)
   ]);
 
   const issues = await issueReads;
@@ -1095,6 +1235,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     cron: build([cron], MIGRATION, () => ok(val(cron), cronAlerts(val(cron)))),
     nearby: build([nearby], NEARBY_MIGRATION, () => ok(val(nearby), nearbyAlerts(val(nearby)))),
     // No lines: each language's trend is on the page (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md).
+    growth: build([growth], GROWTH_MIGRATION, () => ok(val(growth), [])),
     uploads: build([uploads], UPLOADS_MIGRATION, () => ok(val(uploads), [])),
     dbdetail: build([dbdetail], MIGRATION, () => ok(val(dbdetail), dbDetailAlerts(val(dbdetail)))),
     push: build([push], MIGRATION, () => {
@@ -1114,7 +1255,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     support: build([support], MIGRATION, () => {
       const s: Support = { ...val(support), deletions: deletions.ok ? deletions.value : [], feedbackOpen: feedbackOpen.ok ? { open: num(feedbackOpen.value.open), oldestAt: feedbackOpen.value.oldestAt } : null, actions: actions.ok ? actions.value : [],
-        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null };
+        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null, contentRequests: contentRequests.ok ? contentRequests.value : null, assistant: assistant.ok ? assistant.value : null };
       return ok(s, supportAlerts(s));
     }),
     security: build([limits], MIGRATION, () => {
@@ -1141,6 +1282,16 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     userreports: build([userreports], USER_REPORTS_MIGRATION, () => {
       const u = val(userreports);
       return ok({ reports: Array.isArray(u.reports) ? u.reports : [], test: num(u.test) }, []);
+    }),
+    contactemails: build([contactemails], CONTACT_EMAILS_MIGRATION, () => {
+      const c = val(contactemails);
+      const v: ContactEmails = { emails: Array.isArray(c.emails) ? c.emails : [], total: num(c.total), week: num(c.week), mailboxes: Array.isArray(c.mailboxes) ? c.mailboxes.map((m: ContactMailbox) => ({ ...m, failure: contactFailureSaid(m.failure) })) : [] };
+      return ok(v, contactEmailAlerts(v));
+    }),
+    forwarding: build([forwarding], FORWARDING_MIGRATION, () => {
+      const f = val(forwarding);
+      const v: Forwarding = { to: (Array.isArray(f.to) ? f.to : []).map((a) => ({ ...a, kinds: Array.isArray(a.kinds) ? a.kinds.filter(isEmailKind) : KINDS_BEFORE })), sent: num(f.sent), failed: Array.isArray(f.failed) ? f.failed : [] };
+      return ok(v, forwardingAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {
       const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: issues.fixes.value } : {}) };

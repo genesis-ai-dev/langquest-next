@@ -154,7 +154,7 @@ test('SETUP-064 LADMIN\'s Bibles: recommendations are Alpha\'s; adding one to th
   await expectOnScreen(page, 'Bibles', 'What this language’s team is offered');
   // Adding a Bible follows LangQuest's or publishes Bible Brain's in the organization's library.
   await expect(button(page, 'Add a Bible')).toHaveCount(0);
-  // The local library has no Bible (no source@1 is seeded): Recommend here and Stop recommending here need the preview environment.
+  // The local library has no Bible (no source@1 is seeded): so Recommend here and Stop recommending here are not covered.
   await expectOrgSent(page, w);
   expect(await orgRefused(page, w)).toEqual([]);
 });

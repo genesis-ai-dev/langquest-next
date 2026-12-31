@@ -7,7 +7,7 @@ import Network
  * service under a one-time name JavaScript chose, of the type the app's `Info.plist` declares in
  * `NSBonjourServices`; it is on the air only while a link comes up. Anyone nearby could connect to
  * it, so the host hands up each connection in turn (`Hosted` with candidates), and only the one that
- * proves the attempt's keys becomes the link. The joiner connects to the service by its name.
+ * proves the attempt's keys becomes the link. The joiner browses for that name and connects to what it finds.
  */
 enum Awdl {
   /** The service type, fixed in `Info.plist`'s `NSBonjourServices`. */
@@ -118,9 +118,77 @@ enum Awdl {
     return (hosted, ["kind": "awdl", "ssid": name, "port": Int(port)])
   }
 
-  /** Connects to the service named `name`, trying again until the deadline. */
+  /** How long one found service is given to connect, before it is looked for again: its phone may have moved to another interface. */
+  static let connectMs: Int64 = 10_000
+
+  /**
+   * Finds the service named `name` and connects to it, until the deadline. The browse stays on for as long as the link
+   * lives: on an iPhone on no Wi-Fi network a connection alone does not keep Apple's direct Wi-Fi up. One begun with no
+   * browse running stays `preparing` for good, and one whose browse ended once it was up goes dead when the link is quiet
+   * for some seconds (measured 2026-12-21, docs/nearby-sync-plan.md 15.29). Apple's own advice, to stop the browse first
+   * (TN3213), and the join before it, which never browsed, both hang there. A host needs no more: its listener stays on.
+   *
+   * `PEER_GONE` when the service was never seen, `JOIN_TIMEOUT` when it was seen and no connection came up, so a
+   * session's `upCode` tells the two apart; `NO_PERMISSION` when Local Network access was refused.
+   */
   static func join(name: String, deadlineMs: Int64, deadAfterMs: Int64, stopped: @escaping () -> Bool) throws -> NetTransport {
-    let endpoint = NWEndpoint.service(name: name, type: serviceType, domain: "local.", interface: nil)
-    return try NetLinks.connectBy(nowMs() + deadlineMs, { [endpoint] }, NetLinks.tcp(peerToPeer: true, deadAfterMs: deadAfterMs), stopped: stopped)
+    let deadline = nowMs() + deadlineMs
+    var seen = false
+    while nowMs() < deadline && !stopped() {
+      guard let (endpoint, browser) = try find(name, deadline, stopped: stopped) else { break }
+      seen = true
+      let params = NetLinks.tcp(peerToPeer: true, deadAfterMs: deadAfterMs)
+      do {
+        if let connection = try NetLinks.connectHeld(endpoint, params, min(deadline, nowMs() + connectMs), stopped: stopped) {
+          return NetTransport(connection, onClose: { browser.cancel() })
+        }
+      } catch {
+        browser.cancel()
+        throw error
+      }
+      browser.cancel()
+      pause(300)
+    }
+    throw seen || stopped() ? NearbyError(NearbyCode.JOIN_TIMEOUT, "could not reach the host") : NearbyError(NearbyCode.PEER_GONE, "the host's service was not seen")
+  }
+
+  /** The service named `name` and the browse that found it, still running, for the caller to cancel; nil at the deadline or once stopped, with no browse left. */
+  private static func find(_ name: String, _ deadline: Int64, stopped: () -> Bool) throws -> (NWEndpoint, NWBrowser)? {
+    while nowMs() < deadline && !stopped() {
+      let found = Future<NWEndpoint?>()
+      let params = NWParameters()
+      params.includePeerToPeer = true
+      let browser = NWBrowser(for: .bonjour(type: serviceType, domain: nil), using: params)
+      browser.browseResultsChangedHandler = { results, _ in
+        for r in results {
+          if case let .service(there, _, _, _) = r.endpoint, there == name { found.complete(r.endpoint) }
+        }
+      }
+      browser.stateUpdateHandler = { state in
+        switch state {
+        // Waiting for a network, which direct Wi-Fi may yet be: the browse goes on by itself.
+        case let .waiting(error):
+          if NetLinks.refused(error) { found.fail(NearbyError(NearbyCode.NO_PERMISSION, "Local Network access is off")) }
+        // A browse that failed never goes on: another is started.
+        case let .failed(error):
+          if NetLinks.refused(error) { found.fail(NearbyError(NearbyCode.NO_PERMISSION, "Local Network access is off")) }
+          found.complete(nil)
+        default: break
+        }
+      }
+      browser.start(queue: DispatchQueue(label: "nearby-link.browse"))
+      while !found.isDone && nowMs() < deadline && !stopped() { pause(50) }
+      browser.stateUpdateHandler = nil
+      browser.browseResultsChangedHandler = nil
+      do {
+        if found.isDone, let endpoint = try found.get() { return (endpoint, browser) }
+      } catch {
+        browser.cancel()
+        throw error
+      }
+      browser.cancel()
+      if nowMs() < deadline { pause(300) }
+    }
+    return nil
   }
 }

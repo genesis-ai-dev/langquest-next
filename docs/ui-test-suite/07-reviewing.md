@@ -12,7 +12,7 @@ fixture and the role matrix apply to every test here. Decision 71's second
 amendment (8 October) is the specification for these screens.
 
 Code under test: `src/screens/review.tsx` (ReviewCapture),
-`src/simple/{review,reviewVoice,btWorkspace}.tsx`, `src/reviewing/*`,
+`src/reviewing/*`, `src/recording/btWorkspace.tsx` and `useBackTranslation*.ts`,
 `src/screens/passage.tsx` (ReviewDetail, KeepPage) and
 `src/screens/translate.tsx` (Workspace when answering feedback).
 
@@ -226,6 +226,19 @@ Expected:
 
 Fixed (2026-10-12): `review.tsx` now handles the phone's Back on "What should change?" (back to Decide). Since decision 127 a Back or ✕ that leaves keeps the review as a draft instead of asking first (REV-024); the Maestro flow ends by leaving and opening it again.
 
+### REV-075 The retelling row shows its whole title in Tagalog
+Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- The app's language is Tagalog. REV was asked for P-SUBMITTED's Peer check.
+
+Steps:
+1. Open the check from My Work, tap "Next: decide", then "Needs changes" (in Tagalog).
+2. Look at the dashed row for a listener retelling, at 430 pt and at 360 pt wide.
+
+Expected:
+- The row's title shows whole, on as many lines as it needs, with "optional" beside it. No words on the screen end in "…" (LAN-601).
+
 ### REV-009 Who is listening
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -266,6 +279,25 @@ Expected:
 - The review keeps the recording as its last recording, and its where names it: "Bor church (said aloud · 0:04 · recording 1)" (decision 71's form for an answer said aloud).
 - The review on the record shows the badges "2 people" and "Bor church", and a "Who is listening" play row.
 - Nothing is refused by the server.
+
+### REV-073 Who is listening said aloud, and nothing else, is kept when the reviewer leaves
+Roles: REV · Priority: P2 · Platforms: Web · Run: Auto
+
+Preconditions:
+- On a passage nobody has recorded, TRANS published Version 1. REV opens it and taps "Do the peer check".
+
+Steps:
+1. Tap "Who is listening?".
+2. Tap "Say who is listening and where", speak, then tap "Stop recording". Leave the count and the place empty.
+3. Tap "Done".
+4. Tap ✕.
+5. On the passage, tap "Continue the peer check".
+6. Tap "Who is listening?".
+
+Expected:
+- After step 3 the row reads "Said aloud".
+- Step 4 leaves with the toast "Your review is kept on this phone. It is not sent yet.", and sends nothing (decision 127).
+- After step 5 the row reads "Said aloud" again, and step 6 shows the recording with its play button (LAN-418).
 
 ### REV-010 What changed in a later version
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
@@ -546,6 +578,29 @@ Expected:
 - The phone steps are in the Maestro flow `flows/REV-008.yaml` (after REV-008's Back).
 
 Changed (2026-10-15, decision 127): "Leave without saving?" with "Keep reviewing" and "Leave" is gone; leaving keeps the review instead (`reviewing/reviewDraft.ts`). Still open: if the app is killed, voice notes and big-mic recordings are not resumed, because the recording journal only resumes parts that have a passage target (`src/recording/`, REC-023).
+
+### REV-074 Words typed just before an update's restart are kept with the review
+Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+A review's draft is written a moment after each change (decision 127). The
+update line's restart writes every draft that still waits first
+(`drafts/flushDrafts.ts`), so words typed just before the tap are kept
+(LAN-505).
+
+Preconditions (in addition to the global ones):
+- A newer build of the app is waiting (on the web, `/version.json` names
+  another build).
+- A version REV has not reviewed (in the automated test, a passage nobody
+  had recorded, with TRANS's Version 1).
+
+Steps:
+1. Open the passage, tap "Do the peer check", "Next: decide", "Needs changes" and "Or type it".
+2. Type "Verse 2 is too fast" under "Or type it", and at once, while the header's mark still spins, tap "A new version of LangQuest is ready. Reload to use it." (on a phone, the update line's restart).
+3. When the app is back, tap "Needs changes".
+
+Expected:
+- Step 2: the app restarts.
+- Step 3: the review is open again on Decide, and the field holds "Verse 2 is too fast". With the restart's write gone, the review opens on Listen with nothing kept.
 
 ### REV-052 Offline, a version not on this device is not checked; online again, it opens by itself
 Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -985,7 +1040,7 @@ Steps:
 2. Tap "Hear the feedback".
 
 Expected:
-- The record's path shows "Hear the feedback" ("Peer check · needs changes") and "Fix it, or keep it and say why" ("Then it goes back to the check"). The main button reads "Hear the feedback".
+- The record's path shows "Hear the feedback" ("Peer check · needs changes") and "Fix it, or keep it and say why" (no sub). The main button reads "Hear the feedback".
 - The review opens: header "Luke 14:15-24" with ✕, an amber pill "Peer check · needs changes", REV's picture and name, "{when} · Version 1".
 - A feedback card with a player "{REV-name}'s feedback" that plays the 5-second note, and "“Verse 18 is too fast”".
 - "Hear Version 1, the version they heard" opens Version 1.
@@ -1147,7 +1202,7 @@ Preconditions:
 
 Steps:
 1. Do the peer check on P-DRAFT and tap "Looks good". Open "Versions and history" → "Reviews by version", tap "Peer check from You", and tap "Undo" on the review's page.
-2. Do it again and tap "Looks good". Tap the Peer check row under "Then the team", and tap "Undo" in the sheet.
+2. Do it again and tap "Looks good". Tap the Peer check row on the path, and tap "Undo" in the sheet.
 3. Close the sheet. Do it a third time, then open "Versions and history" → "History" and tap "Undo" on the review.
 
 Expected:

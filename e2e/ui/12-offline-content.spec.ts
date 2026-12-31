@@ -1,7 +1,8 @@
 // What reference material downloads for offline, and who chooses it
 // (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md,
 // docs/offline-content-plan.md): a book's download list (MAP-037), the
-// person's own choice on Sync and offline (SYNC-036), and the admins'
+// person's own choice on Sync and offline (SYNC-036), the passages kept and
+// their sizes there (SYNC-038), and the admins'
 // switches for each type (SETUP-089). Their specs are in 04-map.md,
 // 12-sync-and-offline.md and 09-language-setup.md.
 //
@@ -15,12 +16,13 @@
 import type { Browser, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { AccountKey } from './fixture';
-import { back, button, byId, expect, expectToast, tab, test, text } from './support';
+import { back, button, byId, expect, expectToast, openPassage, tab, test, text } from './support';
 import { headerTitle } from './nav-helpers';
 import { act, device, langAs, useRunWorld } from './reviewing-helpers';
 import { languagePage, referenceLibrary, setup } from './setup-helpers';
 import { offerStudyWorld } from './study-helpers';
-import { openSync, toTab } from './sync-helpers';
+import { lastComposed } from './06-recording-helpers';
+import { openSync, recordAndPublish, serverHasAudio, toTab } from './sync-helpers';
 
 const world = useRunWorld('12-offline-content', async (w) => {
   await offerStudyWorld(w);
@@ -40,7 +42,8 @@ const listSwitch = (page: Page, id: string) => byId(page, id).locator('input');
 const takeAlong = (page: Page) => text(page, /^Passages you work on download for offline with/);
 
 async function on(browser: Browser, who: AccountKey) {
-  return device(browser, world(), who);
+  // What a passage takes along for offline is a phone's to choose (docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).
+  return device(browser, world(), who, { asPhone: true });
 }
 
 /** Luke, on Alpha's map, once its download button knows how much there is. */
@@ -164,6 +167,122 @@ test('SYNC-036 What your passages take along: the person\'s choice, for offline,
   await expect(byId(page, 'keep-list-bible-text')).toBeVisible();
   await expect(listSwitch(page, 'keep-list-bible-text-switch')).not.toBeChecked();
   await button(page, 'Cancel').click();
+  await context.close();
+});
+
+test('SYNC-038 Which passages this device keeps, with their sizes: open one, stop keeping it, keep it again', async ({ browser }) => {
+  // VIEW keeps nothing by default, so the list is what this test keeps.
+  const { context, page } = await on(browser, 'VIEW');
+  const { label, unitId } = world().passages['P-SUBMITTED'];
+  const row = byId(page, `kept-${unitId}`);
+  const disc = byId(page, `kept-button-${unitId}`);
+  await readyForOffline(page);
+  await expect(text(page, /^Passages kept on this device/)).toHaveCount(0);
+  await toTab(page, 'map');
+  await openPassage(page, world(), 'P-SUBMITTED');
+  await byId(page, 'passage-offline').click();
+  await expect(byId(page, 'passage-offline')).toHaveAttribute('aria-label', 'On this device', { timeout: 90_000 });
+  await readyForOffline(page);
+  // The passage by name, with the size of what is here, and the size of the whole list over it.
+  await expect(row).toContainText(label);
+  await expect(row).toContainText(/\d (KB|MB) on this device$/, { timeout: 30_000 });
+  await expect(text(page, /^Passages kept on this device · [\d.,]+ (KB|MB)$/)).toBeVisible();
+  await expect(disc).toHaveAttribute('aria-label', 'On this device');
+  // Let go, it stays where it was, so a tap made by mistake is taken back with the same button.
+  await disc.click();
+  await expect(row).toContainText('No longer kept. Its audio may be removed to make room.');
+  await expect(disc).toHaveAttribute('aria-label', 'Download for offline');
+  await disc.click();
+  await expect(row).toContainText(/ on this device$/, { timeout: 30_000 });
+  // The row opens its passage.
+  await row.click();
+  await expect(page.getByRole('heading', { name: label }).locator('visible=true').first()).toBeVisible();
+  await context.close();
+});
+
+test('SYNC-039 The space used by organization, language, book and passage: remove some, and never work not uploaded', async ({ browser }) => {
+  test.slow();
+  const w = world();
+  const { context, page } = await on(browser, 'TRANS');
+  // Nothing recorded on this device reaches the server for now.
+  let blocked = true;
+  await context.route('**/api/blobs/**', (route) => (blocked && route.request().method() !== 'GET' ? route.abort() : route.fallback()));
+  await recordAndPublish(page, w, 'P-NEW');
+  // TRANS's own passages came down by themselves; two of them, by name.
+  const done = w.passages['P-DONE'];
+  const mine = w.passages['P-NEW'];
+  const lang = `space-lang:${w.orgId}/${w.languages.A.languageId}`;
+  const line = (rest: string) => byId(page, `${lang}${rest}`);
+  const bin = (key: string) => byId(page, `space-remove-${key}`);
+  const luke = '/book:luk';
+  await readyForOffline(page);
+  await expect(text(page, /^Space used on this device · [\d.,]+ (KB|MB)$/)).toBeVisible({ timeout: 60_000 });
+  // The organization is open, its languages under it; each opens in place.
+  await expect(line('')).toContainText('Alpha');
+  await expect(line('')).toContainText("1 passage has work that isn't uploaded yet");
+  await line('').click();
+  await expect(line(luke)).toContainText('Luke');
+  await line(luke).click();
+  await expect(line(`${luke}/${mine.unitId}`)).toContainText(mine.label);
+  // Its files may still be coming down: the list reads them as the fold opens.
+  await expect(async () => {
+    await byId(page, 'sync-ready').click();
+    await byId(page, 'sync-ready').click();
+    await line('').click({ timeout: 10_000 });
+    await line(luke).click({ timeout: 10_000 });
+    await expect(line(`${luke}/${done.unitId}`)).toContainText(/\d (KB|MB)$/, { timeout: 5_000 });
+  }).toPass({ timeout: 120_000 });
+
+  // One passage: what goes is said first, and Cancel removes nothing.
+  const ask = text(page, `Remove ${done.label} from this device?`);
+  const passageBin = bin(`${lang.slice('space-'.length)}${luke}/${done.unitId}`);
+  await passageBin.click();
+  await expect(ask).toBeVisible();
+  await expect(text(page, /^[\d.,]+ (KB|MB) goes: the recordings and reference material of 1 passage\.$/)).toBeVisible();
+  await expect(text(page, 'The server keeps everything. To play it without a connection again, download it again.')).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expect(line(`${luke}/${done.unitId}`)).toBeVisible();
+  await passageBin.click();
+  await button(page, /^Remove [\d.,]+ (KB|MB)$/).click();
+  await expectToast(page, /removed from this device\.$/);
+  await expect(line(`${luke}/${done.unitId}`)).toHaveCount(0);
+  await expect(byId(page, `kept-${done.unitId}`)).toHaveCount(0);
+
+  // The passage whose recordings only this device has: nothing of it goes.
+  await bin(`${lang.slice('space-'.length)}${luke}/${mine.unitId}`).click();
+  await expect(text(page, 'Nothing can be removed now.')).toBeVisible();
+  await expect(button(page, /^Remove [\d.,]+ (KB|MB)$/)).toHaveCount(0);
+  await button(page, 'Cancel').click();
+
+  // The whole organization: everything but that passage, which the sheet names.
+  await bin(`org:${w.orgId}`).click();
+  await expect(text(page, `1 passage stays on this device, because it has work that isn't uploaded yet: ${mine.label}.`)).toBeVisible();
+  await button(page, /^Remove [\d.,]+ (KB|MB)$/).click();
+  await expectToast(page, /removed from this device\.$/);
+  await expect(page.locator(`[data-testid^="${lang}${luke}/"]`)).toHaveCount(1);
+  await expect(line(`${luke}/${mine.unitId}`)).toBeVisible();
+
+  // What was removed does not come back by itself, after a reload either; the recording goes up once it can.
+  await page.reload();
+  await readyForOffline(page);
+  await expect(byId(page, `kept-${mine.unitId}`)).toBeVisible({ timeout: 60_000 });
+  await expect(byId(page, `kept-${done.unitId}`)).toHaveCount(0);
+  blocked = false;
+  await button(page, 'Sync now').click();
+  await expect.poll(async () => serverHasAudio(w, 'TRANS', await lastComposed(page, w, 'P-NEW')), { timeout: 60_000 }).toBe(true);
+
+  // A device almost out of room says so on the cloud and on the fold, and marks no line here: LangQuest holds little.
+  await page.addInitScript(() => {
+    Object.assign(globalThis, { __langquestFreeBytes: 620 * 1024 * 1024, __langquestDiskBytes: 64 * 1024 ** 3 });
+  });
+  await page.reload();
+  await expect(byId(page, 'sync-low')).toBeVisible({ timeout: 60_000 });
+  await readyForOffline(page);
+  await expect(byId(page, 'sync-ready')).toContainText('620 MB free on this device');
+  await expect(text(page, /^LangQuest's offline content uses only [\d.,]+ (KB|MB) here\./)).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-testid^="space-largest-"]')).toHaveCount(0);
+  // The whole storage as a bar, each part named with its size.
+  await expect(byId(page, 'storage-bar')).toContainText(/LangQuest [\d.,]+ (KB|MB).*Other 63\.\d GB.*Free 620 MB/);
   await context.close();
 });
 

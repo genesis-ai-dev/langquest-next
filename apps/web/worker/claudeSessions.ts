@@ -6,7 +6,9 @@ import type { GithubRun, OidcRule } from './githubOidc';
  * The door that keeps the tokens of each Claude session of the agents (.github/workflows/claude-sessions.yml,
  * scripts/claude-sessions.mjs, docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md):
  *
- *   POST /api/claude-sessions   { sessions }   the "Claude usage" notes of the agents' jobs (ops.claude_sessions)
+ *   POST /api/claude-sessions   { sessions, readings? }   the "Claude usage" notes of the agents' jobs (ops.claude_sessions),
+ *                                                         and claude-plan.yml's "Claude plan" readings (ops.claude_plan_readings,
+ *                                                         docs/decisions/2026-12-21-every-dashboard-page-shows-the-claude-plan-line.md)
  *
  * Only that workflow, run from main, gets in, with the OpenID Connect token GitHub gives the job (githubOidc.ts), as
  * the other doors of GitHub Actions do (mergeChecks.ts). A session is names and numbers only: the agent, its task
@@ -24,6 +26,13 @@ export const SESSIONS_MAX = 1000;
 export interface ClaudeSessionsDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
   put(sessions: ClaudeSession[]): Promise<number>;
+  putReadings(readings: PlanReading[]): Promise<number>;
+}
+
+/** One hourly reading of the Frontier plan: shares used (0 to 1) and when each window starts again; none = no reading. */
+export interface PlanReading {
+  run: number; readAt: string; fiveUsed: number | null; fiveResets: string | null; weekUsed: number | null; weekResets: string | null;
+  status: string | null; none: boolean;
 }
 
 export interface ClaudeSession {
@@ -89,6 +98,32 @@ export function parseSessions(body: unknown): ClaudeSession[] {
   });
 }
 
+const share = (v: unknown, what: string): number | null => {
+  if (v == null) return null;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 2) throw new SessionRefused(`${what}: a share from 0 to 2`);
+  return v;
+};
+
+/** The plan readings a run sends, checked one by one, or why they are refused. None is fine: an hour with no plan run. */
+export function parseReadings(body: unknown): PlanReading[] {
+  if (!isObj(body) || body['readings'] == null) return [];
+  if (!Array.isArray(body['readings']) || body['readings'].length > SESSIONS_MAX) throw new SessionRefused(`readings: at most ${SESSIONS_MAX}`);
+  const seen = new Set<number>();
+  return body['readings'].map((r, i) => {
+    if (!isObj(r)) throw new SessionRefused(`readings[${i}]: an object`);
+    const run = id(r['run'], 'run');
+    if (seen.has(run)) throw new SessionRefused(`run ${run}: twice`);
+    seen.add(run);
+    const status = r['status'] ?? null;
+    if (status !== null && (typeof status !== 'string' || !/^[a-z_]{1,30}$/.test(status))) throw new SessionRefused('status: a word such as allowed');
+    if (typeof (r['none'] ?? false) !== 'boolean') throw new SessionRefused('none: true or false');
+    return {
+      run, readAt: time(r['readAt'], 'readAt')!, fiveUsed: share(r['fiveUsed'], 'fiveUsed'), fiveResets: time(r['fiveResets'], 'fiveResets', true),
+      weekUsed: share(r['weekUsed'], 'weekUsed'), weekResets: time(r['weekResets'], 'weekResets', true), status, none: (r['none'] ?? false) as boolean
+    };
+  });
+}
+
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
 
 export async function handleClaudeSessions(request: Request, deps: ClaudeSessionsDeps): Promise<Response> {
@@ -108,7 +143,9 @@ export async function handleClaudeSessions(request: Request, deps: ClaudeSession
     return json(400, { error: 'not JSON' });
   }
   try {
-    return json(200, { kept: await deps.put(parseSessions(body)) });
+    const sessions = parseSessions(body), readings = parseReadings(body);
+    const kept = sessions.length ? await deps.put(sessions) : 0;
+    return json(200, { kept, readings: readings.length ? await deps.putReadings(readings) : 0 });
   } catch (e) {
     if (e instanceof SessionRefused) return json(400, { error: e.message });
     throw e;
@@ -122,6 +159,11 @@ export function claudeSessionsDeps(env: Env, verify: ClaudeSessionsDeps['verify'
     put: async (sessions) => {
       const { data, error } = await serviceClient(env).rpc('ops_claude_sessions_put', { p: { sessions } });
       if (error) throw new Error(`ops_claude_sessions_put: ${error.message}`);
+      return Number(data) || 0;
+    },
+    putReadings: async (readings) => {
+      const { data, error } = await serviceClient(env).rpc('ops_claude_plan_put', { p: { readings } });
+      if (error) throw new Error(`ops_claude_plan_put: ${error.message}`);
       return Number(data) || 0;
     }
   };

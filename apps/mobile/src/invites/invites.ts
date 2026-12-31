@@ -126,6 +126,16 @@ export async function issueSignInCode(profileId: string, lost = false): Promise<
   return { code, signInName: data as string };
 }
 
+/**
+ * The sign-in name of someone who joined by invite, for whoever may help them sign in
+ * (decisions.md 59, amended 2026-12-18): with a password they set, they sign in with it. Null for
+ * anyone else, and on any doubt.
+ */
+export async function helpSignInName(profileId: string): Promise<string | null> {
+  const { data, error } = await server.signInNameFor(profileId);
+  return !error && typeof data === 'string' && data ? data : null;
+}
+
 /** May this session help that person sign in? False on any doubt. */
 export async function canHelpSignIn(profileId: string): Promise<boolean> {
   const { data, error } = await server.canHelpSignIn(profileId);

@@ -51,13 +51,25 @@ const jsonOf = (s: string): Record<string, unknown> | null => {
   }
 };
 
+/** The workflow file a token says it is, before its signature is checked: which rule to check it against. */
+export function claimedWorkflow(token: string): string | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { workflow_ref?: unknown };
+    const m = /\/\.github\/workflows\/([A-Za-z0-9._-]+\.yml)@/.exec(String(claims.workflow_ref ?? ''));
+    return m?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** A checker that keeps GitHub's keys between requests (one per isolate). */
 export function githubOidc(fetcher: Fetch, now: () => number = Date.now) {
   let keys = new Map<string, CryptoKey>();
   let fetchedAt = -Infinity;
 
   async function load(): Promise<void> {
-    fetchedAt = now();
     const res = await fetcher(JWKS_URL);
     if (!res.ok) throw new Error(`github jwks ${res.status}`);
     const body = (await res.json()) as { keys?: Jwk[] };
@@ -67,6 +79,9 @@ export function githubOidc(fetcher: Fetch, now: () => number = Date.now) {
       next.set(jwk.kid, await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']));
     }
     keys = next;
+    // Only now: a request that comes while the keys are read, or after a read that failed, reads them itself. With the
+    // time set before the read, such a request found no key and a good token was refused (LAN-517).
+    fetchedAt = now();
   }
 
   async function keyFor(kid: string): Promise<CryptoKey | undefined> {

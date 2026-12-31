@@ -164,3 +164,17 @@ a connection, after a read failed), where it said there was none while one
 loaded. Key words and the Guide chip stay as
 they are: a team gets only the word lists chosen for it, so none are hidden,
 and every reference chip with nothing behind it is left out without a word.
+
+Amended (2026-12-22, Caleb Koster): above the material itself, the
+languages chosen are "Resource languages": a pill for each with × to take it
+off, and + to add another, in place of the line "Bibles and guides in
+English and French · Change", which opened a page of its own. Caleb asked
+for it, so a language is added or taken off right where its Bibles show. New
+language's step 4, a ready language's Reference material and Get ready's
+question 2 share it (`reference/ResourceLanguages.tsx`). + opens a sheet with
+the languages that have the most to read, less those chosen, and the search
+of every other. The first language is still the main one, which a guide set
+follows, and the last one left has no ×. On a ready language each change is
+saved at once; choosing the earlier languages again is the way back
+(decision 134). The page that asks the languages first stays in New language,
+in Get ready and from a language's Languages.

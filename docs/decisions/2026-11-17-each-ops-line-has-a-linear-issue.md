@@ -1,6 +1,6 @@
 # Each line of the ops dashboard has a Linear issue, and the page shows its fix and when it should clear
 
-Date: 2026-11-17 · By: Caleb Koster · Status: accepted
+Date: 2026-11-17 · By: Caleb Koster · Status: partly superseded by 2026-12-21-issues-move-from-linear-into-the-database
 
 Reason: Caleb asked that each problem at the top of the ops dashboard say
 whether a fix is out and we wait, when it should clear, or that it cleared,

@@ -1,0 +1,12 @@
+{
+  "name": "backup-native",
+  "version": "1.0.0",
+  "private": true,
+  "description": "What a backup needs of the phone itself: scrypt's mixing in native code, and a written file forced onto the card (docs/backups.md)",
+  "main": "index.ts",
+  "types": "index.ts",
+  "license": "UNLICENSED",
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

@@ -13,6 +13,8 @@
  * own page and All hold every table.
  */
 
+import { FLOW_LIMITS } from '../../../server/flow';
+
 /** The start page's and the panel's look, inside page.ts's style element. */
 export const START_CSS = String.raw`
 form.look { display: flex; gap: 8px; margin: 0 0 16px; }
@@ -164,7 +166,7 @@ function claudeWork(userissues, now) {
     const state = working ? 'working'
       : after && !fix ? 'noanswer'
       : fix && fix.pr ? (fix.decision === 'merge' ? 'merging' : 'review')
-      // A plan at its third try stopped (pageIssues.ts planStopped): it waits for a new fact or a person, so a developer decides.
+      // A plan at its last try stopped (pageIssues.ts planStopped): it waits for a new fact or a person, so a developer decides.
       : fix && fix.plan && fix.plan.next && !((Number(fix.plan.tries) || 1) >= 3) ? 'proving'
       : fix ? 'stopped'
       : /^In (Progress|Review)$/.test(i.state || '') ? 'person'
@@ -182,7 +184,7 @@ const CLAUDE_WORK = {
   proving: 'Claude proves the cause first, then writes the fix.',
   stopped: 'Claude tried and stopped.',
   noanswer: 'Claude started and gave no answer.',
-  person: 'A developer works on it in Linear.',
+  person: 'A developer works on it.',
   queued: 'Claude has not tried it yet.'
 };
 /** The issues Claude never tried, in the order the runs take them: the oldest first. */
@@ -211,7 +213,7 @@ function claudeLine(userissues, work) {
     .map((o, n, all) => ({ ...(byIssue.get(o.issue) || { issue: o.issue }), from: o.from, place: n + 1, of: all.length, whyFirst: whyInOrder(o) }));
 }
 /** At most this many issues get a fix in one run (scripts/user-issues-fix.mjs FIX_MAX). */
-const FIX_ROOM = 3;
+const FIX_ROOM = ${FLOW_LIMITS.issues};
 /** When the watch's schedule next starts it: every 15 minutes (.github/workflows/user-issues.yml). GitHub often starts it some minutes late. */
 function nextRunAt(now) { return Math.floor(now / 900e3) * 900e3 + 900e3; }
 
@@ -298,7 +300,7 @@ function savedRange() { try { const r = localStorage.getItem(RANGE_KEY); return 
 let range = savedRange();
 
 // ---- the views -----------------------------------------------------------------------------
-/** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#all' every section. */
+/** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#systems' the Systems pages as rows, '#map' the Map, '#stages' the map of the videos and the issues (pageStageMap.ts); '#all', every section, has no menu line now. */
 function view() { return viewOf(location.hash, SECTIONS); }
 function route() {
   // A new page shows its lists in their own order, from its top (pageHold.ts).
@@ -306,10 +308,17 @@ function route() {
   const v = view();
   $('start').hidden = v.name !== 'start';
   $('attention').hidden = v.name !== 'all';
-  $('grid').hidden = v.name === 'start';
+  const sections = v.name === 'group' || v.name === 'all';
+  $('grid').hidden = !sections;
+  $('fold').hidden = v.name !== 'fold';
+  $('mapv').hidden = v.name !== 'map';
+  stagesRoute(v);
   $('sum').hidden = v.name !== 'group';
+  if ($('ask-panel') && !$('ask-panel').hidden) closeAskTop();
   $('expand-all').hidden = v.name !== 'all'; $('collapse-all').hidden = v.name !== 'all';
   drawNav();
+  // A link to a card opens the page's first part, where its list is (page.ts partTab).
+  if (v.name === 'group' && v.card) delete partTab[v.id];
   for (const s of SECTIONS) {
     const card = $('card-' + s.id);
     if (!card) continue;
@@ -322,7 +331,8 @@ function route() {
     if (s.parts.length) drawBody(s);
   }
   drawSummary();
-  if (v.name === 'start') renderStart();
+  if (v.name === 'start' || v.name === 'map') renderStart();
+  if (v.name !== 'group') window.scrollTo(0, 0);
   // The page's 14 days of numbers are asked for now, ahead of the parts' answers, not a frame later (drawSummary).
   if (v.name === 'group') { for (const p of partsWithNumbers(v.id)) sumHistory(p); renderHist(v.id); window.scrollTo(0, 0); wantCard = v.card || null; if (!wantCard) markedCard = null; focusCard(); }
   else markedCard = null;

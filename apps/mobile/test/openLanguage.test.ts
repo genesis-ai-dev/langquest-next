@@ -4,6 +4,7 @@ import { FakeServer } from '../../../packages/sync/src/testing/fakeServer';
 import { keepOpening, openLanguage, reopenDelay, type LanguagePlatform, type OpenLanguageInput } from '../src/sync/openLanguage';
 import { RateMeter } from '../src/sync/rate';
 import { waitForSaves } from '../src/storage/savesBeforeRestart';
+import { unsentAfterSaves } from '../src/account/unsentAfterSaves';
 
 function fakeFiles() {
   const sizes = new Map<string, number>();
@@ -99,6 +100,38 @@ describe('openLanguage: the language session wired without React', () => {
     expect(await store.pending('org1', 'luke')).toHaveLength(1);
     // Once written, the closed language holds no later restart.
     expect(await waitForSaves(0)).toBe('saved');
+  });
+
+  // A translator's tap shows at once; its write can wait seconds behind a sync's. Sign-out and deletion counted only the
+  // changes on disk, saw none, and a browser forgot its databases with the tap still on its way (LAN-540).
+  it('sign-out and deletion find a tap the store has not written yet, which the counts on screen miss', async () => {
+    const { platform, input } = setup();
+    const opened = await openLanguage(input, platform);
+    const session = opened!.session;
+    session.start();
+    const store = platform.store as MemoryStore;
+    const streams = { actorId: 'akol', org: { inspect: async () => null }, language: { refused: null as string | null, inspect: () => session.inspect() } };
+    expect(await unsentAfterSaves(streams)).toBe(false);
+    const base = MemoryStore.prototype.commit;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    store.commit = async (b) => { await gate; await base.call(store, b); };
+    const written = session.client.append('v1.UnitAdded', { unitId: 'u1', parentUnitId: null, kind: 'passage', label: 'P1', order: 'a1' });
+    // What the screen counts: nothing waits to send.
+    expect(session.status.pending).toBe(0);
+    let answer: boolean | null = null;
+    const asked = unsentAfterSaves(streams).then((a) => { answer = a; });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(answer).toBeNull();
+    release();
+    await asked;
+    await written;
+    expect(answer).toBe(true);
+    // A language this session cannot deliver to holds nobody back, as on the screen.
+    expect(await unsentAfterSaves({ ...streams, language: { ...streams.language, refused: 'removed' } })).toBe(false);
+    // Another person's change on a shared phone is theirs to send.
+    expect(await unsentAfterSaves({ ...streams, actorId: 'someone-else' })).toBe(false);
+    opened!.close();
   });
 
   it('a cancelled open leaves nothing running', async () => {

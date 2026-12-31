@@ -25,7 +25,7 @@ export function NewLanguageTranslateStep(props: {
           onPress={() => { if (!tq.advance()) setStep(3); }} /> : null}
         <QuietLinks items={[{ label: t('common.back'), icon: 'arrowL', help: t('org.newLanguage.backHelp'), onPress: goBack }]} />
       </>}>
-      <TranslateQuestion ctx={ctx} t={tq} lang={title} canMake={ctx.session.can('manage_templates')} onMake={() => ctx.go('template_editor', { new: '1', kind: 'outline' })} />
+      <TranslateQuestion ctx={ctx} t={tq} lang={title} canMake={ctx.session.can('manage_templates')} onMake={(makeId) => ctx.go('template_editor', { new: '1', kind: 'outline', makeId })} />
       {doc?.bible && tq.page === 'ways' ? (
         <>
           <SectionLabel label={t('getReady.record.whichPart')} />

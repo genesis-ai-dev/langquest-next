@@ -25,7 +25,7 @@ export const takeBackAReview: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => page.getByTestId('team-row-peer').locator('visible=true').first(),
-      say: "Here's how to take back a review. On the passage, tap the check you did.",
+      say: 'If you change your mind about a check that you did, you can take it back. Open the passage, and tap the check.',
       tap: true,
       until: (page) => sheet(page).getByRole('button', { name: 'Undo', exact: true }).waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -33,14 +33,15 @@ export const takeBackAReview: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => sheet(page).getByRole('button', { name: 'Undo', exact: true }),
-      say: 'Tap Undo. Only you can take back your own check.',
+      say: 'To take it back, tap Undo. Only you can take back your own check.',
       tap: true,
       until: (page) => sheet(page).getByRole('button', { name: 'Review it now' }).waitFor({ timeout: 10_000 }),
       stay: 0.8
     },
     {
       screen: 'passage_record',
-      part: (page) => sheet(page).getByRole('button', { name: 'Review it now' }),
+      // The whole Peer check in the sheet, from its title to its last button, so the viewer sees which check is open.
+      part: (page) => [sheet(page).getByText('Peer check', { exact: true }), sheet(page).getByRole('button', { name: 'Set aside', exact: true }).first()],
       say: 'The check is open again. Do it again when you are ready.',
       stay: 2
     }

@@ -30,17 +30,18 @@ tags:
 # Step 1: P-ASIDE is not kept.
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_ASIDE.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_ASIDE.split(':')[0]}
+      ROW: ${P_ASIDE}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_ASIDE}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # Its download button is the line at the top of the passage (decision 166).
 - assertVisible:
@@ -68,17 +69,18 @@ tags:
 # Step 4: stop keeping it; Me's count goes back down.
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_ASIDE.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_ASIDE.split(':')[0]}
+      ROW: ${P_ASIDE}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_ASIDE}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # The green button again: kept by choice, so it stops keeping it.
 - tapOn:
@@ -99,17 +101,18 @@ tags:
 # A passage kept because REV was asked to review it cannot be let go.
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_SUBMITTED.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_SUBMITTED.split(':')[0]}
+      ROW: ${P_SUBMITTED}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_SUBMITTED}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - tapOn:
     id: "passage-offline"

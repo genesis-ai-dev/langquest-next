@@ -21,22 +21,37 @@ export interface FixPr {
   issues: string[];
   /** An open pull request that is a draft. */
   draft?: boolean;
+  /** An open pull request that the fix team made (TEAM_BRANCH). */
+  team?: boolean;
   /**
    * An open pull request that cannot merge because it conflicts with main (GitHub's mergeable_state "dirty"). A card
    * then says so, never that it merges when its checks pass (LAN-295's card, 2026-12-16).
    */
   conflict?: boolean;
+  /** An open pull request that merges by itself when its checks pass: auto-merge is on (the merge started). */
+  autoMerge?: boolean;
+  /**
+   * The checks of an open pull request whose merge started, on its newest commit: running, failed (one failed, so the
+   * merge waits), or passed (the merge queue has it). The card shows it as a dot (pageTrack.ts).
+   */
+  checks?: 'running' | 'failed' | 'passed';
+  /** When auto-merge was turned on: from then the issue waits on the checks, not on a person (pageIssueLine.ts). */
+  mergeStartedAt?: string;
+  /** When that state of the checks began: the first check started, one failed, or the merge queue took it. */
+  checksAt?: string;
 }
 
 interface Fixes { repo: string; since: string; prs: FixPr[] }
 
-interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string }; draft?: boolean }
+interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string }; draft?: boolean; auto_merge?: unknown; head?: { sha?: string; ref?: string } }
 
 /** How far back a merged fix counts: a line fixed longer ago that still shows is a new problem. */
 export const FIX_DAYS = 14;
 /** Pages of 100 pull requests, newest updated first: three hold about 14 days at this repository's pace. */
 const PAGES = 3;
-const MAX_ISSUES = 20;
+const MAX_ISSUES = 40;
+/** The branch of a fix that the fix team wrote (scripts/user-issues-fix.mjs FIX_BRANCH). */
+const TEAM_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
 /** A Linear issue id; the team's key is LAN (scripts/linear-sync.mjs TEAM_KEY). */
 const ISSUE = /\bLAN-\d{1,7}\b/g;
 
@@ -55,7 +70,8 @@ export function fixPrs(pulls: Pull[], now = Date.now()): FixPr[] {
     if (merged && Date.parse(p.merged_at!) < since) return [];
     const issues = namedIssues(p.title, p.body);
     if (!issues.length) return [];
-    return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}) }];
+    return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}), ...(!merged && TEAM_BRANCH.test(p.head?.ref ?? '') ? { team: true } : {}),
+      ...(!merged && p.auto_merge ? { autoMerge: true } : {}) }];
   });
 }
 
@@ -70,6 +86,9 @@ export async function fixesSection(env: GitHubEnv, fetcher: typeof fetch = fetch
   }
   const prs = fixPrs(pulls, now);
   await withConflicts(prs, (n) => gh<{ mergeable_state?: string }>(`/pulls/${n}`, 'GitHub pull request'));
+  const heads = new Map(pulls.map((p) => [p.number, p.head?.sha ?? '']));
+  await withChecks(prs, (n) => (heads.get(n) ? gh<{ check_runs?: CheckRun[] }>(`/commits/${heads.get(n)}/check-runs?per_page=100`, 'GitHub checks') : Promise.resolve({})),
+    (n) => gh<PrEvent[]>(`/issues/${n}/events?per_page=100`, 'GitHub pull request events'));
   return ok({ repo: env.GITHUB_REPO, since: new Date(since).toISOString(), prs });
 }
 
@@ -88,3 +107,41 @@ export async function withConflicts(prs: FixPr[], read: (n: number) => Promise<{
     } catch { /* unread: the card says what it knows */ }
   }));
 }
+
+interface CheckRun { name?: string; status?: string; conclusion?: string | null; started_at?: string | null; completed_at?: string | null; app?: { slug?: string } | null }
+interface PrEvent { event?: string; created_at?: string }
+/** Conclusions that stop a merge: the queue waits until a new commit passes. */
+const FAILED_CHECK = new Set(['failure', 'timed_out', 'action_required', 'startup_failure']);
+/**
+ * The checks of each open pull request whose merge started (autoMerge), at most CONFLICT_READS: one read each of its
+ * newest commit's check runs. Failed when one of GitHub Actions failed; passed when `gate`, the one check main requires
+ * (.github/rulesets/main.json), passed and none runs; else running. One that fails to read stays unmarked.
+ * Also when each began, so a card says how long the step runs: the merge and the merge queue from the pull request's
+ * events (one more read each), the checks from their own times.
+ */
+export async function withChecks(prs: FixPr[], read: (n: number) => Promise<{ check_runs?: CheckRun[] }>, readEvents?: (n: number) => Promise<PrEvent[]>): Promise<void> {
+  const started = prs.filter((p) => p.state === 'open' && p.autoMerge).slice(0, CONFLICT_READS);
+  await Promise.all(started.map(async (p) => {
+    let events: PrEvent[] = [];
+    try { events = readEvents ? await readEvents(p.number) : []; } catch { /* unread: the card says no time for the merge */ }
+    const newest = (event: string) => timesOf(events.filter((e) => e.event === event).map((e) => e.created_at)).at(-1);
+    const mergeStartedAt = newest('auto_merge_enabled');
+    if (mergeStartedAt) p.mergeStartedAt = mergeStartedAt;
+    try {
+      const runs = (await read(p.number)).check_runs ?? [];
+      // A check of another app (Supabase's preview) does not stop the merge; a job of the workflows does, through gate.
+      const ours = runs.filter((r) => r.name === 'gate' || r.app?.slug === 'github-actions');
+      p.checks = ours.some((r) => FAILED_CHECK.has(String(r.conclusion))) ? 'failed'
+        : ours.some((r) => r.name === 'gate' && r.conclusion === 'success') && ours.every((r) => r.status === 'completed') ? 'passed' : 'running';
+      const ended = timesOf(ours.map((r) => r.completed_at));
+      const checksAt = p.checks === 'running' ? timesOf(ours.map((r) => r.started_at))[0]
+        : p.checks === 'failed' ? timesOf(ours.filter((r) => FAILED_CHECK.has(String(r.conclusion))).map((r) => r.completed_at))[0]
+        // The queue takes it after its checks passed; an older entry is from before this commit.
+        : timesOf([ended.at(-1), newest('added_to_merge_queue')]).at(-1);
+      if (checksAt) p.checksAt = checksAt;
+    } catch { /* unread: the card says what it knows */ }
+  }));
+}
+/** The times that can be read, the oldest first. */
+const timesOf = (times: (string | null | undefined)[]): string[] =>
+  times.filter((t): t is string => Number.isFinite(Date.parse(t ?? ''))).sort((a, b) => Date.parse(a) - Date.parse(b));

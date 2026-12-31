@@ -49,7 +49,7 @@ export interface Target {
   languoidCode(languoidId: string): Promise<string | null>;
   /** Who created the organization here, if anyone: an organization people made is filled only when the board chose it. */
   orgCreator(orgId: string): Promise<string | null>;
-  /** Names for people the import names, only where they have none here yet. */
+  /** Names for people the import names, only where they have none here yet, and never for a deleted account. */
   addNames(people: { id: string; name: string }[]): Promise<void>;
   /** A transfer of one project starts; its id names it in the log. */
   passStart(projectId: string, orgId: string, by: string): Promise<number>;
@@ -317,8 +317,16 @@ export function supabaseTarget(db: SupabaseClient, files: BlobFilesLike): Target
     },
 
     async addNames(people) {
-      for (let i = 0; i < people.length; i += 500) {
-        const { error } = await db.from('profiles').upsert(people.slice(i, i + 500).map((p) => ({ id: p.id, display_name: p.name.slice(0, 100) })), { onConflict: 'id', ignoreDuplicates: true });
+      // 200 ids a call keep the lookup's address short. A deleted account's id is never named again: its
+      // profile row is gone, so the upsert below would write the v2 name back (decisions.md 46; docs/v2-import.md).
+      for (let i = 0; i < people.length; i += 200) {
+        const batch = people.slice(i, i + 200);
+        const gone = await db.from('deleted_profile_ids').select('profile_id').in('profile_id', batch.map((p) => p.id));
+        if (gone.error) throw new Error(`deleted_profile_ids: ${gone.error.message}`);
+        const deleted = new Set((gone.data ?? []).map((r) => String(r.profile_id)));
+        const named = batch.filter((p) => !deleted.has(p.id));
+        if (!named.length) continue;
+        const { error } = await db.from('profiles').upsert(named.map((p) => ({ id: p.id, display_name: p.name.slice(0, 100) })), { onConflict: 'id', ignoreDuplicates: true });
         if (error) throw new Error(`profiles: ${error.message}`);
       }
     },

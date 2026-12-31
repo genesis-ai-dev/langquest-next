@@ -17,5 +17,5 @@ export function language() {
   add('v1.UnitAdded', { unitId: 'luke', parentUnitId: null, kind: 'book', label: 'Luke', order: 'a' });
   add('v1.UnitAdded', { unitId: 'luke15', parentUnitId: 'luke', kind: 'passage', label: 'Luke 15:11-32', order: 'a' });
   const run = (specs: EventSpec[]) => { for (const s of specs) add(s.type, s.payload as never, s.id); };
-  return { add, run, state: () => foldLanguage(log) };
+  return { add, run, log, state: () => foldLanguage(log) };
 }

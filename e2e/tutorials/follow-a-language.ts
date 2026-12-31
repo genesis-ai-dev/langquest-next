@@ -4,6 +4,7 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
+import { asIs, escape, uiText } from './ui';
 import { button } from './workspace';
 
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
@@ -26,7 +27,7 @@ export const followALanguage: Tutorial = {
     {
       screen: 'status_home',
       part: lumari,
-      say: 'Each language has a bar. The further its passages have come through the checks, the darker the band.'
+      say: 'Each language has a bar. The more checks a passage has passed, the darker its part of the bar. Green means done.'
     },
     {
       screen: 'status_home',
@@ -51,8 +52,16 @@ export const followALanguage: Tutorial = {
     },
     {
       screen: 'map_home',
-      part: (page) => [button(page, /^Feedback waiting/), button(page, /^Not recorded/)],
-      say: 'Feedback waiting, with reviewers, in review, done, or not recorded yet.'
+      // All five chips the voice names, not only the first and the last: where the chips wrap, the box round two
+      // left others dim or cut (the Chinese film, 2026-12-26). Done by the chip's own word: many buttons say "Done".
+      part: (page) => [
+        button(page, /^Feedback waiting/),
+        button(page, /^With reviewers/),
+        button(page, /^In review/),
+        button(page, asIs(new RegExp(`^${escape(uiText('map.filters.done'))}`))),
+        button(page, /^Not recorded/)
+      ],
+      say: 'You can see the passages that have feedback, that are with reviewers, in review, done, or not recorded yet.'
     },
     {
       screen: 'map_home',

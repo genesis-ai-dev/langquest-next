@@ -19,7 +19,7 @@ export function RunBuilding(props: { run: ImportRun; body: string; progress: str
       <Banner icon="clock" tone="brand" title={run.state === 'waiting' ? t('imports.building.waiting') : t('imports.building.importing')} body={props.body} />
       <View style={{ gap: space.xs }}>
         <Text style={txt.sm}>{props.progress}</Text>
-        <ProgressBar value={props.total ? run.done / props.total : 0} />
+        <ProgressBar value={props.total ? (run.done / props.total) * 100 : 0} label={props.progress} />
       </View>
       {props.names ? <Text style={txt.smMuted}>{props.names}</Text> : null}
       <LinkBtn label={t('imports.building.stop')} help={t('imports.building.stopHelp')} onPress={props.onStop} />

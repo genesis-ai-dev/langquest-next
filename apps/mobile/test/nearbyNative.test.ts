@@ -423,10 +423,33 @@ describe('the nearby module on an iPhone', () => {
 
   it('runs nothing in the background, and stops everything when it goes', () => {
     expect(swiftCode).not.toMatch(/RestoreIdentifierKey|beginBackgroundTask|BGTaskScheduler|UIApplication/);
+    // But for the two seconds a stop may take to say goodbye as LangQuest leaves the screen, and for nothing else
+    // (docs/decisions/2026-11-23-share-while-langquest-is-open.md, amended 2026-12-29).
+    expect(swiftCode.match(/performExpiringActivity/g)).toHaveLength(1);
+    expect(moduleSwift).toMatch(/OnAppEntersBackground \{\s*ProcessInfo\.processInfo\.performExpiringActivity\(withReason: "[^"]+"\) \{ _ in self\.stopAll\(backgrounded: true\) \}\s*\}/);
+    expect(swiftOf('RadioKit.swift')).toMatch(/goodbyeMs: Int64 = 2_000\n/);
     const modes = (infoPlist.infoPlist?.['UIBackgroundModes'] ?? []) as string[];
     for (const mode of ['bluetooth-central', 'bluetooth-peripheral', 'fetch', 'processing']) expect(modes).not.toContain(mode);
     expect(moduleSwift).toMatch(/OnDestroy \{\s*self\.stopAll\(\)/);
-    expect(moduleSwift).toMatch(/OnAppEntersBackground \{/);
+  });
+
+  /**
+   * Why: a phone that was called cannot end a Bluetooth connection, so once its service is down it can tell the other
+   * phone nothing, and that one waits a minute (docs/nearby-sync-plan.md 5.12, `stopAll`). No test reaches the radios.
+   */
+  it('stops finding first, then says the goodbyes, and only then takes the connections down, on both phones', () => {
+    const inOrder = (source: string, steps: string[]) => {
+      const at = steps.map((s) => source.indexOf(s));
+      expect(at.every((i) => i >= 0), `${steps.join(', ')}: ${at.join(', ')}`).toBe(true);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    };
+    const stop = (source: string, name: string) => new RegExp(`\\n {2}${name} stopAll\\([\\s\\S]*?\\n {2}\\}\\n`).exec(source)![0];
+    inOrder(stop(code(kotlin.get('RadioKit.kt')!), 'fun'), ['find.quiet()', 'registry.sayGoodbyes(', 'takeDown(id)', 'find.stop()', 'pipes.close()']);
+    inOrder(stop(swiftOf('RadioKit.swift'), 'func'), ['find.quiet()', 'registry.sayGoodbyes(', 'takeDown(id)', 'find.stop()', 'find.pipes.close()', 'removeConfiguration(']);
+    // And finding's own end leaves the service up for them.
+    const quiet = (source: string, name: string) => new RegExp(`\\n {2}${name} quiet\\([\\s\\S]*?\\n {2}\\}\\n`).exec(source)![0];
+    expect(quiet(code(kotlin.get('BleFind.kt')!), 'fun')).not.toMatch(/unserve/);
+    expect(quiet(swiftOf('BleFind.swift'), 'func')).not.toMatch(/unserve/);
   });
 
   it('asks only for what the app declares: Bluetooth, the local network and joining a network', () => {
@@ -440,7 +463,19 @@ describe('the nearby module on an iPhone', () => {
     expect(infoPlist.infoPlist?.['NSBonjourServices']).toEqual(['_nlink._tcp']);
     const awdl = swiftOf('Awdl.swift');
     expect(awdl).toMatch(/NWListener\.Service\(name: name, type: serviceType\)/);
-    expect(awdl).toMatch(/NWEndpoint\.service\(name: name, type: serviceType, domain: "local\.", interface: nil\)/);
+    // The joiner browses for that type, over direct Wi-Fi too, takes only the host's one-time name, and connects to what it
+    // found with a connection that is kept while it waits, never begun again for waiting (2026-12-21, plan 15.29).
+    expect(awdl).toMatch(/params\.includePeerToPeer = true\s+let browser = NWBrowser\(for: \.bonjour\(type: serviceType, domain: nil\), using: params\)/);
+    expect(awdl).toMatch(/there == name \{ found\.complete\(r\.endpoint\) \}/);
+    expect(awdl).toMatch(/NetLinks\.connectHeld\(endpoint, params,/);
+    // The browse that found it stays on until the link closes: with none running, an iPhone on no network never connects,
+    // and a link that is quiet for some seconds goes dead.
+    expect(awdl).toMatch(/let \(endpoint, browser\) = try find\(name, deadline, stopped: stopped\) else \{ break \}/);
+    expect(awdl).toMatch(/return NetTransport\(connection, onClose: \{ browser\.cancel\(\) \}\)/);
+    expect(swiftOf('NetLinks.swift')).toMatch(/if already \{ return \}\s+connection\.cancel\(\)\s+onClose\(\)/);
+    expect(awdl).toMatch(/if found\.isDone, let endpoint = try found\.get\(\) \{ return \(endpoint, browser\) \}/);
+    expect(awdl).not.toMatch(/connectBy|connectOnce/);
+    expect(swiftOf('NetLinks.swift')).toMatch(/connection\.restart\(\)/);
     expect(awdl.match(/NetLinks\.tcp\(peerToPeer: true, deadAfterMs: deadAfterMs\)/g)).toHaveLength(2);
     // The Local Network check looks the same way, under a name made as a host's is: nothing in it marks the app (the audit of 2026-12-11).
     const check = swiftOf('LocalNetwork.swift');
@@ -577,7 +612,8 @@ describe('Give the app (docs/nearby-sync-plan.md 14.5)', () => {
   });
 
   it('ends with every stop: its own, stopAll, the app leaving the screen, and the module going', () => {
-    expect(kitFun('stopAll')).toMatch(/^\s*fun stopAll\(\) \{\s*stopGiveApp\(\)/);
+    // Before the goodbyes, which take up to two seconds.
+    expect(kitFun('stopAll')).toMatch(/stopGiveApp\(\)[\s\S]*sayGoodbyes\(/);
     expect(moduleKt).toMatch(/AsyncFunction\("stopGiveApp"\)[^\n]*\n[^\n]*\?\.stopGiveApp\(\)/);
     expect(moduleKt).toMatch(/OnActivityEntersBackground \{ io\.execute \{ stopAll\(backgrounded = true\) \} \}/);
     expect(moduleKt).toMatch(/OnDestroy \{\s*stopAll\(\)/);

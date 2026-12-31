@@ -24,6 +24,7 @@
     "subject": "Kode LangQuest Anda: {{code}}",
     "heading": "Konfirmasi alamat email Anda",
     "intro": "{{org}} meminta tanda centang biru dari LangQuest untuk situs web {{domain}}.",
+    "meaning": "Centang biru berarti tim LangQuest telah memverifikasi organisasi ini. Ini bukan persetujuan atau dukungan atas apa yang diterbitkan organisasi itu.",
     "enter": "Untuk mengonfirmasi alamat ini, masukkan kode ini di LangQuest:",
     "expires": "Kode ini berlaku selama {{minutes}} menit.",
     "ignore": "Jika Anda tidak memintanya, abaikan email ini. Tidak ada yang berubah."

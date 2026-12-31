@@ -238,7 +238,9 @@ export class SyncRecords {
     if (!diag?.isEnabled) return;
     try {
       const now = this.host.elapsed();
-      const ms = now - started;
+      // Time off the screen is nobody's wait (LAN-322): out of `ms`, and out of its parts below.
+      const awayMs = Math.min(Math.max(0, now - started), diag.awayMs(started));
+      const ms = now - started - awayMs;
       // A sign-in that cannot be renewed keeps the phone off the server as surely as no signal: one spell.
       const away = outcome === 'offline' || outcome === 'unrenewed';
       const since = await this.awaySince();
@@ -261,13 +263,13 @@ export class SyncRecords {
       const repeats = seen?.repeats ?? 0;
       const requeued = this.requeuedSinceRecord;
       this.requeuedSinceRecord = 0;
-      const pushNetMs = this.host.calls.ms('push');
-      const pullNetMs = this.host.calls.ms('pull');
+      const parts = shownParts(ms + awayMs, this.host.calls.ms('push'), this.host.calls.ms('pull'), awayMs);
       diag.record('sync', {
         ...this.host.stream(),
         n: {
           ms,
-          ...(o.net !== false ? { pushNetMs, pullNetMs, applyMs: Math.max(0, ms - pushNetMs - pullNetMs), pages: this.host.pages() } : {}),
+          ...(o.net !== false ? { ...parts, pages: this.host.pages() } : {}),
+          ...(awayMs > 0 ? { awayMs } : {}),
           pushed: r.pushed,
           rejected: r.rejected,
           ...(o.net !== false ? this.host.refusals() : {}),
@@ -282,4 +284,24 @@ export class SyncRecords {
       });
     } catch { /* diagnostics never fail a sync */ }
   }
+}
+
+/**
+ * A sync's network and own-work ms with its time off the screen left out.
+ * Nothing says which part the system stopped, so the spell comes out of the
+ * app's own work first, then the pull, then the push: a hidden tab whose
+ * answer waited 20 minutes to be read is neither a slow phone nor a slow
+ * link. The parts still add up to the sync's `ms`.
+ */
+export function shownParts(ms: number, pushMs: number, pullMs: number, awayMs: number): { pushNetMs: number; pullNetMs: number; applyMs: number } {
+  let left = awayMs;
+  const shown = (part: number) => {
+    const cut = Math.min(part, left);
+    left -= cut;
+    return part - cut;
+  };
+  const applyMs = shown(Math.max(0, ms - pushMs - pullMs));
+  const pullNetMs = shown(pullMs);
+  const pushNetMs = shown(pushMs);
+  return { pushNetMs, pullNetMs, applyMs };
 }

@@ -4,12 +4,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
+import { appWords, type Catalog } from './words';
 
 export const FILM_LANGUAGE = process.env['TUTORIAL_LANGUAGE'] ?? 'en';
 
-type Catalog = { [key: string]: string | Catalog };
-const read = (code: string): Catalog => JSON.parse(readFileSync(path.join('apps', 'mobile', 'src', 'i18n', `${code}.json`), 'utf8')) as Catalog;
-const catalogs = { film: read(FILM_LANGUAGE), en: FILM_LANGUAGE === 'en' ? null : read('en') };
+const catalogs = { film: appWords(FILM_LANGUAGE), en: FILM_LANGUAGE === 'en' ? null : appWords('en') };
 
 function lookUp(catalog: Catalog, key: string): string | undefined {
   let at: string | Catalog | undefined = catalog;
@@ -29,15 +28,30 @@ export function uiText(key: string, values: Record<string, string> = {}): string
   return template(key).replace(/\{\{\s*(\w+)[^}]*\}\}/g, (_, name: string) => values[name] ?? '');
 }
 
-/** The whole line, with these values put in and anything in the other places. */
+/**
+ * The whole line, with these values put in and anything in the other places. Portuguese joins "a" with the article of
+ * the app's own words after it ("Pedir à equipe Peer check", apps/mobile/src/i18n/ownWords.ts), so "a" before a place
+ * that takes anything is also "à".
+ */
 export function uiPattern(key: string, values: Record<string, string> = {}): RegExp {
   const parts = template(key).split(/(\{\{\s*\w+[^}]*\}\})/);
-  const source = parts.map((p) => {
-    const name = /^\{\{\s*(\w+)/.exec(p)?.[1];
+  const nameOf = (p: string | undefined) => /^\{\{\s*(\w+)/.exec(p ?? '')?.[1];
+  const source = parts.map((p, i) => {
+    const name = nameOf(p);
     const literal = name === undefined ? p : values[name];
-    return literal === undefined ? '.+?' : literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (literal === undefined) return '.+?';
+    const words = literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const next = nameOf(parts[i + 1]);
+    return FILM_LANGUAGE === 'pt' && next !== undefined && values[next] === undefined ? words.replace(/(^|\s)a $/, '$1[aà] ') : words;
   }).join('');
   return new RegExp(`^${source}$`);
+}
+
+/** A line that counts, in any of its language's forms (one has a number in English and none in Arabic), wherever it stands in what the screen says. */
+export function uiCounted(key: string): RegExp {
+  const forms = ['zero', 'one', 'two', 'few', 'many', 'other'].filter((f) => lookUp(catalogs.film, `${key}_${f}`) !== undefined);
+  if (!forms.length) throw new Error(`No catalog line ${key}_other`);
+  return asIs(new RegExp(forms.map((f) => uiPattern(`${key}_${f}`).source.slice(1, -1)).join('|')));
 }
 
 // ---- a script's English, found in the film's language --------------------------------
@@ -306,6 +320,20 @@ function spellings(choice: string): string[] {
 
 function inUiPattern(english: RegExp): RegExp {
   if (keptAsIs.has(english) || made.has(english)) return english;
+  // A row of the passage's path by any number ("^\\d+\\. Peer check"): the number the app puts before
+  // the row's words (apps/mobile/src/passage/path.tsx), then those words as by themselves. Looked up
+  // whole, "\\d+\\. Peer" was a value of "{{kind}} checks", and from 2026-12-18 the films of the path
+  // found no Peer check row in any language but English (LAN-295).
+  const row = /^\^(\\d\+|\d+)\\\. (.+)$/s.exec(english.source);
+  if (row) {
+    const rest = inUiPattern(new RegExp(`^${row[2]}`, english.flags));
+    if (rest.source !== `^${row[2]}`) {
+      const ended = row[2]!.endsWith('$') && !row[2]!.endsWith('\\$');
+      const r = new RegExp(`^${row[1]}\\. (?:${unanchored(rest.source)})${ended ? '$' : ''}`, english.flags);
+      made.add(r);
+      return r;
+    }
+  }
   // Words, then a mark or the end ("^Part 2(,|$)"): the words open at their end, then the
   // film language's mark or the end, so "Record part 2" (Burmese "Part 2 ကို …") does not fit.
   const edge = /^(.+?)\((?:\?:)?([,.:;$](?:\|[,.:;$])*)\)$/s.exec(english.source);

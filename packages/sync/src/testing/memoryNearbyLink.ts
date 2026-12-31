@@ -156,6 +156,11 @@ export interface MemoryNearbyPair {
   b: NearbyLink;
   /** Both ends at once: every pending and later call rejects with `OfflineError`. */
   drop(): void;
+  /**
+   * Side `b`, the phone that was called, stopped finding, which takes down the Bluetooth service the pipe was served
+   * under: it sends and hears nothing more, and side `a` is told nothing, as on Android 15 and 16 (2026-12-29).
+   */
+  unserve(): void;
   /** Drop as the `count`th message from either side is sent, before it arrives. */
   dropAt(count: number): void;
   /** Everything each side sent, the opening's bytes and each frame as plain bytes. */
@@ -177,7 +182,11 @@ class MemoryFileError extends Error {
 /** One direction. */
 class Direction {
   frames: Frame[] = [];
-  taker: ((f: Frame) => void) | null = null;
+  /**
+   * Reads still waiting, oldest first. Each takes one message, as each waiting `receive` does on a phone: a read a step
+   * left behind takes the next message and nobody hears it (2026-12-21).
+   */
+  takers: ((f: Frame) => void)[] = [];
   blocked: { frame: Frame; resolve: () => void; reject: (e: Error) => void }[] = [];
   opening: number[] = [];
   openingWaiter: (() => void) | null = null;
@@ -196,6 +205,7 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
   const capacity = o.capacity ?? 4;
   const files = o.files ?? new Map<string, Uint8Array>();
   let dropped = false;
+  let unserved = false;
   let dropAtCount = Infinity;
   let count = 0;
   const failures: (() => void)[] = [];
@@ -222,7 +232,7 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
     const them = me === 'a' ? 'b' : 'a';
     let keys: { send: string; receive: string } | null = null;
     const usable = () => {
-      if (dropped) throw offline('dropped');
+      if (dropped || (unserved && me === 'b')) throw offline('dropped');
       if (closedBy[me]) throw offline('closed here');
     };
     const transfer = (id: string, way: 'a' | 'b') => {
@@ -268,9 +278,8 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
         }
         const frame = { bytes: new Uint8Array(message), key: keys.send };
         sent[me].frames.push(frame.bytes);
-        if (out.taker) {
-          const take = out.taker;
-          out.taker = null;
+        const take = out.takers.shift();
+        if (take) {
           take(frame);
           return;
         }
@@ -301,11 +310,11 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
         }
         if (closedBy[them]) return null;
         const f = await pending<Frame | null>((resolve) => {
-          inbound.taker = resolve;
+          inbound.takers.push(resolve);
           failures.push(() => resolve(null));
         });
         if (f === null) {
-          if (dropped || closedBy[me]) throw offline('dropped');
+          if (dropped || closedBy[me] || unserved) throw offline('dropped');
           return null;
         }
         return open(f);
@@ -325,7 +334,7 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
         return pending<Uint8Array | null>((resolve) => {
           const timer = o.time.setTimeout(() => { inbound.openingWaiter = null; resolve(null); }, deadlineMs);
           inbound.openingWaiter = () => {
-            if (closedBy[them] || closedBy[me]) {
+            if (closedBy[them] || closedBy[me] || unserved) {
               o.time.clearTimeout(timer);
               inbound.openingWaiter = null;
               resolve(null);
@@ -344,13 +353,11 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
       },
       async sendFile(file) {
         usable();
-        if (!canMoveFiles) throw new Error('this link moves no files');
         const { k, t } = transfer(file.transferId, me);
         await pending<void>((resolve, reject) => { t.send = { uri: file.uri, resolve, reject }; tryMove(k); });
       },
       async receiveFile(file) {
         usable();
-        if (!canMoveFiles) throw new Error('this link moves no files');
         const { k, t } = transfer(file.transferId, them);
         return pending<{ size: number; sha256: string }>((resolve, reject) => { t.receive = { stagingUri: file.stagingUri, maxBytes: file.maxBytes, resolve, reject }; tryMove(k); });
       },
@@ -364,16 +371,12 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
         }
       },
       async close() {
-        if (closedBy[me] || dropped) return;
+        if (closedBy[me] || dropped || (unserved && me === 'b')) return;
         closedBy[me] = true;
         // This side's own waits end as a drop. The other reads what is queued, then null, and anything it sends from now on is refused.
-        const mine = inbound.taker;
-        inbound.taker = null;
-        mine?.(null as unknown as Frame);
+        for (const mine of inbound.takers.splice(0)) mine(null as unknown as Frame);
         for (const b of out.blocked.splice(0)) b.reject(offline('closed here'));
-        const theirs = out.taker;
-        out.taker = null;
-        theirs?.(null as unknown as Frame);
+        for (const theirs of out.takers.splice(0)) theirs(null as unknown as Frame);
         inbound.openingWaiter?.();
         out.openingWaiter?.();
         for (const b of inbound.blocked.splice(0)) b.resolve();
@@ -384,7 +387,14 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
   const ba = new Direction();
   const a = end('a', ab, ba);
   const b = end('b', ba, ab);
-  return { a, b, drop, dropAt: (n) => { dropAtCount = n; }, sent, messages: () => count, closedBy };
+  const unserve = () => {
+    if (unserved || dropped || closedBy.b) return;
+    unserved = true;
+    for (const mine of ab.takers.splice(0)) mine(null as unknown as Frame);
+    for (const held of ba.blocked.splice(0)) held.reject(offline('dropped'));
+    ab.openingWaiter?.();
+  };
+  return { a, b, drop, unserve, dropAt: (n) => { dropAtCount = n; }, sent, messages: () => count, closedBy };
 }
 
 // ---- the radio --------------------------------------------------------------------
@@ -460,11 +470,17 @@ const sameKey = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.eve
  * Nothing moves until the test says so (`scan`, `rotate`), so a test needs no clock to
  * see who heard whom.
  */
-export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles; capacity?: number; alterFile?: (bytes: Uint8Array) => Uint8Array }): MemoryNearbyAir {
+export function memoryNearbyAir(o: {
+  time: MemoryLinkClock; files?: MemoryFiles; capacity?: number; alterFile?: (bytes: Uint8Array) => Uint8Array;
+  /** Whether this listener hears this advertiser in one scan burst; left out, it always does. */
+  hears?: (listener: string, advertiser: string) => boolean;
+}): MemoryNearbyAir {
   const radios = new Map<string, MemoryRadioState>();
   const adverts: MemoryAdvert[] = [];
   const maskRepeats: string[] = [];
   const pipes: MemoryNearbyAir['pipes'] = [];
+  /** Every pipe this phone was called over loses the service it was served under. */
+  const unserve = (name: string) => { for (const p of pipes) if (p.to === name) p.pair.unserve(); };
   const links: MemoryNearbyAir['links'] = [];
   const strangers: MemoryNearbyAir['strangers'] = [];
   const groups = new Map<string, { kind: HostKind; offer: (link: NearbyLink) => void; settle: () => void }>();
@@ -545,6 +561,8 @@ export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles;
         async startFind(args) {
           calls.startFind += 1;
           if (args.payload.length !== 14) throw new Error('a payload is 14 bytes');
+          // Native stops finding first, whether it was or not.
+          unserve(name);
           state.find = { ...args };
           if (state.caps.advertise) newSalt(state);
           answer(state, args.r);
@@ -560,6 +578,7 @@ export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles;
         },
         async stopFind() {
           calls.stopFind += 1;
+          unserve(name);
           state.find = null;
           state.scanHeld = false;
           state.saltHeld = false;
@@ -641,6 +660,7 @@ export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles;
         },
         async stopAll() {
           calls.stopAll += 1;
+          unserve(name);
           state.find = null;
           state.scanHeld = false;
           state.saltHeld = false;
@@ -653,7 +673,7 @@ export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles;
     },
     scan() {
       const now = [...radios.values()].map(advertOf).filter((a): a is MemoryAdvert => a !== null);
-      for (const listener of radios.values()) for (const advert of now) hear(listener, advert);
+      for (const listener of radios.values()) for (const advert of now) if (o.hears?.(listener.radio.name, advert.peer) ?? true) hear(listener, advert);
     },
     rotate(name) {
       const state = radios.get(name);

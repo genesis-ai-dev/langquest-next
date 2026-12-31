@@ -111,7 +111,7 @@ const REFUSED_SAID = { decided: 'another admin answered it first', not_found: 'C
 function appFixSaid(d) {
   if (d === 'merge') return 'wrote the fix. It keeps the rules, so it merges by itself when its checks pass';
   if (d === 'waits:instruction') return 'wrote the fix. It waits for your yes, as you asked';
-  if (d === 'waits:stalled') return 'tried 3 times to get the fix into main. It waits for a developer';
+  if (d === 'waits:stalled') return 'used all its tries to get the fix into main. It waits for a developer';
   if (d === 'waits:claimed') return 'wrote the fix as a suggestion. It waits for the developer who claimed the issue';
   if (d.startsWith('waits')) return 'wrote the fix. The rules say a developer must read it';
   return 'made no change';
@@ -122,7 +122,7 @@ function recordSaid(r) {
     suggestion_accepted: 'accepted Claude\'s suggestion', suggestion_rejected: 'rejected Claude\'s suggestion', suggestion_edited: 'changed the words of Claude\'s suggestion',
     tutorial_note: String(r.detail || '').startsWith('instruction:') || !ok ? 'sent an instruction to Claude' : 'added a note for Claude\'s next look',
     user_issue_note: 'sent an instruction to Claude',
-    issue_claim: 'claimed the issue', issue_release: 'released the claim', issue_close: 'closed the issue in Linear',
+    issue_claim: 'claimed the issue', issue_release: 'released the claim', issue_close: 'closed the issue',
     reply_posted: 'posted the reply on YouTube', reply_none: 'said that no reply is needed', reply_open: 'put the reply back on the list',
     suggested: 'suggested a change', answered: r.detail === 'changed' ? 'answered and changed the draft fix' : r.detail === 'none' ? 'wrote no answer' : 'answered',
     fix: FIX_DONE[r.detail] || 'changed the video',
@@ -196,6 +196,11 @@ function issueWaits() {
   const ud = userIssuesData(), notes = notesWithSends(ud ? ud.notes : null, SENDS) || {};
   return Object.values(notes).some((l) => (l || []).some((n) => (n.state === 'waiting' || n.state === 'working') && Date.now() - Date.parse(n.at) < 2 * 3600000));
 }
+/** The same for an instruction on a tutorial video: Claude reads it, or does its steps, and it was sent in the last 2 hours. */
+function videoWaits() {
+  const waits = (ins) => !!ins && (!ins.fix || ins.fix.state === 'working' || ins.fix.state === 'open') && Date.now() - Date.parse(ins.at) < 2 * 3600000;
+  return !!VIDEOS && ((VIDEOS.admin || []).some((a) => waits(a.instructed)) || (VIDEOS.videos || []).some((v) => waits(v.told)));
+}
 ` + STEPS_LOGIC + LIVE_LOGIC;
 
 /** The page's state of sends and answered cards, and their drawing; uses the page's helpers (esc, when, say, $). */
@@ -213,7 +218,7 @@ function pruneSends() {
   for (const [key, s] of SENDS) {
     if (s.state !== 'sent' || key.startsWith('ask:')) continue;
     if (key.startsWith('video:')) {
-      const a = VIDEOS && VIDEOS.admin.find((x) => 'video:' + cardId(x) === key);
+      const a = videoCardOf(key.slice(6));
       if (!a || (a.instructed && sendHeld(s, [a.instructed]))) SENDS.delete(key);
     } else {
       const issue = key.slice(6);

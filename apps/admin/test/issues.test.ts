@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { page } from '../src/page';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.json'));
 
 interface Way { tab: string; pill: string; level: string; at: number; pr: { number: number } | null; claude?: boolean }
 type Row = Record<string, unknown>;
@@ -17,7 +20,7 @@ const logic = new Function(`${ISSUE_LOGIC}; return { saidHtml, issueSource, issu
   noteSaid: (n: Row) => string;
   issueTabs: (ways: { tab: string; claude?: boolean; mine?: boolean }[], chosen: string | null) => { count: Record<string, number>; tab: string };
   claimedWay: (way: { tab: string }, issue: string | null, claims: Record<string, { mine: boolean }> | null) => { tab: string; mine?: boolean };
-  videoWay: (a: Row) => { at: number };
+  videoWay: (a: Row) => { at: number; steps?: [string, string][] };
   ISSUE_STEPS: [string, string][]; VIDEO_STEPS: [string, string][];
 };
 
@@ -27,9 +30,11 @@ const draw = new Function(`
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = () => '', NOW = '', LAST_WEEK = '';
   const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';
   const PR_URL = 'https://github.com/o/r/pull/', prLink = (p) => 'PR ' + p.number;
-  const pictureStrip = (p) => p && p.length ? '<i>pictures</i>' : '';
+  const FACE_PICS = 2, pictureStrip = (p) => p && p.length ? '<i>pictures</i>' : '', cardPics = (a) => pictureStrip(a.pictures);
   const detailParts = (t) => String(t || '').split('|'), cardId = (a) => a.kind, languageName = (c) => 'language ' + c;
   const cardLink = (x) => '<a href="' + x.link + '">Open</a>', vicon = (k) => '<i>' + k + '</i>';
+  // The link to a video on YouTube (pageVideos.ts) has tests of its own (videoPage.test.ts): no video is on YouTube here.
+  const youtubeOf = () => null, ytLink = (href, html) => html, filmTags = () => '';
   const FIX_STATE = { open: 'It merges itself.', working: 'Claude writes it.' }, ADMIN_LEVEL = { fails: 'bad' }, SUGGESTION_KINDS = { voice: 'Voice' };
   const document = { addEventListener() {}, getElementById() { return null; } };
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
@@ -82,10 +87,17 @@ describe('where a user issue is', () => {
     expect(logic.issueWay(issue(), [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: { number: 7 } });
   });
 
-  it('waits on a person to close it when the page does not show its problem now and no fix waits', () => {
+  // Caleb Koster, 2026-12-27: five issues had the pill "Gone from the page" on Waits on you. Two waited on his answer,
+  // three on Claude, and nothing said which.
+  it('says who acts next when the page does not show its problem now, and keeps that as a fact beside it', () => {
     // docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md
     const gone = issue({ keys: ['ops:worker-build-failed:langquest-next'], gone: true });
-    expect(logic.issueWay(gone, [])).toMatchObject({ tab: 'you', pill: 'Gone from the page', level: 'you', at: 3, pr: null, gone: true });
+    expect(logic.issueWay(gone, [])).toMatchObject({ tab: 'nofix', pill: 'No fix yet', at: 3, pr: null, gone: true });
+    expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'decision', why: 'Choose.' })).toMatchObject({ tab: 'you', pill: 'Waits on you', gone: true });
+    const plan = { next: 'Claude writes the fix again.', tries: 1 };
+    expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'unconfirmed', plan })).toMatchObject({ tab: 'nofix', pill: 'Claude proves the cause', gone: true });
+    // The reviewer refused the fix: Claude writes it again, and no longer proves the cause (LAN-300).
+    expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'reviewer', plan })).toMatchObject({ tab: 'nofix', pill: 'Claude acts next', level: 'claude' });
     // A fix that waits keeps its way: the card says the problem is gone above it.
     expect(logic.issueWay(gone, [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'Waits on you', pr: { number: 7 } });
     expect(logic.issueWay({ ...gone, state: 'Deploying' }, [])).toMatchObject({ tab: 'merged' });
@@ -101,6 +113,14 @@ describe('where a user issue is', () => {
     const merged = [pr(5, 'merged', ['LAN-9'], '2026-11-12T00:00:00Z'), pr(6, 'merged', ['LAN-9'], '2026-11-14T00:00:00Z')];
     expect(logic.issueWay(issue({ state: 'Deploying' }), merged)).toMatchObject({ tab: 'merged', pill: 'Merged', at: 5, pr: { number: 6 } });
     expect(logic.issueWay(issue({ state: 'Deploying' }), [...merged, pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pr: { number: 7 } });
+  });
+
+  // LAN-552, 2026-12-27: its fix 1362 merged, and the page said "Waits on you" for 1360, the draft fix of LAN-551.
+  it('is merged when its own fix merged, also while another issue\'s open pull request names it', () => {
+    const prs = [pr(5, 'merged', ['LAN-9'], '2026-11-12T00:00:00Z'), pr(7, 'open', ['LAN-8', 'LAN-9'])];
+    expect(logic.issueWay(issue({ state: 'Deploying' }), prs, [], { decision: 'merge', pr: 5 })).toMatchObject({ tab: 'merged', pr: { number: 5 } });
+    expect(logic.issueWay(issue({ state: 'Deploying' }), prs, [], { decision: 'waits', pr: 7 })).toMatchObject({ tab: 'you', pr: { number: 7 } });
+    expect(logic.issueWay(issue({ state: 'Todo' }), prs, [], { decision: 'merge', pr: 5 })).toMatchObject({ tab: 'you', pr: { number: 7 } });
   });
 
   it('follows Linear: a merged pull request that names an issue Linear still has open was a part of the work', () => {
@@ -167,6 +187,12 @@ describe('where a question about a tutorial video is', () => {
     expect(logic.videoWay(card({ instructed: told({ state: 'closed' }) }))).toEqual({ at: 3 });
   });
 
+  it('ends with no merge when Claude found that nothing had to change', () => {
+    const way = logic.videoWay(card({ instructed: told({ state: 'unneeded' }) }));
+    expect(way.at).toBe(5);
+    expect(way.steps!.map((s) => s[0])).toEqual(['Found', 'Claude looks', 'You answer', 'Claude does what you say']);
+  });
+
   it('has no steps where there is nothing to tell Claude', () => {
     expect(logic.videoWay({ kind: 'publish', who: 'you' })).toEqual({ at: 0 });
     expect(logic.videoWay({ kind: 'approve', who: 'you', suggestion: { id: 's' } })).toEqual({ at: 3 });
@@ -188,10 +214,11 @@ describe('the cards', () => {
     expect(html).toContain('<details class="imore"><summary>Details</summary><div>');
     expect(html).toContain('Step 4 of 5: the fix waits on its merge');
     expect(html).toContain('>Review pull request 7</a>');
-    expect(html).toContain('>Open LAN-9 in Linear</a>');
+    expect(html).toContain('>Open LAN-9</a>');
     // The issue on another tab is drawn, hidden.
     expect(html).toContain('<article class="icard short fold" data-card="LAN-10" data-tab="nofix" hidden>');
-    expect(html).toContain('Step 3 of 5: no fix yet');
+    // No fix, so nothing says that one will merge (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
+    expect(html).toContain('<li class="now" title="Fix written">Fix written</li></ol><p class="istep">Step 3: no fix yet</p>');
   });
 
   it('starts each issue folded to its line: its number, title, the line under the title, its product area and who acts next', () => {
@@ -202,7 +229,9 @@ describe('the cards', () => {
     expect(html).toContain('<h4 class="ifoldh"><button type="button" class="ifold" data-fold="LAN-9" aria-expanded="false" aria-controls="ifold-LAN-9">' +
       '<span class="ichev" aria-hidden="true"></span><span class="inum">LAN-9</span><span class="ititle">A thing fails</span>' +
       '<span class="imeta">2 people · First seen then · Cause not proven yet · The fix waits on its merge</span><span class="tag iarea">Phones and browsers</span><span class="ipill you">Waits on you</span></button></h4>' +
-      '<div class="ifoldbody" id="ifold-LAN-9" hidden><dl class="three face">');
+      '<div class="ifoldbody" id="ifold-LAN-9" hidden><div class="itrack" data-track="LAN-9" data-who="you"');
+    // Opened, where the issue is now leads, as a row of dots, then the face (pageTrack.ts).
+    expect(html).toMatch(/<p class="tchip tyou" role="status" aria-live="polite">Your turn<\/p><\/div><dl class="three face">/);
     // The number, the line under the title and the product area are on the folded line, so the card does not repeat them; Open in Linear is a button in the card.
     expect(html.split('<article')[1]!.match(/Phones and browsers/g)).toHaveLength(1);
     expect(html.match(/First seen then/g)).toHaveLength(2);
@@ -227,7 +256,7 @@ describe('the cards', () => {
     const html = draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     // The face: one short sentence each, from the first sentence of each line (pageFace.ts).
     expect(html).toContain('<dl class="three face"><dt>What you see</dt><dd>The recording is &#60;gone&#62;.</dd><dt>Why</dt><dd><b class="fst bad">Not proven yet. </b>The phone saw the save start, not its end.</dd>' +
-      '<dt>Fix</dt><dd>No fix yet.</dd><dt>So far</dt><dd>Found Nov 10, 2 people hit it.</dd><dt>What to do</dt><dd class="todo">Nothing. Claude looks at it at the next run of the watch.</dd></dl>');
+      '<dt>Fix</dt><dd>No fix yet.</dd><dt>So far</dt><dd>Found Nov 10, 2 people hit it.</dd><dt>What to do</dt><dd class="todo"><span class="tsaid">Nothing. Claude looks at it at the next run of the watch.</span></dd></dl>');
     // The whole lines are under Details, closed.
     expect(html).toContain('<details class="imore"><summary>Details</summary><div><div><h5 class="imh">Wrong</h5><p>The recording is &#60;gone&#62;.</p></div><div><h5 class="imh">Cause · not proven yet</h5><p><small class="muted">What the records show:</small> The phone saw the save start, not its end.</p></div>' +
       '<div><h5 class="imh">Next</h5>Keep the file until the save ends.</div>');
@@ -244,8 +273,9 @@ describe('the cards', () => {
     const words = { problem: 'The build failed.', solution: 'Run the build again.', keys: ['ops:worker-build-failed:langquest-next'], gone: true };
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const html = draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(html).toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now, and no pull request fixed it. Close LAN-9 if it is done, or tell Claude what to do.</b></p></div>');
-    expect(html).not.toContain('Run the build again.</div>');
+    expect(html).toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now, and no pull request fixed it, so it can come back.</b></p>Run the build again.</div>');
+    expect(html).toContain('<dt>What you see</dt><dd><b class="fst">Does not show now.</b>The build failed.</dd>');
+    expect(html).toContain('Nothing. The problem does not show now. Claude looks for its cause when its turn comes.');
     draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
     expect(draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null }))
       .toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits on a developer\'s merge.');
@@ -277,6 +307,20 @@ describe('the cards', () => {
     expect(html).toContain('<p class="muted" data-inone hidden>You have claimed no open issue.');
   });
 
+  it('folds a video\'s card to its line in a list, and draws it whole alone', () => {
+    const card = { kind: 'held', title: 'Share (en): the new film was held back', detail: 'A dialog covers the screen.|step 3', at: '2026-11-17T00:00:00Z', who: 'claude', next: 'Claude looks.', tutorial: 'share', language: 'en', instruct: 'The film was held.' };
+    const fold = (draw.adminCard as unknown as (a: Row, o?: unknown) => string)(card, { fold: true });
+    // No Linear numbers in this list, so the line has no number column; its tag is the language.
+    expect(fold).toContain('<article class="icard short fold">');
+    expect(fold).toContain('<button type="button" class="ifold nonum" data-fold="video:held" aria-expanded="false"');
+    expect(fold).not.toContain('class="inum"');
+    expect(fold).toContain('<span class="tag iarea">language en</span>');
+    expect(fold).toContain('<div class="ifoldbody" id="ifold-video_held" hidden>');
+    // A list's index is not a fold: cards.map(adminCard) hands the index as the second argument.
+    expect((draw.adminCard as unknown as (a: Row, o?: unknown) => string)(card, 3)).toContain('<article class="icard short">');
+    expect(draw.adminCard(card)).toContain('<article class="icard short">');
+  });
+
   it('draws a video question with what an admin said, where Claude is with it, and the box to say more', () => {
     const html = draw.adminCard({
       kind: 'held', title: 'Share (en): the new film was held back', detail: 'A dialog covers the screen.|step 3', at: '2026-11-17T00:00:00Z', who: 'claude', next: 'Claude looks.',
@@ -285,8 +329,9 @@ describe('the cards', () => {
     });
     expect(html).toContain('<article class="icard short">');
     expect(html).toContain('<span class="ipill claude">Claude acts next</span>');
-    expect(html).toContain('<p class="said you">Dismiss &#60;the&#62; dialog.</p>');
-    expect(html).toContain('<div class="said claude"><p><strong>It merges itself.</strong></p><p>A new step taps Allow.</p></div>');
+    expect(html).toContain('<p class="said you wait">Dismiss &#60;the&#62; dialog.</p>');
+    expect(html).toContain('<p class="lkind">A new step taps Allow.</p>');
+    expect(html).toMatch(/<ol aria-label="What happens with your message"><li class="running">.*The tests and a test film check the change/);
     expect(html).toContain('>PR 507</a>');
     expect(html).toContain('Step 5 of 5: the change waits on its merge');
     expect(html).toContain('<h5 class=\"imh\">What happened</h5>');
@@ -295,6 +340,25 @@ describe('the cards', () => {
     expect(html).not.toContain('<h5 class=\"imh\">The fix</h5>');
     expect(html).toContain('data-instruct="held"');
     expect(html).toContain('placeholder="Send another instruction…"');
+  });
+
+  // Caleb Koster, 2026-12-26: "Keep it as is for now. Close the issue." had the same three steps as a change.
+  it('lists only the steps Claude chose for an instruction, and none before it chose them', () => {
+    const at = new Date().toISOString();
+    const html = (fix: Row | null) => draw.adminCard({ kind: 'held', title: 'T', detail: 'D', at: null, who: 'claude', next: 'N', tutorial: 'share', language: 'en', instruct: 'x', instructed: { at, text: 'Keep it as is.', looked: true, fix } });
+    const listed = (h: string) => [...h.slice(h.indexOf('<div class="ilive"')).matchAll(/<li class="(\w+)"><i aria-hidden="true"><\/i><span>([^<]+)</g)].map((m) => m[2] + ':' + m[1]);
+    const fix = { state: 'working', pr: null, at, run: null, note: null };
+    expect(listed(html(null))).toEqual(['Claude reads your words and chooses the steps:waiting']);
+    expect(listed(html(fix))).toEqual(['Claude reads your words and chooses the steps:running']);
+    // Claude began long ago and no steps came: the page says only what it knows.
+    expect(listed(html({ ...fix, at: new Date(Date.now() - 600000).toISOString() }))).toEqual(['Claude works on your message:running']);
+    const plan = { kind: 'a request to keep the video as it is', steps: [{ words: 'Leave the video as it is', state: 'waiting' }, { words: 'Close the <problem>', state: 'waiting' }] };
+    const chosen = html({ ...fix, ...plan });
+    expect(listed(chosen)).toEqual(['Leave the video as it is:waiting', 'Close the &#60;problem&#62;:waiting']);
+    expect(chosen).toContain('<p class="lkind">Claude reads this as a request to keep the video as it is.</p><p class="lnow">Claude does these steps now.</p>');
+    // A change that became a pull request: Claude's steps are done, and only now the tests and the film show.
+    expect(listed(html({ ...fix, state: 'open', pr: 7, kind: 'a change', steps: [{ words: 'Shorten the line of step 4', state: 'waiting' }] })))
+      .toEqual(['Shorten the line of step 4:done', 'The tests and a test film check the change, then it merges:running']);
   });
 
   it('links the video a card is about at the problem\'s times, and only to LangQuest\'s films and YouTube', () => {
@@ -326,7 +390,7 @@ describe('the cards', () => {
     expect(html).toContain('data-sg="abc" data-decision="reject">Reject</button>');
     expect(html).toContain('The button is Done.');
     expect(html).toContain('<h5 class=\"imh\">The fix</h5>Accept: Claude makes the change.</div>');
-    expect(html).toContain('Step 3 of 5: waits on your answer');
+    expect(html).toContain('<li class="now" title="You answer">You answer</li></ol><p class="istep">Step 3: waits on your answer</p>');
     expect(html).toContain('placeholder="Tell Claude what to do…"');
     expect(html).not.toContain('class="talk"');
   });
@@ -338,6 +402,8 @@ describe('the cards', () => {
       reply: { id: 'r1', comment: 'Can I record <offline>?', original: 'Puis-je ?', text: 'Oui.', english: 'Yes.', link: 'https://www.youtube.com/watch?v=v1&lc=c1' }
     });
     expect(html).toContain('<article class="icard short reply">');
+    // The face says what the viewer wrote, not the reply that Claude suggests.
+    expect(html).toMatch(/<dt>What they wrote<\/dt><dd[^>]*>Can I record &#60;offline&#62;\?<\/dd>/);
     expect(html).toContain('<h5 class=\"imh\">Comment</h5>');
     expect(html).toContain('Can I record &#60;offline&#62;?');
     expect(html).toContain('<details><summary>As written</summary>Puis-je ?</details>');
@@ -389,12 +455,12 @@ describe('the cards', () => {
     expect(open).not.toContain('Make this change');
     // An instruction that waits: Claude acts next, in the tab the issue is in.
     expect(open).toContain('data-tab="you"');
-    expect(open).toContain('<span class="ipill claude">Claude acts next</span>');
+    expect(open).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude acts next</span>');
     // A closed issue keeps what was said, and takes more: sending opens it again in Linear
     // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
     expect(done).toContain('The cause is the cache.');
     expect(done).toContain('data-uinote="LAN-5"');
-    expect(done).toContain('Sending it opens LAN-5 again in Linear.');
+    expect(done).toContain('Sending it opens LAN-5 again.');
     // Before the database keeps instructions, a card has no box.
     expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('class="tell"');
     draw.fixes(null);
@@ -411,12 +477,29 @@ describe('the cards', () => {
     const later = draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-9': [note({ offer }), note({ text: 'Thanks.', state: 'waiting', answeredAt: null, result: null, answer: null, at: '2026-12-14T17:20:00Z' })] } });
     expect(later).not.toContain('Make this change');
   });
+
+  it('takes the offer away once the draft fix it was about closed without a merge (LAN-539, 2026-12-22)', () => {
+    const note = { at: '2026-12-22T18:27:00Z', text: 'See if you can reproduce this.', state: 'answered', answeredAt: '2026-12-22T20:18:00Z', result: 'answered', answer: 'No. The cause is still unknown.', pr: null, runUrl: null, offer: 'Close the draft fix. Nothing changes for translators.' };
+    const data = { issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-9': [note] }, fixes: { 'LAN-9': { decision: 'waits', reason: 'review', pr: 7, at: '2026-12-19T07:43:00Z' } } };
+    const page = (prs: Row[] | null) => { draw.data(data); draw.fixes(prs ? { state: 'ok', data: { prs } } : null); return draw.userIssuesHtml(data); };
+    expect(page([pr(7, 'open', ['LAN-9'])])).toContain('Make this change');
+    expect(page([pr(8, 'open', ['LAN-9'])])).not.toContain('Make this change');
+    // Before the page read the pull requests, the offer stays.
+    expect(page(null)).toContain('Make this change');
+    draw.data(null);
+  });
   it('says Claude starts now when the Worker started the watch at once, and the watch time when it did not', () => {
     const at = new Date().toISOString();
     const notes = { 'LAN-9': [{ at, text: 'Close it.', state: 'waiting', answeredAt: null, result: null, answer: null, pr: null, runUrl: null }] };
     const page = () => draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes }).split('<article')[1]!;
     draw.markStart('issue:LAN-9', 'started');
-    // Under the words, in the place of the answer: Claude got them, and its run starts (pageLive.ts).
+    // At the top of the opened card, under its dots, not under Details: Claude got the words, and its run starts (pageLive.ts).
+    // Caleb Koster, 2026-12-22: "this view that shows up only in the details expanded view should really be in the summary card view".
+    const card = page(), live = card.indexOf('<div class="ilive"');
+    expect(live).toBeGreaterThan(card.indexOf('<div class="itrack"'));
+    expect(live).toBeLessThan(card.indexOf('<dl class="three face">'));
+    expect(card.split('<div class="ilive"')).toHaveLength(2);
+    expect(card.slice(card.indexOf('<summary>Details</summary>'))).toContain('Claude\'s work on it shows at the top of this card.');
     expect(page()).toContain('<p class="said you wait">Close it.</p>');
     expect(page()).toContain('Claude got your words · ');
     expect(page()).toContain('Claude&#39;s run starts. This takes about a minute.');
@@ -514,6 +597,18 @@ describe('the cards', () => {
     expect(shown).toContain('<img alt="" loading="lazy" data-fixpic="LAN-9" data-what="after"><span class="cap">After</span>');
     expect(shown).toContain('data-after="with the fix, pull request 7"');
     expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5, beforeAfter: true }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-fixpic');
+    // A video that shows an old screen (LAN-295, 2026-12-21): the still of the film beside the screen on main, each with
+    // Claude's sentence under it, also with no pull request.
+    const card = { title: null, context: null, problem: 'The video shows the old page.', known: null, solution: 'Film the video again.',
+      beforeSays: 'What translators see in the video now.', afterSays: 'What the app shows since Dec 18.' };
+    const film = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: null, decision: 'none', beforeAfter: true, card }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
+    expect(film).toContain('data-fixpic="LAN-9" data-what="before"');
+    expect(film).toContain('data-fixpic="LAN-9" data-what="after"');
+    expect(film).toContain('<figcaption>What translators see in the video now.</figcaption>');
+    expect(film).toContain('<figcaption>What the app shows since Dec 18.</figcaption>');
+    expect(film).toContain('data-after="What the app shows since Dec 18."');
+    // One sentence alone is not a pair of words: the pictures keep the page's own words.
+    expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ beforeAfter: true, card: { ...card, afterSays: null } }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('figcaption>What translators');
     // A change that merges by itself has no Merge button; every one that waits on a developer has one (2026-12-15, LAN-295),
     // with its pictures or without them.
     expect(shown).not.toContain('data-issuemerge');
@@ -570,12 +665,12 @@ describe('the cards', () => {
     expect(waits).not.toContain('Claude wrote no fix');
     expect(waits).toContain('<p class="inext"><b>The cause is not proven yet.</b> The cause is not proven.</p><small class="muted">Claude tries again at the next run of the watch.</small>');
     const found = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': { ...none, reason: 'not_a_bug', why: 'The dashboard counted the wait for a connection.' } }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(found).toContain('<p class="inext"><b>Claude found no bug.</b> The dashboard counted the wait for a connection.</p><small class="muted">Close the issue in Linear when you agree.');
+    expect(found).toContain('<p class="inext"><b>Claude found no bug.</b> The dashboard counted the wait for a connection.</p><small class="muted">Close the issue when you agree.');
     const choice = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': { ...none, reason: 'decision', why: 'Pick where Remove goes.' } }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(choice).toContain('<p class="inext"><b>Claude needs your choice.</b> Pick where Remove goes.</p>');
     expect(waits).toContain('<b>The cause is not proven yet.</b> The cause is not proven.');
     const going = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': { ...none, plan: { next: 'Run a probe of the sync.', steps: '1. Probe.', nextAt: '2000-01-01T00:00:00Z', tries: 1, at: '2000-01-01T00:00:00Z' } } }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(going).toContain('<span class="ipill claude">Claude proves the cause</span>');
+    expect(going).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude proves the cause</span>');
     expect(going).toContain('<p class="inext"><b>Next:</b> Run a probe of the sync.<br><small class="muted">Claude does it at the next run of the watch · try 1 of 3 · each 2 hours or more</small></p>');
     expect(going).not.toContain('A developer decides');
     // Before the database keeps records, a card is as it was.

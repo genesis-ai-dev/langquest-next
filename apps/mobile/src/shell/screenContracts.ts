@@ -39,7 +39,12 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   status_home: { reads:['languageProgress'] },
   // A section whose divisions changed since it was recorded is marked (earlier.tsx, decision 80):
   // the numberings come from the library.
-  map_home: { reads:['derivePassage','unitPlace','languageProgress','earlierSections','library'],rpcs:['library_get_documents'] },
+  // Whoever may edit templates changes the open language's folders, lessons and books here, as its own copy of the template
+  // (LAN-239), and whoever fills in the team's words titles them, typed or said (LAN-48).
+  map_home: { emits:['v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.UnitRenamed','v1.UnitPlaced','v1.UnitTitleSet','v1.UnitTitleRecordingSet',
+    'v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.LibrarySubscribed','v1.LibraryPinned'],
+    reads:['derivePassage','unitPlace','languageProgress','earlierSections','library'],
+    rpcs:['library_shared_items','library_get_documents','library_adopt','library_put_document','library_template_users'] },
   book_map: { reads:['derivePassage','unitPlace','earlierSections','library'],rpcs:['library_get_documents'] },
   // Send to … (ADR-029) asks the usual reviewer or review team in one tap.
   // Versions deletes a draft; its Undo composes it again (decisions.md 83).
@@ -72,7 +77,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   invite_member: { emits:['v1.ReviewTeamDefined','v1.ReviewTeamKindSet'],rpcs:['issue_invite_v3','issue_invite_v4'],reads:['org.roles'] },
   members_list: { rpcs:['decide_join_request_v2'],reads:['org.members','join_requests','profiles'] },
   // A new role at the same scope is another MemberAdded (one role per scope).
-  edit_member: { emits:['v1.MemberAdded','v1.MemberRemoved'],rpcs:['decide_join_request_v2','can_help_sign_in','issue_sign_in_code'] },
+  edit_member: { emits:['v1.MemberAdded','v1.MemberRemoved'],rpcs:['decide_join_request_v2','can_help_sign_in','sign_in_name_for','issue_sign_in_code'] },
   role_editor: { emits:['v1.RoleDefined'],reads:['org.roles'] },
   roles_home: { reads:['org.roles'] },
   // Adds the language to the organization's stream, then gives its own
@@ -81,7 +86,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // Its name is looked up in the language list as it is typed (docs/languoids.md).
   // One language or a cluster of several, and the cluster it joins (decision 108).
   // Its checks as set up on their own pages before it exists (its draft, decisions.md 146), and codes that put people on them.
-  new_language: { emits:['v1.LanguageAdded','v1.LanguageCodeSet','v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.FlowSelected','v1.FlowStepSet','v1.FlowStepRemoved','v1.ReviewKindDefined','v1.LibrarySubscribed','v1.LibraryPinned',
+  new_language: { emits:['v1.LanguageAdded','v1.LanguageCodeSet','v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.UnitRenamed','v1.UnitPlaced','v1.FlowSelected','v1.FlowStepSet','v1.FlowStepRemoved','v1.ReviewKindDefined','v1.LibrarySubscribed','v1.LibraryPinned',
     'v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.ReferenceSet','v1.ReferenceLanguageAdded','v1.ClusterNamed','v1.LanguageClusterSet',
     'v1.CheckShowsSet','v1.CheckHelpSet','v1.ReviewTeamDefined','v1.ReviewTeamKindSet','v1.ReviewTeamMemberSet','v1.MaterialDefined','v1.MaterialFieldSet'],
     rpcs:['library_shared_items','library_get_documents','library_adopt','library_updates','library_put_document','issue_invite_v3','issue_invite_v4','library_template_users','search_languoids','languoid_request_send'] },
@@ -124,6 +129,9 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   shared_key_words: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermRowJoined','v1.KeyTermRowJoined','v1.KeyTermDefined','v1.KeyTermRenderingAdded','v1.KeyTermAdjusted'],reads:['sharedKeyTerms','sharedKeyTerm','keyTermsFor','keyTermFieldsFor','keyTermRows'] },
   shared_key_word: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermArchived','v1.OrgKeyTermRowJoined','v1.OrgKeyTermRowNoted','v1.KeyTermRowJoined','v1.KeyTermRowNoted'],reads:['sharedKeyTerm','keyTermRows','rowNotesOf'] },
   key_word_fields: { emits:['v1.OrgKeyTermFieldDefined','v1.OrgKeyTermFieldOptionSet','v1.OrgKeyTermFieldShown','v1.KeyTermFieldDefined','v1.KeyTermFieldOptionSet','v1.KeyTermFieldShown'],reads:['keyTermFieldsFor'] },
+  // Publishes what an organization's files became; the rules that made it are kept for the next upload (docs/own-content.md).
+  own_content: { emits:['v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.LibrarySharingSet','v1.ReferenceRecommended'],reads:['library'],
+    rpcs:['content_rules_for','content_rules_save','content_rules_remove','library_put_documents','library_get_documents','library_shared_items'] },
   // Using a library flow for a language; Undo restores the flow and steps it had.
   flows_home: { emits:['v1.FlowSelected','v1.ReviewKindDefined','v1.FlowStepSet','v1.FlowStepRemoved',
     'v1.LibrarySubscribed','v1.LibraryPinned','v1.LibraryItemDefined','v1.LibraryVersionPublished'],
@@ -168,7 +176,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // Get a language ready (decision 71), and a ready language's three picks (decision 138): what they record (a template, as its Content template page applies it, and its update), what helps
   // them (recommendations, as reference_bibles and reference_guides write them), who checks (a flow, as flows_home
   // chooses it), and a group invite code (as invite_qr issues it).
-  get_ready: { emits:['v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.FlowSelected','v1.FlowStepSet','v1.FlowStepRemoved','v1.ReviewKindDefined',
+  get_ready: { emits:['v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.UnitRenamed','v1.UnitPlaced','v1.FlowSelected','v1.FlowStepSet','v1.FlowStepRemoved','v1.ReviewKindDefined',
     'v1.ReferenceRecommended','v1.ReferenceSet','v1.ReferenceLanguageSet','v1.LibrarySubscribed','v1.LibraryPinned','v1.LibraryItemDefined','v1.LibraryVersionPublished',
     'v1.ContentTypeOffered'],
     reads:['library','recommendedFor','deriveFlow','org.roles','join_requests','bibleBrain'],
@@ -176,7 +184,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // Breaking up a book (decision 74): the language's template moves to its next version, or to a copy split off for the
   // languages chosen (each moved there by its own TemplateSelected); and what the language calls the book, offered
   // from what its Bibles and the organization's other languages call it (demo ADR-042).
-  book_structure: { emits:['v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.BookNameSet','v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.LibrarySubscribed','v1.LibraryPinned'],
+  book_structure: { emits:['v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.UnitRenamed','v1.UnitPlaced','v1.BookNameSet','v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.LibrarySubscribed','v1.LibraryPinned'],
     reads:['library','derivePassage','recommendedFor'],
     rpcs:['library_shared_items','library_get_documents','library_adopt','library_put_document','library_template_users','language_book_names'] }
 };

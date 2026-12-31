@@ -15,7 +15,7 @@ const D104 = 'decisions.md 104';
 const D105 = 'decisions.md 105';
 
 /** Code that runs beside the app (servers, the Worker, jobs, the admin page, the importer): held to one rule, not the app's. */
-const OUTSIDE = ['server/**/*.ts', 'apps/web/worker/**/*.ts', 'apps/web/jobs/**/*.ts', 'apps/admin/src/**/*.ts', 'packages/v2-import/src/**/*.ts'];
+const OUTSIDE = ['server/**/*.ts', 'apps/web/worker/**/*.ts', 'apps/web/jobs/**/*.ts', 'apps/admin/src/**/*.ts', 'apps/admin/map/**/*.ts', 'packages/v2-import/src/**/*.ts'];
 const outsideTheApp = {
   patterns: [
     { regex: '(^|/)packages/[^/]+/src(/|$)', message: 'Import the package (@langquest-next/core, @langquest-next/sync, or @langquest-next/sync/server for server jobs), not its files.' },
@@ -31,9 +31,10 @@ const noSupabase = {
 /**
  * A package is used through its entry, never its files. `@langquest-next/sync/nearby` and `@langquest-next/core/nearby`
  * are entries of their own, which the web bundle must not carry, so only a phone's files (`.native`, `.android`, `.ios`)
- * import them (`nearbyOnPhones` below; decisions.md 104, docs/nearby-sync-plan.md 5.12).
+ * import them (`nearbyOnPhones` below; decisions.md 104, docs/nearby-sync-plan.md 5.12). The backup entries are the
+ * same: only a phone saves or restores a backup (docs/backups.md).
  */
-const noDeepPackage = { regex: '^@langquest-next/(?!(sync|core)/nearby$)[^/]+/', message: 'Import the package, not its files: export what you need from its index.' };
+const noDeepPackage = { regex: '^@langquest-next/(?!(sync|core)/(nearby|backup)$)[^/]+/', message: 'Import the package, not its files: export what you need from its index.' };
 /** Icons come one file each through src/ui/icons: lucide's own entry brings every icon it has. */
 const noIconBarrel = {
   paths: [{ name: 'lucide-react-native', allowTypeImports: true, message: 'Import icons from src/ui/icons, which takes each from its own file: the package itself brings all 1,800-odd (1.5 MB on the web).' }]
@@ -166,6 +167,15 @@ const boundCommandIds = [
   ].map((selector) => ({ selector, message: SPEC_ID_MESSAGE }))
 ];
 
+/**
+ * expo-file-system's plain names answer a promise: the file is moved, copied or written on another thread, later. Left
+ * unawaited, the code after says a file is here that is not, and a failure reaches nobody (2026-12-24).
+ */
+const filesMovedFirst = ['ExpressionStatement', "UnaryExpression[operator='void']"].map((parent) => ({
+  selector: `${parent} > CallExpression[callee.property.name=/^(move|copy|write|writeBytes)$/]`,
+  message: 'This answers before the file is there, and a failure would go unseen: use moveSync, copySync, writeSync or writeBytesSync, or await it.'
+}));
+
 const hookExportsOnly = [
   `ExportNamedDeclaration > FunctionDeclaration[id.name!=${HOOK_EXPORT}]`,
   `ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name!=${HOOK_EXPORT}]`,
@@ -176,11 +186,11 @@ const hookExportsOnly = [
  * Nearby sync runs on phones alone, so its entries stay out of the web bundle: Metro takes a `.native` file for Android
  * and iPhones, a `.android` or `.ios` file for that phone only, and the plain file for the web.
  */
-const NEARBY_ENTRY = '/^@langquest-next.(sync|core).nearby$/';
+const NEARBY_ENTRY = '/^@langquest-next.(sync|core).(nearby|backup)$/';
 const nearbyOnPhones = [
   `ImportDeclaration[source.value=${NEARBY_ENTRY}]`, `ExportNamedDeclaration[source.value=${NEARBY_ENTRY}]`,
   `ExportAllDeclaration[source.value=${NEARBY_ENTRY}]`, `ImportExpression[source.value=${NEARBY_ENTRY}]`
-].map((selector) => ({ selector, message: `Only a phone's file (.native, .android or .ios) imports the nearby entries, so the web bundle does not carry them: put this behind one and a plain stub beside it (${D104}, docs/nearby-sync-plan.md 5.12).` }));
+].map((selector) => ({ selector, message: `Only a phone's file (.native, .android or .ios) imports the nearby and backup entries, so the web bundle does not carry them: put this behind one and a plain stub beside it (${D104}, docs/nearby-sync-plan.md 5.12).` }));
 const PHONE = '{native,android,ios}';
 const PHONE_HOOKS = `apps/mobile/src/**/use[A-Z]*.${PHONE}.{ts,tsx}`;
 const noHookExports = [
@@ -219,6 +229,13 @@ export default [
       '@eslint-community/eslint-comments/require-description': 'error'
     }
   },
+  // A ref is read and written after the draw, in an effect or an event, and a component is made once, outside
+  // another (docs/decisions/2026-12-23-refs-change-after-the-draw.md). Share nearby keeps its own ways.
+  {
+    files: [APP, 'apps/mobile/App.tsx'],
+    ignores: ['apps/mobile/src/nearby/**'],
+    rules: { 'react-hooks/refs': 'error', 'react-hooks/static-components': 'error' }
+  },
   // An import only for types says so (`import type`), so the role rules below see it as one.
   {
     files: [APP, 'apps/mobile/App.tsx'],
@@ -231,8 +248,8 @@ export default [
   // Core says what the data means: pure TypeScript, nothing imported.
   { files: ['packages/core/src/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\.)', message: 'packages/core is pure: no I/O and no dependencies (AGENTS.md).' }] }] } },
   // Sync keeps and moves it: core, supabase-js and its own files; a platform comes in as an argument.
-  { files: ['packages/sync/src/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\.|@langquest-next/core(/nearby)?$|@supabase/supabase-js$)', message: `packages/sync imports only core, supabase-js and its own files: pass the platform in (${D104}).` }] }] } },
-  { files: ['packages/sync/src/testing/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\.|node:|@langquest-next/core(/nearby)?$|@supabase/supabase-js$)', message: `packages/sync/src/testing runs in Node: its own files, core, supabase-js and Node built-ins (${D104}).` }] }] } },
+  { files: ['packages/sync/src/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\.|@langquest-next/core(/nearby|/backup)?$|@supabase/supabase-js$)', message: `packages/sync imports only core, supabase-js and its own files: pass the platform in (${D104}).` }] }] } },
+  { files: ['packages/sync/src/testing/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\.|node:|@langquest-next/core(/nearby|/backup)?$|@supabase/supabase-js$)', message: `packages/sync/src/testing runs in Node: its own files, core, supabase-js and Node built-ins (${D104}).` }] }] } },
 
   // The app, general to specific.
   { files: OUTSIDE, rules: { 'no-restricted-imports': ['error', outsideTheApp] } },
@@ -270,11 +287,11 @@ export default [
   { files: ['apps/mobile/src/**/*.tsx'], ignores: [HOOKS], rules: { 'react-refresh/only-export-components': ['error', { allowConstantExport: true }] } },
   { files: ['apps/mobile/src/screens/*.tsx'], rules: { 'react-refresh/only-export-components': ['error', { allowConstantExport: true, allowExportNames: ['contracts'] }] } },
   // no-restricted-syntax does not merge across blocks either, so each block has every list it needs.
-  { files: ['apps/mobile/src/**/*.tsx'], rules: { 'no-restricted-syntax': ['error', ...boundCommandIds, ...nearbyOnPhones] } },
-  { files: [HOOKS], rules: { 'no-restricted-syntax': ['error', ...hookExportsOnly, ...boundCommandIds, ...nearbyOnPhones] } },
-  { files: ['apps/mobile/src/**/*.ts'], ignores: [HOOKS], rules: { 'no-restricted-syntax': ['error', ...noHookExports, ...boundCommandIds, ...nearbyOnPhones] } },
+  { files: ['apps/mobile/src/**/*.tsx'], rules: { 'no-restricted-syntax': ['error', ...boundCommandIds, ...filesMovedFirst, ...nearbyOnPhones] } },
+  { files: [HOOKS], rules: { 'no-restricted-syntax': ['error', ...hookExportsOnly, ...boundCommandIds, ...filesMovedFirst, ...nearbyOnPhones] } },
+  { files: ['apps/mobile/src/**/*.ts'], ignores: [HOOKS], rules: { 'no-restricted-syntax': ['error', ...noHookExports, ...boundCommandIds, ...filesMovedFirst, ...nearbyOnPhones] } },
   // The same lists for a phone's files, which may import the nearby entries.
-  { files: [`apps/mobile/src/**/*.${PHONE}.tsx`], ignores: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...boundCommandIds] } },
-  { files: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...hookExportsOnly, ...boundCommandIds] } },
-  { files: [`apps/mobile/src/**/*.${PHONE}.ts`], ignores: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...noHookExports, ...boundCommandIds] } }
+  { files: [`apps/mobile/src/**/*.${PHONE}.tsx`], ignores: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...boundCommandIds, ...filesMovedFirst] } },
+  { files: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...hookExportsOnly, ...boundCommandIds, ...filesMovedFirst] } },
+  { files: [`apps/mobile/src/**/*.${PHONE}.ts`], ignores: [PHONE_HOOKS], rules: { 'no-restricted-syntax': ['error', ...noHookExports, ...boundCommandIds, ...filesMovedFirst] } }
 ];

@@ -72,5 +72,6 @@ tags:
 - tapOn:
     id: "header-close"
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 10000

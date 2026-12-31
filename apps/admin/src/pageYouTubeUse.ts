@@ -150,7 +150,7 @@ function ytDayList(d) {
     const said = u.before ? (ytAgain(u) ? '<span class="again">Replaced the version from ' + (gap < 1 ? 'the day before' : gap === 1 ? '1 day before' : gap + ' days before') + '</span>'
       : 'Replaced the version from ' + gap + ' days before') : 'First version in this language';
     return '<li><small>' + esc(new Date(u.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + '</small><span><span class="yt-sw ' + ytLang(u.language) + '"></span> ' + esc(languageName(u.language)) + '</span>' +
-      '<span><b>' + esc(u.video) + '</b><br><small>' + said + '</small></span></li>';
+      '<span><b>' + ytLink(u.youtube, esc(u.video)) + '</b><br><small>' + said + '</small></span></li>';
   }).join('');
   const parts = d.parts ? Object.entries(d.parts).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).map((x) => esc(YT_PARTS[x[0]] || x[0]) + ' ' + num(x[1])).join(', ') : '';
   return '<div class="yt-day" id="yt-day"><h4>' + esc(ytDate(d.day)) + ': ' + num(d.uploads.length) + (d.uploads.length === 1 ? ' video' : ' videos') + '</h4>' +
@@ -174,6 +174,7 @@ function youtubeUseHtml(d) {
       (s.unitsAvg !== null ? ' Units counted: about ' + num(s.unitsAvg) + ' a day.' : '') + '</small></div>' +
     '<div class="yt-tile"><p data-help-key="Replaced a version less than 7 days old">Replaced a version less than 7 days old</p><b>' + num(s.againShare) + '%</b><small>' + num(s.again) + ' of the ' + num(s.uploads) + ' uploads.</small></div>' +
     '<div class="yt-tile"><p data-help-key="Waits for YouTube now">Waits for YouTube now</p><b>' + num(s.waits) + (s.waits === 1 ? ' video' : ' videos') + '</b>' + (wait ? '<div class="yt-wait">' + wait + '</div>' : '<small>Nothing waits.</small>') + '</div></div>';
+  h += scoreList(d);
   h += '<h3 data-help-key="Videos put on YouTube each day">Videos put on YouTube each day</h3><div class="yt-key">' +
     [...YT_LANGS, 'other'].map((l) => '<span><i class="yt-sw ' + l + '"></i>' + esc(l === 'other' ? 'Other languages' : languageName(l)) + '</span>').join('') +
     '<span><i class="yt-sw again"></i>Replaced a version less than 7 days old</span>' +

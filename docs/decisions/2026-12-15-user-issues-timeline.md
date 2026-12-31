@@ -72,3 +72,25 @@ search finds an issue in any state, so a closed issue shows while the open
 tab is chosen. When no issue found is on the screen, the timeline moves to the
 newest one; Enter opens the card when the search finds one issue. The tabs,
 the zoom and the bars are as they were.
+
+Amended (2026-12-22, Caleb Koster): Caleb asked for a filter on the timeline
+by who claimed an issue: you, each other team member, or no one. A "Claimed
+by" row now sits under the find box, with All chosen first. It has a name for
+each developer who has a claim now, since the page knows the team only by its
+claims (`docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md`).
+The row works together with the open tab, or with the words in the find box,
+and each choice shows how many of those issues it holds. The choice is not
+kept after the page is closed, so nobody comes back to a timeline that hides
+issues. The tabs, their counts and the cards are as they were.
+
+Amended (2026-12-27, Caleb Koster): "The dashboard isn't clear about what
+action I should take here, if any." The striped gold bar of "Gone from the
+page" had no note in the legend and is taken out: every colour of an open bar
+is in the legend, which a test holds. An issue that waits on the admin now
+names the action in its pill ("Waits on you: merge pull request 12", "choose a
+way", "tap Write the fix again"), from the card's own What to do, so the two
+cannot differ. The note under the pointer says since when, the card's whole
+What to do, and whether the dashboard shows the problem now. The line under
+the timeline counts the issues that wait on the admin. An issue whose own fix
+merged no longer waits on the admin because another issue's open pull request
+names it (LAN-552).

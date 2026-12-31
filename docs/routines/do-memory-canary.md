@@ -4,7 +4,7 @@ Runs: after each production deploy of the app's Worker
 (`langquest-next`), found the way `post-deploy-smoke.md` finds Live
 issues: every 15 minutes, for a deployment it has not checked yet.
 Tools: `wrangler` (deployments, tail), `curl`, `npm run diag -- --hosted`
-(read-only). Writes: one comment per deployment on the digest issue (LAN-33),
+(read-only). Writes: one comment per deployment on an issue of its own (to file first),
 and an issue when it fails. Never rolls back by itself.
 
 Status: a proposal (decisions.md 132, amended 2026-10-16). Nothing here is
@@ -30,7 +30,7 @@ deploy, and that none was reset for memory. Report; change nothing.
 
 1. Find the newest production deployment
    (`npx wrangler deployments list --config apps/web/wrangler.jsonc`). If
-   LAN-33 already has a line `DO canary <deployment id>`, stop.
+   that issue already has a line `DO canary <deployment id>`, stop.
 2. Pick the organizations: the five with the most events, from
    `diag.largest_orgs(5)` (a content-free function to add: organization id,
    language count, summed stream heads, the largest language's head; see

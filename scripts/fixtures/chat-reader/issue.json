@@ -1,0 +1,9 @@
+{
+  "identifier": "LAN-539",
+  "title": "Nightly: REC-020 Microphone permission refused [Android emulator]",
+  "instructions": [
+    {
+      "text": "See if you can reproduce (and prove the cause of) this issue"
+    }
+  ]
+}

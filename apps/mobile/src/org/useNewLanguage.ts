@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import type { LanguoidHit } from './languoidModel';
 import type { LanguageScope } from './orgAdmin';
 import type { Making, NewOne } from './newLanguage';
-import type { FlowPage, LanguagePage, MaterialPage } from './newLanguageModel';
+import type { FlowPage, LanguagePage } from './newLanguageModel';
 
 export function useNewLanguage(fromCluster: string | null, clusterFirst = false) {
   // Opened as New cluster from Manage (LAN-140): straight to the cluster's name and its languages, past the six steps.
@@ -32,7 +32,6 @@ export function useNewLanguage(fromCluster: string | null, clusterFirst = false)
   const [scope, setScope] = useState<LanguageScope>('all');
   const [chosenBooks, setChosenBooks] = useState<Set<string>>(new Set());
   // Reference material: what its team will have, in the languages asked after the name; those can be changed from it.
-  const [materialPage, setMaterialPage] = useState<MaterialPage>('material');
   // Material ticked or unticked by hand; the rest keeps what is suggested.
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
   // The review flow, two pages: which to start from, then its checks.
@@ -51,7 +50,7 @@ export function useNewLanguage(fromCluster: string | null, clusterFirst = false)
   return {
     step, setStep, languagePage, setLanguagePage, name, setName, code, setCode, picked, setPicked, filled, setFilled, many, setMany, joins, setJoins, newCluster, setNewCluster,
     clusterTitle, setClusterTitle, batch, setBatch, existing, setExisting, madeRef, scope, setScope, chosenBooks, setChosenBooks,
-    materialPage, setMaterialPage, ticked, setTicked, flowPage, setFlowPage, flowKey, setFlowKey, moreFlows, setMoreFlows,
+    ticked, setTicked, flowPage, setFlowPage, flowKey, setFlowKey, moreFlows, setMoreFlows,
     startAgain, setStartAgain, making, setMaking, created, setCreated, busy, setBusy, error, setError, readsPicked, setReadsPicked
   };
 }

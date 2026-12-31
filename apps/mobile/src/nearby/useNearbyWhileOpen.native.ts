@@ -8,6 +8,7 @@ import { showsLock } from '../appLock/appLockModel';
 import { useAppLock } from '../appLock/useAppLock';
 import { anythingPlaying, subscribeNowPlaying } from '../audio/nowPlaying';
 import { noteExpected } from '../diagnostics/report';
+import { microphonePromptOpen } from '../recording/askForMicrophone';
 import { isRecording, onRecordingChange } from '../recording/recorderState';
 import { wornNow } from '../shell/appCovered';
 import type { Ctx } from '../shell/ctx';
@@ -16,7 +17,7 @@ import { getStore } from '../storage/store';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
-import { checkShareRun, shareRunHeard, shareRunNow } from './shareRun';
+import { checkShareRun, shareRunHeard, shareRunNow, shareRunOnline } from './shareRun';
 import { movedAnything, runTakes } from './shareRunModel';
 import { cardsHeard, cardsLocalNet, cardsNow, cardsQuiet, cardsSessionEnded } from './nearbyCards';
 import { cardId, cardKindOf, cardsOf, needsYouOf } from './nearbyCardsModel';
@@ -37,7 +38,8 @@ import { roomCopyTargetFor } from './nearbyCopyTarget.native';
 import { nearbyDiagFor, nearbyNamesOf, nearbyPiecesFor, nearbyRoomOf } from './nearbyRun.native';
 import { sharingDid, sharingNoted, sharingRunNow, sharingTapper } from './sharingRunNow';
 import { useShareRun, useSharingRun } from './useSharingRun';
-import { askingLocalNetwork, askLocalNetwork, awdlAnswered } from './nearbyAwdl.native';
+import { directWifiMayRun } from './localNetModel';
+import { askingLocalNetwork, settleLocalNetwork } from './nearbyAwdl.native';
 import {
   NEARBY_OPEN_AWAKE_MS, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_REST_MS, NEARBY_PROGRESS_MS, NEARBY_START_MS, NEARBY_TICK_MS, NearbyStartHeld, sharingKeptAwake, startWithin,
   turnedAwayUnwelcome, type AwakeFacts, type SharingMode
@@ -58,9 +60,10 @@ import { noteLastSession } from './nearbyCarry.native';
  *
  * The switch's room (`mode: 'open'`) keeps the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`), carried on from
  * one run to the next while the switch stays on and the language offline (`timingCarriesOn`), so coming back to
- * LangQuest begins no new meetup. It never asks for a permission, makes a hotspot only for a partner whose person tapped
+ * LangQuest begins no new meetup. It asks for no permission but an iPhone's Local Network, once, where Share nearby's page
+ * never got to (`settleLocalNetwork`), makes a hotspot only for a partner whose person tapped
  * and never has an iPhone join an Android's Wi-Fi (`nearbyRoomOf` with `mode: 'open'`); two iPhones use Apple's direct
- * Wi-Fi once Local Network was allowed (`awdlAnswered`), and files move by the battery's tier (`openFilesOf`). It keeps
+ * Wi-Fi once Local Network was asked, unless it was refused (`directWifiMayRun`), and files move by the battery's tier (`openFilesOf`). It keeps
  * the screen awake while it shares with a teammate, and while a card waits on this person, each up to
  * `NEARBY_OPEN_AWAKE_MS`, never on a low battery (`openKeptAwake`). What it hears feeds Share nearby's cards
  * (nearbyCards.ts). A tapped share's room (`mode: 'run'`) offers the hotspot and an iPhone joining an Android's Wi-Fi,
@@ -184,6 +187,9 @@ function useAppActive(): boolean {
       if (state === 'active') { setActive(true); return; }
       if (state === 'inactive') return;
       if (askingForNearby() || askingLocalNetwork()) return;
+      // Nor is the microphone's, the first time somebody records (2026-12-29). Recording holds the room by then, and the
+      // room starts finding afresh after it, so the radios Android turned off for the question come back.
+      if (microphonePromptOpen()) return;
       const radio = nearbyRadio();
       if (radio?.joiningHotspot()) {
         // The dialog's background is not leaving, but a person may leave while it is up: looked at again once the join ends.
@@ -220,7 +226,7 @@ function useHeld(): number {
  */
 function useWhileOpenOn(ctx: Ctx): boolean {
   const { actorId, readOnly } = ctx.session;
-  const { orgId } = ctx.language;
+  const { orgId, languageId } = ctx.language;
   const { worn } = useAppCovered();
   const offline = isOffline(ctx.language.online);
   const held = useHeld();
@@ -233,6 +239,10 @@ function useWhileOpenOn(ctx: Ctx): boolean {
       .catch((e: unknown) => noteExpected('nearby: open', e));
     return () => { live = false; };
   }, [actorId, readOnly, held, offline]);
+  // The switch off drops the radio timing here too: the room, unmounted by this answer before it read its own, kept it, so
+  // the switch turned on again began no meetup (2026-12-23).
+  const switchedOff = !!kept && kept.actorId === actorId && !kept.on;
+  useEffect(() => { if (switchedOff) timingKept.delete(restKey(orgId, languageId)); }, [switchedOff, orgId, languageId]);
   return !!kept && kept.actorId === actorId && !readOnly && kept.on && kept.orgs.has(orgId) && !worn;
 }
 
@@ -244,6 +254,9 @@ function useWhileOpenOn(ctx: Ctx): boolean {
 export function useWhileOpenWanted(ctx: Ctx): boolean {
   const on = useWhileOpenOn(ctx);
   const offline = useOfflineForSharing(isOffline(ctx.language.online));
+  // A tapped share ends with the internet back, as the room does; its own end is read again as each session ends (2026-12-21).
+  const share = useShareRun();
+  useEffect(() => { shareRunOnline(offline); }, [offline, share]);
   return on && offline;
 }
 
@@ -432,11 +445,11 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       const takeCopy = await roomCopyTargetFor({ actorId, orgId, languageId, language: open.client, org: orgClient.current() });
       if (!still()) return;
       if (!got.ok) { rest('pieces', got.why); return; }
-      // Two iPhones use Apple's direct Wi-Fi here once Local Network was allowed, checked again here, which asks nothing once
-      // answered, so an answer changed in Settings is seen (2026-12-08).
-      const localNet = await askLocalNetwork(true).catch(() => null);
+      // Two iPhones use Apple's direct Wi-Fi here once Local Network was asked, looked at again here, so an answer changed in
+      // Settings is seen (2026-12-08). The room waits for the answer, on Share nearby's page or here: a session begun
+      // before it leaves recordings behind, which nothing then brings but a tap (2026-12-22).
+      const localNet = await settleLocalNetwork({ recheck: true }).catch(() => null);
       if (localNet) cardsLocalNet(localNet);
-      const awdl = await awdlAnswered().catch(() => false);
       // A tapped share notes the day it meets each teammate it was for, where the switch is on, the only thing that reads those days (15.8).
       const [openOrgs, switchOn] = await Promise.all([nearbyOpenOrgs(actorId), nearbyOpenSwitch()]);
       const notesMet = mode === 'run' && notesMetOf({ feature: openOrgs.has(orgId), switchOn, worn: false });
@@ -531,7 +544,7 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       const copy = copySourceOf({ actorId, language: open.client, org: orgClient.current() });
       // A tapped share's room at full speed (`run`), taking those it was for whatever their certificate's age; the switch's quiet one.
       room = nearbyRoomOf({
-        radio, pieces: got.pieces, language: open, actorId, orgId, languageId, worn: false, mode, awdlAnswered: awdl, report, roomExtras,
+        radio, pieces: got.pieces, language: open, actorId, orgId, languageId, worn: false, mode, directWifi: directWifiMayRun(localNet), report, roomExtras,
         ...(mode === 'run' ? { tappedFor: (key: string) => runTakes(shareRunNow(), key) } : {}),
         progress: (r) => {
           if (!room || holding.current?.room !== room) return;

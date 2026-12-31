@@ -61,7 +61,8 @@ const NEWEST = 5;
 interface Jobs { jobs: { id: number; name: string; conclusion: string | null; status: string }[] }
 interface Annotation { title: string | null; message: string }
 
-const LINEAR_URL = /^https:\/\/linear\.app\/\S+$/;
+// An issue's page on this dashboard (scripts/issues-door.mjs issueUrl), or Linear's address on a line written before the switch.
+const LINEAR_URL = /^https:\/\/(app\.langquest\.org\/ops-dashboard#g\/issues\/LAN-[0-9]{1,9}|linear\.app\/\S+)$/;
 
 /** One line as nightly-report.mjs `nightLine` writes it, or null when the annotation is not one. */
 export function parseLine(title: string | null, message: string): SuiteNight | null {

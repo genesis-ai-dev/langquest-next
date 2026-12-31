@@ -1,4 +1,5 @@
 import type { LanguageState } from './state';
+import { unitOrder, unitParent } from './unitPlace';
 import { changesSince, liveStateOf, sameFields, stateRevision, watchChanges } from './changes';
 
 /**
@@ -47,23 +48,26 @@ export function buildIndexes(state: LanguageState): Indexes {
   const parents = new Set<string>();
   // Books with a part the language works on; a book with none is waiting to be broken up.
   const shownParents = new Set<string>();
-  for (const [id, u] of Object.entries(state.units)) {
-    if (!u.parentUnitId) continue;
-    parents.add(u.parentUnitId);
-    if (state.hiddenUnits[id]?.value !== true && inUse(id)) shownParents.add(u.parentUnitId);
+  for (const id of Object.keys(state.units)) {
+    const parent = unitParent(state, id);
+    if (!parent) continue;
+    parents.add(parent);
+    if (state.hiddenUnits[id]?.value !== true && inUse(id)) shownParents.add(parent);
   }
-  const ordered = Object.entries(state.units).sort(([ia, a], [ib, b]) => (a.order < b.order ? -1 : a.order > b.order ? 1 : ia < ib ? -1 : 1));
+  const ordered = Object.entries(state.units).map(([id, u]) => [id, u, unitOrder(state, id)!] as const)
+    .sort(([ia, , a], [ib, , b]) => (a < b ? -1 : a > b ? 1 : ia < ib ? -1 : 1));
   const passages: string[] = [];
   const containers: string[] = [];
   const waiting: string[] = [];
   for (const [id, u] of ordered) {
-    const bookUnit = u.kind === 'book' && u.parentUnitId === null && unitPrefixOf(id) !== null;
+    const bookUnit = u.kind === 'book' && unitParent(state, id) === null && unitPrefixOf(id) !== null;
     if (bookUnit && !shownParents.has(id)) {
       if (state.hiddenUnits[id]?.value !== true && inUse(id) && sel) waiting.push(id);
       if (parents.has(id)) containers.push(id);
       continue;
     }
-    if (parents.has(id)) {
+    // A folder is never a passage, even while nothing is in it yet (one just made on the map).
+    if (parents.has(id) || u.kind === 'folder') {
       containers.push(id);
       continue;
     }

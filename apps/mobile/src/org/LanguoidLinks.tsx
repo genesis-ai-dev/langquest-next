@@ -1,8 +1,9 @@
 // A language's link to the language list (docs/languoids.md), on its page and, unseen, on the organization's.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { Banner, Group, PrimaryBtn, Row, SearchField, Sheet, IconTile } from '../ui/kit';
+import { useFreshStart } from '../ui/useFreshStart';
 import { failureMessage } from '../diagnostics/report';
 import { LanguoidPicker } from './languoidPicker';
 import { useLanguoidName, useLanguoidSearch } from './useLanguoids';
@@ -26,7 +27,7 @@ function LanguoidLinkSheet(props: { ctx: Ctx; visible: boolean; onClose: () => v
   const search = useLanguoidSearch(query, visible && !picked);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { if (visible) { setQuery(props.name); setPicked(null); setError(''); } }, [visible, props.name]);
+  useFreshStart(visible, () => { setQuery(props.name); setPicked(null); setError(''); });
   async function link() {
     if (!picked) return;
     setBusy(true);
@@ -44,11 +45,11 @@ function LanguoidLinkSheet(props: { ctx: Ctx; visible: boolean; onClose: () => v
   return (
     <Sheet visible={visible} title={props.linked ? t('org.link.titleAgain', { name: props.name }) : t('org.link.title', { name: props.name })} onClose={props.onClose}
       sub={t('org.link.sub', { name: props.name })}
-      footer={<PrimaryBtn label={t('org.link.linkIt')} icon="check" busy={busy} disabled={!picked} onPress={() => void link()} />}>
+        problem={error ? <Banner icon="flag" tone="amber" title={t('org.link.failed')} body={error} /> : undefined}
+      footer={<PrimaryBtn help={t('help.stock.linkIt')} label={t('org.link.linkIt')} icon="check" busy={busy} disabled={!picked} onPress={() => void link()} />}>
       <SearchField value={query} onChangeText={(q) => { setQuery(q); setPicked(null); }} placeholder={t('org.link.searchPlaceholder')} />
       <LanguoidPicker search={search} picked={picked} onPick={setPicked}
         unlisted={t('org.link.unlisted')} unreachable={t('org.link.unreachable')} />
-      {error ? <Banner icon="flag" tone="amber" title={t('org.link.failed')} body={error} /> : null}
     </Sheet>
   );
 }

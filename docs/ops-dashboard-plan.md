@@ -95,13 +95,10 @@ static assets answer every path that is not in `run_worker_first`. So:
    Worker has no public address of its own and is reachable only through the
    binding. `admin.langquest.org` is not created (or, if it was deployed
    already, its route is removed).
-4. No preview copy yet. Preview has no Supabase project of its own
-   (`supabase/config.toml` names only `[remotes.production]`), so a preview
-   admin Worker would have no database to read and could not deploy without
-   its required secret. The app's preview Worker has no `OPS` binding and
-   answers 503 on these paths, saying where the dashboard is. When preview
-   gets its own database, add `env.preview` to `apps/admin/wrangler.jsonc`
-   and the binding to the app's preview config.
+4. No copy for another environment: production is the only hosted one
+   (`docs/decisions/2026-12-22-no-preview-environment.md`). An app Worker with
+   no `OPS` binding, such as a local one, answers 503 on these paths, saying
+   where the dashboard is.
 
 Signed out, `/ops-dashboard` shows only the sign-in and says it is for
 LangQuest staff; nothing about LangQuest's health is shown or served before
@@ -448,9 +445,6 @@ New:
   with no fatal error, against the update before it (`diag.records` carry
   `update_id`). It is the signal for an EAS rollback; Play's vitals arrive
   days later.
-- **Preview against production**: the commit each host's `version.json`
-  serves. (Preview shares production's database today, so there are no
-  preview migrations to compare.)
 
 ### 5.8 Feedback (built, extended)
 
@@ -722,8 +716,7 @@ nothing. Telling someone when a problem has lasted needs memory a Worker
 does not have, and the admin Worker cannot write to Postgres as
 `diag_reader`. So phase 5 adds one object to the admin Worker:
 
-- **One instance**, `OPS_WATCH.idFromName('production')` (its preview copy
-  has its own), with SQLite storage.
+- **One instance**, `OPS_WATCH.idFromName('production')`, with SQLite storage.
 - **A one-minute alarm.** Each time, it runs the same checks as
   `/ops/api/attention`, by calling the same function, not the page's API.
   The admin Worker gets a cron (every 10 minutes) that only makes sure the

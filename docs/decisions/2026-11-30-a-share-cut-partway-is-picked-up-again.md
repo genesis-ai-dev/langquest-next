@@ -54,3 +54,5 @@ It ended `bye` `stopped` said, which did not count, so only the teammate met
 again, and where the tags said the recording phone connects, only after
 `waitToConnectMs` (LAN-388,
 docs/decisions/2026-12-07-a-session-sends-the-work-first-and-the-library-last.md).
+
+Amended (2026-12-23, Carl Sauder): a file no longer has ten minutes before its session counts as stalled, but a minute and the time its size needs at 20 KB a second, at most the same ten (`stallAfter`). An Android in the middle of sending to a phone that went out of range hears nothing of it from the system, as emulators running the app's radio code showed, and it answered `busy` to the rest of the team for all of that time (docs/decisions/2026-12-23-phones-that-share-nearby-take-turns.md).

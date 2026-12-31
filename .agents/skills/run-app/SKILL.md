@@ -32,7 +32,7 @@ below is one that failed first.
 From the worktree's `apps/mobile`:
 
 ```sh
-CI=1 npm run start:remote -- --port 8095   # hosted database (.env.preview)
+CI=1 npm run start:remote -- --port 8095   # hosted database, production (.env.production)
 CI=1 npm start -- --dev-client --port 8095  # local database (.env.development)
 ```
 

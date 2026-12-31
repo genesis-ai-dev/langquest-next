@@ -106,6 +106,36 @@ do $$ begin
   if (diag.ops_push()->>'pending')::int <> 0 then raise exception 'ops_push counts a notification past its last try: %', diag.ops_push(); end if;
 end $$;
 
+-- Each phone's alerts come in the app's language there: only its own person says it, and it goes with them.
+do $$
+declare
+  phone constant text := 'ExponentPushToken[ns-language]';
+  kept text;
+begin
+  perform set_config('request.jwt.claim.sub', 'ns-lang-a', true);
+  perform public.register_push_token(phone);
+  perform public.set_push_language(phone, 'zh-Hans');
+  perform public.register_push_token(phone);
+  select ui_language into kept from public.push_tokens where token = phone;
+  if kept is distinct from 'zh-Hans' then raise exception 'the same person registering again lost the language: %', kept; end if;
+
+  perform set_config('request.jwt.claim.sub', 'ns-lang-b', true);
+  perform public.set_push_language(phone, 'fr');
+  select ui_language into kept from public.push_tokens where token = phone;
+  if kept is distinct from 'zh-Hans' then raise exception 'someone else set a phone''s language: %', kept; end if;
+  perform public.register_push_token(phone);
+  select ui_language into kept from public.push_tokens where token = phone;
+  if kept is not null then raise exception 'a phone handed on kept the last person''s language: %', kept; end if;
+
+  perform public.set_push_language(phone, 'fr');
+  perform public.set_push_language(phone, 'not a language');
+  select ui_language into kept from public.push_tokens where token = phone;
+  if kept is not null then raise exception 'kept as a language: %', kept; end if;
+  perform public.unregister_push_token(phone);
+  if exists (select 1 from public.push_tokens where token = phone) then raise exception 'the phone stayed after its person turned notifications off'; end if;
+  if has_function_privilege('anon', 'public.set_push_language(text, text)', 'execute') then raise exception 'anyone may set a phone''s language'; end if;
+end $$;
+
 -- A phone gets what comes after its person turned notifications on, never the backlog.
 -- Rows are named for when they were made. A day's worth is made with no phone registered.
 create function pg_temp.due() returns text language sql as $$

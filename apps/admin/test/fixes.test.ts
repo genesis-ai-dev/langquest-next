@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { alertId, intervalMinutes, KINDS, lineIssues, settleMinutes, watchKeyOf, watchLines, WATCH_LINES_MAX, WORKFLOW_RECHECK, type AlertKind } from '../src/alertKinds';
+import { alertId, intervalMinutes, KINDS, lineIssues, mailedLines, settleMinutes, watchKeyOf, watchLines, WATCH_LINES_MAX, WORKFLOW_RECHECK, type AlertKind } from '../src/alertKinds';
 import { page } from '../src/page';
 import { FIX_LOGIC } from '../src/pageFixes';
 import { GROUPS } from '../src/pageOps';
+import { containerAlerts } from '../src/sources/container';
 import { fixesSection, fixPrs, FIX_DAYS, namedIssues } from '../src/sources/fixes';
 
 // Each line of the ops dashboard, its Linear issue, its fix and when it
@@ -111,6 +112,8 @@ describe('a line\'s state, from its Linear issue and the pull requests that name
     const lines = ud([row()]);
     expect(logic.lineFix(r2, kinds, lines, [], NOW)).toMatchObject({ state: 'issue', issues: ['LAN-301'] });
     expect(logic.lineFix(r2, kinds, lines, [pr(7, 'open', ['LAN-301'])], NOW)).toMatchObject({ state: 'open', pr: { number: 7 } });
+    // The pull request of Claude's record leads, whichever GitHub lists first.
+    expect(logic.lineFix(r2, kinds, { ...lines, fixes: { 'LAN-301': { pr: 7 } } }, [pr(8, 'open', ['LAN-301']), pr(7, 'open', ['LAN-301'])], NOW)).toMatchObject({ state: 'open', pr: { number: 7 } });
     const merged = logic.lineFix(r2, kinds, lines, [pr(7, 'merged', ['LAN-301'], '2026-11-17T20:00:00Z')], NOW);
     expect(merged).toMatchObject({ state: 'merged', pr: { number: 7 } });
     expect(new Date(merged.at!).toISOString()).toBe('2026-11-18T06:35:00.000Z');
@@ -150,7 +153,7 @@ describe('a line\'s state, from its Linear issue and the pull requests that name
     const ud = { issues: [lan312, other], fixes: { 'LAN-312': { at: '2026-11-22T06:59:49Z' }, 'LAN-5': { at: '2026-11-22T06:59:49Z' } } };
     const live = logic.withLiveLines(ud, [build], kinds, [], at('2026-11-26T19:00:00Z'));
     expect(live.issues[0]).toMatchObject({ issue: 'LAN-312', back: true, closedAt: '2026-11-24T03:10:53Z' });
-    expect(String(live.issues[0]!.solution)).toContain('LAN-312 is closed in Linear, but the problem shows on this page now.');
+    expect(String(live.issues[0]!.solution)).toContain('LAN-312 is closed, but the problem shows on this page now.');
     // Only the issue whose line shows: LAN-5's line is gone, so its close holds.
     expect(live.issues[1]).toBe(other);
     expect(Object.keys(live.fixes ?? {})).toEqual(['LAN-5']);
@@ -248,7 +251,26 @@ describe('the lines the watch hands to Claude', () => {
     ]);
     expect(out.map((l) => l.key)).toEqual(['ops:supabase-services-down:Main project']);
     // The page reads the same flag: such a line has no Linear issue and no fix to wait for.
-    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['supabase-unreadable', 'unreadable']);
+    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['backup-unread', 'job-unreachable', 'supabase-unreadable', 'unreadable']);
+  });
+
+  it('shows a backup check that failed on the page, as a part it could not read, with no Linear issue (LAN-444)', () => {
+    expect(watchLines([item('backup-unread', { level: 'watch', section: 'storage', watchKey: watchKeyOf({ key: 'backup-unread' }) })])).toEqual([]);
+    expect(KINDS['backup-unread']).toMatchObject({ part: 'storage', unread: true });
+  });
+
+  it('hands over no line that says a job\'s object could not be asked how it is: that is Could not read too', () => {
+    const lines = containerAlerts([
+      { key: 'a', job: 'fold_canary', running: false, startedAt: null, timeLimitMs: 60_000, all: false, error: 'timed out' },
+      { key: 'b', job: 'blob_reconcile', running: true, startedAt: '2026-11-17T00:00:00Z', timeLimitMs: 60_000, all: false }
+    ], Date.parse('2026-11-17T01:00:00Z'));
+    expect(lines.map((l) => l.key)).toEqual(['job-unreachable', 'job-over-limit']);
+    const out = watchLines(lines.map((l) => ({ ...l, section: 'container', watchKey: watchKeyOf(l) })));
+    expect(out.map((l) => l.key)).toEqual(['ops:job-over-limit:blob_reconcile']);
+    // Every kind marked unread stays out, whatever its part.
+    for (const [key, kind] of Object.entries(KINDS as Record<string, AlertKind>)) {
+      if (kind.unread) expect(watchLines([item(key, { watchKey: watchKeyOf({ key, subject: 'x' }) })]), key).toEqual([]);
+    }
   });
 
   it('says for each line when its check can no longer find a problem a fix or a close took away: never before the page says it clears', () => {
@@ -345,5 +367,21 @@ describe('an open issue whose problem the page does not show now', () => {
     expect(marked.issues.filter((r) => r.gone).map((r) => r.issue)).toEqual(['LAN-312']);
     expect(issues[0]).not.toHaveProperty('gone');
     expect(logic.withGoneIssues(ud, new Set())).toBe(ud);
+  });
+});
+
+describe('the lines that go to the team by email as urgent faults', () => {
+  it('are the urgent ones, the stopped second copy and a content report near its day, each once, and nothing the page could not read', () => {
+    const item = (key: string, level: string, subject?: string, link?: string) => ({ key, level, id: alertId({ key, subject }), text: `${key} text`, ...(link ? { link } : {}) });
+    const out = mailedLines([
+      item('backup-old', 'urgent', undefined, 'https://example.org/b'), item('backup-old', 'urgent'), item('job-stopped', 'problem', 'second_copy'), item('job-stopped', 'problem', 'projection'),
+      item('content-report-due', 'problem'), item('roadmap-suggestions', 'watch'), item('unreadable', 'urgent', 'storage'), item('r2-missing', 'urgent', undefined, 'javascript:x')
+    ]);
+    expect(out).toEqual([
+      { line: 'backup-old', title: KINDS['backup-old'].title, text: 'backup-old text', link: 'https://example.org/b' },
+      { line: 'job-stopped:second_copy', title: KINDS['job-stopped'].title, text: 'job-stopped text' },
+      { line: 'content-report-due', title: KINDS['content-report-due'].title, text: 'content-report-due text' },
+      { line: 'r2-missing', title: KINDS['r2-missing'].title, text: 'r2-missing text' }
+    ]);
   });
 });

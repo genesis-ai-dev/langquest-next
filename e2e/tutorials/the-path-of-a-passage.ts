@@ -11,7 +11,7 @@
 import type { Page } from 'playwright';
 import type { Step, Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button, id, reviewOfMade } from './workspace';
+import { button, id } from './workspace';
 
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).locator('visible=true').first();
 /**
@@ -148,16 +148,16 @@ export const thePathOfAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      // Done is a button only once the passage is recorded: until then its line of words stands for it.
-      part: (page) => [button(page, /^1\. Record/), page.getByText('Then ask for the peer check').locator('visible=true').first()],
-      say: 'Her part has two steps: record, then done.'
+      // Done is the button in the recording, not a step of the path (Caleb Koster, 2026-12-18).
+      part: (page) => button(page, /^1\. Record/),
+      say: 'Her part is to record it, then tap Done.'
     },
     {
       screen: 'passage_record',
       // Every check of the path, to the last one: with the light on some of them only, the frame check held the film
       // ("leaves out the Consultant check card", tutorials run 57).
-      part: (page) => [button(page, /^Peer check/), button(page, /^Final approval/)],
-      say: 'Then come the checks that Lumari chose. The path shows each check, and who does it.'
+      part: (page) => [button(page, /^\d+\. Peer check/), button(page, /^\d+\. Final approval/)],
+      say: 'Then come the checks that Lumari chose. The path shows each check, and any person chosen for it.'
     },
     back,
     open('Luke 14:1–14', 'Here, Grace has started.'),
@@ -170,20 +170,20 @@ export const thePathOfAPassage: Tutorial = {
     open('Luke 15:11–32', 'This passage is recorded.'),
     {
       screen: 'passage_record',
-      // Done alone: lit with Record, the box's edge would cut the player's handle, which stands at the start.
-      part: (page) => button(page, /^2\. Done/),
+      // The whole Record row: it says Version 1, when it was published and who was asked, and its player.
+      part: (page) => page.getByTestId('path-row-record').locator('visible=true').first(),
       say: 'Grace finished her first version, and asked Ruth for the peer check. Now the team can hear it.'
     },
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Peer check/),
+      part: (page) => button(page, /^\d+\. Peer check/),
       say: 'The passage waits on Ruth.'
     },
     back,
     open('Luke 14:15–24', 'Ruth has checked this passage.'),
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Peer check/),
+      part: (page) => button(page, /^\d+\. Peer check/),
       say: 'She listened, and asked for changes.'
     },
     {
@@ -195,31 +195,34 @@ export const thePathOfAPassage: Tutorial = {
     open('Luke 14:25–35', 'This passage is further along.'),
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Peer check/),
+      part: (page) => button(page, /^\d+\. Peer check/),
       say: 'The peer check looks good, so the next check opens.'
     },
     {
       screen: 'passage_record',
-      // The back translation's rows by their ids (the words differ in order by language, workspace.ts).
-      part: (page) => [id(page, 'team-row-bt'), reviewOfMade(page)],
+      // The row that makes the back translation, by its id (its words differ in order by language, workspace.ts). Not the
+      // row that checks it too: the community check and the consultant check stand between them, and were lit with them.
+      part: (page) => id(page, 'team-row-bt'),
       say: 'In Lumari, the back translation is next. A teammate says the passage back in a language the consultant knows. That shows what the recording means.'
     },
     {
       screen: 'passage_record',
-      part: (page) => [button(page, /^Community check/), button(page, /^Final approval/)],
+      part: (page) => [button(page, /^\d+\. Community check/), button(page, /^\d+\. Final approval/)],
       say: 'Then come the community check, the consultant check, and the final approval. Another language has other checks here.'
     },
     back,
     open('Luke 16:19–31', 'And this passage has every check that Lumari chose.'),
     {
       screen: 'passage_record',
-      part: (page) => button(page, /^Final approval/),
+      part: (page) => button(page, /^\d+\. Final approval/),
       say: 'After the last check, the passage is done.'
     },
     back,
     {
       screen: 'book_map',
-      part: (page) => [row(page, 'Luke 14:15–24'), row(page, 'Luke 15:11–32')],
+      // Two rows next to each other, waiting on two people. With rows between them, the lines of a long language
+      // (Burmese) pushed the upper one under the heading.
+      part: (page) => [row(page, 'Luke 14:15–24'), row(page, 'Luke 14:25–35')],
       say: 'So the map always shows where each passage is, and who it waits for.'
     },
     {

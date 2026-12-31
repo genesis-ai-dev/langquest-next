@@ -8,12 +8,10 @@ const KEY_B = '7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E';
 
 /** Nearby sync's trusted keys (docs/nearby-sync-plan.md 5.12): the Worker's list and the app's are one list. */
 describe('nearby sync\'s public keys', () => {
-  it('are the same list for the Worker and the app, in each hosted environment', () => {
-    for (const env of ['production', 'preview']) {
-      const worker = workerCertKeys(read(WRANGLER), env);
-      expect(worker, env).toBe(appCertKeys(read(appEnvFile(env))));
-      expect(() => certKeyEntries(worker), env).not.toThrow();
-    }
+  it('are the same list for the Worker and the app', () => {
+    const worker = workerCertKeys(read(WRANGLER));
+    expect(worker).toBe(appCertKeys(read(appEnvFile('production'))));
+    expect(() => certKeyEntries(worker)).not.toThrow();
   });
 
   it('reads the app\'s list from its plain file, quoted or not, and none as empty', () => {
@@ -29,15 +27,13 @@ describe('nearby sync\'s public keys', () => {
     for (const bad of [KEY_A, `k1:${KEY_A}=`, `k 1:${KEY_A}`, `k1:${KEY_A.slice(1)}`]) expect(() => appendCertKey('', bad), bad).toThrow();
   });
 
-  it('writes one environment\'s list into wrangler.jsonc and leaves the other and every comment alone', () => {
+  it('writes the list into wrangler.jsonc and leaves every comment alone, and refuses a file that names it more than once', () => {
     const text = read(WRANGLER);
-    for (const [env, other] of [['production', 'preview'], ['preview', 'production']] as const) {
-      const out = withWorkerCertKeys(text, env, `k1:${KEY_A}`);
-      expect(workerCertKeys(out, env)).toBe(`k1:${KEY_A}`);
-      expect(workerCertKeys(out, other)).toBe(workerCertKeys(text, other));
-      expect(out.split('\n').filter((l) => l.trim().startsWith('//'))).toEqual(text.split('\n').filter((l) => l.trim().startsWith('//')));
-    }
-    expect(() => withWorkerCertKeys('{ "vars": { "NEARBY_CERT_KEYS": "" } }', 'preview', `k1:${KEY_A}`)).toThrow(/twice/);
+    const out = withWorkerCertKeys(text, `k1:${KEY_A}`);
+    expect(workerCertKeys(out)).toBe(`k1:${KEY_A}`);
+    expect(out.split('\n').filter((l) => l.trim().startsWith('//'))).toEqual(text.split('\n').filter((l) => l.trim().startsWith('//')));
+    const twice = '{ "vars": { "NEARBY_CERT_KEYS": "" }, "env": { "x": { "vars": { "NEARBY_CERT_KEYS": "" } } } }';
+    expect(() => withWorkerCertKeys(twice, `k1:${KEY_A}`)).toThrow(/once/);
   });
 
   it('are made by a script that hands the private key only to env-update, never to the terminal', () => {

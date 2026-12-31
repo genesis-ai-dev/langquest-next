@@ -161,6 +161,9 @@ describe('the app Worker and support', () => {
     // The team's workflows wait for this dashboard's whole answer (LAN-328); a door that fails still warns.
     expect(workerAlerts(routeRows({ jobs_2xx: 100, jobs_lt1s: 40, jobs_lt10s: 50, jobs_over10s: 10 }))).toEqual([]);
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
+    // The agent team's read gate waits on the provider it asks (LAN-327); its failures still warn, under its own name.
+    expect(workerAlerts(routeRows({ reads_2xx: 100, reads_lt1s: 40, reads_lt10s: 50, reads_over10s: 10 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ reads_2xx: 90, reads_5xx: 10 })).map((a) => a.watchKey)).toEqual(['worker:reads:5xx']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
     // A Bible request that waited on Bible Brain, an outside service, is no sign our server is slow (LAN-382);
@@ -182,7 +185,16 @@ describe('the app Worker and support', () => {
     const s = { reports: { open: 0, oldestAt: null, staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null }, actions: [] };
     const row = (status: 'waiting' | 'granted' | 'declined') => ({ id: 'r', orgId: 'o', orgName: 'Org', domain: 'org.example', emailDomain: 'org.example', status, createdAt: hoursAgo(3), confirmedAt: hoursAgo(3), decidedAt: null, verified: false });
     expect(supportAlerts({ ...s, verifications: [row('waiting'), row('waiting'), row('granted')] }, NOW)).toEqual([{ level: 'watch', key: 'blue-check-waiting', count: 2, text: '2 organizations waiting for a blue check (Support, Blue check requests).' }]);
+    const asked = (over: object) => ({ id: 'r', orgId: 'o', orgName: 'Hope', what: 'x', files: 1, bytes: 1, status: 'sent' as const, dueOn: '2999-01-01', sentAt: '', endedAt: null, hasRules: false, filesGone: false, messages: [], ...over });
+    const talk = (fromTeam: boolean) => [{ fromTeam, body: 'x', step: null, dueOn: null, answers: [], at: '' }];
+    expect(supportAlerts({ ...s, verifications: [], contentRequests: [asked({}), asked({ status: 'making', messages: talk(false) }), asked({ status: 'making', messages: talk(true) }), asked({ endedAt: 'x' })] }, NOW))
+      .toEqual([{ level: 'watch', key: 'content-request-waiting', count: 2, text: '2 organizations waiting for our answer about their content (Support, Content requests).' }]);
+    expect(supportAlerts({ ...s, verifications: [], contentRequests: [asked({ dueOn: '2020-01-01' }), asked({ status: 'ready', dueOn: '2020-01-01' })] }, NOW).map((a) => a.key)).toEqual(['content-request-late']);
     expect(supportAlerts({ ...s, verifications: [row('declined')] }, NOW)).toEqual([]);
+    const use = (used: number, faults = {}) => ({ limit: 5, again: '', faults, orgs: [{ orgId: 'o', orgName: 'Hope', used, limit: 5, month: used, answers: 1, own: false }] });
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(3.9, { timeout: 2 }) }, NOW)).toEqual([]);
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(4) }, NOW)).toEqual([{ level: 'watch', key: 'assistant-limit', text: "1 organization near or at the assistant's limit for today (Support, Assistant use today)." }]);
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(0, { 402: 1 }) }, NOW).map((a) => [a.level, a.key])).toEqual([['problem', 'assistant-key']]);
     expect(supportAlerts({ ...s, verifications: null }, NOW)).toEqual([]);
   });
 });
@@ -215,7 +227,7 @@ describe('expiry dates', () => {
 });
 
 describe('storage, capacity and releases', () => {
-  const storage = (over: Partial<Storage> = {}): Storage => ({ backups: null, r2: null, lostFiles: [], reconcile: null, secondCopy: false, ...over });
+  const storage = (over: Partial<Storage> = {}): Storage => ({ backups: null, r2: null, lostFiles: [], reconcile: null, secondCopy: null, ...over });
 
   it('calls an old backup with no point-in-time recovery urgent, and recordings R2 lacks', () => {
     expect(storageAlerts(storage({ backups: { pitr: false, latest: hoursAgo(48), count: 3 } }), NOW)[0]).toMatchObject({ level: 'urgent' });
@@ -223,10 +235,24 @@ describe('storage, capacity and releases', () => {
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'partial', n: { missing: 2 } } }), NOW)[0]).toMatchObject({ level: 'urgent', text: expect.stringContaining('2 recordings') });
   });
 
+  it('raises a line when it cannot read the backups, which could be missing or old', () => {
+    const failed = { pitr: null, latest: null, count: 0, error: 'Supabase backups: HTTP 403. The token needs read access to database backups.' };
+    expect(storageAlerts(storage({ backups: failed }), NOW))
+      .toEqual([{ level: 'watch', key: 'backup-unread', text: expect.stringContaining('HTTP 403') }]);
+    expect(storageAlerts(storage({ backups: { pitr: false, latest: hoursAgo(2), count: 3 } }), NOW)).toEqual([]);
+    expect(storageAlerts(storage(), NOW)).toEqual([]);
+  });
+
   it('says to watch recordings the R2 reconciliation copied to the file type the log names, which are safe', () => {
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'ok', n: { missing: 0, repaired: 45 } } }), NOW))
       .toEqual([{ level: 'watch', key: 'r2-repaired', text: expect.stringContaining('copied 45 recordings') }]);
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'ok', n: { missing: 0, repaired: 0 } } }), NOW)).toEqual([]);
+  });
+
+  it('raises a line for files of the second copy whose bytes are wrong, and none for a copy that is not done yet', () => {
+    const copy = (n: Record<string, number>) => storageAlerts(storage({ secondCopy: { at: hoursAgo(1), outcome: 'partial', n } }), NOW);
+    expect(copy({ read_back: 25, read_back_bad: 1, corrupt: 2 })).toEqual([{ level: 'urgent', key: 'second-copy-bad', text: expect.stringContaining('3 files') }]);
+    expect(copy({ read_back: 25, read_back_bad: 0, corrupt: 0, left: 400_000 })).toEqual([]);
   });
 
   it('takes the newest backup from the daily list or, with point-in-time recovery, from the physical one', () => {
@@ -307,7 +333,7 @@ describe('storage, capacity and releases', () => {
   });
 
   it('calls a hosted database behind main a problem, and a jump in crashes', () => {
-    const r: Releases = { timeline: [], errorsByDay: [], hosts: [], migrations: { applied: 'a', main: 'b', behind: 2 }, notes: [] };
+    const r: Releases = { timeline: [], errorsByDay: [], migrations: { applied: 'a', main: 'b', behind: 2 }, notes: [] };
     expect(releaseAlerts(r)[0]!.text).toContain('2 migrations behind');
     const days = Array.from({ length: 7 }, (_, i) => ({ day: `d${i}`, errors: 2, crashes: 1, installs: 1 }));
     expect(releaseAlerts({ ...r, migrations: { applied: 'b', main: 'b', behind: 0 }, errorsByDay: [...days, { day: 'today', errors: 40, crashes: 30, installs: 20 }] })[0]!.text).toContain('Crashes jumped');
@@ -540,7 +566,7 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     expect(feedbackAlerts(feedback({ open: 1 }))).toEqual([{ level: 'watch', key: 'suggestions-wait', text: '1 suggestion for the tutorial videos waits for a yes or no (Tutorial videos).' }]);
     expect(feedbackAlerts(feedback({ open: 4, unfiled: 2 }))).toEqual([
       { level: 'watch', key: 'suggestions-wait', count: 4, text: '4 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).' },
-      { level: 'watch', key: 'changes-not-filed', count: 2, text: '2 accepted code changes not in Linear yet (Tutorial videos).' }
+      { level: 'watch', key: 'changes-not-filed', count: 2, text: '2 accepted code changes not issues yet (Tutorial videos).' }
     ]);
   });
 
@@ -583,9 +609,9 @@ describe('the watch for user issues (decisions.md 202)', () => {
 
   it('says how many issues are open in Linear, and when a look failed', () => {
     expect(userIssueAlerts(issues({ closed: 3, fixed: 1, last: { at: hoursAgo(1), outcome: 'ok', n: { looked: 2 } } }))).toEqual([]);
-    expect(userIssueAlerts(issues({ open: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-open', text: '1 user issue open in Linear (User issues).' }]);
+    expect(userIssueAlerts(issues({ open: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-open', text: '1 user issue open (User issues).' }]);
     expect(userIssueAlerts(issues({ open: 3, last: { at: hoursAgo(1), outcome: 'error', n: null } }))).toEqual([
-      { level: 'watch', key: 'user-issues-open', count: 3, text: '3 user issues open in Linear (User issues).' },
+      { level: 'watch', key: 'user-issues-open', count: 3, text: '3 user issues open (User issues).' },
       { level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' }
     ]);
   });

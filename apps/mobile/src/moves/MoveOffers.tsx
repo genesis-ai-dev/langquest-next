@@ -3,7 +3,7 @@
 // as a new item or in place of one of this organization's own, or turn it
 // down. Only someone who manages that kind here sees them.
 import { orgName, type LibraryKind } from '@langquest-next/core';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -13,6 +13,7 @@ import { Group, LinkBtn, PrimaryBtn, Row, SectionLabel, Sheet } from '../ui/kit'
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
+import { useFreshStart } from '../ui/useFreshStart';
 import { OrgLine } from '../verified/VerifiedSeal';
 import { offersFor, placesFor, type LibraryMove } from './model';
 import { useLibraryMoves, type TakeAnswer } from './useLibraryMoves';
@@ -57,7 +58,7 @@ function OfferSheet(props: { ctx: Ctx; move: LibraryMove; moves: ReturnType<type
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => { setInto(null); setChoosing(false); setProblem(null); }, [move.id]);
+  useFreshStart(move.id, () => { setInto(null); setChoosing(false); setProblem(null); });
   const finishing = move.state === 'accepted';
 
   async function take() {
@@ -85,6 +86,7 @@ function OfferSheet(props: { ctx: Ctx; move: LibraryMove; moves: ReturnType<type
   const intoName = places.find((p) => p.itemId === into)?.name;
   return (
     <Sheet visible title={t('moves.offer.title', { name: move.name })} sub={move.fromOrgName} onClose={props.onClose}
+      problem={problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : undefined}
       {...(choosing ? { onBack: () => setChoosing(false) } : {})}
       footer={choosing ? undefined : (
         <PrimaryBtn label={finishing ? t('moves.offer.finish') : intoName ? t('moves.offer.takeInto', { name: intoName }) : t('moves.offer.take')}
@@ -114,7 +116,6 @@ function OfferSheet(props: { ctx: Ctx; move: LibraryMove; moves: ReturnType<type
           {!finishing ? <LinkBtn label={t('moves.offer.decline')} help={t('moves.offer.declineHelp')} color={C.muted} onPress={() => void decline()} /> : null}
         </View>
       )}
-      {problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : null}
     </Sheet>
   );
 }

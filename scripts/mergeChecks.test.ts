@@ -1,5 +1,9 @@
 import { checkMark, claudeStarted, cleanProofs, fixedTarget, holdFor, lastTry, linearCommentFor, PER_JOB, provenBefore, roomFor, shardsFor, toLinear, TRIES } from './merge-checks.mjs';
 
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
+
 // The proof of each item a merge may have fixed
 // (docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md). These tests hold what keeps a
 // guess from closing an issue: a fix needs records, a test or a reproduction, a check with no pull request needs

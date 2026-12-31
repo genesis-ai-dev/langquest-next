@@ -22,25 +22,26 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_CHECK.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_CHECK.split(':')[0]}
+      ROW: ${P_CHECK}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_CHECK}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 # The team's checks are cards, and the Consultant check's can sit under the
 # bottom bar, where a tap on its middle lands on the bar: bring it up first.
 - scrollUntilVisible:
-    element: "Consultant check, .*"
+    element: "\\d+\\. Consultant check.*"
     direction: DOWN
     centerElement: true
-- tapOn: "Consultant check, .*"
+- tapOn: "\\d+\\. Consultant check.*"
 - assertVisible: "Checkpoint — later steps wait for this one\\."
 - assertNotVisible: "Move past this checkpoint…"
 - scrollUntilVisible:
@@ -68,23 +69,24 @@ tags:
     visible: "${LANG_A}: .*Open its map.*"
     timeout: 120000
 - tapOn: "${LANG_A}: .*Open its map.*"
-- tapOn: "Find.*"
-- inputText: ${P_CHECK.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_CHECK.split(':')[0]}
+      ROW: ${P_CHECK}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_CHECK}.*"
     index: 0
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - scrollUntilVisible:
-    element: "Consultant check, .*"
+    element: "\\d+\\. Consultant check.*"
     direction: DOWN
     centerElement: true
-- tapOn: "Consultant check, .*"
+- tapOn: "\\d+\\. Consultant check.*"
 - tapOn: "Move past this checkpoint…"
 - tapOn: ".*Or type the reason.*"
 - inputText: "Consultant visit postponed to March"
@@ -97,7 +99,7 @@ tags:
 # the screen; the web suite checks its words, 05-passage-checks): the row says
 # moved past, and History keeps the reason.
 - scrollUntilVisible:
-    element: "Consultant check, moved past.*"
+    element: "\\d+\\. Consultant check, moved past.*"
     direction: DOWN
     timeout: 20000
 - tapOn: "Versions and history"
@@ -155,10 +157,11 @@ tags:
       ROW: "${P_CHECK}\\. Done.*"
 - tapOn: "${P_CHECK}\\. Done.*"
 - extendedWaitUntil:
-    visible: "(?i)Then the team"
+    visible:
+      id: "path-row-record"
     timeout: 30000
 - scrollUntilVisible:
-    element: "Consultant check, moved past.*"
+    element: "\\d+\\. Consultant check, moved past.*"
     direction: DOWN
     timeout: 20000
 - assertNotVisible:

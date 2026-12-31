@@ -14,7 +14,7 @@ describe('https links', () => {
 
   it('reads both forms, from any of our hosts, and the old scheme', () => {
     expect(parseInvite(inviteUri('org1', token, app))).toEqual({ orgId: 'org1', token });
-    expect(parseInvite(inviteUri('org1', token, 'https://next-preview.langquest.org'))).toEqual({ orgId: 'org1', token });
+    expect(parseInvite(inviteUri('org1', token, 'https://app.langquest.org'))).toEqual({ orgId: 'org1', token });
     expect(parseInvite(inviteUri('org1', token))).toEqual({ orgId: 'org1', token });
     expect(parseInvite(`${app}/invite?org=org1&token=${token}`)).toEqual({ orgId: 'org1', token });
     expect(parseSignInKey(signInUri(code, app))).toEqual({ code });

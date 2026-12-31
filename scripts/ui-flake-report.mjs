@@ -14,7 +14,7 @@
 //   node scripts/ui-flake-report.mjs --sha <sha> --url <run> [--runs 40] [--threshold 0.95] [--min 5] [--dry-run]
 //
 // GITHUB_TOKEN (the job needs `actions: read`) and GITHUB_REPOSITORY read the
-// artifacts (by hand they default to the gh CLI's sign-in and repository); LINEAR_API_KEY files the issue unless --dry-run (the workflow
+// artifacts (by hand they default to the gh CLI's sign-in and repository); the issues door files the issue unless --dry-run (the workflow
 // dry-runs off main).
 //
 // Counted: runs of the pull_request, merge_group and push events that ended
@@ -33,7 +33,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apply, dryApi, flags, linearApi, MANY, plan, PREFIX, testsOf } from './nightly-report.mjs';
+import { issuesDoor } from './issues-door.mjs';
+import { apply, dryApi, flags, issuesApi, MANY, plan, PREFIX, testsOf } from './nightly-report.mjs';
 import { below, tally } from './ui-flakes.mjs';
 
 export const UI_FLAKES = 'the web UI tests that do not pass every run';
@@ -202,10 +203,6 @@ async function main() {
     console.error('usage: [GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo] ui-flake-report.mjs --sha <sha> --url <run> [--runs 40] [--threshold 0.95] [--min 5] [--dry-run]');
     process.exit(2);
   }
-  if (!opt['dry-run'] && !process.env.LINEAR_API_KEY) {
-    console.error('::error::Add the LINEAR_API_KEY secret; the flaky tests cannot be filed without it.');
-    process.exit(1);
-  }
   const get = githubGet(token);
   const download = async (artifact) => {
     const res = await fetchRetrying(artifact.archive_download_url, { headers: { authorization: `Bearer ${token}` } });
@@ -222,7 +219,7 @@ async function main() {
   const rows = below(tally(reports), { min, threshold });
   console.log(`${rows.length} test(s) under ${Math.round(threshold * 100)}% in at least ${min} runs`);
   for (const r of rows) console.log(`${percent(r).padStart(4)}  ${r.passed}/${r.runs}  ${r.title}`);
-  const api = opt['dry-run'] ? dryApi() : linearApi(process.env.LINEAR_API_KEY);
+  const api = opt['dry-run'] ? dryApi() : issuesApi(issuesDoor({ workflow: 'guardrails.yml', as: 'Nightly tests' }));
   const window = { reports: reports.length, runs: found.length, threshold, min };
   for (const out of await apply(api, flakeActions(await api.issues(), rows, window, sha, url))) console.log(out);
 }

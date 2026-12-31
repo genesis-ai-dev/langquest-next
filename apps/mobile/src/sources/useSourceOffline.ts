@@ -1,6 +1,7 @@
 // Whether a source is kept on this phone, for a screen to follow (sources/offline.ts).
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useInsertionEffect, useMemo, useRef } from 'react';
 import { noteExpected } from '../diagnostics/report';
+import { onTeammateDocs } from '../library/docStore';
 import type { Session } from '../shell/session';
 import type { OrgHandle } from '../sync/useOrg';
 import type { LanguageHandle } from '../sync/useLanguage';
@@ -29,7 +30,7 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
   const settled = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soon = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ language, org, session });
-  latest.current = { language, org, session };
+  useInsertionEffect(() => { latest.current = { language, org, session }; });
   const revision = language.revision;
   const libraryKey = org.state ? Object.keys(org.state.recommendations ?? {}).length + ':' + Object.keys(org.state.library ?? {}).length : '';
   // The passages whose reference audio is kept (`referenceUnits`): a pass runs when they change. Worked out when
@@ -63,6 +64,12 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
 
   // What this person includes in their downloads changed (sync/contentChoice.ts): soon, so a Bible added comes and one removed goes.
   useEffect(() => onContentChoice(() => {
+    if (soon.current) return;
+    soon.current = setTimeout(() => { soon.current = null; run.current(); }, PASS_AFTER_MS);
+  }), []);
+
+  // A Bible's books came from a teammate's phone: soon, so the chapters they name are wanted.
+  useEffect(() => onTeammateDocs(() => {
     if (soon.current) return;
     soon.current = setTimeout(() => { soon.current = null; run.current(); }, PASS_AFTER_MS);
   }), []);

@@ -9,7 +9,7 @@ import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, openSignedOut, primary, screenText, syncNow, tab, test,
   text, useWorld, waitForApp
 } from './support';
-import { closeSheet, addBareLanguage, contentTemplate, eachBook, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, guideSetRow, languageChecks, languagePage, orgHome, listingOf, openAsIn, orgRefused, publiclyListed, referenceLibrary, referenceMaterial, reviewFlows, setup, switchNamed } from './setup-helpers';
+import { closeSheet, addBareLanguage, contentTemplate, eachBook, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, guideSetRow, languageChecks, languagePage, orgHome, listingOf, openAsIn, openKind, orgRefused, publiclyListed, referenceLibrary, referenceMaterial, reviewFlows, setup, switchNamed } from './setup-helpers';
 
 const world = useWorld();
 
@@ -21,7 +21,7 @@ test('SETUP-001 Org home shows the organization, its languages and its setup', a
   await expectOnScreen(page, '2 languages · 8 members', 'Invite people', 'Alpha', 'Bravo', 'New language', 'Members', '3 in every language · 8 in all');
   await expectOnScreen(page, /Alpha Standard Bible Flow · \d+ of \d+ recorded · \d+ done/);
   await setup(page);
-  await expectOnScreen(page, 'Content templates', 'Reference material', 'Review flows', 'Roles', '7 roles', 'All rights reserved');
+  await expectOnScreen(page, 'Content templates', 'Reference material', 'Review flows', 'Roles', '7 roles', 'Connect an app', 'All rights reserved');
   // The name and licence are changed beside the name, not in Setup (decision 138).
   await expect(byId(page, 'org-rename')).toBeVisible();
   await expect(text(page, w.orgName).first()).toBeVisible();
@@ -210,6 +210,15 @@ for (const who of ['ADMIN', 'LADMIN'] as const) {
     await field(p, 'Its name').fill('Bravo');
     await expectOnScreen(p, 'That name is taken here', 'Bravo (BRA) already has this name. Two languages with one name are hard to tell apart.');
     await expect(button(p, 'Save the name')).toBeEnabled();
+    // A phone's keyboard makes the sheet this small: the warning's title stays in sight above the button, with the field above it (sheetProblems.test.ts).
+    const size = p.viewportSize();
+    if (size) {
+      await p.setViewportSize({ width: size.width, height: 360 });
+      await expect(text(p, 'That name is taken here')).toBeInViewport({ ratio: 1 });
+      await expect(button(p, 'Save the name')).toBeInViewport({ ratio: 1 });
+      await expect(field(p, 'Its name')).toBeInViewport({ ratio: 0.5 });
+      await p.setViewportSize(size);
+    }
     await field(p, 'Its name').fill('Alpha Renamed');
     await button(p, 'Save the name').click();
     await expectToast(p, 'Renamed to Alpha Renamed.');
@@ -404,6 +413,7 @@ test('SETUP-026 What will help them: FIA\'s language', async ({ page }) => {
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
   await expectOnScreen(page, 'Reference material', 'FIA study guides');
+  await openKind(page, 'guide');
   // The guide set's row: its switch opens the language sheet.
   await guideSetRow(page, 'FIA study guides').click();
   // Several languages may be ticked (decision 84, amended 2026-12-08): each person reads the one they know.
@@ -426,8 +436,9 @@ test('SETUP-027 What will help them: Bibles, study guides and notes', async ({ p
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
-  // No Bible is in the local library (no source@1): the Bible rows, ticking and the play button need the preview environment.
+  // No Bible is in the local library (no source@1), so the Bible rows, ticking and the play button are not covered.
   await expectOnScreen(page, 'No Bibles yet');
+  await openKind(page, 'guide');
   // A guide that is not a set turns off and on with the same row; no toast offers Undo (decision 134).
   const example = text(page, 'Example study guides');
   if (await example.count()) {
@@ -449,7 +460,11 @@ test('SETUP-028 The "Reference material" page and "Add more"', async ({ page }) 
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
-  await expectOnScreen(page, 'Reference material', 'Bibles', 'Study guides', 'Key words', /\d+ words? · \d+ with a Alpha word/, 'Notes for translators');
+  await expectOnScreen(page, 'Reference material', 'Bibles', 'Study guides', 'Key words', 'No Bibles yet', 'Notes for translators', 'No notes yet');
+  // Each kind opens to its list, and starts closed (decision 146, amended 2026-12-22).
+  await expectNotOnScreen(page, 'Add more to offer some');
+  for (const kind of ['source', 'guide', 'words', 'note'] as const) await openKind(page, kind);
+  await expectOnScreen(page, /\d+ words? · \d+ with a Alpha word/);
   // Last, the organization's whole shelf (decision 138), not a row in Add more.
   await expectOnScreen(page, 'No Bibles yet', 'No notes yet', 'Add more to offer some', /passages? covered/, 'All reference material');
   await text(page, 'Add more').click();
@@ -640,7 +655,7 @@ test('SETUP-034 Share, let follow and archive a template', async ({ page }) => {
   await page.getByRole('button', { name: /^OpenBible: long sections.*copied from LangQuest/ }).last().click();
   await text(page, 'Unarchive').click();
   await expectToast(page, `${name} is back in the list.`);
-  // Taking an update needs an owner who publishes a newer version: the preview environment.
+  // Taking an update needs an owner who publishes a newer version, so it is not covered here.
   await expectOrgSent(page, w);
   expect(await orgRefused(page, w)).toEqual([]);
 });
@@ -858,7 +873,7 @@ test('SETUP-059 The licence is shown to everyone who manages, changed by an orga
   await setup(coord.page);
   await expectOnScreen(coord.page, 'All rights reserved', 'Only your organization');
   await button(coord.page, /^(License: )?All rights reserved/).click();
-  await expectOnScreen(coord.page, 'Who may use your work', 'Only an organization admin can change this.');
+  await expectOnScreen(coord.page, 'Who may use your work', 'The license for the work that your organization submits or publishes. Drafts, reviews and voice notes are not included.', 'Only an organization admin can change this.');
   await coord.context.close();
 
   await openAs(page, w, 'ADMIN');

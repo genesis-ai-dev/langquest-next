@@ -26,6 +26,6 @@ export function NewLanguageInviteStep(props: { ctx: Ctx; languages: { languageId
       label={(scope) => t('admin.invite.teamLabel', { name: scope.label })} onDone={ctx.back}
       disabled={may ? undefined : t('org.newLanguage.inviteLater', { language: names })}
       done={{ help: t('org.newLanguage.doneHelp', { language: names }), onPress: ctx.back }}
-      {...(ctx.session.can('manage_roles') ? { onNewRole: () => ctx.go('role_editor', { roleId: 'new' }) } : {})} />
+      {...(ctx.session.can('manage_roles') ? { onNewRole: (makeId: string) => ctx.go('role_editor', { roleId: 'new', makeId }) } : {})} />
   );
 }

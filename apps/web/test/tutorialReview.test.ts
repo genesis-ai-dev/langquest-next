@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { GITHUB_ISSUER, githubOidc } from '../worker/githubOidc';
 import { BadDigest, type BlobBucket } from '../worker/blobs';
-import { FIXES_PER_RUN, handleTutorialPicture, handleTutorialReview, REVIEW_RULE, type ReviewDeps } from '../worker/tutorialReview';
-import { FIX_UPDATES_MAX, parseFixUpdates, parseReview, PICTURE_MAX, ReviewError, type FixUpdate, type Review } from '../../../server/tutorialFeedback';
+import { handleTutorialPicture, handleTutorialReview, REVIEW_RULE, type ReviewDeps } from '../worker/tutorialReview';
+import { FIX_UPDATES_MAX, parseFixUpdates, parseReview, PICTURE_MAX, ReviewError, type FixPlan, type FixUpdate, type Review } from '../../../server/tutorialFeedback';
+import type { Rating } from '../../../server/tutorialTruth';
 import type { JobRun } from '../../../server/jobRuns';
 
 /** Claude's nightly look at the tutorial videos' feedback (decisions.md 186): who gets in, and what it may send. */
@@ -86,6 +87,22 @@ describe('githubOidc', () => {
     await verify(await token({ exp: now / 1000 + 300 }), REVIEW_RULE);
     expect(keys.count()).toBe(3);
   });
+
+  it('lets in a good token that comes while the keys are read, or just after a read that failed (LAN-517)', async () => {
+    let answer = () => {};
+    const slow = new Promise<void>((r) => { answer = r; });
+    const verify = githubOidc(async () => { await slow; return Response.json({ keys: [jwk] }); }, () => NOW);
+    const t = await token();
+    const both = Promise.all([verify(t, REVIEW_RULE), verify(t, REVIEW_RULE)]);
+    setTimeout(answer, 5);
+    expect((await both).map((r) => r?.runId)).toEqual(['123456', '123456']);
+
+    let down = true;
+    const after = githubOidc(async () => (down ? new Response('', { status: 503 }) : Response.json({ keys: [jwk] })), () => NOW);
+    await expect(after(t, REVIEW_RULE)).rejects.toThrow('github jwks 503');
+    down = false;
+    expect((await after(t, REVIEW_RULE))?.runId).toBe('123456');
+  });
 });
 
 const review = (over: Record<string, unknown> = {}) => ({
@@ -105,7 +122,7 @@ describe('parseReview', () => {
     expect(r.code[0]).toMatchObject({ key: 'pr-272', pr: 272 });
     expect(r.suggestions[1]).toMatchObject({ kind: 'new', tutorial: null });
     expect(parseReview(review({ code: undefined, comments: undefined, looked: undefined, suggestions: undefined, attach: undefined })))
-      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [] });
+      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [], gone: [], waits: [], mended: [], sameFault: [] });
     expect(parseReview(review({ looked: [{ input: INPUT, outcome: '' }] })).looked[0]!.outcome).toBeNull();
   });
 
@@ -137,7 +154,9 @@ describe('parseReview', () => {
     expect(parseReview(review()).suggestions.every((s) => s.pictures.length === 0)).toBe(true);
     // A waiting suggestion's words said again in plain words, with its pictures or alone.
     // A waiting suggestion the look now finds clear (decisions.md 186, amended 2026-12-14); the database checks the rest.
-    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN }]);
+    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN, language: null, app: false, how: null }]);
+    expect(parseReview(review({ accept: [{ suggestion: OPEN, app: true }] })).accept[0]!.app).toBe(true);
+    expect(() => parseReview(review({ accept: [{ suggestion: OPEN, app: 'yes' }] }))).toThrow(/accept\[0\]\.app/);
     expect(() => parseReview(review({ accept: [{ suggestion: 'not-an-id' }] }))).toThrow(/accept\[0\]\.suggestion/);
     expect(() => parseReview(review({ accept: 'all' }))).toThrow(ReviewError);
     expect(parseReview(review({ pictures: [{ suggestion: OPEN, pictures: [picture()], title: ' At the end, the screen is half dark ' }, { suggestion: OPEN, detail: 'Picture 1 shows it.' }] })).pictures)
@@ -209,16 +228,22 @@ describe('handleTutorialReview', () => {
       state: async () => ({ last: null, inputs: [], suggestions: [], videos: [] }),
       reviewed: async (r) => { sent.push(r); return { review: 1, code: 1, looked: 1, suggested: 2, skipped: 0 }; },
       record: async (run) => { runs.push(run); },
-      fixes: async (limit) => ({ toFix: [], open: [], limit }),
+      fixes: async () => ({ toFix: [], open: [] }),
       fixed: async (u) => { moves.push(u); return u.id === UNKNOWN ? 'not_found' : 'ok'; },
       refilmed: async (r) => (r.id === UNKNOWN ? 'refused' : 'ok'),
       fixedElsewhere: async (r) => { moves.push(r as never); return r.id === UNKNOWN ? 'not_found' : 'ok'; },
+      plan: async (p) => { plans.push(p); return p.id === UNKNOWN ? 'refused' : 'ok'; },
+      unrated: async () => [PAIR],
+      rated: async (r) => { ratings.push(r); return r.youtubeId === PAIR.youtubeId; },
       now: () => NOW,
       ...over
     };
     return { d, runs, sent, moves };
   }
   const moves: FixUpdate[] = [];
+  const plans: FixPlan[] = [];
+  const ratings: Rating[] = [];
+  const PAIR = { tutorial: 'record-a-passage', language: 'sw', youtubeId: '73rTniugies', upSha256: 'a'.repeat(64), upMadeAt: '2026-10-30T00:00:00Z', sha256: 'b'.repeat(64) };
   const UNKNOWN = '0d000000-0000-4000-8000-0000000000ff';
   const req = (method: string, auth: string | null, body?: unknown, path = '/api/tutorial-review') =>
     new Request(`https://next.langquest.org${path}`, { method, headers: auth ? { authorization: `Bearer ${auth}` } : {}, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -269,11 +294,11 @@ describe('handleTutorialReview', () => {
     const { d, runs } = deps();
     const FIXES = '/api/tutorial-review/fixes';
     expect((await handleTutorialReview(req('GET', 'stolen', undefined, FIXES), d)).status).toBe(401);
-    expect(await (await handleTutorialReview(req('GET', 'good', undefined, FIXES), d)).json()).toEqual({ toFix: [], open: [], limit: FIXES_PER_RUN });
+    expect(await (await handleTutorialReview(req('GET', 'good', undefined, FIXES), d)).json()).toEqual({ toFix: [], open: [] });
     const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
     const id = '0d000000-0000-4000-8000-000000000001';
     const posted = await handleTutorialReview(req('POST', 'good', { runUrl, updates: [{ id, state: 'open', pr: 451 }, { id: UNKNOWN, state: 'working' }] }, FIXES), d);
-    expect(await posted.json()).toEqual({ results: ['ok', 'not_found'], refilmed: [], fixedElsewhere: [] });
+    expect(await posted.json()).toEqual({ results: ['ok', 'not_found'], refilmed: [], fixedElsewhere: [], plans: [] });
     expect(moves).toEqual([{ id, state: 'open', pr: 451, note: null }, { id: UNKNOWN, state: 'working', pr: null, note: null }]);
     expect((await handleTutorialReview(req('POST', 'good', { runUrl: runUrl.replace('123456', '999'), updates: [] }, FIXES), d)).status).toBe(400);
     expect(await (await handleTutorialReview(req('POST', 'good', { runUrl, updates: [{ id, state: 'merged' }] }, FIXES), d)).json()).toEqual({ error: 'updates[0].pr: the pull request, for merged' });
@@ -289,7 +314,7 @@ describe('handleTutorialReview', () => {
     const posted = await handleTutorialReview(req('POST', 'good', {
       runUrl, updates: [{ id, state: 'failed', note: 'The word comes from the app.', app: true }], refilmed: [{ id, pr: 640 }, { id: UNKNOWN, pr: 641 }]
     }, FIXES), d);
-    expect(await posted.json()).toEqual({ results: ['ok'], refilmed: ['ok', 'refused'], fixedElsewhere: [] });
+    expect(await posted.json()).toEqual({ results: ['ok'], refilmed: ['ok', 'refused'], fixedElsewhere: [], plans: [] });
     expect(moves).toEqual([{ id, state: 'failed', pr: null, note: 'The word comes from the app.', app: true }]);
   });
 
@@ -300,8 +325,42 @@ describe('handleTutorialReview', () => {
     const id = '0d000000-0000-4000-8000-000000000001';
     const fixed = [{ id, pr: 633, mergedAt: '2026-11-21T22:01:00Z', file: 'apps/mobile/src/i18n/fr.json' }, { id: UNKNOWN, pr: 634, mergedAt: '2026-11-21T22:02:00Z', file: null }];
     const posted = await handleTutorialReview(req('POST', 'good', { runUrl, updates: [], fixedElsewhere: fixed }, '/api/tutorial-review/fixes'), d);
-    expect(await posted.json()).toEqual({ results: [], refilmed: [], fixedElsewhere: ['ok', 'not_found'] });
+    expect(await posted.json()).toEqual({ results: [], refilmed: [], fixedElsewhere: ['ok', 'not_found'], plans: [] });
     expect(moves).toEqual(fixed);
+  });
+
+  it('hands out the films on YouTube to compare, and takes how untrue each is, from this run only', async () => {
+    // docs/decisions/2026-12-28-the-upload-order-is-a-score.md
+    const { d } = deps();
+    const TRUTH = '/api/tutorial-review/truth';
+    const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
+    expect((await handleTutorialReview(req('GET', 'stolen', undefined, TRUTH), d)).status).toBe(401);
+    expect(await (await handleTutorialReview(req('GET', 'good', undefined, TRUTH), d)).json()).toEqual([PAIR]);
+    const rating = { youtubeId: PAIR.youtubeId, sha256: PAIR.sha256, wrong: 3, why: ' The light is on the wrong button. ' };
+    const posted = await handleTutorialReview(req('POST', 'good', { runUrl, ratings: [rating, { ...rating, youtubeId: 'wentUp00000', wrong: 0 }] }, TRUTH), d);
+    expect(await posted.json()).toEqual({ kept: 1, gone: 1 });
+    expect(ratings[0]).toEqual({ ...rating, why: 'The light is on the wrong button.' });
+    for (const [body, error] of [
+      [{ runUrl, ratings: [{ ...rating, wrong: 2 }] }, 'ratings[0].wrong: 0, 1 or 3'],
+      [{ runUrl, ratings: [{ ...rating, why: '' }] }, 'ratings[0].why: text of 1 to 300 characters'],
+      [{ runUrl: runUrl.replace('123456', '999'), ratings: [] }, "runUrl: this run's address"]
+    ] as const) {
+      const refused = await handleTutorialReview(req('POST', 'good', body, TRUTH), d);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual({ error });
+    }
+    expect(ratings).toHaveLength(2);
+  });
+
+  it('takes the steps Claude chose for an instruction', async () => {
+    // docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md
+    const { d } = deps();
+    const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
+    const plan = { id: '0d000000-0000-4000-8000-000000000001', kind: 'a request to keep the video as it is', steps: [{ words: 'Close the problem with no change', state: 'waiting' as const }] };
+    const post = (sent: unknown[]) => handleTutorialReview(req('POST', 'good', { runUrl, updates: [], plans: sent }, '/api/tutorial-review/fixes'), d);
+    expect(await (await post([plan, { ...plan, id: UNKNOWN }])).json()).toEqual({ results: [], refilmed: [], fixedElsewhere: [], plans: ['ok', 'refused'] });
+    expect(plans).toEqual([plan, { ...plan, id: UNKNOWN }]);
+    expect(await (await post([{ ...plan, steps: [] }])).json()).toEqual({ error: 'plans[0].steps: a list of 1 to 12' });
   });
 });
 
@@ -392,7 +451,7 @@ describe('parseFixUpdates', () => {
   const id = '0d000000-0000-4000-8000-000000000001';
   it('takes each move with its pull request, or why there is no fix', () => {
     expect(parseFixUpdates({ runUrl, updates: [{ id, state: 'failed', note: ' The script has no such line. ' }, { id, state: 'closed', pr: 9 }] })).toEqual({
-      runUrl, updates: [{ id, state: 'failed', pr: null, note: 'The script has no such line.' }, { id, state: 'closed', pr: 9, note: null }], refilmed: [], fixedElsewhere: []
+      runUrl, updates: [{ id, state: 'failed', pr: null, note: 'The script has no such line.' }, { id, state: 'closed', pr: 9, note: null }], refilmed: [], fixedElsewhere: [], plans: []
     });
     // A fix that needs no change, and one whose checks failed (its pull request closed).
     expect(parseFixUpdates({ runUrl, updates: [{ id, state: 'unneeded', note: 'Step 4 already taps it.' }, { id, state: 'failed', pr: 9, note: 'Its checks failed.' }] }).updates)

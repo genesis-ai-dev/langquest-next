@@ -5,7 +5,7 @@
 # typecheck, the lint that holds what may import what (eslint.config.mjs),
 # and what the Edge Functions take from server/ against its source. About three
 # minutes, no keys, no servers. The UI suite runs in CI
-# (.github/workflows/guardrails.yml) and before `npm run ship`;
+# (.github/workflows/guardrails.yml);
 # `npm run guardrails` runs the CI jobs here (docs/testing.md).
 # `npm run guardrails` runs all of these too: when it passed on committed work
 # and every commit pushed has the same files (tree), they are not run again

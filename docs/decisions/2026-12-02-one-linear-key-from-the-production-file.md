@@ -1,6 +1,6 @@
 # One Linear key, kept in the production file, for the app Worker and GitHub
 
-Date: 2026-12-02 · By: Carl Sauder · Status: accepted
+Date: 2026-12-02 · By: Carl Sauder · Status: superseded by 2026-12-21-issues-move-from-linear-into-the-database
 
 Reason: Linear's key had two homes. The workflows that read or change Linear
 (`linear-sync.yml`, the watch, `card-questions.yml`, `phone-tests.yml`,
