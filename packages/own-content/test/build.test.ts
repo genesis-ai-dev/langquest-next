@@ -23,7 +23,7 @@ const upload = () => readAll([
   guide('Luke/Luke 10b.docx', 'The good neighbor (Luke 10:25-37)'), guide('Luke/Luke 15.docx', 'Lost and found', [p('Look at oil.jpg now.')]), word('Luke/Intro.docx', [p('How to use this', 'Title'), p('Read it.')]),
   excel('Notes.xlsx', { Luke: [['Reference', 'Phrase', 'Note', 'Editor'], ['Luke 10:25', 'a lawyer', 'He knew the law.', 'Ana'], ['nowhere', '', 'Lost note.', '']], Questions: [['Verse', 'Question', 'Answer'], ['Luke 10:36', 'Who?', 'The Samaritan']] }),
   given('words.csv', 'Term,Meaning,Definition,Image,Other forms\npriest,A man who serves,"He gave offerings.",priest.jpg,priests\n'),
-  given('priest.jpg', 'p'), given('Luke/oil.jpg', 'o'), given('Luke10b_step2.mp3', 'a'), given('film.mp4', 'v'), given('old.pdf', 'x'), given('road.png', new Uint8Array([1, 2, 3]))
+  given('priest.jpg', 'p'), given('Luke/oil.jpg', 'o'), given('Luke10b_step2.mp3', 'a'), given('film.mp4', 'v'), given('old.doc', 'x'), given('road.png', new Uint8Array([1, 2, 3]))
 ]);
 
 describe('an upload with no rules yet', () => {
@@ -50,7 +50,7 @@ describe('an upload with no rules yet', () => {
   it('is counted part by part: in the app, changed to fit, not included, and why', async () => {
     const { count } = run(await upload());
     const say = (status: 'in' | 'changed' | 'out' | 'left_out') => countGroups(count, status).map((g) => `${g.kind} ${g.reason}${g.detail ? ` ${g.detail}` : ''}: ${g.parts.map((x) => x.label).join(', ')}`).sort();
-    expect(say('out')).toEqual(['file pdf: old.pdf', 'note no_passage: Lost note.', 'text no_passage: How to use this, Read it.', 'video no_place: film.mp4']);
+    expect(say('out')).toEqual(['file old_office: old.doc', 'note no_passage: Lost note.', 'text no_passage: How to use this, Read it.', 'video no_place: film.mp4']);
     expect(say('changed')).toEqual(['note columns Editor: He knew the law.', 'text table_to_list: Priest: Walked past, Priest: Walked past']);
     expect(say('left_out')).toEqual(['text page_edge: Hope 2026, Hope 2026']);
     expect(count.by.in + count.by.changed + count.by.out + count.by.left_out).toBe(count.total);
@@ -90,13 +90,13 @@ describe('what an admin says', () => {
     rules.places['film.mp4'] = { guide: 'LUK 10:25-37', step: 2 };
     const lost = files.find((f) => f.path === 'Notes.xlsx › Luke')!.parts[1]!.id;
     rules.places[lost] = { ref: 'LUK 10:30' };
-    rules.leaveOut = ['old.pdf', 'priest.jpg'];
+    rules.leaveOut = ['old.doc', 'priest.jpg'];
     const { docs, count } = run(files, rules);
     expect(docs.guides[0]!.ref).toBe('LUK 1:1-4');
     expect(docs.guides[1]!.doc.steps[1]!.text).toContain('[film](#m2)');
     expect(docs.notes[0]!.rows.map((r) => r.ref)).toEqual(['10:25', '10:30']);
     expect(count.by.out).toBe(0);
-    expect(countGroups(count, 'left_out').flatMap((g) => g.parts.map((x) => x.label)).sort()).toEqual(['Hope 2026', 'Hope 2026', 'old.pdf', 'priest.jpg']);
+    expect(countGroups(count, 'left_out').flatMap((g) => g.parts.map((x) => x.label)).sort()).toEqual(['Hope 2026', 'Hope 2026', 'old.doc', 'priest.jpg']);
   });
 
   it('shows a paragraph another way, by its look or alone', async () => {
@@ -152,7 +152,7 @@ describe('saved rules', () => {
 });
 
 it('a picture that the browser cannot draw is not included, and the rest is', async () => {
-  const r = await readGiven(guide('Luke/Luke 10b.docx', 'The good neighbor (Luke 10:25-37)'), async () => false);
+  const r = await readGiven(guide('Luke/Luke 10b.docx', 'The good neighbor (Luke 10:25-37)'), { opens: async () => false });
   expect(r.media.size).toBe(0);
   const { count, docs } = run(r.files);
   expect(count.parts.filter((x) => x.status === 'out')).toMatchObject([{ kind: 'file', reason: 'broken' }]);

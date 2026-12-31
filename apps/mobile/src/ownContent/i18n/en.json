@@ -8,7 +8,7 @@
     "choose": {
       "ask": "How do you want to give us your content?",
       "files": "Upload files",
-      "filesSub": "Bible files (USFM or a Paratext project), Word files, spreadsheets, web pages, pictures, recordings and videos",
+      "filesSub": "Bible files (USFM, USX or a Paratext project), Word and PDF files, spreadsheets, dictionaries (LIFT from FLEx) and TBX word lists, web pages, pictures, recordings and videos",
       "again": "Upload files with the same rules",
       "againHelp": "Uploads new files with the choices you made last time, so they need little or no work.",
       "published": "Published {{day}}",
@@ -212,7 +212,11 @@
       "missing_words": "These rows have no words in a column that they need.",
       "copy": "The same words are in the app already.",
       "not_shown": "The app can't show these.",
-      "pdf": "The app can't read PDF files. Upload the Word file that the PDF was made from.",
+      "pdf_scanned": "The pages of these PDF files are pictures, so the app can't read their words. Upload the Word file, or a PDF whose words you can select.",
+      "pdf_locked": "These PDF files have a password. Save them without a password and upload them again.",
+      "pdf_slow": "These PDF files took too long to read. Upload the Word file, or split the PDF into smaller files.",
+      "pdf_reader": "The part of the app that reads PDF files didn't load. Check your internet connection and upload the files again.",
+      "pdf_pictures": "We couldn't read the pictures of these pages. Upload the pictures as files.",
       "old_office": "These are old Word or Excel files. Save them as .docx or .xlsx and upload them again.",
       "unknown_type": "The app can't show this type of file.",
       "broken": "We couldn't open these files. Check them on your computer.",
@@ -230,8 +234,7 @@
       "blank_book": "These books have no verses yet.",
       "verses_only": "The app shows the verses of a Bible. It does not show headings, footnotes, cross references, introductions and word lists.",
       "outside_verse": "These words are not in a verse. Put them after a verse number in your file, and upload it again.",
-      "helper": "Paratext uses these files. They are not content.",
-      "usx": "The app can't read USX files. Upload the USFM files of the same Bible."
+      "helper": "Paratext uses these files. They are not content."
     },
     "publish": {
       "ask": "Nothing is in your library yet. Check what was made. Then publish it.",

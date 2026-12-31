@@ -7,7 +7,7 @@
     "choose": {
       "ask": "你想怎样把内容交给我们？",
       "files": "上传文件",
-      "filesSub": "圣经文件(USFM 或 Paratext 项目)、Word 文件、电子表格、网页、图片、录音和视频",
+      "filesSub": "圣经文件(USFM、USX 或 Paratext 项目)、Word 和 PDF 文件、电子表格、词典(FLEx 的 LIFT)和 TBX 词表、网页、图片、录音和视频",
       "again": "用相同的规则上传文件",
       "againHelp": "按你上次的选择上传新文件，几乎不需要再做什么。",
       "published": "发布于 {{day}}",
@@ -197,7 +197,11 @@
       "missing_words": "这些行缺少必需列中的文字。",
       "copy": "应用中已经有相同的文字。",
       "not_shown": "应用无法显示这些内容。",
-      "pdf": "应用无法读取 PDF 文件。请上传制作该 PDF 的 Word 文件。",
+      "pdf_scanned": "这些 PDF 文件的页面是图片，应用无法读取其中的文字。请上传 Word 文件，或文字可以选中的 PDF。",
+      "pdf_locked": "这些 PDF 文件有密码。请另存为没有密码的文件，再重新上传。",
+      "pdf_slow": "读取这些 PDF 文件的时间太长。请上传 Word 文件，或把 PDF 分成较小的文件。",
+      "pdf_reader": "应用中读取 PDF 文件的部分没有加载。请检查网络连接，再重新上传文件。",
+      "pdf_pictures": "我们无法读取这些页面上的图片。请把图片作为文件上传。",
       "old_office": "这些是旧的 Word 或 Excel 文件。请另存为 .docx 或 .xlsx，再重新上传。",
       "unknown_type": "应用无法显示这种类型的文件。",
       "broken": "我们无法打开这些文件。请在你的电脑上检查。",
@@ -215,8 +219,7 @@
       "blank_book": "这些书卷还没有经节。",
       "verses_only": "应用显示圣经的经节,不显示标题、脚注、串珠、引言和词表。",
       "outside_verse": "这些文字不在任何经节里。请在文件中把它们放在节号后面,然后重新上传。",
-      "helper": "这些是 Paratext 使用的文件,不是内容。",
-      "usx": "应用无法读取 USX 文件。请上传同一本圣经的 USFM 文件。"
+      "helper": "这些是 Paratext 使用的文件,不是内容。"
     },
     "publish": {
       "ask": "你的资料库里还没有任何内容。请检查生成的内容，然后发布。",

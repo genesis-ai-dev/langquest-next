@@ -10,10 +10,11 @@ the row, and the page there says to use a computer
 
 ## What happens
 
-1. **Files.** USFM (a Bible, or a whole Paratext project), Word (`.docx`), Excel (`.xlsx`), CSV and TSV, HTML, Markdown,
+1. **Files.** USFM and USX (a Bible, or a whole Paratext project), Word (`.docx`), PDF, Excel (`.xlsx`), CSV and TSV,
+   dictionaries (LIFT, from FLEx) and word lists (TBX), HTML, Markdown,
    plain text and JSON, pictures, recordings and videos, one by one, as a
-   folder or in a ZIP, 50 MB each. PDF and the old `.doc` and `.xls` are not
-   read, and the page says what to upload instead.
+   folder or in a ZIP, 50 MB each. The old `.doc` and `.xls` and a scanned PDF
+   are not read, and the page says what to upload instead.
 2. **Reading**, in the browser (`packages/own-content`): each file becomes
    parts, a paragraph, a table's row, a picture. No file leaves the computer.
 3. **Rules** (`contentRules@1`): where a guide's steps start, what a style or a
@@ -46,7 +47,8 @@ files another time, that file is used in place of rules read off them.
 ## A Bible
 
 A USFM file is a book of a Bible, whatever its name ends with: the reader knows
-it by its first line (`\id LUK`). All the books of an upload become one Bible,
+it by its first line (`\id LUK`). A USX file, the same book in XML, is turned into
+USFM first (`usfm/usx.ts`), so both give the same Bible. All the books of an upload become one Bible,
 which is the organization's own, as one from eBible is LangQuest's
 (`docs/decisions/2026-12-30-an-organization-brings-in-its-own-bible.md`).
 
@@ -74,7 +76,35 @@ which is the organization's own, as one from eBible is LangQuest's
 - **Again.** New files with the same rules publish a new version of the same
   Bible, and by default keep the books this upload does not have.
 
-USX files are not read; the page says to upload the USFM files.
+## A PDF
+
+A PDF holds letters at places on a page, not paragraphs. `packages/own-content/src/pdf`
+finds the paragraphs again and gives the same parts as the Word file that the PDF was made from
+(`docs/decisions/2026-12-30-pdf-files-and-dictionaries-are-read.md`).
+
+- **Reading.** pdf.js (`pdfjs-dist`) opens the file in a worker of its own
+  (`apps/mobile/src/ownContent/pdfReader.ts`). It loads when the first PDF is read, from
+  `/pdfjs/`, and is not in the app's JavaScript. How paragraphs are found comes from Aquilla
+  (`text.ts`, `blocks.ts`): by the tags that Word and browsers write down, or by gaps, indents and sizes.
+- **What comes through:** headings, bold words, lists with their numbers, tables a row at a time,
+  footnotes after their paragraph, and pictures where they stand. The words at the top and foot of each
+  page are gray in the count, as in a Word file.
+- **What does not:** links' addresses, and drawings made of lines and shapes. The count cannot see a drawing,
+  so it does not name it. Pictures smaller than 16 points are ornaments.
+- **Refused, with the reason:** a scan (its pages are pictures of words), a file with a password, and a file
+  that takes longer than its time (20 seconds, and 1 second more for each page, 5 minutes at most). When only
+  the pictures of a page cannot be read, the page is red in the count and its words are kept.
+
+## A dictionary or a word list
+
+A LIFT file (FLEx: File → Export → LIFT) or a TBX file is read as a table with a row for each meaning
+(`readLexicon.ts`). It has columns for each language, and says itself which of them make key words, so nothing
+has to be chosen. The language at the top of the page decides what they are:
+
+- The dictionary's own language: its words, with their meanings and other forms.
+- A language that the dictionary explains its words in: the meanings in that language, with the words of the
+  dictionary beside them. Rows with the same meaning become one key word. Rows with no meaning in that
+  language are not included, and the count says so.
 
 ## From a website, app or API
 
@@ -185,10 +215,10 @@ service that answers in the same form.
 
 | In the files | In the app |
 | --- | --- |
-| A USFM file | A book of the organization's Bible (`sourceBook@1`, all in one `source@1`) |
-| A document about a passage | A study guide (`study@2`) in a set of guides (`collection@1`) |
+| A USFM or USX file | A book of the organization's Bible (`sourceBook@1`, all in one `source@1`) |
+| A document (Word, PDF, HTML) about a passage | A study guide (`study@2`) in a set of guides (`collection@1`) |
 | A table with a passage and a note or question | Notes or questions (`helps@1`, one `helpBook@1` a book) |
-| A table with a word and its meaning | Key words (`material@1`, kind `key_terms`) |
+| A table with a word and its meaning, a dictionary (LIFT) or a word list (TBX) | Key words (`material@1`, kind `key_terms`) |
 | A picture, recording or video named in a file, or named for its passage and step | On that step, or on that key word |
 
 ## Who may

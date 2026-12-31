@@ -7,7 +7,8 @@ sees what is in the app and what is not (`docs/own-content.md`).
 - Pure TypeScript: no network, no DOM and no storage. The web page runs it in
   the browser (`apps/mobile/src/ownContent`), and nothing leaves the browser
   until the admin publishes. The one thing it needs of its host is
-  `DecompressionStream`, for a Word or Excel file, which is an archive.
+  `DecompressionStream`, for a Word or Excel file, which is an archive. A PDF is
+  opened by the host too (`ReadHost.openPdf`): pdf.js is a program of its own.
 - It may import `packages/core` and nothing else of ours.
 - The order is always: files → `readGiven` (`read.ts`) → `ContentRules`, read
   off the files by `guessRules` or kept from last time (`rules.ts`) →
@@ -33,6 +34,11 @@ sees what is in the app and what is not (`docs/own-content.md`).
   Aquilla (MIT, `usfm/LICENSE-aquilla.txt`: keep the notice). A word of the file
   is always in some piece, never dropped: `bible.test.ts` holds that for made-up
   files.
+- `pdf/` finds the paragraphs of a PDF. `text.ts` and `blocks.ts` come from Aquilla
+  (same notice) and `blocks.ts` says what LangQuest changed; `pages.ts` reads the pages and
+  pictures from the opened file; `parts.ts` gives the same parts as `readWord.ts`.
+- `readLexicon.ts` reads LIFT and TBX as a table that says itself what its columns are
+  (`SourceFile.lexicon`).
 - `numbering.ts` (also `@langquest-next/own-content/numbering`) says which standard
   numbering a Bible fits. The server's Bible imports use it too, so it may import
   only types of `packages/core`.

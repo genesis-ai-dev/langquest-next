@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Como você quer nos dar o seu conteúdo?",
       "files": "Enviar arquivos",
-      "filesSub": "Arquivos da Bíblia (USFM ou um projeto do Paratext), arquivos do Word, planilhas, páginas da web, imagens, gravações e vídeos",
+      "filesSub": "Arquivos da Bíblia (USFM, USX ou um projeto do Paratext), arquivos do Word e PDF, planilhas, dicionários (LIFT do FLEx) e listas de palavras TBX, páginas da web, imagens, gravações e vídeos",
       "again": "Enviar arquivos com as mesmas regras",
       "againHelp": "Envia arquivos novos com o que você escolheu da última vez, então eles precisam de pouco ou nenhum trabalho.",
       "published": "Publicado em {{day}}",
@@ -226,7 +226,11 @@
       "missing_words": "Faltam palavras nestas linhas, em uma coluna de que elas precisam.",
       "copy": "As mesmas palavras já estão no app.",
       "not_shown": "O app não consegue mostrar estas partes.",
-      "pdf": "O app não consegue ler arquivos PDF. Envie o arquivo do Word do qual o PDF foi feito.",
+      "pdf_scanned": "As páginas destes arquivos PDF são imagens, por isso o app não consegue ler as palavras. Envie o arquivo do Word, ou um PDF cujas palavras possam ser selecionadas.",
+      "pdf_locked": "Estes arquivos PDF têm senha. Salve-os sem senha e envie-os de novo.",
+      "pdf_slow": "A leitura destes arquivos PDF demorou demais. Envie o arquivo do Word, ou divida o PDF em arquivos menores.",
+      "pdf_reader": "A parte do app que lê arquivos PDF não carregou. Verifique sua conexão com a internet e envie os arquivos de novo.",
+      "pdf_pictures": "Não conseguimos ler as imagens destas páginas. Envie as imagens como arquivos.",
       "old_office": "Estes são arquivos antigos do Word ou do Excel. Salve-os como .docx ou .xlsx e envie-os de novo.",
       "unknown_type": "O app não consegue mostrar este tipo de arquivo.",
       "broken": "Não conseguimos abrir estes arquivos. Verifique-os no seu computador.",
@@ -244,8 +248,7 @@
       "blank_book": "Estes livros ainda não têm versículos.",
       "verses_only": "O app mostra os versículos de uma Bíblia. Ele não mostra títulos, notas de rodapé, referências cruzadas, introduções e listas de palavras.",
       "outside_verse": "Estas palavras não estão em um versículo. Coloque-as depois de um número de versículo no seu arquivo e envie-o de novo.",
-      "helper": "O Paratext usa estes arquivos. Eles não são conteúdo.",
-      "usx": "O app não consegue ler arquivos USX. Envie os arquivos USFM da mesma Bíblia."
+      "helper": "O Paratext usa estes arquivos. Eles não são conteúdo."
     },
     "publish": {
       "ask": "Ainda não há nada na sua biblioteca. Verifique o que foi feito. Depois publique.",

@@ -7,7 +7,7 @@
     "choose": {
       "ask": "Bagaimana Anda ingin memberikan konten Anda?",
       "files": "Unggah file",
-      "filesSub": "File Alkitab (USFM atau proyek Paratext), file Word, lembar kerja, halaman web, gambar, rekaman, dan video",
+      "filesSub": "File Alkitab (USFM, USX, atau proyek Paratext), file Word dan PDF, lembar kerja, kamus (LIFT dari FLEx) dan daftar kata TBX, halaman web, gambar, rekaman, dan video",
       "again": "Unggah file dengan aturan yang sama",
       "againHelp": "Mengunggah file baru dengan pilihan Anda yang terakhir, sehingga hampir tidak perlu dikerjakan lagi.",
       "published": "Diterbitkan {{day}}",
@@ -197,7 +197,11 @@
       "missing_words": "Baris ini tidak memiliki kata di kolom yang diperlukan.",
       "copy": "Kata-kata yang sama sudah ada di aplikasi.",
       "not_shown": "Aplikasi tidak bisa menampilkan ini.",
-      "pdf": "Aplikasi tidak bisa membaca file PDF. Unggah file Word asal PDF itu.",
+      "pdf_scanned": "Halaman file PDF ini berupa gambar, jadi aplikasi tidak bisa membaca kata-katanya. Unggah file Word-nya, atau PDF yang kata-katanya bisa dipilih.",
+      "pdf_locked": "File PDF ini memakai kata sandi. Simpan tanpa kata sandi, lalu unggah lagi.",
+      "pdf_slow": "File PDF ini terlalu lama dibaca. Unggah file Word-nya, atau bagi PDF menjadi file yang lebih kecil.",
+      "pdf_reader": "Bagian aplikasi yang membaca file PDF tidak termuat. Periksa koneksi internet Anda, lalu unggah lagi file itu.",
+      "pdf_pictures": "Kami tidak bisa membaca gambar di halaman ini. Unggah gambar itu sebagai file.",
       "old_office": "Ini file Word atau Excel lama. Simpan sebagai .docx atau .xlsx, lalu unggah lagi.",
       "unknown_type": "Aplikasi tidak bisa menampilkan jenis file ini.",
       "broken": "Kami tidak bisa membuka file ini. Periksa di komputer Anda.",
@@ -215,8 +219,7 @@
       "blank_book": "Kitab-kitab ini belum memiliki ayat.",
       "verses_only": "Aplikasi menampilkan ayat-ayat Alkitab. Aplikasi tidak menampilkan judul, catatan kaki, rujukan silang, pengantar, dan daftar kata.",
       "outside_verse": "Kata-kata ini tidak ada di dalam ayat. Letakkan setelah nomor ayat di file Anda, lalu unggah lagi.",
-      "helper": "Paratext memakai file ini. Ini bukan isi.",
-      "usx": "Aplikasi tidak bisa membaca file USX. Unggah file USFM dari Alkitab yang sama."
+      "helper": "Paratext memakai file ini. Ini bukan isi."
     },
     "publish": {
       "ask": "Belum ada apa pun di perpustakaan Anda. Periksa hasilnya. Lalu terbitkan.",

@@ -8,7 +8,7 @@
     "choose": {
       "ask": "¿Cómo quieres darnos tu contenido?",
       "files": "Subir archivos",
-      "filesSub": "Archivos de la Biblia (USFM o un proyecto de Paratext), archivos de Word, hojas de cálculo, páginas web, imágenes, grabaciones y videos",
+      "filesSub": "Archivos de la Biblia (USFM, USX o un proyecto de Paratext), archivos de Word y PDF, hojas de cálculo, diccionarios (LIFT de FLEx) y listas de palabras TBX, páginas web, imágenes, grabaciones y videos",
       "again": "Subir archivos con las mismas reglas",
       "againHelp": "Sube archivos nuevos con lo que elegiste la última vez, así necesitan poco o ningún trabajo.",
       "published": "Publicado el {{day}}",
@@ -226,7 +226,11 @@
       "missing_words": "A estas filas les faltan palabras en una columna que necesitan.",
       "copy": "Las mismas palabras ya están en la app.",
       "not_shown": "La app no puede mostrar estas partes.",
-      "pdf": "La app no puede leer archivos PDF. Sube el archivo de Word del que se hizo el PDF.",
+      "pdf_scanned": "Las páginas de estos archivos PDF son imágenes, así que la app no puede leer sus palabras. Sube el archivo de Word, o un PDF cuyas palabras se puedan seleccionar.",
+      "pdf_locked": "Estos archivos PDF tienen contraseña. Guárdalos sin contraseña y súbelos otra vez.",
+      "pdf_slow": "Leer estos archivos PDF tardó demasiado. Sube el archivo de Word, o divide el PDF en archivos más pequeños.",
+      "pdf_reader": "No se cargó la parte de la app que lee los archivos PDF. Revisa tu conexión a internet y sube los archivos otra vez.",
+      "pdf_pictures": "No pudimos leer las imágenes de estas páginas. Sube las imágenes como archivos.",
       "old_office": "Son archivos antiguos de Word o Excel. Guárdalos como .docx o .xlsx y súbelos otra vez.",
       "unknown_type": "La app no puede mostrar este tipo de archivo.",
       "broken": "No pudimos abrir estos archivos. Revísalos en tu computadora.",
@@ -244,8 +248,7 @@
       "blank_book": "Estos libros todavía no tienen versículos.",
       "verses_only": "La app muestra los versículos de una Biblia. No muestra títulos, notas al pie, referencias cruzadas, introducciones ni listas de palabras.",
       "outside_verse": "Estas palabras no están en un versículo. Ponlas después de un número de versículo en tu archivo y súbelo otra vez.",
-      "helper": "Paratext usa estos archivos. No son contenido.",
-      "usx": "La app no puede leer archivos USX. Sube los archivos USFM de la misma Biblia."
+      "helper": "Paratext usa estos archivos. No son contenido."
     },
     "publish": {
       "ask": "Todavía no hay nada en tu biblioteca. Revisa lo que se hizo. Luego publícalo.",

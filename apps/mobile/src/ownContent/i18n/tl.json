@@ -8,7 +8,7 @@
     "choose": {
       "ask": "Paano mo gustong ibigay sa amin ang nilalaman mo?",
       "files": "Mag-upload ng mga file",
-      "filesSub": "Mga file ng Bibliya (USFM o proyekto ng Paratext), Word file, spreadsheet, web page, larawan, rekording at video",
+      "filesSub": "Mga file ng Bibliya (USFM, USX o proyekto ng Paratext), Word at PDF file, spreadsheet, diksyunaryo (LIFT mula sa FLEx) at listahan ng salita na TBX, web page, larawan, rekording at video",
       "again": "Mag-upload ng mga file gamit ang parehong mga tuntunin",
       "againHelp": "Nag-a-upload ng mga bagong file gamit ang mga pinili mo noong huli, kaya kaunti o wala nang gagawin.",
       "published": "Inilathala noong {{day}}",
@@ -212,7 +212,11 @@
       "missing_words": "Walang salita ang mga hanay na ito sa isang kolum na kailangan nila.",
       "copy": "Nasa app na ang parehong mga salita.",
       "not_shown": "Hindi maipakita ng app ang mga ito.",
-      "pdf": "Hindi mabasa ng app ang mga PDF file. I-upload ang Word file na pinagmulan ng PDF.",
+      "pdf_scanned": "Mga larawan ang mga pahina ng mga PDF file na ito, kaya hindi mabasa ng app ang mga salita. I-upload ang Word file, o isang PDF na napipili ang mga salita.",
+      "pdf_locked": "May password ang mga PDF file na ito. I-save ang mga ito nang walang password at i-upload muli.",
+      "pdf_slow": "Masyadong matagal basahin ang mga PDF file na ito. I-upload ang Word file, o hatiin ang PDF sa mas maliliit na file.",
+      "pdf_reader": "Hindi nag-load ang bahagi ng app na nagbabasa ng mga PDF file. Tingnan ang koneksyon mo sa internet at i-upload muli ang mga file.",
+      "pdf_pictures": "Hindi namin mabasa ang mga larawan sa mga pahinang ito. I-upload ang mga larawan bilang mga file.",
       "old_office": "Mga lumang Word o Excel file ang mga ito. I-save ang mga ito bilang .docx o .xlsx at i-upload muli.",
       "unknown_type": "Hindi maipakita ng app ang ganitong uri ng file.",
       "broken": "Hindi namin mabuksan ang mga file na ito. Tingnan ang mga ito sa computer mo.",
@@ -230,8 +234,7 @@
       "blank_book": "Wala pang talata ang mga aklat na ito.",
       "verses_only": "Ipinapakita ng app ang mga talata ng Bibliya. Hindi nito ipinapakita ang mga pamagat, talababa, cross reference, pambungad at listahan ng mga salita.",
       "outside_verse": "Wala sa talata ang mga salitang ito. Ilagay ang mga ito pagkatapos ng numero ng talata sa file mo, at i-upload itong muli.",
-      "helper": "Ginagamit ng Paratext ang mga file na ito. Hindi ito nilalaman.",
-      "usx": "Hindi mabasa ng app ang mga USX file. I-upload ang mga USFM file ng parehong Bibliya."
+      "helper": "Ginagamit ng Paratext ang mga file na ito. Hindi ito nilalaman."
     },
     "publish": {
       "ask": "Wala pang laman ang aklatan mo. Tingnan ang nagawa. Pagkatapos ay ilathala ito.",

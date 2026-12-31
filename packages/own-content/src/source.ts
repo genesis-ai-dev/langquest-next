@@ -10,11 +10,16 @@
 import type { BibleBook } from './usfm/bible';
 import type { ParatextProject } from './usfm/paratext';
 
-/** `bible`: a book of a Bible in USFM. */
+/** `bible`: a book of a Bible in USFM or USX. */
 export type FileKind = 'bible' | 'document' | 'table' | 'picture' | 'recording' | 'video' | 'other';
 
-/** Why a whole file could not be read. */
-export type FileProblem = 'pdf' | 'old_office' | 'usx' | 'unknown_type' | 'broken' | 'too_big' | 'empty';
+/**
+ * Why a whole file could not be read. `pdf_scanned`: its pages are pictures of
+ * words. `pdf_slow`: it was not read in the time a file has. `pdf_reader`: the
+ * program that reads PDF files did not arrive, which says nothing about the file.
+ * `pdf_pictures`: a page of a PDF whose words were read and whose pictures were not.
+ */
+export type FileProblem = 'pdf_scanned' | 'pdf_locked' | 'pdf_slow' | 'pdf_reader' | 'pdf_pictures' | 'old_office' | 'unknown_type' | 'broken' | 'too_big' | 'empty';
 
 /** Where in a document a paragraph stood, when that is not its running text. */
 export type PartPlace = 'page_edge' | 'drawing' | 'footnote' | 'table';
@@ -54,6 +59,9 @@ export interface RowPart {
 
 export type SourcePart = TextPart | MediaPart | RowPart;
 
+/** One way a dictionary's rows make key words: for someone who reads `language`, the columns that hold what. */
+export interface Lexicon { language: string; columns: Partial<Record<'id' | 'term' | 'gloss' | 'body' | 'match' | 'picture' | 'recording', string>> }
+
 export interface SourceFile {
   /** Its path as it was given, "Luke/Luke 01.docx"; a sheet "Notes.xlsx › Luke"; a picture inside a document "Luke 01.docx › image1.png". */
   path: string;
@@ -62,6 +70,8 @@ export interface SourceFile {
   parts: SourcePart[];
   /** A table file's column names. */
   columns?: string[];
+  /** A dictionary or word list (readLexicon.ts) says itself what its columns are; its rows with the same word are one key word. The first way is the file's own language's. */
+  lexicon?: Lexicon[];
   /** The SHA-256 of a picture's, recording's or video's bytes, when the reader worked it out: the same file twice is one file. */
   hash?: string;
   /** A picture that stands inside this document. */
@@ -103,9 +113,9 @@ export const stemOf = (path: string): string => fileName(path).replace(/\.[A-Za-
 export const extOf = (path: string): string => (/\.([A-Za-z0-9]{1,5})$/.exec(fileName(path))?.[1] ?? '').toLowerCase().replace(/^jpeg$/, 'jpg').replace(/^htm$/, 'html');
 
 const KINDS: Record<string, FileKind> = {
-  usfm: 'bible', sfm: 'bible',
-  docx: 'document', md: 'document', markdown: 'document', txt: 'document', html: 'document',
-  xlsx: 'table', csv: 'table', tsv: 'table', json: 'table',
+  usfm: 'bible', sfm: 'bible', usx: 'bible',
+  docx: 'document', pdf: 'document', md: 'document', markdown: 'document', txt: 'document', html: 'document',
+  xlsx: 'table', csv: 'table', tsv: 'table', json: 'table', lift: 'table', tbx: 'table',
   jpg: 'picture', png: 'picture', webp: 'picture', gif: 'picture',
   mp3: 'recording', m4a: 'recording', wav: 'recording', ogg: 'recording', aac: 'recording',
   mp4: 'video', webm: 'video'
@@ -117,8 +127,6 @@ export const kindOfFile = (path: string): FileKind => KINDS[extOf(path)] ?? 'oth
 /** Why a file of a type the reader does not take is not read. */
 export function problemOfType(path: string): FileProblem {
   const ext = extOf(path);
-  if (ext === 'pdf') return 'pdf';
-  if (ext === 'usx') return 'usx';
   return ['doc', 'xls', 'ppt', 'pptx', 'rtf', 'odt', 'ods', 'pages', 'numbers'].includes(ext) ? 'old_office' : 'unknown_type';
 }
 

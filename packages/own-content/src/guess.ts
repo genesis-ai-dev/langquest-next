@@ -72,8 +72,14 @@ const HEADS: [TableField | 'question', RegExp][] = [
 ];
 const tidy = (c: string) => c.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
 
+/** "en-GB" and "eng" are both "en": a dictionary writes the short code, and the rules the long one. */
+const tongue = (code: string): string => { try { return Intl.getCanonicalLocales(code)[0]!.split('-')[0]!; } catch { return code.toLowerCase(); } };
+const sameTongue = (a: string, b: string): boolean => tongue(a) === tongue(b);
+
 /** What a table's rows are, by its columns' names and what they hold. Null when nothing says. */
-export function guessTable(f: SourceFile, names: BookNames): TableRule {
+export function guessTable(f: SourceFile, names: BookNames, language: string): TableRule {
+  const lexicon = f.lexicon?.find((l) => sameTongue(l.language, language)) ?? f.lexicon?.[0];
+  if (lexicon) return { files: f.path, makes: 'key_words', columns: lexicon.columns };
   const columns = f.columns ?? [];
   const rows = f.parts.filter((p): p is RowPart => p.kind === 'row').slice(0, 60);
   const cells = (i: number) => rows.map((r) => r.cells[i] ?? '').filter(Boolean);
@@ -146,7 +152,7 @@ export function guessRules(files: readonly SourceFile[], names: BookNames, langu
   // Folders whose rules are the same need one rule.
   const same = made.every((r) => JSON.stringify({ ...r, files: '' }) === JSON.stringify({ ...made[0]!, files: '' }));
   rules.documents = same || !made.length ? [made[0] ? { ...made[0], files: '*' } : { files: '*', makes: 'guides', steps: { at: 'heading', level: 1 }, paragraphs: [] }] : made;
-  rules.tables = files.filter((f) => f.kind === 'table' && !f.problem).map((f) => guessTable(f, names));
+  rules.tables = files.filter((f) => f.kind === 'table' && !f.problem).map((f) => guessTable(f, names, language));
   const terms = new Set(rules.tables.filter((t) => t.makes === 'key_words').flatMap((t) => {
     const f = files.find((x) => x.path === t.files);
     const i = f?.columns?.indexOf(t.columns.term ?? '') ?? -1;
