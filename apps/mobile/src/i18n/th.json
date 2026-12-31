@@ -3214,7 +3214,8 @@
       "recorded": "{{name}} อัดเสียง {{passage}} แล้ว",
       "recordedBody": "ลงในประวัติแล้ว ขอให้ตรวจเมื่อคุณพร้อม",
       "didReview": "{{name}} ทำขั้น “{{kind}}” ที่คุณขอแล้ว",
-      "didReviewBody": "{{passage}} ({{language}}) ลงในประวัติแล้ว"
+      "didReviewBody": "{{passage}} ({{language}}) ลงในประวัติแล้ว",
+      "replied": "{{name}} ตอบกลับโน้ตของคุณ"
     },
     "remote": {
       "joinRequest": "มีคนขอเข้าร่วม",
@@ -3231,7 +3232,9 @@
       "kept": "ความคิดเห็นของคุณได้รับคำตอบแล้ว",
       "keptOn": "ความคิดเห็นของคุณได้รับคำตอบแล้ว: {{passage}}",
       "requestDone": "สิ่งที่คุณขอเสร็จแล้ว",
-      "requestDoneOn": "สิ่งที่คุณขอเสร็จแล้ว: {{passage}}"
+      "requestDoneOn": "สิ่งที่คุณขอเสร็จแล้ว: {{passage}}",
+      "reply": "มีคนตอบกลับโน้ตของคุณ",
+      "replyOn": "มีคนตอบกลับโน้ตของคุณ: {{passage}}"
     },
     "outbox": {
       "notAccepted": "ไม่ได้รับการยอมรับ",

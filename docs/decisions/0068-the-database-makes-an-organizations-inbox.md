@@ -121,3 +121,10 @@ is committed (it identifies the app and holds no secret) and app.json names it
 as `android.googleServicesFile`. Its service account key lives only in EAS
 (Credentials, Android, FCM V1 service account key). This is a native change,
 so Android phones get it with the next store build.
+
+Amended (2026-12-31, Caleb Koster): a note stays quiet, except one that
+answers another note (`answersANote`, `packages/core/src/quiet.ts`). Such a
+reply is an Inbox row of whoever wrote the note (LAN-727), so the pass folds
+the language for it. The type itself stays on the quiet list, because people
+leave notes at almost every listen, and a fold for each would download the
+snapshot each time.

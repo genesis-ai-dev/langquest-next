@@ -92,3 +92,12 @@ export function termNotesFor(s: PassageState, termId: string): PassageNote[] {
 export function repliesTo(s: PassageState, noteId: string): PassageNote[] {
   return s.notes.filter((n) => replyOf(n.anchor) === noteId);
 }
+
+/** Each reply among a passage's notes to a note someone else wrote, with who wrote that note: whom the reply is for (the Inbox, LAN-727). */
+export function repliesToOthers(notes: readonly PassageNote[]): { reply: PassageNote; to: string }[] {
+  const writer = new Map(notes.map((n) => [n.id, n.by]));
+  return notes.flatMap((reply) => {
+    const to = writer.get(replyOf(reply.anchor) ?? '');
+    return to && to !== reply.by ? [{ reply, to }] : [];
+  });
+}

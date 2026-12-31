@@ -6,6 +6,7 @@ import {
 } from './passage';
 import { deriveFlow, deriveKinds, stepName } from './passageFlow';
 import { recordIndexes, withdrawnBy } from './passageIndexes';
+import { repliesToOthers } from './passageNotes';
 import { partEntries, passageInMemory } from './passageParts';
 import { stateRevision } from './reducer';
 import type { LanguageState } from './state';
@@ -32,7 +33,7 @@ import type { LanguageState } from './state';
  * changes what one says; `linesVersion.test.ts` names those files and holds
  * it to a hash of their code.
  */
-export const LINES_VERSION = 2;
+export const LINES_VERSION = 3;
 
 /** What a passage's place in a list reads: a part of `PassageState`, so a derived passage can stand in for its line. */
 export interface PassageGlance {
@@ -54,8 +55,10 @@ export interface PassageLine extends PassageGlance {
   reviewed: boolean;
   /** Each person's newest open draft: when they last changed it. */
   draftsBy: Record<string, Hlc>;
-  /** Everyone this passage's record can concern (the Inbox): who asked, who was asked, who recorded a version, who reviewed one. */
+  /** Everyone this passage's record can concern (the Inbox): who asked, who was asked, who recorded a version, who reviewed one, whose note got a reply. */
   people: string[];
+  /** Replies to someone else's note, by id: a new one changes the line, so the Inbox reads the passage again (LAN-727). */
+  replies?: string[];
   /** kindId -> reviewer -> did any of their reviews of that kind come through the app. */
   reviewers: Record<string, Record<string, boolean>>;
   /** Takes not archived: drafts and versions. */
@@ -94,6 +97,8 @@ export function passageLine(s: PassageState, raw: Raw = emptyRaw()): PassageLine
   }
   for (const v of s.versions) people.add(v.by);
   for (const r of s.reviews) people.add(r.by);
+  const replies = repliesToOthers(s.notes);
+  for (const r of replies) people.add(r.to);
   return {
     unitId: s.unitId,
     recorded: s.recorded,
@@ -112,6 +117,7 @@ export function passageLine(s: PassageState, raw: Raw = emptyRaw()): PassageLine
     reviewed: s.reviews.length > 0,
     draftsBy,
     people: [...people].sort(),
+    ...(replies.length ? { replies: replies.map((r) => r.reply.id) } : {}),
     reviewers: raw.reviewers,
     takes: raw.takes,
     worked: raw.worked

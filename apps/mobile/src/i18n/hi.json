@@ -3316,7 +3316,8 @@
       "recorded": "{{name}} ने {{passage}} रिकॉर्ड किया",
       "recordedBody": "यह ब्योरे में दर्ज है — तैयार होने पर समीक्षा माँगें।",
       "didReview": "{{name}} ने आपके अनुरोध पर {{kind}} का काम पूरा किया",
-      "didReviewBody": "{{passage}} ({{language}}) — यह ब्योरे में दर्ज है।"
+      "didReviewBody": "{{passage}} ({{language}}) — यह ब्योरे में दर्ज है।",
+      "replied": "{{name}} ने आपके नोट का जवाब दिया"
     },
     "remote": {
       "joinRequest": "किसी ने जुड़ने का अनुरोध किया",
@@ -3333,7 +3334,9 @@
       "kept": "आपके फ़ीडबैक का जवाब दिया गया",
       "keptOn": "आपके फ़ीडबैक का जवाब दिया गया: {{passage}}",
       "requestDone": "आपका माँगा हुआ काम हो गया",
-      "requestDoneOn": "आपका माँगा हुआ काम हो गया: {{passage}}"
+      "requestDoneOn": "आपका माँगा हुआ काम हो गया: {{passage}}",
+      "reply": "आपके नोट का जवाब दिया गया",
+      "replyOn": "आपके नोट का जवाब दिया गया: {{passage}}"
     },
     "outbox": {
       "notAccepted": "स्वीकार नहीं हुआ",

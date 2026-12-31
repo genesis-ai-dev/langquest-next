@@ -3316,7 +3316,8 @@
       "recorded": "{{name}} recorded {{passage}}",
       "recordedBody": "It's on the record — ask for a review when you're ready.",
       "didReview": "{{name}} did the {{kind}} you asked for",
-      "didReviewBody": "{{passage}} ({{language}}) — it's on the record."
+      "didReviewBody": "{{passage}} ({{language}}) — it's on the record.",
+      "replied": "{{name}} replied to your note"
     },
     "remote": {
       "joinRequest": "A person requested access",
@@ -3333,7 +3334,9 @@
       "kept": "Your feedback was answered",
       "keptOn": "Your feedback was answered: {{passage}}",
       "requestDone": "What you asked for is done",
-      "requestDoneOn": "What you asked for is done: {{passage}}"
+      "requestDoneOn": "What you asked for is done: {{passage}}",
+      "reply": "Someone replied to your note",
+      "replyOn": "Someone replied to your note: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Not accepted",

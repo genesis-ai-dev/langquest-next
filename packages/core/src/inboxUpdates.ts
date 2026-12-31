@@ -2,11 +2,12 @@ import type { Hlc } from './hlc';
 import type { Indexes } from './indexes';
 import { derivePassage, type RequestView, type ReviewView, type Version } from './passage';
 import { recordIndexes } from './passageIndexes';
+import { repliesToOthers } from './passageNotes';
 import type { LanguageState } from './state';
 
 /** Updates for the Inbox (INBOX-1, CORE-7): what happened on a language's passages that concerns one person. Pure. */
 
-type UpdateKind = 'request' | 'review' | 'revision' | 'kept' | 'request_done';
+type UpdateKind = 'request' | 'review' | 'revision' | 'kept' | 'request_done' | 'reply';
 
 export interface Update {
   /** Stable, so read state kept on a device survives a refold. */
@@ -32,7 +33,8 @@ export function settledUpdate(u: Pick<Update, 'kind' | 'request'>): boolean {
 /**
  * What happened that concerns this person (INBOX-1, CORE-7): someone asked
  * them for something, reviewed a version they recorded, answered feedback
- * they gave, or did what they asked. Never their own acts. Newest first.
+ * they gave, did what they asked, or replied to a note they wrote
+ * (LAN-727). Never their own acts. Newest first.
  */
 export function updatesFor(state: LanguageState, actorId: string, idx?: Indexes): Update[] {
   const ri = recordIndexes(state, idx);
@@ -43,6 +45,7 @@ export function updatesFor(state: LanguageState, actorId: string, idx?: Indexes)
     if (takeIds.some((t) => (state.submissions[t]?.actorId ?? state.takes[t]?.actorId) === actorId)) keys.add(unitId);
     else if (takeIds.some((t) => (ri.reviewsByTake.get(t) ?? []).some((r) => r.by === actorId))) keys.add(unitId);
   }
+  for (const [unitId, notes] of ri.notes) if (repliesToOthers(notes).some((r) => r.to === actorId)) keys.add(unitId);
   const out: Update[] = [];
   for (const unitId of keys) {
     if (!state.units[unitId]) continue;
@@ -61,6 +64,9 @@ export function updatesFor(state: LanguageState, actorId: string, idx?: Indexes)
       if (r.by === actorId && r.response && r.response.by !== actorId) {
         out.push({ ...base, id: `answer:${r.id}`, kind: r.response.decision === 'revised' ? 'revision' : 'kept', by: r.response.by, hlc: r.response.hlc, review: r });
       }
+    }
+    for (const { reply, to } of repliesToOthers(s.notes)) {
+      if (to === actorId) out.push({ ...base, id: `reply:${reply.id}`, kind: 'reply', by: reply.by, hlc: reply.hlc });
     }
   }
   // The id settles equal clocks, so the order never rests on how the indexes were built.

@@ -3316,7 +3316,8 @@
       "recorded": "{{name}} {{passage}}ን ቀርጸዋል",
       "recordedBody": "በመዝገቡ ላይ ነው — ዝግጁ ሲሆኑ ግምገማ ይጠይቁ።",
       "didReview": "{{name}} የጠየቁትን {{kind}} አከናውነዋል",
-      "didReviewBody": "{{passage}} ({{language}}) — በመዝገቡ ላይ ነው።"
+      "didReviewBody": "{{passage}} ({{language}}) — በመዝገቡ ላይ ነው።",
+      "replied": "{{name}} ለማስታወሻዎ ምላሽ ሰጥተዋል"
     },
     "remote": {
       "joinRequest": "አንድ ሰው የመግቢያ ፈቃድ ጠይቋል",
@@ -3333,7 +3334,9 @@
       "kept": "አስተያየትዎ ተመልሷል",
       "keptOn": "አስተያየትዎ ተመልሷል፦ {{passage}}",
       "requestDone": "የጠየቁት ተከናውኗል",
-      "requestDoneOn": "የጠየቁት ተከናውኗል፦ {{passage}}"
+      "requestDoneOn": "የጠየቁት ተከናውኗል፦ {{passage}}",
+      "reply": "ለማስታወሻዎ ምላሽ ተሰጥቷል",
+      "replyOn": "ለማስታወሻዎ ምላሽ ተሰጥቷል፦ {{passage}}"
     },
     "outbox": {
       "notAccepted": "ተቀባይነት አላገኘም",

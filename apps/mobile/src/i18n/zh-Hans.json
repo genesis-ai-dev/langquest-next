@@ -3214,7 +3214,8 @@
       "recorded": "{{name}}录制了{{passage}}",
       "recordedBody": "已经记录下来——准备好后就可以请人审核。",
       "didReview": "{{name}}完成了你请求的{{kind}}",
-      "didReviewBody": "{{passage}}（{{language}}）——已经记录下来。"
+      "didReviewBody": "{{passage}}（{{language}}）——已经记录下来。",
+      "replied": "{{name}}回复了你的备注"
     },
     "remote": {
       "joinRequest": "有人申请加入",
@@ -3231,7 +3232,9 @@
       "kept": "你的反馈得到了回应",
       "keptOn": "你的反馈得到了回应：{{passage}}",
       "requestDone": "你请求的事已经完成",
-      "requestDoneOn": "你请求的事已经完成：{{passage}}"
+      "requestDoneOn": "你请求的事已经完成：{{passage}}",
+      "reply": "你的备注有了回复",
+      "replyOn": "你的备注有了回复：{{passage}}"
     },
     "outbox": {
       "notAccepted": "未被接受",
