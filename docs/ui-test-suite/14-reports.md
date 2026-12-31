@@ -304,6 +304,11 @@ Expected:
 - "Language settings" at the end for COORD (RPT-018).
 - In Arabic the coverage bars fill from the right, and the mark of what is
   done counts from the right too (LAN-649).
+- In every app language, at 768 px and 1280 px, the words of each chart here
+  and in the sections "Recent activity", "Languages", "Field report",
+  "Monthly ledger" and "Pace" are whole: no number, date or name is cut off
+  at the chart's edge, touches another, or has a line through it, also with
+  numbers over 100,000 and many quiet languages (LAN-672).
 - Step 2: the crumb and Back both return to Reports, on the section it was
   on.
 
