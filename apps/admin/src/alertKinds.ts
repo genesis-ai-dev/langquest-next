@@ -228,6 +228,7 @@ export const KINDS = {
   'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
   'timings-stalled': { part: 'timings', title: 'Verse timing jobs wait, but nothing is timed', recheck: { everyMin: 60 } },
   'timings-jobs-failed': { part: 'timings', title: 'Many verse timing jobs ended with an error in a day', recheck: LIVE },
+  'help-recordings-late': { part: 'helprecordings', title: 'The weekly job that records new help words is late', recheck: { everyMin: 7 * 1440, takesMin: 60 } },
 
   // ---- The page itself ----
   'unreadable': { part: '', title: 'A part could not be read', recheck: LIVE, unread: true }

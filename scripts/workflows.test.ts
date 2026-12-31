@@ -82,7 +82,10 @@ describe('GitHub Actions workflows', () => {
     // made for the run, the fourth reads counts through the read gate, and what they find goes in through the Worker's
     // /api/issues, both by its OIDC token; a late or dropped run only finds a problem a week later
     // (docs/decisions/2026-12-31-agents-use-the-app-as-people-do.md).
+    // help-recordings.yml, each Sunday, holds the Gemini key alone: it puts the recordings of help mode's new words in the
+    // app's store, and how far it is on the dashboard, through the Worker's /api/help-recordings by its OIDC token; a late
+    // or dropped run only leaves new words without a voice a week longer (docs/decisions/2026-12-31-help-words-are-recorded-each-week.md).
     const scheduled = workflows.filter((w) => /^\s+schedule:\s*$/m.test(w.text)).map((w) => w.f).sort();
-    expect(scheduled).toEqual(['app-agents.yml', 'card-pictures.yml', 'card-questions.yml', 'claude-plan.yml', 'claude-sessions.yml', 'contact-emails.yml', 'guardrails.yml', 'linear-sync.yml', 'phone-tests.yml', 'release-branches.yml', 'stuck-look.yml', 'timings.yml', 'tutorial-review.yml', 'tutorials.yml', 'user-issues.yml', 'video-copies.yml']);
+    expect(scheduled).toEqual(['app-agents.yml', 'card-pictures.yml', 'card-questions.yml', 'claude-plan.yml', 'claude-sessions.yml', 'contact-emails.yml', 'guardrails.yml', 'help-recordings.yml', 'linear-sync.yml', 'phone-tests.yml', 'release-branches.yml', 'stuck-look.yml', 'timings.yml', 'tutorial-review.yml', 'tutorials.yml', 'user-issues.yml', 'video-copies.yml']);
   });
 });
