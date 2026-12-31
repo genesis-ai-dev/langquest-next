@@ -398,7 +398,7 @@ describe('reading as diag_reader', () => {
     const { userissues } = await opsSections(answers);
     expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
     expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
-    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks|ops_issue_pictures/.test(text))).toBe(true);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks|ops_issue_pictures|ops_number_faults/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {
