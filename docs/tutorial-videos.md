@@ -560,6 +560,12 @@ before you change the order.
 - The dashboard shows the score with its reason on the tab YouTube use (the
   whole order), on each video's row, card and window, and at the stage
   YouTube upload of the map (`apps/admin/src/pageScore.ts`).
+- The line "Chosen videos are not on YouTube" (`tutorialAlerts` in
+  `apps/admin/src/sources/ops.ts`) counts a film chosen more than 30 hours
+  ago, on a channel with no upload in that time, when the job put nothing up
+  on any channel, when the film's own upload failed, or when YouTube has no
+  film of the video in that language. A new version that waits its turn counts
+  once its channel has had no upload for 14 days; a film with W 0 never does.
 
 ## The trailer
 

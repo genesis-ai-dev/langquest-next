@@ -688,6 +688,9 @@ interface TutorialsRow {
   published: { language: string; videos: number; latestAt: string }[];
 }
 
+/** One film of the upload order (diag.ops_tutorial_queue); `place` is null when it uses no upload, as a viewer sees no difference. */
+export interface UploadPlace { tutorial: string; language: string; sha256: string; place: number | null }
+
 /** Every channel in CHANNELS's order with what the database knows of each. */
 export function tutorialsOf(row: TutorialsRow): Tutorials {
   const languages = Object.keys(CHANNELS) as ChannelLanguage[];
@@ -706,14 +709,25 @@ export function tutorialsOf(row: TutorialsRow): Tutorials {
 
 /** Codes that mean a channel must be connected again before its videos can go up. */
 const RECONNECT = /^youtube_(invalid_grant|not_connected|unauthorized|forbidden)/;
+/** YouTube's limit for the day ended the upload: the film waits its turn, and nothing is wrong with it. */
+const DAY_ENDED = /^youtube_(quotaExceeded|dailyLimitExceeded|uploadLimitExceeded)/;
 /**
- * A chosen video still not up after this long, on a channel that put none up
- * in that time, is stuck. YouTube lets a channel put up only so many a day, so
- * a long queue that moves is not.
+ * A chosen video still not up after this long is stuck when its channel put
+ * none up in that time and it should have had its turn: the job put nothing up
+ * on any channel, its own upload failed, or YouTube has no film of it, which
+ * goes first.
  */
 const PUBLISH_DUE_HOURS = 30;
+/**
+ * A new version of a video that is up waits its turn by its score, which goes
+ * by the channel's views, so a channel with few views is passed over for days
+ * (docs/decisions/2026-12-28-the-upload-order-is-a-score.md). It is stuck once
+ * its channel has put none up for this long: that decision's "Reverse if" is a
+ * channel with no upload for weeks.
+ */
+const QUIET_CHANNEL_DAYS = 14;
 
-export function tutorialAlerts(t: Tutorials, now = Date.now()): Alert[] {
+export function tutorialAlerts(t: Tutorials, order: UploadPlace[], now = Date.now()): Alert[] {
   const out: Alert[] = [];
   const ready = t.waiting.filter((w) => !w.chosenAt).length;
   if (ready) out.push({ level: 'watch', key: 'videos-ready', ...many(ready), text: `${plural(ready, 'tutorial video')} ready to publish (Tutorial videos).` });
@@ -723,15 +737,22 @@ export function tutorialAlerts(t: Tutorials, now = Date.now()): Alert[] {
   ])];
   if (reconnect.length) out.push({ level: 'problem', key: 'youtube-refused', ...many(reconnect.length), text: `YouTube refused the ${reconnect.join(', ')} ${reconnect.length === 1 ? 'channel' : 'channels'}: connect again (Tutorial videos).` });
   const due = PUBLISH_DUE_HOURS * 3_600_000;
-  const moving = new Set(t.channels.filter((c) => c.latestAt && now - Date.parse(c.latestAt) <= due).map((c) => c.language as string));
-  const stuck = t.waiting.filter((w) => w.chosenAt && !(w.failed && RECONNECT.test(w.failed)) && now - Date.parse(w.chosenAt) > due && !moving.has(w.language)).length;
+  const latest = new Map<string, number>(t.channels.map((c) => [c.language, c.latestAt ? Date.parse(c.latestAt) : 0]));
+  const uploading = [...latest.values()].some((at) => now - at <= due);
+  const film = (v: Omit<UploadPlace, 'place'>) => `${v.tutorial}/${v.language}/${v.sha256}`;
+  const noUpload = new Set(order.filter((o) => o.place === null).map(film));
+  const stuck = t.waiting.filter((w) => {
+    if (!w.chosenAt || now - Date.parse(w.chosenAt) <= due || (w.failed && RECONNECT.test(w.failed)) || noUpload.has(film(w))) return false;
+    const waitsItsTurn = uploading && w.replaces !== null && (!w.failed || DAY_ENDED.test(w.failed));
+    return now - (latest.get(w.language) ?? 0) > (waitsItsTurn ? QUIET_CHANNEL_DAYS * 24 * 3_600_000 : due);
+  }).length;
   const held = t.channels.reduce((n, c) => n + (c.held ?? 0), 0);
   if (held) out.push({ level: 'watch', key: 'comments-held', ...many(held), text: `${plural(held, 'comment')} held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).` });
   if (stuck) out.push({ level: 'problem', key: 'videos-stuck', ...many(stuck), text: `${plural(stuck, 'tutorial video')} chosen more than ${PUBLISH_DUE_HOURS} hours ago ${stuck === 1 ? 'is' : 'are'} still not on YouTube (Tutorial videos).` });
   return out;
 }
 
-const TUTORIALS_MIGRATION = 'Needs migration 20261028090000_tutorial_videos.sql on this database.';
+const TUTORIALS_MIGRATION = 'Needs migrations 20261028090000_tutorial_videos.sql and 20261228193000_tutorial_upload_score.sql on this database.';
 
 // ---- feedback on the tutorial videos (decisions.md 186) ------------------------------------------
 
@@ -1262,7 +1283,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, assistant, floors, uploads, growth] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, assistant, floors, uploads, growth, uploadOrder] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1298,7 +1319,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<AssistantUse>(query, `select diag.ops_content_assistant() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
     part<Uploads>(query, `select diag.ops_uploads() as v`),
-    part<Growth>(query, `select diag.ops_growth() as v`)
+    part<Growth>(query, `select diag.ops_growth() as v`),
+    part<UploadPlace[]>(query, `select diag.ops_tutorial_queue() as v`)
   ]);
 
   const issues = await issueReads;
@@ -1361,9 +1383,10 @@ export async function opsSections(query: Query): Promise<OpsSections> {
       };
       return ok(s, securityAlerts(s));
     }),
-    tutorials: build([tutorials], TUTORIALS_MIGRATION, () => {
+    // Without the upload order the section says so: a count that cannot leave out the films with no upload would be a false warning.
+    tutorials: build([tutorials, uploadOrder], TUTORIALS_MIGRATION, () => {
       const t = tutorialsOf(val(tutorials));
-      return ok(t, tutorialAlerts(t));
+      return ok(t, tutorialAlerts(t, val(uploadOrder)));
     }),
     videofeedback: build([videofeedback], FEEDBACK_MIGRATION, () => {
       const f = feedbackOf(val(videofeedback));
