@@ -72,6 +72,13 @@
     "phoneLanguageSub": "Yanzu {{language}}",
     "draftNote": "Na'ura ce ta yi fassarorin farko, kuma ana kan duba su. Wasu kalmomi na iya zama ba daidai ba.",
     "restarting": "Ana canja harshe…",
+    "oldAudio": {
+      "ask": "A cire tsohon sautin taimako daga wannan na'ura?",
+      "note": "Taimako yana amfani da wannan sauti ne kawai idan manhajar tana cikin wannan harshe. Idan kuka sake zaɓar wannan harshe, za a sake sauke sautin.",
+      "remove": "Yana cire tsohon sautin taimako, sannan ya canja harshe.",
+      "keep": "Bar shi",
+      "keepHelp": "Yana barin tsohon sautin taimako, kuma ya canja harshe."
+    },
     "help": "Zaɓi harshen da LangQuest zai yi muku magana da shi.",
     "draftBadge": "Fassarar farko",
     "draftSub": "{{language}} · fassarar farko",

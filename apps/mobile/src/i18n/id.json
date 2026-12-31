@@ -70,6 +70,13 @@
     "phoneLanguageSub": "Sekarang {{language}}",
     "draftNote": "Terjemahan draf dibuat oleh mesin dan masih diperiksa. Beberapa kata mungkin salah.",
     "restarting": "Mengganti bahasa…",
+    "oldAudio": {
+      "ask": "Hapus audio bantuan yang lama dari perangkat ini?",
+      "note": "Bantuan memakai audio ini hanya saat aplikasi dalam bahasa ini. Jika Anda memilih bahasa ini lagi, audionya diunduh lagi.",
+      "remove": "Menghapus audio bantuan yang lama, lalu mengganti bahasa.",
+      "keep": "Biarkan",
+      "keepHelp": "Membiarkan audio bantuan yang lama, dan mengganti bahasa."
+    },
     "help": "Pilih bahasa yang dipakai LangQuest untuk berbicara dengan Anda.",
     "draftBadge": "Draf",
     "draftSub": "{{language}} · terjemahan draf",
