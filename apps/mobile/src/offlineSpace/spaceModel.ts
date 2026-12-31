@@ -30,6 +30,9 @@ export interface Space {
   /** Files here that nothing above names (another account's, say): counted, never removed. */
   other: readonly string[];
   sizes: ReadonlyMap<string, number>;
+  /** The app's own record on this device: the texts and the history of everyone's work. Counted, never removed. */
+  texts: number;
+  /** All of the above, once each. */
   total: number;
 }
 
@@ -115,8 +118,23 @@ export function spaceRows(space: Space, open: ReadonlySet<string>, limits: Reado
   if (spare > 0) out.push({ key: 'spare', depth: 0, name: t('offline.space.spare'), bytes: spare, open: null, target: { kind: 'spare' }, waiting: 0 });
   const other = bytesOf(space.other, sizes);
   if (other > 0) out.push({ key: 'other', depth: 0, name: t('offline.space.other'), bytes: other, open: null, target: null, waiting: 0 });
+  if (space.texts > 0) out.push({ key: 'texts', depth: 0, name: t('offline.space.texts'), bytes: space.texts, open: null, target: null, waiting: 0 });
   return out;
 }
+
+/**
+ * The device's whole storage in three parts, for the bar: LangQuest, everything else, and free. `width`: each part's
+ * share in percent, with a part that is there never too thin to see.
+ */
+export function storageParts(disk: { total: number; free: number }, langquest: number): { part: 'langquest' | 'other' | 'free'; bytes: number; width: number }[] {
+  const other = Math.max(0, disk.total - disk.free - langquest);
+  const parts = [{ part: 'langquest' as const, bytes: langquest }, { part: 'other' as const, bytes: other }, { part: 'free' as const, bytes: disk.free }];
+  const shares = parts.map((p) => (p.bytes > 0 ? Math.max(THINNEST, (p.bytes / disk.total) * 100) : 0));
+  const all = shares.reduce((a, b) => a + b, 0);
+  return parts.map((p, i) => ({ ...p, width: all > 0 ? (shares[i]! / all) * 100 : 0 }));
+}
+/** In percent of the bar. */
+const THINNEST = 2;
 
 function languageRows(l: SpaceLanguage, bytes: number, sizes: ReadonlyMap<string, number>, open: ReadonlySet<string>, limits: ReadonlyMap<string, number>): SpaceRow[] {
   const at = { orgId: l.orgId, languageId: l.languageId };

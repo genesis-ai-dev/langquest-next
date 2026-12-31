@@ -363,6 +363,16 @@ export class BlobStore {
     }
   }
 
+  /** The whole of that disk, in use or not; null as for `roomBytes`. */
+  diskBytes(): number | null {
+    if (!this.dir) return null;
+    try {
+      return Paths.totalDiskSpace;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Delete files from these lists, in their order and each used up before
    * the next, until at least `minFreeBytes` is free on the volume and the

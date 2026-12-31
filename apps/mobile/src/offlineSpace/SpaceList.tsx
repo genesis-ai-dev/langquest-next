@@ -19,6 +19,7 @@ import { Block } from '../sync/offline';
 import { askStorage } from '../sync/storageLow';
 import { joined } from '../sync/syncScreenModel';
 import { askRemoval, readSpace, removeSpace, type SpaceRead } from './readSpace';
+import { StorageBar } from './StorageBar';
 import { RemoveSpaceSheet } from './RemoveSpaceSheet';
 import { markLargest, SPACE_STEP, spaceRows, spaceShares, worthRemoving, type RemovalPlan, type SpaceRow } from './spaceModel';
 
@@ -52,7 +53,9 @@ export function SpaceList(props: { ctx: Ctx; /** Free space when it is low (sync
       .catch((e: unknown) => { if (!left) latest.current.toast(failureMessage('offline space', e), 'problem'); });
     return () => { left = true; };
   }, [store, languageId, actorId, orgKey, again]);
-  const helps = !!read && low !== null && worthRemoving(read.space.total, low, LOW_STORAGE_BYTES);
+  // What a removal could free: the texts and the history stay.
+  const offline = read ? read.space.total - read.space.texts : 0;
+  const helps = !!read && low !== null && worthRemoving(offline, low, LOW_STORAGE_BYTES);
   const rows = useMemo(() => {
     const all = read ? spaceRows(read.space, open, limits) : [];
     return helps ? markLargest(all) : all;
@@ -87,10 +90,12 @@ export function SpaceList(props: { ctx: Ctx; /** Free space when it is low (sync
   if (rows.length === 0) return null;
   return (
     <>
-      <SectionLabel label={joined(t('offline.space.title'), formatBytes(read.space.total))} />
+      {/* With the bar, LangQuest's size is beside its name there: the device uses far more than that. */}
+      <SectionLabel label={read.disk ? t('offline.space.title') : joined(t('offline.space.title'), formatBytes(read.space.total))} />
+      {read.disk ? <StorageBar disk={read.disk} langquest={read.space.total} /> : null}
       {low !== null ? (
         <Block icon="warning" tint={TINT.amberText} bg={TINT.amber} title={t('offline.space.low')}
-          body={helps ? t('offline.space.lowHere') : t('offline.space.lowElsewhere', { size: formatBytes(read.space.total) })} />
+          body={helps ? t('offline.space.lowHere') : t('offline.space.lowElsewhere', { size: formatBytes(offline) })} />
       ) : null}
       <Group>
         {rows.map((r, i) => (r.more !== undefined ? (

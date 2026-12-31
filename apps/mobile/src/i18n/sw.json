@@ -4835,7 +4835,7 @@
       "rest": "Faili ambazo si za kifungu kimoja tu",
       "spare": "Vipakuliwa ambavyo hakuna kifungu kilichohifadhiwa kinachovitumia",
       "other": "Faili nyingine",
-      "notCounted": "Programu, maandishi yake na historia yake havihesabiwi.",
+      "notCounted": "Programu yenyewe haihesabiwi.",
       "waiting_one": "Kifungu {{count, number}} kina kazi ambayo bado haijapakiwa",
       "waiting_other": "Vifungu {{count, number}} vina kazi ambayo bado haijapakiwa",
       "remove": "Ondoa {{name}} kwenye kifaa hiki",
@@ -4857,7 +4857,11 @@
       "free": "{{size}} ziko wazi kwenye kifaa hiki",
       "lowHere": "Alama zilizo hapa chini zinaonyesha kinachotumia nafasi kubwa zaidi.",
       "lowElsewhere": "Maudhui ya nje ya mtandao ya LangQuest yanatumia {{size}} tu hapa. Ili kupata nafasi zaidi, ondoa picha, video au programu nyingine.",
-      "largest": "Hutumia nafasi kubwa zaidi"
+      "largest": "Hutumia nafasi kubwa zaidi",
+      "texts": "Maandishi na historia",
+      "barLangquest": "LangQuest",
+      "barOther": "Nyingine",
+      "barFree": "Wazi"
     },
     "web": {
       "title": "Mtandao ukikatika",

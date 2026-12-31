@@ -559,6 +559,8 @@ Expected:
   free space, and on the organization, language and book that use the most.
   Where LangQuest uses little, it says to remove photos, videos or other
   apps, and marks no line.
+- On a phone, a bar shows the whole storage: LangQuest, other and free, each
+  with its size.
 
 ---
 

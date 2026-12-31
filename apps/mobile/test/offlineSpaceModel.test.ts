@@ -1,4 +1,4 @@
-import { markLargest, materialToRemove, removalPlan, removalsOf, spaceRows, spaceShares, worthRemoving, type Space, type SpaceLanguage } from '../src/offlineSpace/spaceModel';
+import { markLargest, materialToRemove, removalPlan, removalsOf, spaceRows, spaceShares, storageParts, worthRemoving, type Space, type SpaceLanguage } from '../src/offlineSpace/spaceModel';
 
 /**
  * "Space used on this device" (docs/decisions/2026-12-31-a-person-removes-offline-content-by-hand.md). Why these tests:
@@ -24,7 +24,7 @@ const space = (): Space => ({
     ] },
     { orgId: 'o2', name: 'Other team', languages: [language('o2', 'far', { groups: [{ key: 'folder:f', name: 'Water', units: [unit('w')] }], audio: new Map([['w', ['c1']]]) })] }
   ],
-  spare: ['old'], other: ['x'], sizes, total: 802
+  spare: ['old'], other: ['x'], sizes, texts: 20, total: 822
 });
 const waiting = new Map([['o1/big', new Set(['u2'])]]);
 
@@ -41,7 +41,8 @@ describe('the lines', () => {
       ['lang:o1/big/book:jhn', 2, 70],
       ['lang:o1/small', 1, 70],
       ['spare', 0, 5],
-      ['other', 0, 7]
+      ['other', 0, 7],
+      ['texts', 0, 20]
     ]);
     expect(spaceShares(space())).toBe(true);
   });
@@ -64,6 +65,20 @@ describe('the mark of a device almost out of room', () => {
     expect(worthRemoving(40 * MB, 200 * MB, 1000 * MB)).toBe(false);
     expect(worthRemoving(120 * MB, 200 * MB, 1000 * MB)).toBe(true);
     expect(worthRemoving(40 * MB, 980 * MB, 1000 * MB)).toBe(true);
+  });
+});
+
+describe('the bar of the whole storage', () => {
+  it('has LangQuest, everything else and free, which come to all of it', () => {
+    expect(storageParts({ total: 1000, free: 300 }, 200)).toEqual([
+      { part: 'langquest', bytes: 200, width: 20 }, { part: 'other', bytes: 500, width: 50 }, { part: 'free', bytes: 300, width: 30 }
+    ]);
+  });
+  it('keeps a small part wide enough to see, and never runs over', () => {
+    const parts = storageParts({ total: 64_000, free: 600 }, 130);
+    expect(parts[0]!.width).toBeGreaterThan(1.9);
+    expect(parts.reduce((n, p) => n + p.width, 0)).toBeCloseTo(100);
+    expect(storageParts({ total: 100, free: 90 }, 30)[1]).toEqual({ part: 'other', bytes: 0, width: 0 });
   });
 });
 

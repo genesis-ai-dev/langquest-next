@@ -272,13 +272,17 @@ test('SYNC-039 The space used by organization, language, book and passage: remov
   await expect.poll(async () => serverHasAudio(w, 'TRANS', await lastComposed(page, w, 'P-NEW')), { timeout: 60_000 }).toBe(true);
 
   // A device almost out of room says so on the cloud and on the fold, and marks no line here: LangQuest holds little.
-  await page.addInitScript(() => { (globalThis as { __langquestFreeBytes?: number }).__langquestFreeBytes = 620 * 1024 * 1024; });
+  await page.addInitScript(() => {
+    Object.assign(globalThis, { __langquestFreeBytes: 620 * 1024 * 1024, __langquestDiskBytes: 64 * 1024 ** 3 });
+  });
   await page.reload();
   await expect(byId(page, 'sync-low')).toBeVisible({ timeout: 60_000 });
   await readyForOffline(page);
   await expect(byId(page, 'sync-ready')).toContainText('620 MB free on this device');
   await expect(text(page, /^LangQuest's offline content uses only [\d.,]+ (KB|MB) here\./)).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('[data-testid^="space-largest-"]')).toHaveCount(0);
+  // The whole storage as a bar, each part named with its size.
+  await expect(byId(page, 'storage-bar')).toContainText(/LangQuest [\d.,]+ (KB|MB).*Other 63\.\d GB.*Free 620 MB/);
   await context.close();
 });
 

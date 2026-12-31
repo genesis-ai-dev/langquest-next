@@ -4835,7 +4835,7 @@
       "rest": "Files that belong to no single passage",
       "spare": "Downloads that no kept passage uses",
       "other": "Other files",
-      "notCounted": "The app, its texts and its history are not counted.",
+      "notCounted": "The app itself is not counted.",
       "waiting_one": "{{count, number}} passage has work that isn't uploaded yet",
       "waiting_other": "{{count, number}} passages have work that isn't uploaded yet",
       "remove": "Remove {{name}} from this device",
@@ -4857,7 +4857,11 @@
       "free": "{{size}} free on this device",
       "lowHere": "The marks below show what uses the most space.",
       "lowElsewhere": "LangQuest's offline content uses only {{size}} here. To get more space, remove photos, videos or other apps.",
-      "largest": "Uses the most space"
+      "largest": "Uses the most space",
+      "texts": "Texts and history",
+      "barLangquest": "LangQuest",
+      "barOther": "Other",
+      "barFree": "Free"
     },
     "web": {
       "title": "If the connection drops",

@@ -25,6 +25,10 @@ not uploaded to the server, and the person is told what goes before it does.
   here, uses it.
 - **Other files.** Files that no list here names, such as another account's,
   are counted and never offered for removal.
+- **The bar.** The device's whole storage as one bar: LangQuest, other and
+  free. LangQuest is the files here and the app's own record of texts and
+  history; the installed app counts as other, since a phone does not say its
+  size, and the screen says so.
 - **The mark.** Under 1 GB free, twice what is kept for recording, the sync
   cloud, "Ready for offline", and the largest organization, language and book
   carry one amber mark, so a person can follow it to what to remove. Where

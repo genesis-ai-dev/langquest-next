@@ -4835,7 +4835,7 @@
       "rest": "Mga file na hindi sa iisang sipi lang",
       "spare": "Mga download na hindi ginagamit ng anumang naka-save na sipi",
       "other": "Iba pang file",
-      "notCounted": "Hindi binibilang ang app, ang mga teksto nito at ang history nito.",
+      "notCounted": "Hindi binibilang ang app mismo.",
       "waiting_one": "May gawang hindi pa na-upload ang {{count, number}} sipi",
       "waiting_other": "May gawang hindi pa na-upload ang {{count, number}} sipi",
       "remove": "Alisin ang {{name}} sa device na ito",
@@ -4857,7 +4857,11 @@
       "free": "{{size}} ang bakante sa device na ito",
       "lowHere": "Ipinapakita ng mga marka sa ibaba kung ano ang gumagamit ng pinakamalaking espasyo.",
       "lowElsewhere": "{{size}} lang ang ginagamit dito ng offline na content ng LangQuest. Para magkaroon ng mas malaking espasyo, mag-alis ng mga larawan, video o ibang app.",
-      "largest": "Gumagamit ng pinakamalaking espasyo"
+      "largest": "Gumagamit ng pinakamalaking espasyo",
+      "texts": "Mga teksto at history",
+      "barLangquest": "LangQuest",
+      "barOther": "Iba pa",
+      "barFree": "Bakante"
     },
     "web": {
       "title": "Kung maputol ang koneksiyon",

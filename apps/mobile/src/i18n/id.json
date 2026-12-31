@@ -4688,7 +4688,7 @@
       "rest": "File yang bukan milik satu perikop saja",
       "spare": "Unduhan yang tidak dipakai perikop yang disimpan",
       "other": "File lain",
-      "notCounted": "Aplikasi, teks, dan riwayatnya tidak dihitung.",
+      "notCounted": "Aplikasinya sendiri tidak dihitung.",
       "waiting_other": "{{count, number}} perikop punya pekerjaan yang belum diunggah",
       "remove": "Hapus {{name}} dari perangkat ini",
       "removeHelp": "Menampilkan apa yang akan dihapus dan bertanya sebelum menghapus. Pekerjaan yang belum diunggah selalu tetap ada.",
@@ -4706,7 +4706,11 @@
       "free": "{{size}} kosong di perangkat ini",
       "lowHere": "Tanda di bawah menunjukkan apa yang memakai ruang paling banyak.",
       "lowElsewhere": "Konten offline LangQuest hanya memakai {{size}} di sini. Untuk mendapat ruang lebih, hapus foto, video, atau aplikasi lain.",
-      "largest": "Memakai ruang paling banyak"
+      "largest": "Memakai ruang paling banyak",
+      "texts": "Teks dan riwayat",
+      "barLangquest": "LangQuest",
+      "barOther": "Lainnya",
+      "barFree": "Kosong"
     },
     "web": {
       "title": "Jika koneksi terputus",

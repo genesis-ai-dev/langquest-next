@@ -15,6 +15,7 @@ import { removeStudyFiles, STUDY_WANTS, studyFileSizes } from '../study/studyFil
 import { BY_ADDRESS, readStudyUnits, STUDY_UNITS, studyUnitsWithout } from '../study/studyUnits';
 import type { BlobStore } from '../sync/blobs';
 import { forgetChoiceFor } from '../sync/contentChoice';
+import { deviceStorage } from '../sync/storageLow';
 import { serverTransport } from '../sync/serverTransport';
 import {
   languageKey, materialToRemove, removalPlan, removalsOf, spaceGroups, spacePassages, type RemovalPlan, type Space, type SpaceLanguage, type SpaceTarget
@@ -23,6 +24,8 @@ import {
 /** What was read, with what a removal needs of each language. */
 export interface SpaceRead {
   space: Space;
+  /** The device's whole storage and what is free of it; null where it cannot say. */
+  disk: { total: number; free: number } | null;
   spaces: ReadonlyMap<string, LanguageSpace>;
   /** What the saved lists of languages the list does not show need (another account's): never removed. */
   neededElsewhere: ReadonlySet<string>;
@@ -80,11 +83,12 @@ export async function readSpace(ctx: Ctx, orgs: readonly { orgId: string; name: 
   const neededElsewhere = new Set([...material].filter(([key]) => !spaces.has(key)).flatMap(([, m]) => m.all));
   const rest = [...sizes.keys()].filter((f) => !named.has(f));
   const ours = await downloaded(rest);
-  let total = 0;
+  const { bytes: texts } = await store.footprint();
+  let total = texts;
   for (const bytes of sizes.values()) total += bytes;
   const spare = rest.filter((f) => ours.has(f) && !neededElsewhere.has(f));
   const spared = new Set(spare);
-  return { space: { orgs: out, spare, other: rest.filter((f) => !spared.has(f)), sizes, total }, spaces, neededElsewhere, files };
+  return { space: { orgs: out, spare, other: rest.filter((f) => !spared.has(f)), sizes, texts, total }, disk: deviceStorage(files), spaces, neededElsewhere, files };
 }
 
 /** Which of these files are reference material a source, the library or the organization's file store gave this device, and can give again. */

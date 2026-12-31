@@ -4982,7 +4982,7 @@
       "rest": "Fichiers qui n’appartiennent pas à un seul passage",
       "spare": "Téléchargements qu’aucun passage gardé n’utilise",
       "other": "Autres fichiers",
-      "notCounted": "L’application, ses textes et son historique ne sont pas comptés.",
+      "notCounted": "L’application elle-même n’est pas comptée.",
       "waiting_one": "{{count, number}} passage a du travail pas encore envoyé",
       "waiting_many": "{{count, number}} passages ont du travail pas encore envoyé",
       "waiting_other": "{{count, number}} passages ont du travail pas encore envoyé",
@@ -5008,7 +5008,11 @@
       "free": "{{size}} libres sur cet appareil",
       "lowHere": "Les marques ci-dessous montrent ce qui utilise le plus d’espace.",
       "lowElsewhere": "Le contenu hors-ligne de LangQuest n’utilise que {{size}} ici. Pour avoir plus d’espace, supprimez des photos, des vidéos ou d’autres applications.",
-      "largest": "Utilise le plus d’espace"
+      "largest": "Utilise le plus d’espace",
+      "texts": "Textes et historique",
+      "barLangquest": "LangQuest",
+      "barOther": "Autres",
+      "barFree": "Libre"
     },
     "web": {
       "title": "Si la connexion est coupée",

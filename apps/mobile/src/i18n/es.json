@@ -4982,7 +4982,7 @@
       "rest": "Archivos que no son de un solo pasaje",
       "spare": "Descargas que ningún pasaje guardado usa",
       "other": "Otros archivos",
-      "notCounted": "No se cuentan la app, sus textos ni su historial.",
+      "notCounted": "La app en sí no se cuenta.",
       "waiting_one": "{{count, number}} pasaje tiene trabajo que aún no se ha subido",
       "waiting_many": "{{count, number}} pasajes tienen trabajo que aún no se ha subido",
       "waiting_other": "{{count, number}} pasajes tienen trabajo que aún no se ha subido",
@@ -5008,7 +5008,11 @@
       "free": "{{size}} libres en este dispositivo",
       "lowHere": "Las marcas de abajo muestran lo que usa más espacio.",
       "lowElsewhere": "El contenido sin conexión de LangQuest usa solo {{size}} aquí. Para tener más espacio, quita fotos, videos u otras apps.",
-      "largest": "Usa más espacio"
+      "largest": "Usa más espacio",
+      "texts": "Textos e historial",
+      "barLangquest": "LangQuest",
+      "barOther": "Otros",
+      "barFree": "Libre"
     },
     "web": {
       "title": "Si se corta la conexión",

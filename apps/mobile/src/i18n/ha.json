@@ -4835,7 +4835,7 @@
       "rest": "Fayilolin da ba na nassi ɗaya kaɗai ba",
       "spare": "Abubuwan da aka sauke waɗanda babu nassin da aka ajiye da yake amfani da su",
       "other": "Sauran fayiloli",
-      "notCounted": "Ba a ƙirga manhajar, rubutunta da tarihinta ba.",
+      "notCounted": "Ba a ƙirga manhajar kanta ba.",
       "waiting_one": "Nassi {{count, number}} yana da aikin da ba a aika ba tukuna",
       "waiting_other": "Nassosi {{count, number}} suna da aikin da ba a aika ba tukuna",
       "remove": "Cire {{name}} daga wannan na'ura",
@@ -4857,7 +4857,11 @@
       "free": "{{size}} babu komai a wannan na'ura",
       "lowHere": "Alamomin da ke ƙasa suna nuna abin da ya fi cin wuri.",
       "lowElsewhere": "Abubuwan LangQuest na aiki ba intanet suna amfani da {{size}} kawai a nan. Don samun ƙarin wuri, ku cire hotuna, bidiyo ko wasu manhajoji.",
-      "largest": "Ya fi cin wuri"
+      "largest": "Ya fi cin wuri",
+      "texts": "Rubutu da tarihi",
+      "barLangquest": "LangQuest",
+      "barOther": "Sauran",
+      "barFree": "Babu komai"
     },
     "web": {
       "title": "Idan intanet ya katse",

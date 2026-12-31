@@ -20,6 +20,15 @@ function freeNow(): number | null {
   return given ?? store?.freeBytes() ?? null;
 }
 
+/** The device's whole storage and what is free of it, for the bar in the list; null where the device cannot say. */
+export function deviceStorage(files: BlobStore): { total: number; free: number } | null {
+  const given = isTestBuild() ? (globalThis as { __langquestDiskBytes?: number }).__langquestDiskBytes : undefined;
+  store ??= files;
+  const total = given ?? files.diskBytes();
+  const now = freeNow();
+  return total !== null && now !== null && total > 0 && now <= total ? { total, free: now } : null;
+}
+
 function ask(): void {
   const now = freeNow();
   // Told only when the mark comes or goes, or the size said beside it moves by a tenth of the limit.
