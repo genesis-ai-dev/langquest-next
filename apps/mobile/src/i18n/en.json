@@ -4125,7 +4125,7 @@
       "sayInstead": "Say it instead",
       "sayInsteadSub": "A voice note on this passage. Your team hears it here.",
       "someoneElse": "Someone else should do this",
-      "someoneElseRecord": "Ask a person on the team, or someone outside by WhatsApp or text",
+      "someoneElseRecord": "Ask a person on the team",
       "someoneElseCheck": "{{kind}}: ask a person, a group, or someone outside by WhatsApp or text",
       "alreadyDid": "We already did this",
       "alreadyDidSub": "Say when and how the {{check}} happened",

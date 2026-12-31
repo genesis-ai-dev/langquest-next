@@ -4621,7 +4621,7 @@
       "sayInstead": "قلها بدلًا من ذلك",
       "sayInsteadSub": "ملاحظة صوتية على هذا المقطع. يسمعها فريقك هنا.",
       "someoneElse": "يجب أن يعمل هذا شخص آخر",
-      "someoneElseRecord": "اطلب من شخص في الفريق، أو من شخص خارجه عبر WhatsApp أو رسالة نصية",
+      "someoneElseRecord": "اطلب من شخص في الفريق",
       "someoneElseCheck": "{{kind}}: اطلب من شخص، أو مجموعة، أو من شخص خارج الفريق عبر WhatsApp أو رسالة نصية",
       "alreadyDid": "عملنا هذا من قبل",
       "alreadyDidSub": "قل متى وكيف حدث {{check}}",

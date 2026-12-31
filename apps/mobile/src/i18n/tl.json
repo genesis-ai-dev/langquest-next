@@ -4125,7 +4125,7 @@
       "sayInstead": "Sabihin na lang ito",
       "sayInsteadSub": "Isang voice note sa siping ito. Maririnig ito rito ng iyong pangkat.",
       "someoneElse": "Iba ang dapat gumawa nito",
-      "someoneElseRecord": "Humiling sa isang tao sa pangkat, o sa isang taga-labas sa WhatsApp o text",
+      "someoneElseRecord": "Humiling sa isang tao sa pangkat",
       "someoneElseCheck": "{{kind}}: humiling sa isang tao, isang grupo, o isang taga-labas sa WhatsApp o text",
       "alreadyDid": "Nagawa na namin ito",
       "alreadyDidSub": "Sabihin kung kailan at paano nangyari ang {{check}}",
