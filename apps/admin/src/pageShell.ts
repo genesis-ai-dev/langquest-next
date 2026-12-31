@@ -55,6 +55,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   systems: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
   stages: '<rect x="3" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="15" width="7" height="5" rx="1.2"/><path d="M10 6.5h4M17.5 9v6M14 17.5H8.5a2 2 0 01-2-2V9"/>',
   map: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6 7.7l5 8.6M18 7.7l-5 8.6"/>',
+  questions: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8.5 10.5l2.5 2.5 4.5-5"/>',
   ask: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M9.5 9a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 15v.01"/>',
   web: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
   go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -205,10 +206,12 @@ function navNow() {
 
 function drawNav() {
   const v = view();
-  const st = navNow();
+  const st = navNow(), asks = yqCount();
   const inFold = (grp) => (v.name === 'fold' && v.id === grp.fold) || (v.name === 'group' && grp.ids.includes(v.id));
   const page = (id, sub) => navLine('#g/' + id, id, titleOf(id), v.name === 'group' && v.id === id, st[id], sub);
   $('nav').innerHTML = navLine('#', 'overview', 'Overview', v.name === 'start') +
+    // Every thing that waits for a person's answer, in one list, right after the Overview (pageQuestions.ts).
+    navLine('#g/questions', 'questions', 'Your questions', v.name === 'questions', { count: asks || 0, dot: asks ? 'watch' : 'ok' }) +
     NAV.map((grp) => grp.fold
       // One line for the group; its pages show under it while one of them, or the group's page, is open.
       ? '<div class="group sep"></div>' + navLine('#' + grp.fold, grp.fold, grp.title, v.name === 'fold' && v.id === grp.fold, navFold(grp.ids, st, LEVELS)) +
@@ -217,7 +220,7 @@ function drawNav() {
         // The map of how the videos and the issues go through their stages stands with their pages.
         (grp.ids.includes('issues') ? navLine('#stages', 'stages', STAGES_TITLE, v.name === 'stages') : '')).join('') +
     navLine('#map', 'map', 'Map', v.name === 'map');
-  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'stages' ? STAGES_TITLE : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
+  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'questions' ? 'Your questions' : v.name === 'stages' ? STAGES_TITLE : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
   $('view-title').textContent = title;
   document.title = title + ' · LangQuest operations';
   document.body.classList.toggle('view-group', v.name === 'group');

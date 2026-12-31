@@ -775,7 +775,7 @@ with 40,000 installs and 3 years of totals.
 
 The page has a short menu on the left (`apps/admin/src/pageShell.ts` `NAV`,
 `docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`): Overview;
-The product (Releases, Phones and browsers, People and organizations,
+Your questions; The product (Releases, Phones and browsers, People and organizations,
 Uploads, Work safety, Roadmap); Care (User reports, User issues, Research,
 Support, Tutorial videos, Nightly tests, Agent sessions); the Videos and issues map
 (`docs/stage-map.md`); one line Systems; and Map.
@@ -812,25 +812,74 @@ The page opens on the Overview (`apps/admin/src/pageOverview.ts`
 `overviewPlan`, `drawStart`), which says only what to act on, top to bottom:
 the sentence; four numbers of today; one grey row for the parts the
 dashboard itself could not read, each reason said once, with Read again
-(`unreadSaid`); Your list for today; Needs you; You decide beside On its way; Watching as chips;
-and Resolved. A page whose work is a list is one row of You decide ("User
+(`unreadSaid`); the first 3 of Your questions; Needs you; You decide beside On
+its way; Watching as chips; and Resolved. A page whose work is a list is one row of You decide ("User
 issues: 12 wait on you", with what waits in a few words: `issuesYou`,
 `issuesYouSaid`), not a row for each item. An issue whose run ended before it
 wrote a verdict is not a choice: the row counts those apart and has one
 button that sends each back to Claude (`user-issue-note`). Each list shows
 its first 4 rows and a Show all button.
 
-**Your list for today** (`apps/admin/src/pageDay.ts`,
-`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`) holds
-at most 10 things that wait for a developer and have one recommended answer:
-a proven fix ("Merge pull request N"), the words of an issue card's What to do
-button, or the research team's first choice. A serious research item comes
-first, then the fixes that are ready, the longest wait first; a low item stays
-on the Research page. Each has a tick, and one button sends every answer with
-a tick, after it says how many fixes go live. An answer is the same message
-that the card sends (`user-issue-note`). The list is then done until the next
-day in that browser; a button shows the next ones. Tutorial videos have their
-own page and are not in the list.
+**Your questions** (`#g/questions`, `apps/admin/src/pageQuestions.ts`,
+`docs/decisions/2026-12-31-one-list-with-all-the-questions.md`) is the one
+list of what waits for a person's answer, and the menu line's number is its
+open questions. The Overview shows the first 3 titles and a link to the rest.
+Each thing is in the list one time (`yqRead`):
+
+- a user issue or a research item that waits on a person (`issueWay`,
+  `researchWay`), also one with no recommended answer or no proof;
+- an open pull request of the fix team that no card has, and an open one that
+  a person wrote for an issue. The second has only the text box and goes last;
+- a tutorial video's suggestion that waits for a Yes, and a fix of the app
+  that a film asked for. A held film, a comment to answer and a film that
+  failed stay on Tutorial videos, because Yes and No do not answer them.
+
+An issue that has an answer already is not in the list, so its number can be
+lower than "waits on you" on User issues, which counts the issue until Claude
+acts on the answer.
+
+What can hurt a team first goes first, then the one that waits longest
+(`yqSort`). A card has its title, which opens the full card window over the
+list; the drawing of the issue, the before and after pictures of the fix, or
+a line that says there is no picture yet; one question; why the question
+comes to a person (`yqWhy`, from the fix record's reason and paths); how long
+it waits; and what each name on it means that a person does not see in the
+app (`YQ_NAMES`). The answers are the messages that the full card sends
+(`user-issue-note` and the video routes), so nothing new reads them:
+
+| The question | Yes | No |
+| --- | --- | --- |
+| Do you want this change? (it has proof, and no failed check) | `merge it` | Claude closes the pull request and the issue |
+| The same, but the change no longer fits the newest code | Claude writes it again on the newest code, and then it merges | The same |
+| The change has no proof, or a check failed | Claude proves or repairs it, and asks again | The same |
+| Which one do you want? | One button for each way. The team's pick has a mark | |
+
+Words in the text box go with the button that the person taps. Yes with words
+never merges: Claude first does what the words say, shows the result and asks
+again. Send alone sends only the words. Each answer waits 5 seconds
+with an Undo button, and then goes; an answer that still waits goes at once
+when the person leaves the page or hides its tab. The answered card says what
+happens now, and it leaves the list on the next visit. An answer the server
+refused says so and gives the words back.
+
+**These merge without you** stands under the questions. A pull request of the
+fix team that merges by itself after a time has this line in the first 3
+lines of its body:
+
+```
+<!-- agent-team: merges after 2027-01-01T05:00:00.000Z -->
+```
+
+`mergesAfter` in `sources/fixes.ts` reads it into `FixPr.mergesAt`, for an open
+pull request only. Such a change is no question. Its card says what changes and
+when it merges in the viewer's clock, and has one button, Stop it, which sends
+`Stop it. Wait for my yes.` The card is then a question. Each other place that
+says who acts next (`issueNext`, `issueWay`, the dots, the card's timeline)
+says the same: nothing for a person, the time of the merge, and Stop it.
+
+A Yes is offered only when it can work, so `sources/fixes.ts` reads whether
+GitHub can merge each open pull request of the team (the branches
+`user-issue/lan-N`, at most `CONFLICT_READS` = 40), and the newest 12 others.
 
 The map of every part where a problem
 can happen (`apps/admin/src/pageSysMap.ts`,

@@ -60,13 +60,15 @@ const RESEARCH_TABS = [['you', 'Waits on you'], ['team', 'For the fix team'], ['
 /**
  * Where one item is: its tab, its pill and whether it waits for a developer. fix is the agent team's record of
  * its Linear issue (sources/ops.ts UserIssueFix), when the fix team wrote one; notes are the instructions sent
- * from its card. An item asked of a developer that has an instruction goes to the fix team with it.
+ * from its card. An item asked of a developer that has an instruction goes to the fix team with it. later: when the
+ * fix's pull request merges by itself after a time (pageIssues.ts laterOf), else ''.
  */
-function researchWay(item, fix, notes) {
+function researchWay(item, fix, notes, later) {
   if (item.decision === 'reject') return { tab: 'reject', pill: ['Rejected', ''] };
   if (item.decision === 'watch') return { tab: 'watch', pill: ['Claude watches it', ''] };
   const told = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working');
   if (told) return { tab: 'team', pill: ['Claude acts next', 'claude'] };
+  if (fix && later) return { tab: 'team', pill: ['Merges by itself', 'claude'] };
   if (fix && fix.decision === 'merge') return { tab: 'fixed', pill: ['Fixed by Claude', 'done'] };
   if (fix && fix.pr) return { tab: 'you', pill: ['Fix waits on you', 'you'] };
   if (item.action === 'ask') return { tab: 'you', pill: ['Your choice', 'you'] };
@@ -175,18 +177,20 @@ function choicesHtml(item, notes) {
  * recommends, so far, and what to do now. The first sentence of each of the team's lines; the rest under Details.
  */
 function researchFace(item, way, fix, notes) {
-  const proof = fix && fix.pr ? fixProof(fix) : null;
+  const proof = fix && fix.pr ? fixProof(fix) : null, later = laterOf(fix);
   const says = researchSays(item);
   const fixLineSaid = fix && fix.pr
-    ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', outLink(PR_URL + fix.pr, 'Pull request ' + esc(fix.pr)) + (fix.decision === 'merge' ? ' merges by itself.' : '.') + (fix.card && fix.card.solution ? ' ' + esc(firstSaid(fix.card.solution)) : ''), proof && proof.state === 'proven' ? 'good' : '']
+    ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', outLink(PR_URL + fix.pr, 'Pull request ' + esc(fix.pr)) + (later ? ' ' + esc(mergesSaid(later)) + '.' : fix.decision === 'merge' ? ' merges by itself.' : '.') + (fix.card && fix.card.solution ? ' ' + esc(firstSaid(fix.card.solution)) : ''), proof && proof.state === 'proven' ? 'good' : '']
     : says ? esc(firstSaid(says)) + (item.deadline ? ' Deadline: ' + esc(item.deadline) + '.' : '') : '';
   const ud = userIssuesData() || {};
   const soFar = item.issue ? issueSoFar({ firstAt: item.firstAt, steps: ud.steps ? ud.steps[item.issue] : [], notes }) : item.firstAt ? 'Found ' + dayOf(item.firstAt) + '.' : '';
   const n = fix && fix.pr;
   const going = (notes || []).some((x) => x.state === 'waiting' || x.state === 'working' || (x.local && x.state === 'sending'));
   // Prove the cause and the fix: a button sends those words to Claude (pageFace.ts askButton, Caleb Koster, 2026-12-22).
-  const ask = !going && n && way.tab === 'you' && !(proof && proof.state === 'proven') && !planGoing(fix) ? proveAsk(n) : null;
+  // A fix that merges by itself after a time has the words and the button of a user issue's card (pageFace.ts issueNext).
+  const ask = !going && later ? STOP_ASK : !going && n && way.tab === 'you' && !(proof && proof.state === 'proven') && !planGoing(fix) ? proveAsk(n) : null;
   const todo = going ? 'Nothing. Claude works on your message now.'
+    : later ? 'Nothing. Pull request ' + n + ' ' + mergesSaid(later) + '. Tap Stop it to keep it.'
     : way.tab === 'reject' ? 'Nothing. The team rejected it.'
     : way.tab === 'watch' ? 'Nothing now. The team looks again later.'
     : way.tab === 'fixed' ? 'Nothing. Claude fixed it.'
@@ -243,7 +247,7 @@ function researchHtml(raw) {
   const team = d.team || RESEARCH_TEAM;
   const titles = Object.fromEntries(team.map((b) => [b.id, b.title]));
   const items = researchOrder(d.items).map((i) => ({ ...i, beatTitle: titles[i.beat] || (i.like ? 'Same mistake in other places' : '') }));
-  const rows = items.map((item) => ({ item, way: researchWay(item, item.issue && d.fixes ? d.fixes[item.issue] : null, item.issue && d.notes ? d.notes[item.issue] : null) }));
+  const rows = items.map((item) => ({ item, way: researchWay(item, item.issue && d.fixes ? d.fixes[item.issue] : null, item.issue && d.notes ? d.notes[item.issue] : null, laterOf(item.issue && d.fixes ? d.fixes[item.issue] : null)) }));
   const t = researchTabs(rows.map((x) => x.way), researchTab);
   const rep = researchReport(d.reports, researchDay);
   const waiting = t.count.you;
