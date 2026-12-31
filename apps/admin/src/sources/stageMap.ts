@@ -255,7 +255,7 @@ export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Video
     ...(s ? setOf(s.settings) : {})
   };
   const past = pastOf(places, videos, issueMoves(f.issues, f.steps, at, from), from, now);
-  return { live, past, ...(waits ? { waits: waitsOf(f.issues, at, waits, prs, videos, past, now) } : {}), at: nowMs };
+  return { live, past, ...(waits ? { waits: waitsOf(f.issues, at, waits, videos, past, now) } : {}), at: nowMs };
 }
 
 export const STAGE_MAP_MIGRATION = 'Needs migration 20261223180000_stage_map.sql on this database.';

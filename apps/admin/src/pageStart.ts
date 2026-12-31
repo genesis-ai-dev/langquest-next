@@ -201,7 +201,8 @@ function whyInOrder(o) {
 }
 /**
  * The issues that wait for Claude, in the order the runs take them (docs/agent-team.md "Which issue Claude
- * takes first", ops_user_issue_order): Linear's priority, then people, kinds, places, times and the oldest.
+ * takes first", mostUrgentFirst in scripts/user-issues-fix.mjs): what a person sent, then the priority, then the
+ * place ops_user_issue_order gave it.
  * Each has its place, how many wait, and why (whyFirst). Before the order's migration is there, the issues
  * never tried, the oldest first, with no why.
  */
@@ -209,7 +210,9 @@ function claudeLine(userissues, work) {
   const order = userissues && Array.isArray(userissues.order) ? userissues.order : null;
   if (!order) return claudeQueue(work).map((i, n, all) => ({ ...i, place: n + 1, of: all.length, whyFirst: null }));
   const byIssue = new Map(work.map((w) => [w.issue, w]));
+  const urgency = (o) => o.sent === true ? 0 : [1, 2, 4].includes(o.priority) ? o.priority : 3;
   return order.filter((o) => o && o.issue && (!byIssue.has(o.issue) || ['queued', 'proving'].includes(byIssue.get(o.issue).state)))
+    .sort((a, b) => urgency(a) - urgency(b))
     .map((o, n, all) => ({ ...(byIssue.get(o.issue) || { issue: o.issue }), from: o.from, place: n + 1, of: all.length, whyFirst: whyInOrder(o) }));
 }
 /** At most this many issues get a fix in one run (scripts/user-issues-fix.mjs FIX_MAX). */

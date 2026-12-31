@@ -24,7 +24,7 @@ export function numberIn(value) {
  * is a fault of the flow (flowFaults), so a typing mistake never starts 300 agents or stops a limit of tries.
  */
 export const LIMITS = {
-  fix: { max: [0, 10], tries: [1, 10], limit: [20, 300], pauseMax: [0, 1000] },
+  fix: { max: [0, 10], tries: [1, 10], limit: [20, 300] },
   merge: { tries: [1, 10], limit: [1, 168] },
   gone: { max: [1, 10] },
   film: { max: [1, 8], days: [1, 60] },
@@ -114,6 +114,9 @@ const TOLD_KEYS = ['job', 'question'];
 /** Settings that only say something to a person who looks at the map. */
 const SAID_KEYS = ['perDay', 'means'];
 
+/** Settings that no code reads since 2026-12-31: a draft from before still names them. */
+const RETIRED = ['pauseMax', 'pauseAt'];
+
 /**
  * A draft with each rule's `is`, which people do not see: a rule has it while its words are the words of a rule of the
  * same check in today's flow. A rule with other words means something else, until Claude read it and says it does not.
@@ -121,7 +124,8 @@ const SAID_KEYS = ['perDay', 'means'];
 export function withRules(today, draft) {
   return {
     ...draft,
-    stages: draft.stages.map((s) => {
+    stages: draft.stages.map((stage) => {
+      const s = { ...stage, settings: Object.fromEntries(Object.entries(stage.settings).filter(([key]) => !RETIRED.includes(key))) };
       if (!s.rules) return s;
       const known = (stageIn(today, s.id)?.rules ?? []).flatMap((g) => g.any);
       return {

@@ -548,32 +548,29 @@ A problem that a person sent from help mode in the app goes before every
 other issue, also when the watch added the report to an issue it filed for
 another kind (`sent`;
 `docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
-After those, an open issue whose failure came back goes before every other
-issue (`back`), once for each time the watch keeps its logs after the fix
+An open issue whose failure came back goes before the other issues of its
+urgency (`back`), once for each time the watch keeps its logs after the fix
 team last had the issue ("The logs of the moment" below), at most 3 times in
 a row and never once its plan stopped: only an admin's instruction or a
 merge that did not fix it starts it again
 (`docs/decisions/2026-12-17-prove-once-before-the-merge.md`, amended
 2026-12-21).
 
-While more than `FIX_PULLS_MAX` (10) of the team's pull requests
-(`user-issue/lan-N`) are open, no new fix starts from the order but what a
-person sent (`sent`) and what can hurt the teams (priority Urgent or High,
-`goesFirst()`); a pull request whose issue is closed waits for no one and
-does not count. The admins' instructions and the pull requests handed
-back to get into main go on (`orderWhilePullsWait()`,
-`docs/decisions/2026-12-21-no-new-fix-while-ten-fixes-wait.md`). A fault that
-a film check found starts only while 10 or fewer wait, at most one in a run,
-after what people sent and what can hurt the teams (`filmsToTake()`,
+The most urgent issue goes first (`mostUrgentFirst()`): what a person sent
+(`sent`), then the issue's priority (Urgent, High, Medium or none, Low). How
+many pull requests wait for a developer never holds an issue back
+(`docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md`). A
+fault that a film check found starts after what people sent and what can hurt
+the teams (Urgent or High), at most one in a run (`filmsToTake()`,
 `docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).
-Inside each part the order is the issue's priority (Urgent, High, Medium or none, Low), then
-the most people of one of its kinds in 7 days, then how many kinds point to
-it, then how many places the research found with the same mistake, then
-times, then the oldest. Each run reads each open issue's priority with its
-state (`ops.user_issue_priorities`), so a developer who changes a priority
-on the Issues page changes the order at the next run. The run that files new issues
-reads the order again after it files them, so a new urgent issue goes
-first at once. The job log says each issue's place and why. The Overview's
+Issues of the same urgency keep the Worker's order: a failure that came back,
+then the strategist's plan, then the most people of one of its kinds in 7
+days, then how many kinds point to it, then how many places the research found
+with the same mistake, then times, then the oldest. Each run reads each open
+issue's priority with its state (`ops.user_issue_priorities`), so a developer
+who changes a priority on the Issues page changes the order at the next run.
+The run that files new issues reads the order again after it files them, so a
+new urgent issue goes first at once. The job log says each issue's place and why. The Overview's
 "On its way" shows the next run's issues in this order with the same why
 (`diag.ops_user_issue_order()`).
 (`docs/decisions/2026-11-22-the-fix-team-takes-the-most-important-issue-first.md`)
@@ -602,8 +599,8 @@ copied from the strategist of the prayer-robin app).
    the issue (`raiseForTeams()`). A priority that a person sets after that
    stays.
 3. The Worker keeps the plan in `ops.user_issue_strategies` (30 days). The
-   order reads the newest plan younger than 36 hours. Inside each part of
-   the order, the plan's groups go in the plan's order, the lead first.
+   order reads the newest plan younger than 36 hours. Inside each
+   urgency, the plan's groups go in the plan's order, the lead first.
 4. `orderToTake()` takes at most one issue of a group and one of an area
    in a run. It takes none of a group while another of it is in work:
    handed to the fix team in the last 12 hours, or In Progress or In

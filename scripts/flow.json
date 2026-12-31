@@ -688,9 +688,7 @@
           "Read production, no personal data",
           "Search the web"
         ],
-        "mayChange": "The code, but never workflows, packages, secrets or its own rules",
-        "pauseMax": "10",
-        "pauseAt": "yes"
+        "mayChange": "The code, but never workflows, packages, secrets or its own rules"
       },
       "exits": [
         {
@@ -711,7 +709,7 @@
       ],
       "note": [
         "What waits here",
-        "While too many fixes wait for a yes, Claude starts only three things: what a person reported, what an admin asked, and issues with priority Urgent or High. Those can hurt the teams, so they also go before the faults that a film check found. At most 0 issues at each start means that Claude writes no fix."
+        "The most urgent issue goes first: what an admin asked, what a person reported, then the priority (Urgent, High, Medium, Low). How many fixes wait for a yes does not hold an issue back. At most 0 issues at each start means that Claude writes no fix."
       ],
       "where": ".agents/skills/user-issues/SKILL.md"
     },

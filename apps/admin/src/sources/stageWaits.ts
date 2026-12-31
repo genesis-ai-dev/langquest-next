@@ -7,7 +7,6 @@
 import { FLOW_LIMITS } from '../../../../server/flow';
 import type { IssueWait, Waits } from '../../map/host';
 import type { Past } from '../../map/moves';
-import type { FixPr } from './fixes';
 import type { LineStep } from './issueLine';
 import { isOpen, sourceOf, stageAfter, type IssueFacts } from './stageMap';
 import { MAP_STAGE, STAGES, usualDay } from './videoStages';
@@ -27,24 +26,20 @@ export interface WaitFacts {
 const WORKS_S = 3 * 3600;
 
 const seconds = (at: string) => Math.floor(Date.parse(at) / 1000);
-/** What goes first, as goesFirst (scripts/user-issues-fix.mjs) says it: what a person sent, and what can hurt the teams (Urgent or High). */
-const goesFirst = (o: OrderRow) => o.sent === true || o.priority === 1 || o.priority === 2;
+/** How urgent an issue is, as mostUrgentFirst (scripts/user-issues-fix.mjs) puts them: what a person sent, then the priority. */
+const urgency = (o: OrderRow) => (o.sent === true ? 0 : o.priority === 1 || o.priority === 2 || o.priority === 4 ? o.priority : 3);
 const areaOf = (o: OrderRow) => (typeof o.area === 'string' ? o.area.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() : '') || null;
 
 /**
  * The run that takes each issue, 1 for the next one, as orderToTake (scripts/user-issues-fix.mjs) chooses it each time:
- * first what an admin asked, then the order; one of a group and one of an area in a run. `group`: another issue of its
- * group is in work or goes before it. `fixes`: too many fixes wait for a yes, and Claude starts only what goes first.
+ * first what an admin asked, then the most urgent; one of a group and one of an area in a run. `group`: another issue of its
+ * group is in work or goes before it.
  */
-export function fixRuns(asked: readonly string[], order: readonly OrderRow[], fixesWait: number): Map<string, number | 'group' | 'fixes'> {
-  const out = new Map<string, number | 'group' | 'fixes'>();
-  const full = fixesWait > FLOW_LIMITS.waiting;
-  let rows: OrderRow[] = [...asked.map((issue) => order.find((o) => o.issue === issue) ?? { issue }), ...order.filter((o) => !asked.includes(o.issue))];
+export function fixRuns(asked: readonly string[], order: readonly OrderRow[]): Map<string, number | 'group'> {
+  const out = new Map<string, number | 'group'>();
+  let rows: OrderRow[] = [...asked.map((issue) => order.find((o) => o.issue === issue) ?? { issue }), ...order.filter((o) => !asked.includes(o.issue)).sort((a, b) => urgency(a) - urgency(b))];
   const groups = new Set<number>();
-  for (const o of rows) {
-    if (asked.includes(o.issue)) continue;
-    if (full && !goesFirst(o)) out.set(o.issue, 'fixes'); else if (o.held) out.set(o.issue, 'group');
-  }
+  for (const o of rows) if (o.held && !asked.includes(o.issue)) out.set(o.issue, 'group');
   rows = rows.filter((o) => !out.has(o.issue));
   for (let run = 1; rows.length; run += 1) {
     const areas = new Set<string>();
@@ -106,13 +101,10 @@ export function issueWait(i: IssueFacts, stage: string, steps: readonly LineStep
   return { made: i.made, since, tries, ...(here && here !== stage ? { after: true } : {}) };
 }
 
-export function waitsOf(issues: readonly IssueFacts[], at: ReadonlyMap<number, string>, facts: WaitFacts, prs: readonly FixPr[], videos: Pick<Videos, 'videos' | 'stages'> | null, past: Past, now: number): Waits {
+export function waitsOf(issues: readonly IssueFacts[], at: ReadonlyMap<number, string>, facts: WaitFacts, videos: Pick<Videos, 'videos' | 'stages'> | null, past: Past, now: number): Waits {
   const open = issues.filter(isOpen), inFix = open.filter((i) => at.get(i.n) === 'fix');
-  // A fix whose issue is closed waits for no one, as fixPullsWaiting (scripts/user-issues-fix.mjs) counts them.
-  const closed = new Set(issues.filter((i) => !isOpen(i)).map((i) => `LAN-${i.n}`));
-  const fixesWait = prs.filter((p) => p.state === 'open' && p.team && !(p.issues[0] && closed.has(p.issues[0]))).length;
-  const runs = facts.order && fixRuns(inFix.filter((i) => i.asked).map((i) => `LAN-${i.n}`), facts.order, fixesWait);
-  const out: Waits = { issues: {}, videos: {}, ids: [], tries: {}, each: { fix: { n: FLOW_LIMITS.issues } }, fixes: { wait: fixesWait, most: FLOW_LIMITS.waiting },
+  const runs = facts.order && fixRuns(inFix.filter((i) => i.asked).map((i) => `LAN-${i.n}`), facts.order);
+  const out: Waits = { issues: {}, videos: {}, ids: [], tries: {}, each: { fix: { n: FLOW_LIMITS.issues } },
     flow: flowOf(past, facts.line), days: Math.max(1, (now - past.from) / 86_400) };
   for (const i of open) {
     const id = `LAN-${i.n}`, stage = at.get(i.n) ?? '', steps = facts.line?.[id] ?? [], wait = issueWait(i, stage, steps);
