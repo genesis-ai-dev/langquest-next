@@ -255,6 +255,13 @@ Both logins get the same lines.
 | `eas-builds`, `eas-build-log` | the phone app's EAS builds and a build's log | `ADMIN_EXPO_TOKEN` (robot, Viewer) | nothing |
 | `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | nothing: the repository is public |
 
+A review link's code (`/r/<code>`, `/api/v1/links/<code>`) is taken out of
+every answer of this path, whatever the source: the code alone
+opens a translator's recording, which is people's work (`hideLinkCodes` in
+`apps/admin/src/logsShared.ts`). The app's Worker does not write the code
+in its own error line either. Cloudflare's own copy of a request's address
+can still hold it.
+
 An answer holds the newest 2,000 lines at most. Each read is a line in the
 Worker's log, as a statement is. When a provider says that what was asked
 is not there or not well formed (400, 404, 410, 422: a run or job id that

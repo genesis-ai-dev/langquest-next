@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleLogs, LOGS_MAX_LINES, redact, tail, type LogsDeps } from '../src/logs';
+import { handleLogs, hideLinkCodes, LOGS_MAX_LINES, redact, tail, type LogsDeps } from '../src/logs';
 import { READ_RULES, sha256 } from '../src/read';
 import type { OidcRule } from '../../web/worker/githubOidc';
 
@@ -147,6 +147,46 @@ describe('Supabase logs', () => {
     const answer = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from function_logs limit 5' }, TOKEN), d)).json<Answer>();
     expect(answer.lines).toEqual(['event_message', 'boot error']);
     expect(d.calls[0]!.url).toContain('/projects/ref1/analytics/endpoints/logs?sql=');
+  });
+});
+
+describe('a review link in a log', () => {
+  // A made-up code with one digit: Cloudflare hides an id in an address only when it holds two.
+  const CODE = 'aBcDeFgHiJkLmNoPqRsT_7';
+  const said = `agent api GET /api/v1/links/${CODE}/reviews: Error: no answer`;
+  const url = `https://app.langquest.org/r/${CODE}?lang=sw`;
+
+  it('never gives its code to either login: the code alone opens the recording (LAN-688)', async () => {
+    for (const token of [AGENT_JWT, TOKEN]) {
+      const worker = await deps(() => ({ result: { events: { events: [
+        { timestamp: 1763812800000, $metadata: { level: 'error', message: said, url }, $workers: { scriptName: 'langquest-next', outcome: 'ok' } },
+        { timestamp: 1763812801000, source: { referer: url, next: `/connect?to=%2Fr%2F${CODE}` } }
+      ] } } }));
+      const lines = (await (await handleLogs(post({ source: 'worker-logs' }, token), worker)).json<Answer>()).lines.join('\n');
+      expect(lines).not.toContain(CODE);
+      expect(lines).toContain('/api/v1/links/[code]/reviews: Error: no answer');
+      expect(lines).toContain('https://app.langquest.org/r/[code]');
+
+      const supabase = await deps(() => ({ result: [{ event_message: said }] }));
+      const rows = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from logs' }, token), supabase)).json<Answer>();
+      expect(rows.lines).toEqual(['event_message', 'agent api GET /api/v1/links/[code]/reviews: Error: no answer']);
+
+      // A provider's own API, and what a provider says when it refuses.
+      const api = await deps(() => ({ data: { path: `/r/${CODE}` } }));
+      expect(await (await handleLogs(post({ source: 'cloudflare-graphql', query: '{ viewer { a } }' }, token), api)).text()).not.toContain(CODE);
+      const refused = await deps(() => ({}));
+      refused.fetcher = (async () => new Response(`no such address: ${url}`, { status: 400 })) as typeof fetch;
+      const error = (await (await handleLogs(post({ source: 'worker-logs' }, token), refused)).json<Answer>()).error;
+      expect(error).toContain('/r/[code]');
+      expect(error).not.toContain(CODE);
+    }
+  });
+
+  it('hides a code that a long line cut short, and keeps ids and paths that are not a link', () => {
+    expect(hideLinkCodes(`/r/${CODE.slice(0, 20)}…`)).toBe('/r/[code]…');
+    for (const kept of [
+      `POST /api/v1/session/review-links/${BUILD}/revoke`, 'GET /api/v1/links/REDACTED', 'GET /repos/o/r/actions/runs/52115468325', `slow agent read ${BUILD}`
+    ]) expect(hideLinkCodes(kept)).toBe(kept);
   });
 });
 
