@@ -24,6 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { videoCopiesOf, videoSource, type VideoCopies } from '../server/aquiferDict';
 import { contentFiles, type AquiferArticle, type AquiferMetadata } from '../server/fiaAquifer';
 import { filmUrl } from './fia-films';
+import { fetchRetrying } from './ui-flake-report.mjs';
 
 /** The repository whose films are copied, and its languages (Aquifer's catalog, 2026-12-08). */
 const REPO = 'https://raw.githubusercontent.com/BibleAquifer/VideoBibleDictionary/main';
@@ -44,8 +45,12 @@ function arg(name: string): string | undefined {
   return i > 0 ? process.argv[i + 1] : undefined;
 }
 
+/**
+ * One list. A run reads about 200, one after another, before it copies any film, so each is asked for up to
+ * four times, a minute in all: one 503 from GitHub's file server ended the whole run of 2026-12-28 (LAN-690).
+ */
 async function json<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { accept: 'application/json' } });
+  const res = await fetchRetrying(url, { headers: { accept: 'application/json' } }, { tries: 4, waitMs: 10_000 });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return (await res.json()) as T;
 }
@@ -53,7 +58,7 @@ async function json<T>(url: string): Promise<T> {
 const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 /** Every film the video dictionary names, in every language Aquifer's catalog has it in. */
-async function films(): Promise<Set<string>> {
+export async function films(): Promise<Set<string>> {
   const catalog = await json<{ editions?: { resource_code: string; language: string }[] }>(CATALOG);
   const languages = (catalog.editions ?? []).filter((e) => e.resource_code === 'VideoBibleDictionary').map((e) => e.language);
   const urls = new Set<string>();
