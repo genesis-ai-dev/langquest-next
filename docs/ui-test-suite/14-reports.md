@@ -491,3 +491,19 @@ Expected:
 - Step 2: "Not saved: the server did not confirm it. Try again."
 - Step 3: "Not saved: the server did not answer."
 - In each case the page's figures and badges are unchanged.
+
+### RPT-023 Dates in a language the browser has no date words for
+Roles: COORD · Priority: P2 · Platforms: Web (1280 px) · Run: Auto
+
+Preconditions:
+- The app's language is Hausa, then Burmese, then Nepali. Chrome has no
+  month or weekday names for these three.
+
+Steps:
+1. Open Reports.
+2. Open "Recent activity".
+
+Expected:
+- Step 1: the day in "Figures as of" is in the app's language ("27 Dis,
+  2026" in Hausa), never in English ("Dec 27, 2026").
+- Step 2: each day's heading is too ("Lahadi, Dis 27").
