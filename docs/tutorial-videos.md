@@ -82,6 +82,7 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | `make-videos.ts` | `npm run tutorials`: all of the above, three films at a time |
 | `look.ts` | a video's look: each step's screen as text, with what changes from run to run taken out, hashed |
 | `nightly.ts`, `put-in-release.ts` | the nightly filming of one language, and putting what it made in the `tutorials-<language>` release |
+| `release-files.mjs` | `gh` for the files of a release, tried again when GitHub answers with a server error |
 | `test-films.ts`, `take-test-films.ts` | when the test film of a merged fix is a video's new film, and putting it in the release |
 | `said.ts` | the script and the lines a language's films say now |
 | `banners.ts` | each channel's banner, drawn by the browser into the web app's `public/youtube` |
