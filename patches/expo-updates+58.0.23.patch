@@ -1,0 +1,109 @@
+diff --git a/node_modules/expo-updates/ios/EXUpdates/AppLoader/FileDownloader.swift b/node_modules/expo-updates/ios/EXUpdates/AppLoader/FileDownloader.swift
+index 00684d5..72275aa 100644
+--- a/node_modules/expo-updates/ios/EXUpdates/AppLoader/FileDownloader.swift
++++ b/node_modules/expo-updates/ios/EXUpdates/AppLoader/FileDownloader.swift
+@@ -69,6 +69,42 @@ private extension Dictionary where Iterator.Element == (key: String, value: Any)
+   }
+ }
+ 
++/**
++ LangQuest: collects a task's data as the completion handler API does, and also writes it to a file
++ as it comes, so JavaScript can read how much is here. The file is only for that: it is removed when
++ the task ends, the data in memory is what is verified and stored, and a file that cannot be written
++ changes nothing about the download.
++ */
++private final class PartialFileDownload: NSObject, URLSessionDataDelegate {
++  private let fileUrl: URL
++  private let onComplete: (Data?, URLResponse?, Error?) -> Void
++  private let file: FileHandle?
++  private var data = Data()
++
++  init(fileUrl: URL, onComplete: @escaping (Data?, URLResponse?, Error?) -> Void) {
++    self.fileUrl = fileUrl
++    self.onComplete = onComplete
++    // Starts empty, over what a download that was cut off may have left.
++    FileManager.default.createFile(atPath: fileUrl.path, contents: nil)
++    self.file = try? FileHandle(forWritingTo: fileUrl)
++  }
++
++  func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
++    data.append(chunk)
++    try? file?.write(contentsOf: chunk)
++  }
++
++  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
++    try? file?.close()
++    try? FileManager.default.removeItem(at: fileUrl)
++    if let error {
++      onComplete(nil, nil, error)
++    } else {
++      onComplete(data, task.response, nil)
++    }
++  }
++}
++
+ /**
+  * Utility class that holds all the logic for downloading data and files, such as update manifests
+  * and assets, using NSURLSession.
+@@ -166,7 +202,10 @@ public final class FileDownloader {
+     downloadData(
+       fromURL: url,
+       extraHeaders: headers,
+-      progressBlock: progressBlock
++      progressBlock: progressBlock,
++      // LangQuest: the launch asset is also written to disk while it comes, as Android does, so
++      // JavaScript can tell how much of it is here. The server sends it without its size.
++      partialFileUrl: asset.isLaunchAsset ? URL(fileURLWithPath: destinationPath + ".tmp") : nil
+     ) { data, response in
+       guard let data else {
+         let error = UpdatesError.fileDownloaderAssetDownloadEmptyResponse(url: url)
+@@ -322,11 +361,18 @@ public final class FileDownloader {
+     fromURL url: URL,
+     extraHeaders: [String: Any],
+     progressBlock: FileDownloadProgressBlock?,
++    partialFileUrl: URL? = nil,
+     successBlock: @escaping SuccessBlock,
+     errorBlock: @escaping ErrorBlock
+   ) {
+     let request = createGenericRequest(withURL: url, extraHeaders: extraHeaders)
+-    downloadData(withRequest: request, progressBlock: progressBlock, successBlock: successBlock, errorBlock: errorBlock)
++    downloadData(
++      withRequest: request,
++      progressBlock: progressBlock,
++      partialFileUrl: partialFileUrl,
++      successBlock: successBlock,
++      errorBlock: errorBlock
++    )
+   }
+ 
+   func downloadRemoteUpdate(
+@@ -1213,11 +1259,12 @@ public final class FileDownloader {
+   private func downloadData(
+     withRequest request: URLRequest,
+     progressBlock: FileDownloadProgressBlock?,
++    partialFileUrl: URL? = nil,
+     successBlock: @escaping SuccessBlock,
+     errorBlock: @escaping ErrorBlock
+   ) {
+     var progressObservation: NSKeyValueObservation?
+-    let task = session.dataTask(with: request) { data, response, error in
++    let onComplete: (Data?, URLResponse?, Error?) -> Void = { data, response, error in
+       // cleanup observer when task completes
+       if progressObservation != nil {
+         progressObservation?.invalidate()
+@@ -1244,6 +1291,15 @@ public final class FileDownloader {
+       successBlock(data, response)
+     }
+ 
++    let task: URLSessionDataTask
++    if let partialFileUrl {
++      // A task made with a completion handler hears nothing until all of its data is here.
++      task = session.dataTask(with: request)
++      task.delegate = PartialFileDownload(fileUrl: partialFileUrl, onComplete: onComplete)
++    } else {
++      task = session.dataTask(with: request, completionHandler: onComplete)
++    }
++
+     if let progressBlock = progressBlock {
+       progressObservation = task.progress.observe(\.fractionCompleted) { progress, _ in
+         if !progress.isIndeterminate {

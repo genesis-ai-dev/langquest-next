@@ -19,7 +19,7 @@ export const makeARole: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to make a role of your own, when the usual roles don't fit what someone does. Tap Manage.",
+      say: "Here's how to make a role of your own, when the usual roles don't fit what someone does. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => words(page, 'Setup').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -27,7 +27,7 @@ export const makeARole: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => words(page, 'Setup'),
-      say: 'Open Setup.',
+      say: 'To see how your organization is set up, tap Setup.',
       tap: true,
       until: (page) => words(page, 'Roles').waitFor({ timeout: 10_000 }),
       stay: 0.6
@@ -35,7 +35,7 @@ export const makeARole: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => words(page, 'Roles'),
-      say: 'Then Roles.',
+      say: 'Then tap Roles.',
       tap: true,
       until: (page) => words(page, 'Defined at Organization').waitFor({ timeout: 30_000 }),
       stay: 0.8

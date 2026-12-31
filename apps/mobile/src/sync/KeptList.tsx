@@ -1,7 +1,7 @@
 // Which passages this device keeps for offline, with the room each takes: inside Sync and offline's Ready for offline
 // (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md, amended 2026-12-26). The fold's own line says how
 // many; this says which. Only the Sync screen shows it, and it loads when first opened (screens/sync.tsx).
-import { unitTitle } from '@langquest-next/core';
+import { unitTitle, unitOrder } from '@langquest-next/core';
 import { useState } from 'react';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
@@ -35,10 +35,10 @@ export function KeptList(props: { ctx: Ctx }) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   if ([...kept.keys()].some((unitId) => !seen.has(unitId))) setSeen(new Set([...seen, ...kept.keys()]));
   const [limit, setLimit] = useState(FIRST);
-  const keptIds = keptRows(kept.keys(), [], (id) => state?.units[id]?.order);
+  const keptIds = keptRows(kept.keys(), [], (id) => (state ? unitOrder(state, id) : undefined));
   const sizes = useKeptSizes(ctx, keptIds);
   if (!state || !languageId) return null;
-  const rows = keptRows(kept.keys(), seen, (id) => state.units[id]?.order);
+  const rows = keptRows(kept.keys(), seen, (id) => unitOrder(state, id));
   if (rows.length === 0) return null;
   const shown = rows.slice(0, limit);
   return (

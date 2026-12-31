@@ -6,14 +6,15 @@ import {
 import type { HoldChoice } from '@langquest-next/core/nearby';
 import { RECORD_KINDS } from './keptLanguage';
 import { LanguageFiles } from './languageFiles';
+import { keepKey, LanguageSpace, readLetGo, type LetGo } from './offlineSpace';
 import type { NearbyFetchFile, NearbyFilesMaker, NearbyFilesPart } from './nearbyFiles';
 import { noteSent, readSentLog, sameUploads, uploadsByPassage, type PassageUploads, type SentEntry } from './sentLog';
-import { readUnsentFiles, unsentFilesKey, unsentFilesText } from './unsentFiles';
+import { UnsentList } from './unsentFiles';
 import { NO_WORK, sameWork, waitingWork, workWaitingKey, type WaitingWork } from './waitingWork';
 import { diagCodeOf, SyncClient, type SyncClientOptions, type SyncResult } from './syncClient';
 import { PLATFORM_TIMERS, schedulerTimers, workerTimers, type SessionTimers } from './sessionTimers';
 import { SyncScheduler } from './syncScheduler';
-import { DOWNLOAD_DEFAULTS, TransferWorker, UPLOAD_DEFAULTS, type TransferBudget } from './transferWorker';
+import { DOWNLOAD_DEFAULTS, listPace, TransferWorker, UPLOAD_DEFAULTS, type TransferBudget } from './transferWorker';
 import { NoRoomError, type EventStore, type SyncInspection, type Transport } from './types';
 
 /** The files a language's recordings are kept in on this device: the phone's blob store, a fake in tests. */
@@ -45,6 +46,8 @@ export interface LocalFiles {
   short?(limits: { minFreeBytes: number; maxTotalBytes: number }): boolean;
   /** Free space on the device now, all of it; null where it cannot say (a browser). A download that cannot fit is not fetched. Left out: never asked. */
   freeBytes?(): number | null;
+  /** Delete these files. Only `LanguageSpace.remove` asks, for a person who removes offline content; left out where nothing can be removed. */
+  remove?(refs: readonly BlobRef[]): unknown;
   onChange(listener: () => void): () => void;
 }
 
@@ -201,8 +204,6 @@ const INBOX_PASSAGES_PER_READ = 25;
 /** How long file arrivals are gathered before screens are told, and between storage reclaims. */
 export const FILE_NEWS_MS = 500;
 
-const keepKey = (orgId: string, languageId: string) => `keep:${orgId}/${languageId}`;
-
 /**
  * Keep passages offline for a language not open yet, merged with what it keeps; read when it opens
  * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md). A newcomer let in
@@ -251,6 +252,8 @@ export class LanguageSession {
   private pulling = false;
   private current: LanguageStatus;
   private closed = false;
+  /** The room this language takes, passage by passage, and removing it by hand (offlineSpace.ts). */
+  readonly space: LanguageSpace;
   /** Which files to send, fetch or free, from memory and, for a language kept on disk, the phone's table. */
   private readonly plan: LanguageFiles;
   private recountAt: unknown;
@@ -301,7 +304,7 @@ export class LanguageSession {
       await o.store.setMeta(keepRecordingsKey(o.orgId, o.languageId), '[]');
     }
     const sent = readSentLog(await o.store.meta(sentKey(o.orgId, o.languageId)));
-    session = new LanguageSession(o, client, kept, sent);
+    session = new LanguageSession(o, client, kept, sent, await readLetGo(o.store, o.orgId, o.languageId));
     await session.near?.load();
     return session;
   }
@@ -313,9 +316,10 @@ export class LanguageSession {
   }
 
   private constructor(
-    private readonly o: LanguageSessionOptions, readonly client: SyncClient, kept: ReadonlySet<string>, sent: readonly SentEntry[]
+    private readonly o: LanguageSessionOptions, readonly client: SyncClient, kept: ReadonlySet<string>, sent: readonly SentEntry[], letGo: LetGo
   ) {
     this.t = o.timers ?? PLATFORM_TIMERS;
+    this.unsentList = new UnsentList(o.store, o.orgId, o.languageId);
     this.current = {
       revision: client.publishedRevision, pending: 0, refusedEvents: 0, lastSync: 'never',
       online: null, tooOld: false, refused: null, pulled: false, live: false,
@@ -327,6 +331,12 @@ export class LanguageSession {
     const files = o.files;
     const plan = new LanguageFiles(client, o.store, o.orgId, o.languageId);
     this.plan = plan;
+    plan.letGo = letGo;
+    this.space = new LanguageSpace({
+      client, plan, store: o.store, orgId: o.orgId, languageId: o.languageId, actorId: o.actorId, files,
+      kept: () => this.current.keptUnits,
+      changed: (keptUnits) => { this.set({ keptUnits }); this.down.relist(); this.recount(); }
+    });
     // Everything nearby lives behind the nearby entry, so the web carries none of it.
     this.near = o.nearbyFiles?.({
       o, client, plan,
@@ -343,12 +353,15 @@ export class LanguageSession {
       ...workerTimers(this.t),
       ...(o.isDeferred ? { isDeferred: o.isDeferred } : {}),
       ...(o.budget ? { budget: o.budget } : {}),
+      // Each list reads every file here, so a pile of thousands is not listed again after each file.
+      relistMs: () => this.pace(),
       // Upload size from disk; download size from the server's confirmation.
       sizeOf: (ref: BlobRef) => files.sizeOf(ref.hash) ?? plan.sizeOf(ref.hash)
     };
     this.up = new TransferWorker({
       ...UPLOAD_DEFAULTS,
       ...common,
+      refused: (error) => (error as { refused?: unknown } | null)?.refused === true,
       // Size from the confirmation versus the file here: a mismatch reopens the upload.
       work: () => around('upload', async () => {
         const { whole } = this;
@@ -364,7 +377,7 @@ export class LanguageSession {
         await this.moving('uploading', ref, () => o.upload(ref));
         this.sentFiles.add(ref.hash);
         this.noteSent({ unitId: ref.unitId || null, files: 1 });
-        this.countUploads();
+        this.countUploadsSoon();
       },
       onChange: (n) => {
         // The sign-out check and a hand-over wait only for this person's own (5.2).
@@ -435,7 +448,11 @@ export class LanguageSession {
 
   close(): void {
     if (this.closed) return;
+    // What went up since the last count, so the lists kept for a closed language do not say it still waits.
+    if (this.uploadsTimer) { this.t.clearTimeout(this.uploadsTimer); this.uploadsTimer = null; this.countUploads(); }
+    if (this.workCountTimer) { this.t.clearTimeout(this.workCountTimer); this.workCountTimer = null; this.countWork(); }
     this.closed = true;
+    if (this.workTimer) { this.t.clearTimeout(this.workTimer); this.workTimer = null; }
     if (this.recountAt) this.t.clearTimeout(this.recountAt);
     for (const stop of this.stops.splice(0)) stop();
     this.up.stop();
@@ -515,8 +532,8 @@ export class LanguageSession {
         const settled = () => o.onSettled?.({ blobsWanted: this.current.pendingDown });
         if (r.refused !== null || r.tooOld) settled();
         else {
-          void this.up.untried()
-            .then(async (untried) => { if (untried === 0 && (await client.pendingCount()) === 0) settled(); })
+          void this.up.hasUntried()
+            .then(async (untried) => { if (!untried && (await client.pendingCount()) === 0) settled(); })
             .catch(() => {});
         }
       }
@@ -558,6 +575,7 @@ export class LanguageSession {
     const formats = this.formatsFor([{ type, payload }]);
     if (formats.length) await this.client.appendMany(formats);
     await this.client.append(type, payload, parentEventId);
+    await this.space.workedOn([{ type, payload }]);
     await this.written();
   }
 
@@ -565,6 +583,7 @@ export class LanguageSession {
   async appendMany<T extends EventType>(items: { type: T; payload: EventPayloads[T] }[]): Promise<AnyEvent[]> {
     if (items.length === 0) return [];
     const events = await this.client.appendMany<EventType>([...this.formatsFor(items), ...items]);
+    await this.space.workedOn(items);
     await this.written();
     return events;
   }
@@ -573,6 +592,7 @@ export class LanguageSession {
   async run(specs: EventSpec[]): Promise<AnyEvent[]> {
     if (specs.length === 0) return [];
     const events = await this.client.appendMany<EventType>([...this.formatsFor(specs), ...specs]);
+    await this.space.workedOn(specs);
     await this.written();
     return events;
   }
@@ -586,8 +606,11 @@ export class LanguageSession {
    */
   async keepOffline(unitIds: string | readonly string[], keep: boolean): Promise<void> {
     const kept = new Set(this.current.keptUnits);
+    const units = typeof unitIds === 'string' ? [unitIds] : unitIds;
+    // Kept by choice again, one removed from this phone by hand is no longer let go.
+    if (keep) await this.space.wanted(units);
     let changed = false;
-    for (const unitId of typeof unitIds === 'string' ? [unitIds] : unitIds) {
+    for (const unitId of units) {
       if (keep ? kept.has(unitId) : !kept.has(unitId)) continue;
       if (keep) kept.add(unitId);
       else kept.delete(unitId);
@@ -598,7 +621,8 @@ export class LanguageSession {
     this.set({ keptUnits: kept });
     const { store, orgId, languageId } = this.o;
     await store.setMeta(keepKey(orgId, languageId), JSON.stringify([...kept]));
-    this.down.nudge();
+    // Asked for by a person: listed now, however many files are here.
+    this.down.relist();
     this.recount();
   }
 
@@ -872,7 +896,7 @@ export class LanguageSession {
         this.countAgain = false;
         this.recount();
       });
-    }, OFFLINE_RECOUNT_MS);
+    }, Math.max(OFFLINE_RECOUNT_MS, this.pace()));
   }
 
   private counting = false;
@@ -889,7 +913,7 @@ export class LanguageSession {
   private countInputs(): readonly unknown[] {
     const fill = this.current.fill;
     return [
-      this.client.publishedRevision, this.client.getState(), this.current.present, this.current.keptUnits,
+      this.client.publishedRevision, this.client.getState(), this.current.present, this.current.keptUnits, this.plan.letGo,
       this.client.keptRecords() ? this.client.passageLines() : null,
       fill ? `${fill.filled}/${fill.total}` : null
     ];
@@ -922,7 +946,7 @@ export class LanguageSession {
    */
   private reclaimSoon(): void {
     if (this.closed || this.reclaimTimer) return;
-    const wait = this.lastReclaim + FILE_NEWS_MS - this.t.now();
+    const wait = this.lastReclaim + Math.max(FILE_NEWS_MS, this.pace()) - this.t.now();
     if (wait <= 0) { void this.reclaim(); return; }
     this.reclaimTimer = this.t.setTimeout(() => { this.reclaimTimer = null; if (!this.closed) void this.reclaim(); }, wait);
   }
@@ -961,7 +985,7 @@ export class LanguageSession {
   /** A restore wrote changes, files and the list of what waits, all outside the session: fold them in, count, and send. */
   async restored(): Promise<void> {
     this.filesWaitingSaved = -1;
-    this.unsentFilesSaved = '';
+    this.unsentList.forget();
     await this.client.load();
     await this.written();
     this.up.trigger();
@@ -972,11 +996,44 @@ export class LanguageSession {
     this.set({ revision: this.client.publishedRevision });
     void this.client.pendingCount().then((pending) => this.set({ pending })).catch(() => {});
     void this.client.refusedCount().then((refusedEvents) => this.set({ refusedEvents })).catch(() => {});
-    void this.client.ownPending().then((events) => { this.waitingEvents = events; this.countWork(); }).catch(() => {});
+    this.readWaiting();
+  }
+
+  /**
+   * This person's waiting events read and counted again, once per pace: each sync of a long outbox
+   * sends a few hundred of them, and reading all that wait after each cost the square of the outbox.
+   */
+  private readWaiting(): void {
+    if (this.closed || this.workTimer) return;
+    const wait = this.workReadAt + listPace(this.waitingEvents.length) - this.t.now();
+    if (wait > 0) {
+      this.workTimer = this.t.setTimeout(() => { this.workTimer = null; this.readWaiting(); }, wait);
+      return;
+    }
+    this.workReadAt = this.t.now();
+    void this.client.ownPending().then((events) => { this.waitingEvents = events; this.countWorkSoon(); }).catch(() => {});
+  }
+  private workTimer: unknown = null;
+  private workReadAt = -Infinity;
+
+  /** The least time between two works that read every file here (`listPace`). */
+  private pace(): number {
+    return listPace(this.here().size);
   }
 
   /** This person's events not yet accepted, as last read: what their waiting work is made of. */
   private waitingEvents: readonly AnyEvent[] = [];
+
+  /**
+   * Count the waiting work: at once for a small pile. One recording changes the events and the files
+   * that wait one after the other, so a big pile is counted once for both.
+   */
+  private countWorkSoon(): void {
+    if (this.closed) return;
+    if (listPace(this.waitingEvents.length + this.lastUnsent.length) === 0) { this.countWork(); return; }
+    this.workCountTimer ??= this.t.setTimeout(() => { this.workCountTimer = null; this.countWork(); }, OFFLINE_RECOUNT_MS);
+  }
+  private workCountTimer: unknown = null;
 
   /** The waiting work again, from the events last read and the files on the upload list (waitingWork.ts). */
   private countWork(): void {
@@ -1017,8 +1074,19 @@ export class LanguageSession {
     this.set({ [way]: now } as Partial<LanguageStatus>);
   }
 
+  /** After a file went up: count at once for a small pile, else once per pace however many go in it. */
+  private countUploadsSoon(): void {
+    if (this.uploadsTimer) return;
+    const wait = this.uploadsCountedAt + listPace(this.lastUnsent.length) - this.t.now();
+    if (wait <= 0) { this.countUploads(); return; }
+    this.uploadsTimer = this.t.setTimeout(() => { this.uploadsTimer = null; if (!this.closed) this.countUploads(); }, wait);
+  }
+  private uploadsTimer: unknown = null;
+  private uploadsCountedAt = -Infinity;
+
   /** Recordings waiting by passage, from the last upload list less what went up since (decisions.md 166). */
   private countUploads(): void {
+    this.uploadsCountedAt = this.t.now();
     const listed = new Set(this.lastUnsent.map((r) => r.hash));
     // Confirmed: off the list, so no longer counted as sent and waiting for the server.
     for (const h of [...this.sentFiles]) if (!listed.has(h)) this.sentFiles.delete(h);
@@ -1026,7 +1094,7 @@ export class LanguageSession {
     for (const unitId of [...this.upPeaks.keys()]) if (!uploads.has(unitId)) this.upPeaks.delete(unitId);
     for (const [unitId, u] of uploads) this.upPeaks.set(unitId, u.of);
     if (!sameUploads(uploads, this.current.uploads)) this.set({ uploads });
-    this.countWork();
+    this.countWorkSoon();
     let files = 0;
     for (const u of uploads.values()) files += u.waiting;
     // One at a time, each from what the one before left.
@@ -1034,7 +1102,7 @@ export class LanguageSession {
   }
   private saving: Promise<void> = Promise.resolve();
   private filesWaitingSaved = -1;
-  private unsentFilesSaved = '';
+  private readonly unsentList: UnsentList;
   /** Whether the last sync left all of the language here: only then does a file no record names wait for nothing. And whether it had when `lacked` was read. */
   private whole = false;
   private lackedAll = false;
@@ -1049,11 +1117,10 @@ export class LanguageSession {
   private async saveWaiting(files: number): Promise<void> {
     const { store, orgId, languageId } = this.o;
     const unsent = this.lacked.filter((r) => !this.sentFiles.has(r.hash));
-    const key = unsentFilesKey(orgId, languageId);
     if (!this.lackedAll) {
       const here = this.here();
       const listed = new Set(unsent.map((r) => r.hash));
-      const before = (readUnsentFiles((await store.meta(key)) ?? '') ?? []).filter((f) => here.has(f.hash) && !listed.has(f.hash) && !this.sentFiles.has(f.hash));
+      const before = (await this.unsentList.read()).filter((f) => here.has(f.hash) && !listed.has(f.hash) && !this.sentFiles.has(f.hash));
       const unnamed = before.length ? await this.plan.unnamed(before.map((f) => f.hash)) : null;
       const kept = before.filter((f) => unnamed?.has(f.hash));
       files += kept.length;
@@ -1063,11 +1130,7 @@ export class LanguageSession {
       this.filesWaitingSaved = files;
       await store.setMeta(filesWaitingKey(orgId, languageId), String(files));
     }
-    const text = unsentFilesText(unsent);
-    if (text !== this.unsentFilesSaved) {
-      this.unsentFilesSaved = text;
-      await store.setMeta(key, text);
-    }
+    await this.unsentList.write(unsent);
   }
 
   /** The server accepted these events of this device's: noted by passage, as far as memory says which. */

@@ -8,6 +8,7 @@ import { showsLock } from '../appLock/appLockModel';
 import { useAppLock } from '../appLock/useAppLock';
 import { anythingPlaying, subscribeNowPlaying } from '../audio/nowPlaying';
 import { noteExpected } from '../diagnostics/report';
+import { microphonePromptOpen } from '../recording/askForMicrophone';
 import { isRecording, onRecordingChange } from '../recording/recorderState';
 import { wornNow } from '../shell/appCovered';
 import type { Ctx } from '../shell/ctx';
@@ -186,6 +187,9 @@ function useAppActive(): boolean {
       if (state === 'active') { setActive(true); return; }
       if (state === 'inactive') return;
       if (askingForNearby() || askingLocalNetwork()) return;
+      // Nor is the microphone's, the first time somebody records (2026-12-29). Recording holds the room by then, and the
+      // room starts finding afresh after it, so the radios Android turned off for the question come back.
+      if (microphonePromptOpen()) return;
       const radio = nearbyRadio();
       if (radio?.joiningHotspot()) {
         // The dialog's background is not leaving, but a person may leave while it is up: looked at again once the join ends.

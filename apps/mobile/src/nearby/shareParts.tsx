@@ -153,7 +153,7 @@ export function Cards(props: { cards: readonly NearbyCard[]; iphone: boolean; ac
             <Card testID="nearby-card-recordings">
               <View style={styles.line}>
                 <Ico name="mic" size={20} color={TINT.amberText} />
-                <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t('nearby.cards.recordings', { name, n: c.count })}</Text>
+                <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{c.count > 0 ? t('nearby.cards.recordings', { name, n: c.count }) : t('nearby.cards.files', { name })}</Text>
               </View>
               <Text style={txt.smMuted}>{line}</Text>
               {/* Only an Android's Wi-Fi is joined with a question, and only this iPhone's tap brings it (2026-12-23). */}

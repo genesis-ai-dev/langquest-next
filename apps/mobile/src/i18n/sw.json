@@ -361,7 +361,8 @@
     "give_app": "Mpe mtu programu",
     "key_word_fields": "Vipengele vya maneno muhimu",
     "shared_key_words": "Maneno muhimu ya pamoja",
-    "shared_key_word": "Neno muhimu la pamoja"
+    "shared_key_word": "Neno muhimu la pamoja",
+    "own_content": "Leta maudhui yetu wenyewe"
   },
   "native": {
     "microphone": "LangQuest hurekodi sauti yako ili kutafsiri vifungu.",
@@ -2902,7 +2903,7 @@
       "termsTitle": "Masharti ya Matumizi",
       "updated": "Yamesasishwa {{date}}",
       "intro": "LangQuest ni kwa ajili ya timu za tafsiri kurekodi, kukagua na kupanga kazi zao. Kwa kufungua akaunti au kuingia, unakubali masharti haya. Lazima uwe na umri wa miaka 18 au zaidi. Tumia akaunti yako mwenyewe na uweke nenosiri lako siri.",
-      "yourWork": "Unachorekodi na kuandika ni sehemu ya kazi ya shirika lako, inayoshirikiwa chini ya leseni yake. Wanachama wa shirika lako wanaweza kukiona.",
+      "yourWork": "Unachorekodi na kuandika ni sehemu ya kazi ya shirika lako. Wanachama wa shirika lako wanaweza kukiona. Leseni inahusu tu kazi ambayo shirika lako linawasilisha au kuchapisha. Haihusu rasimu, kaguzi, maoni, ujumbe wa sauti wala majina ya watu.",
       "licenses": "Biblia na visaidizi vingine katika LangQuest vina leseni zake. Wewe unawajibika kufuata leseni ya kila kimoja unachotumia.",
       "notAllowedTitle": "Hairuhusiwi",
       "notAllowedLead": "Usirekodi, usiandike wala usishiriki:",
@@ -3313,6 +3314,9 @@
     "remote": {
       "joinRequest": "Mtu ameomba ruhusa ya kuingia",
       "contentReport": "Kitu kimeripotiwa",
+      "contentRequest": "LangQuest ilijibu kuhusu maudhui yako",
+      "contentKey": "Ufunguo wa {{site}} umefika",
+      "contentNew": "{{site}} ina maudhui mapya",
       "request": "Umeombwa kusaidia",
       "requestOn": "Umeombwa kusaidia: {{passage}}",
       "review": "Rekodi yako imekaguliwa",
@@ -3629,6 +3633,13 @@
       "waitFor_other": "Majaribio mengi mno. Jaribu tena baada ya dakika {{count, number}}."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Jaza mapengo katika kila lugha kwa picha, maneno yaliyoelezwa kwa picha na majadiliano. Rekodi zinachezwa unapoomba tu.",
+    "help": "Huwasha au kuzima Open Bible Media kwa timu zote za shirika hili.",
+    "study": "Jifunze kwa kutumia nyenzo za marejeo",
+    "studyHelp": "Fungua picha, maneno na majadiliano yanayopatikana kwa kifungu hiki."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Bado hakuna kilichoandikwa.",
@@ -3760,6 +3771,7 @@
       "opensPicture": "Hufungua picha",
       "answer": "Jibu",
       "answerNote": "Jibu",
+      "noLongerHere": "Haipo tena kwenye mwongozo: “{{words}}”",
       "picture": "Picha: {{title}}",
       "help": {
         "question": "Swali",
@@ -4606,9 +4618,9 @@
       }
     },
     "license": {
-      "subChoose": "Nani anaweza kutumia kile timu yako inarekodi na kuandika. Unaweza kuifungua zaidi baadaye, lakini huwezi kuifunga tena.",
+      "subChoose": "Nani anaweza kutumia kazi ambayo timu yako inawasilisha au kuchapisha. Rasimu, kaguzi na ujumbe wa sauti hazijumuishwi. Unaweza kuifungua kazi zaidi baadaye, lakini huwezi kuifunga tena.",
       "subOpen": "Kufungua ni kwa kudumu: yeyote anayenakili kazi yako hubaki na masharti haya.",
-      "subView": "Masharti ambayo shirika lako hushiriki rekodi na maandishi yake chini yake.",
+      "subView": "Leseni ya kazi ambayo shirika lako linawasilisha au kuchapisha. Rasimu, kaguzi na ujumbe wa sauti hazijumuishwi.",
       "use": "Tumia leseni hii",
       "opening": "Inafungua…",
       "yesOpenTo": "Ndiyo, fungua: {{terms}}",
@@ -4690,7 +4702,8 @@
       "refused": "Wingu jekundu lenye onyo: seva ilikataa kitu. Gusa uone ni nini, na la kufanya.",
       "tooOld": "Wingu la njano lenye mshale wa chini: programu hii ni ya zamani mno kupakua mabadiliko ya timu yako. Gusa ili kuisasisha.",
       "withWaiting": "{{standing}} Namba ni idadi ya vitu vinavyosubiri kupakiwa.",
-      "withReceiving": "{{standing}} Pete inazunguka wakati faili zinapakuliwa kwenye kifaa hiki. Hakuna kinachosubiri kupakiwa."
+      "withReceiving": "{{standing}} Pete inazunguka wakati faili zinapakuliwa kwenye kifaa hiki. Hakuna kinachosubiri kupakiwa.",
+      "lowStorage": "Alama ya njano: nafasi ya kifaa hiki inakaribia kuisha. Gusa ili kuona kinachoitumia."
     },
     "stock": {
       "addBible": "Hukuruhusu kuongeza Biblia kwa lugha hii.",
@@ -4815,6 +4828,40 @@
       "size": "{{size}} kwenye kifaa hiki",
       "noFiles": "Bado hakuna faili",
       "shared": "Faili inayotumiwa na vifungu kadhaa huhesabiwa katika ukubwa wa kila kimoja, na mara moja tu katika jumla."
+    },
+    "space": {
+      "title": "Nafasi iliyotumika kwenye kifaa hiki",
+      "help": "Huonyesha kilichomo ndani na nafasi ambayo kila sehemu inatumia.",
+      "rest": "Faili ambazo si za kifungu kimoja tu",
+      "spare": "Vipakuliwa ambavyo hakuna kifungu kilichohifadhiwa kinachovitumia",
+      "other": "Faili nyingine",
+      "notCounted": "Programu yenyewe haihesabiwi.",
+      "waiting_one": "Kifungu {{count, number}} kina kazi ambayo bado haijapakiwa",
+      "waiting_other": "Vifungu {{count, number}} vina kazi ambayo bado haijapakiwa",
+      "remove": "Ondoa {{name}} kwenye kifaa hiki",
+      "removeHelp": "Huonyesha kitakachoondoka, na huuliza kabla ya kuondoa chochote. Kazi ambayo bado haijapakiwa hubaki daima.",
+      "askTitle": "Uondoe {{name}} kwenye kifaa hiki?",
+      "askWhat_one": "{{size}} zitaondoka: rekodi na nyenzo za rejea za kifungu {{count, number}}.",
+      "askWhat_other": "{{size}} zitaondoka: rekodi na nyenzo za rejea za vifungu {{count, number}}.",
+      "askMaterial": "{{size}} za nyenzo za rejea zitaondoka.",
+      "askNothing": "Hakuna kinachoweza kuondolewa sasa.",
+      "askMore_one": "{{count, number}} zaidi",
+      "askMore_other": "{{count, number}} zaidi",
+      "askServer": "Seva huhifadhi kila kitu. Ili kuvicheza tena bila mtandao, vipakue tena.",
+      "askStay_one": "Kifungu {{count, number}} kinabaki kwenye kifaa hiki, kwa sababu kina kazi ambayo bado haijapakiwa: {{names}}.",
+      "askStay_other": "Vifungu {{count, number}} vinabaki kwenye kifaa hiki, kwa sababu vina kazi ambayo bado haijapakiwa: {{names}}.",
+      "confirm": "Ondoa {{size}}",
+      "cancelHelp": "Hufunga hii. Hakuna kinachoondolewa.",
+      "done": "{{size}} zimeondolewa kwenye kifaa hiki.",
+      "low": "Nafasi ya kuhifadhi inakaribia kujaa",
+      "free": "{{size}} ziko wazi kwenye kifaa hiki",
+      "lowHere": "Alama zilizo hapa chini zinaonyesha kinachotumia nafasi kubwa zaidi.",
+      "lowElsewhere": "Maudhui ya nje ya mtandao ya LangQuest yanatumia {{size}} tu hapa. Ili kupata nafasi zaidi, ondoa picha, video au programu nyingine.",
+      "largest": "Hutumia nafasi kubwa zaidi",
+      "texts": "Maandishi na historia",
+      "barLangquest": "LangQuest",
+      "barOther": "Nyingine",
+      "barFree": "Wazi"
     },
     "web": {
       "title": "Mtandao ukikatika",
@@ -5579,6 +5626,57 @@
       "stepsHelp": "Alama ndogo: maikrofoni ya kijani kwa rekodi, kisha moja kwa kila hatua ya kaguzi zake.",
       "partlyHelp": "Nusu kijani: baadhi ya kaguzi za hatua hii zimekamilika, si zote.",
       "mustPassHelp": "Alama iliyozungushiwa mstari: lazima kupita hatua hii kabla ya hatua zinazofuata."
+    },
+    "edit": {
+      "newFolderHelp": "Inaongeza folda tupu mwishoni mwa ramani. Lugha hii pekee inaipata.",
+      "rename": "Badilisha jina",
+      "renameHelp": "Inaipa folda hii jina jipya. Lugha hii pekee inapata jina jipya.",
+      "name": "Jina",
+      "nameHelp": "Andika jina ambalo watu wanaona kwenye ramani.",
+      "add": "Ongeza",
+      "saveHelp": "Inahifadhi kwenye kiolezo cha lugha hii. Lugha nyingine zinabaki na kiolezo chao.",
+      "added": "{{name}} imeongezwa",
+      "renamed": "Jina limebadilishwa kuwa {{name}}",
+      "noteAdded": "{{name}} imeongezwa kwenye ramani",
+      "noteRenamed": "Jina limebadilishwa kuwa {{name}} kwenye ramani",
+      "addBook": "Ongeza kitabu",
+      "addBookHelp": "Inaongeza kitabu ambacho kiolezo hakina. Lugha hii pekee inakipata. Kitabu kinasubiri kugawanywa.",
+      "findBook": "Tafuta kitabu",
+      "findBookHelp": "Andika jina la kitabu ili kukipata.",
+      "noBook": "Hakuna kitabu chenye jina hilo",
+      "bookHelp": "Inaongeza kitabu hiki kwenye kiolezo cha lugha hii.",
+      "addItemHelp": "Inaiongeza mwishoni mwa folda hii. Lugha hii pekee ndiyo inayoipata.",
+      "arrange": "Hamisha au ondoa",
+      "arrangeHelp": "Inafungua kila kitu kwenye ramani hii katika orodha moja, ili kubadilisha jina, kuhamisha au kuondoa. Lugha hii pekee inabadilika.",
+      "moveTo": "Hamishia mahali pengine",
+      "moveToHelp": "Inaiweka mwishoni mwa mahali unapochagua.",
+      "top": "Juu ya ramani",
+      "noteArranged": "Imebadilishwa kwenye ramani",
+      "arranged": "Ramani imehifadhiwa",
+      "newer": "Mtu mwingine amebadilisha ramani hii. Hifadhi itaweka mabadiliko yako mahali pa yake.",
+      "removeNote": "Kilichorekodiwa kinabaki. Lugha hii pekee inabadilika.",
+      "removeAsk": "Uondoe kwenye ramani?",
+      "andMore": "na {{n, number}} zaidi",
+      "leaveAsk": "Uondoke bila kuhifadhi?",
+      "leave": "Ondoka"
+    },
+    "titles": {
+      "title": "Tafsiri vichwa",
+      "linkHelp": "Inafungua orodha ya vichwa, ili kuandika au kurekodi kila kimoja katika lugha hii.",
+      "none": "Bado hakijatafsiriwa",
+      "said": "Kimerekodiwa",
+      "count": "Vichwa {{done, number}} kati ya {{total, number}} vimetafsiriwa",
+      "sheet": "Tafsiri kichwa",
+      "original": "Kichwa kwenye kiolezo",
+      "inLanguage": "Kichwa katika {{language}}",
+      "fieldHelp": "Andika kichwa katika lugha hii. Unaweza pia kukirekodi, au kufanya yote mawili.",
+      "saveNext": "Hifadhi na uende kinachofuata",
+      "saveHelp": "Inahifadhi ulichoandika na kurekodi kwa kichwa hiki.",
+      "saved": "Kichwa kimehifadhiwa",
+      "record": "Rekodi kichwa",
+      "play": "Cheza kichwa cha {{title}}",
+      "playHelp": "Inacheza kichwa kama timu yako ilivyokirekodi.",
+      "rowHelp": "Inafungua kichwa hiki, ili kukiandika au kukirekodi katika lugha hii."
     }
   },
   "reports": {
@@ -5725,7 +5823,7 @@
       "open": "Maombi yaliyo wazi",
       "checkpoint": "Kwenye ukaguzi wa lazima",
       "checkpointSub": "Inasubiri ukaguzi wa lazima ufanywe",
-      "show": "Ziona kwenye ramani",
+      "show": "Zione kwenye ramani",
       "showHelp": "Hufungua ramani ikionyesha vifungu hivi tu."
     },
     "noReports": {
@@ -7955,7 +8053,7 @@
       "count_other": "Lugha {{count, number}}",
       "newLabel": "Au kundi jipya",
       "firstLabel": "Iweke katika kundi jipya",
-      "done": "Imekamilika",
+      "done": "Nimemaliza",
       "saved": "Makundi ya {{language}} yamehifadhiwa.",
       "rowHelp": "Chagua iko katika makundi yapi, au iweke katika kundi jipya.",
       "inHelp": "Iko katika kundi hili. Gusa ili kuitoa.",
@@ -8763,6 +8861,16 @@
       "help": "Hufungua swichi za vitu vinavyopakuliwa kwa matumizi nje ya mtandao pamoja na vifungu unavyofanyia kazi.",
       "sub": "Vifungu ulivyoombwa na vile ulivyovifanyia kazi hupakuliwa vyenyewe kwa matumizi nje ya mtandao. Huchukua vilivyowashwa hapa, na orodha ya upakuaji ujao huanzia hapa. Mtandaoni, vyote bado hufunguka.",
       "note": "Kitabu ulichokwisha kupakua huhifadhi orodha yake. Ibadilishe kwenye kitabu."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Miongozo, madokezo, picha, rekodi na maneno muhimu ambayo tayari unayo",
+      "help": "Hufungua ukurasa unaogeuza faili za shirika lako kuwa miongozo, madokezo na maneno muhimu kwenye programu. Unahitaji kompyuta."
+    },
+    "phone": {
+      "title": "Tumia kompyuta kwa hili",
+      "body": "Fungua LangQuest kwenye kivinjari cha kompyuta. Kisha fungua Nyenzo za Marejeo na uchague Leta maudhui yetu wenyewe."
     }
   }
 }

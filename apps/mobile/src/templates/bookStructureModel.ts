@@ -6,7 +6,7 @@ import { bookRows, bookSegments, fiaStarts, type BibleBook, type Segment } from 
 import { bookName } from '../i18n/coreText';
 import { t } from '../i18n';
 import { readingsFor } from '../passage/scripture';
-import { lower } from './model';
+import { lower } from './outlineModel';
 
 interface BookStructureData {
   language: string;

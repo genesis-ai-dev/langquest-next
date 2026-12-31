@@ -1,4 +1,5 @@
 import { parseFixUpdates, parseReview, PICTURE_FILE, PICTURE_MAX, REPOSITORY, ReviewError, type FixedElsewhere, type FixPlan, type FixUpdate, type Refilmed, type Review } from '../../../server/tutorialFeedback';
+import { parseRatings, RATINGS_MAX, type Rating } from '../../../server/tutorialTruth';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
 import { BadDigest, fromService, type BlobBucket } from './blobs';
@@ -20,6 +21,8 @@ import { tutorialSettings } from './tutorialFilmedDeps';
  * merged and had their video sent to be filmed again (`Refilmed`, `ops_tutorial_app_refilmed`), and which
  * changes that failed a pull request of their own fixed (`FixedElsewhere`, `ops_tutorial_fixed_elsewhere`), and the
  * steps Claude chose for each instruction it starts (`FixPlan`, `ops_tutorial_fix_steps`).
+ * Its job `truth` uses `/api/tutorial-review/truth`: `GET` is the films on YouTube to compare with the newest film
+ * (`ops_tutorials_unrated`), `POST` how untrue each is (server/tutorialTruth.ts, `ops_tutorial_rated`).
  * Before its look, the workflow sends each picture the look names (decisions.md
  * 186, amended 2026-11-17): `PUT /api/tutorial-review/pictures/<sha256>.<png|jpg>`,
  * kept in the blobs bucket by its bytes' hash and served to anyone at
@@ -34,6 +37,8 @@ import { tutorialSettings } from './tutorialFilmedDeps';
  */
 export const REVIEW_PATH = '/api/tutorial-review';
 export const FIXES_PATH = '/api/tutorial-review/fixes';
+/** Which films on YouTube Claude must compare with the newest film, and what it said (docs/decisions/2026-12-28-the-upload-order-is-a-score.md). */
+export const TRUTH_PATH = '/api/tutorial-review/truth';
 /** Where the workflow puts a picture: this, then its file name. */
 export const PICTURES_PATH = '/api/tutorial-review/pictures/';
 /** Where anyone reads one: this, then its file name. */
@@ -65,6 +70,10 @@ export interface ReviewDeps {
   fixedElsewhere(r: FixedElsewhere): Promise<string>;
   /** `ops_tutorial_fix_steps`: what Claude reads an instruction as, and its steps. 'ok', or 'refused' when this run does not have it. */
   plan(p: FixPlan, runUrl: string): Promise<string>;
+  /** `ops_tutorials_unrated`: the films on YouTube that Claude did not compare with the newest film yet, the first to go up first. */
+  unrated(): Promise<unknown>;
+  /** `ops_tutorial_rated`: false when the two films no longer wait. */
+  rated(r: Rating, runUrl: string): Promise<boolean>;
   /** The blobs bucket, where the look's pictures are kept; without it a picture is refused (503). */
   pictures?: BlobBucket | undefined;
   now(): number;
@@ -81,6 +90,7 @@ export async function handleTutorialReview(request: Request, deps: ReviewDeps): 
   if (!run) return json(401, { error: `Only ${REVIEW_RULE.workflowRef} gets in, with its GitHub OIDC token.` });
   if (picture) return putPicture(request, path.slice(PICTURES_PATH.length), deps.pictures);
   if (path === FIXES_PATH) return fixes(request, deps, run);
+  if (path === TRUTH_PATH) return truth(request, deps, run);
   if (request.method === 'GET') return json(200, await deps.state());
 
   const started = deps.now();
@@ -135,6 +145,23 @@ async function fixes(request: Request, deps: ReviewDeps, run: GithubRun): Promis
   const plans: string[] = [];
   for (const p of sent.plans) plans.push(await deps.plan(p, sent.runUrl));
   return json(200, { results, refilmed, fixedElsewhere, plans });
+}
+
+/** The comparisons' door: the films to compare, and what Claude said of each. One whose films no longer wait is not kept. */
+async function truth(request: Request, deps: ReviewDeps, run: GithubRun): Promise<Response> {
+  if (request.method === 'GET') return json(200, await deps.unrated());
+  const text = await request.text();
+  if (text.length > 64 * 1024) return json(413, { error: 'At most 64 KB.' });
+  let sent: ReturnType<typeof parseRatings>;
+  try {
+    sent = parseRatings(JSON.parse(text));
+  } catch (e) {
+    return json(400, { error: e instanceof SyntaxError ? 'not JSON' : e instanceof Error ? e.message : 'not a list of ratings' });
+  }
+  if (!sent.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
+  let kept = 0;
+  for (const r of sent.ratings) if (await deps.rated(r, sent.runUrl)) kept += 1;
+  return json(200, { kept, gone: sent.ratings.length - kept });
 }
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -248,6 +275,16 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_fix_steps', { p_id: p.id, p_run: runUrl, p_kind: p.kind ?? '', p_steps: p.steps });
       if (error) throw new Error(`ops_tutorial_fix_steps: ${error.message}`);
       return data as string;
+    },
+    unrated: async () => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorials_unrated', { p_limit: RATINGS_MAX });
+      if (error) throw new Error(`ops_tutorials_unrated: ${error.message}`);
+      return data;
+    },
+    rated: async (r, runUrl) => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_rated', { p_youtube_id: r.youtubeId, p_sha256: r.sha256, p_wrong: r.wrong, p_why: r.why, p_run: runUrl });
+      if (error) throw new Error(`ops_tutorial_rated: ${error.message}`);
+      return data === true;
     },
     record: jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY),
     now: () => Date.now()

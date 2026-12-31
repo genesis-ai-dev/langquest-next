@@ -92,3 +92,17 @@ last upload less than 7 days ago. In each group the order stays English,
 French, then the other languages, each by its place in the plan. Caleb:
 "Slightly wrong content is better than no content"
 (2026-12-17-slightly-wrong-video-beats-no-video).
+
+Amended (2026-12-28, Caleb Koster): the order is a score now, how untrue the
+film on YouTube is × the views of its channel. No language goes first by its
+name, and the 7 days are no rule
+(2026-12-28-the-upload-order-is-a-score).
+
+Amended (2026-12-30, Caleb Koster): a run has no maximum of its own. It
+stopped after 100 videos, the number Google allowed at the start. We asked
+Google for 1,500 uploads and 250,000 units a day, and with that maximum a
+larger allowance would not be used in full. YouTube's API does not tell an
+upload job what its allowance is, and the job does not need to know: it puts
+videos up until YouTube refuses for the day (`quotaExceeded`), or each
+channel is at its own limit, or none is left. The job may take 4 hours, not
+2.5, because 1,500 videos take about two.

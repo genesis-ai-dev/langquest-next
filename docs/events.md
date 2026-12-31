@@ -55,6 +55,10 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.TemplateSelected` | itemId, docHash, unitPrefix, books? | register; the selector emits `UnitAdded` (`<itemId>/GEN.1.1-2.3`) and `UnitHidden` |
 | `v1.UnitAdded` | unitId, parentUnitId, kind, label, order | grow-only set |
 | `v1.UnitHidden` | unitId, hidden | register per unit; a part the template's version no longer has |
+| `v1.UnitRenamed` | unitId, label | register per unit; an outline part the template's version names another way (the first `UnitAdded` keeps its own label) |
+| `v1.UnitPlaced` | unitId, parentUnitId, order | register per unit; an outline part the template's version has in another folder or place; null is the top |
+| `v1.UnitTitleSet` | unitId, title | register per unit; the title in the team's language, over the template's; empty takes it off (LAN-48) |
+| `v1.UnitTitleRecordingSet` | unitId, blobHash, durationMs | register per unit; the title said, up to 30 s, m4a unless `v1.AudioFormatSet` says otherwise; an empty blobHash and 0 take it off (LAN-48) |
 | `v1.BookNameSet` | book, name | register per book (USFM); what this language calls a Bible book, whatever its template calls it (decision 74) |
 | `v1.BookNamesSelected` | itemId, docHash, language, names | register; the library book names (one set per language) this language uses, every name carried in; a book's own `BookNameSet` stays on top (decision 193) |
 | `v1.FlowSelected` | flowId, itemId, docHash, name | register; the selector emits kinds and `FlowStepSet` under `<flowId>/` |
@@ -74,7 +78,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.DepartureRecorded` / `v1.DepartureUndone` | departureId, unitId, type (skip, override, keep), kindId? / stepId? / reviewId?, reason, reasonBlobHash? / departureId | grow-only / add-wins undo |
 | `v1.RequestMade` / `v1.RequestWithdrawn` | requestId, unitId, what (record, review), kindId?, exactly one of profileId, guest, teamId, dueDate?, note?, noteBlobHash?, questions? / requestId | grow-only / add-wins; done is derived from the record; `dueDate` is no longer set or shown (decision 126), old events may still carry it |
 | `v2.RequestMade` | the v1 fields plus takeId: the version the check hears, not the latest (docs/decisions/2026-12-02-ask-for-review-on-any-version.md) | grow-only by requestId, shared with v1; answered by a check of that version or a newer one; withdrawn when that version is deleted |
-| `v1.NoteAdded` | noteId, unitId, anchor (passage, version, verse, study, term; optional part and at on a version, help on the passage, replyTo on any, decision 149; optional verse on a version, docs/decisions/2026-12-03-a-note-says-what-it-is-on.md), text? / blobHash? / photoHash?, onTakeId?, kindId? (the step it was written at, decision 130) | grow-only |
+| `v1.NoteAdded` | noteId, unitId, anchor (passage, version, verse, study, term; optional part and at on a version, help on the passage, replyTo on any, decision 149; optional verse on a version, docs/decisions/2026-12-03-a-note-says-what-it-is-on.md; on a part of a study step its place `sectionId` and its words `sectionText`, `sectionAfter`, docs/decisions/2026-12-28-an-answer-stays-with-its-question.md), text? / blobHash? / photoHash?, onTakeId?, kindId? (the step it was written at, decision 130) | grow-only |
 | `v1.ReviewWithdrawn` / `v1.NoteWithdrawn` | reviewId / noteId | add-wins; counts only from the review's or note's own author (decisions.md 111) |
 | `v1.StudyStepMarked` | unitId, guideId, stepId, done | register per (unit, guide, step) |
 | `v1.MaterialDefined` / `v1.MaterialFieldSet` / `v1.MaterialLocked` | materialId, kind, title, scope {unitId?, stepId?}, templateRef? / materialId, fieldId, text? / blobHash? / materialId, locked | earliest wins / register per (material, field) / register per material |

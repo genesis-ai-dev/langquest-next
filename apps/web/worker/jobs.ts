@@ -2,8 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { jobRunSink } from '../../../server/jobRuns';
 import type { Env } from './env';
 import {
-  AFTER, deadRun, entrypointFor, exitCodeOf, goingState, heartbeat, HEARTBEAT_MS, isJobKey, jobEnv, JOBS, NOT_CONFIGURED, refusedStart, retryAt,
-  stillOwesWholeRead, type Exit, type JobKey, type RunMark, type TickAnswer
+  AFTER, deadRun, entrypointFor, exitCodeOf, goesOnSoon, goingState, heartbeat, HEARTBEAT_MS, isJobKey, jobEnv, JOBS, NOT_CONFIGURED, refusedStart, retryAt,
+  START_RETRY_MS, stillOwesWholeRead, type Exit, type JobKey, type RunMark, type TickAnswer
 } from './jobsModel';
 
 /** How long to wait for a stopped container to say how it ended. */
@@ -152,7 +152,7 @@ export class JobRunner extends DurableObject<Env> {
     return { running, startedAt: mark?.startedAt ?? null, timeLimitMs: JOBS[key].timeLimitMs, all: mark?.all === true };
   }
 
-  /** The heartbeat (jobsModel.ts): renew, stop at the limit, or record the end. With no run marked, the try again of a refused start. */
+  /** The heartbeat (jobsModel.ts): renew, stop at the limit, or record the end. With no run marked, the try again of a refused start, or of a second copy the platform stopped. */
   override async alarm(): Promise<void> {
     const mark = await this.ctx.storage.get<RunMark>('run');
     if (!mark && !this.container.running && (await this.ctx.storage.get<number>('startTries'))) {
@@ -233,6 +233,11 @@ export class JobRunner extends DurableObject<Env> {
     await this.ctx.storage.deleteAlarm();
     // A whole read cut off (a deploy's rollout, a kill) is owed to the next tick, not to the next night.
     if (stillOwesWholeRead(mark, exit)) await this.ctx.storage.put('allDue', true);
+    // The alarm starts it, as it does a refused start (`startRefused`), with the same hour of tries.
+    if (goesOnSoon(this.key, exit)) {
+      await this.ctx.storage.put('startTries', 1);
+      await this.ctx.storage.setAlarm(Date.now() + START_RETRY_MS);
+    }
     const row = deadRun(this.key, mark, exit, Date.now());
     try {
       if (row) {

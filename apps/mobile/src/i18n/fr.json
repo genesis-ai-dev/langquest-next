@@ -38,8 +38,8 @@
     "stopRecording": "Arrêter l’enregistrement",
     "voiceNote": "Note vocale",
     "addNote": "Ajouter une note",
-    "orTypeIt": "Ou écrivez-la",
-    "sayIt": "Dites-la",
+    "orTypeIt": "Ou écrivez-le",
+    "sayIt": "Dites-le",
     "deleteAsk": "Supprimer {{name}} ?",
     "undo": "Annuler",
     "redo": "Rétablir",
@@ -363,7 +363,8 @@
     "give_app": "Donner l’application",
     "key_word_fields": "Champs des mots clés",
     "shared_key_words": "Mots clés partagés",
-    "shared_key_word": "Mot clé partagé"
+    "shared_key_word": "Mot clé partagé",
+    "own_content": "Apporter notre propre contenu"
   },
   "native": {
     "microphone": "LangQuest enregistre votre voix pour traduire des passages.",
@@ -3001,7 +3002,7 @@
       "termsTitle": "Conditions d’utilisation",
       "updated": "Mis à jour le {{date}}",
       "intro": "LangQuest permet aux équipes de traduction d’enregistrer, de vérifier et d’organiser leur travail. En créant un compte ou en vous connectant, vous acceptez ces conditions. Vous devez avoir 18 ans ou plus. Utilisez votre propre compte et gardez votre mot de passe secret.",
-      "yourWork": "Ce que vous enregistrez et écrivez fait partie du travail de votre organisation, partagé sous sa licence. Les membres de votre organisation peuvent le voir.",
+      "yourWork": "Ce que vous enregistrez et écrivez fait partie du travail de votre organisation. Les membres de votre organisation peuvent le voir. La licence couvre seulement le travail que votre organisation soumet ou publie. Elle ne couvre pas les brouillons, les vérifications, les remarques, les notes vocales ni les noms des personnes.",
       "licenses": "Les Bibles et les autres aides de LangQuest ont leurs propres licences. Vous êtes responsable de respecter la licence de chacune de celles que vous utilisez.",
       "notAllowedTitle": "Interdit",
       "notAllowedLead": "N’enregistrez, n’écrivez et ne partagez pas :",
@@ -3415,6 +3416,9 @@
     "remote": {
       "joinRequest": "Une personne a demandé l’accès",
       "contentReport": "Quelque chose a été signalé",
+      "contentRequest": "LangQuest a répondu au sujet de votre contenu",
+      "contentKey": "La clé de {{site}} est arrivée",
+      "contentNew": "{{site}} a du nouveau contenu",
       "request": "On vous demande de l’aide",
       "requestOn": "On vous demande de l’aide : {{passage}}",
       "review": "Votre enregistrement a été vérifié",
@@ -3472,7 +3476,7 @@
       "emptyTitle": "Rien pour l’instant",
       "emptySub": "Les demandes et les remarques sur vos passages apparaissent ici.",
       "reportedPerson": "Quelqu’un a signalé {{name}} pour {{reasons}}. Vous pouvez retirer cette personne de l’organisation dans Membres.",
-      "reportedContent": "Quelqu’un a signalé ceci pour {{reasons}}. C’est {{name}} qui l’a fait. Regardez-le, puis retirez-le de l’historique ou gardez-le.",
+      "reportedContent": "Quelqu’un a signalé ceci pour {{reasons}}. {{name}} en est l’auteur. Regardez-le, puis retirez-le de l’historique ou gardez-le.",
       "reportsAnonymous": "Les signalements ne disent jamais qui les a envoyés. L’équipe LangQuest voit aussi chaque signalement.",
       "assignAccept": "Attribuer un rôle et accepter",
       "decline": "Refuser",
@@ -3738,6 +3742,13 @@
       "waitFor_other": "Trop d’essais. Réessayez dans {{count, number}} minutes."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Complétez ce qui manque dans chaque langue avec des images, des mots illustrés et des discussions. Les enregistrements se lancent à votre demande.",
+    "help": "Active ou désactive Open Bible Media pour toutes les équipes de cette organisation.",
+    "study": "Étudier avec les documents de référence",
+    "studyHelp": "Ouvrez les images, les mots et les discussions disponibles pour ce passage."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Rien d’écrit pour l’instant.",
@@ -3875,6 +3886,7 @@
       "opensPicture": "Ouvre l’image",
       "answer": "Répondre",
       "answerNote": "Réponse",
+      "noLongerHere": "N’est plus dans le guide : « {{words}} »",
       "picture": "Image : {{title}}",
       "help": {
         "question": "Une question",
@@ -4749,9 +4761,9 @@
       }
     },
     "license": {
-      "subChoose": "Qui peut utiliser ce que votre équipe enregistre et écrit. Vous pourrez l’ouvrir plus tard, mais jamais la refermer.",
+      "subChoose": "Qui peut utiliser le travail que votre équipe soumet ou publie. Les brouillons, les vérifications et les notes vocales ne sont pas inclus. Vous pourrez ouvrir ce travail plus tard, mais jamais le refermer.",
       "subOpen": "L’ouverture est définitive : toute personne qui copie votre travail garde ces conditions.",
-      "subView": "Les conditions sous lesquelles votre organisation partage ses enregistrements et ses écrits.",
+      "subView": "La licence du travail que votre organisation soumet ou publie. Les brouillons, les vérifications et les notes vocales ne sont pas inclus.",
       "use": "Utiliser cette licence",
       "opening": "Ouverture…",
       "yesOpenTo": "Oui, ouvrir : {{terms}}",
@@ -4834,7 +4846,8 @@
       "refused": "Nuage rouge avec un avertissement : le serveur a refusé quelque chose. Touchez pour voir quoi, et que faire.",
       "tooOld": "Nuage orange avec une flèche vers le bas : cette application est trop ancienne pour télécharger les changements de votre équipe. Touchez pour la mettre à jour.",
       "withWaiting": "{{standing}} Le nombre indique combien d’éléments attendent d’être envoyés.",
-      "withReceiving": "{{standing}} L’anneau tourne pendant que des fichiers se téléchargent sur cet appareil. Rien n’attend d’être envoyé."
+      "withReceiving": "{{standing}} L’anneau tourne pendant que des fichiers se téléchargent sur cet appareil. Rien n’attend d’être envoyé.",
+      "lowStorage": "Marque orange : cet appareil n’a presque plus d’espace. Touchez pour voir ce qui l’utilise."
     },
     "stock": {
       "addBible": "Permet d’ajouter une Bible pour cette langue.",
@@ -4962,6 +4975,44 @@
       "size": "{{size}} sur cet appareil",
       "noFiles": "Pas encore de fichiers",
       "shared": "Un fichier utilisé par plusieurs passages compte dans la taille de chacun, et une seule fois dans le total."
+    },
+    "space": {
+      "title": "Espace utilisé sur cet appareil",
+      "help": "Montre ce qu’il contient et l’espace que chaque partie utilise.",
+      "rest": "Fichiers qui n’appartiennent pas à un seul passage",
+      "spare": "Téléchargements qu’aucun passage gardé n’utilise",
+      "other": "Autres fichiers",
+      "notCounted": "L’application elle-même n’est pas comptée.",
+      "waiting_one": "{{count, number}} passage a du travail pas encore envoyé",
+      "waiting_many": "{{count, number}} passages ont du travail pas encore envoyé",
+      "waiting_other": "{{count, number}} passages ont du travail pas encore envoyé",
+      "remove": "Retirer {{name}} de cet appareil",
+      "removeHelp": "Montre ce qui sera retiré et demande avant de retirer quoi que ce soit. Le travail pas encore envoyé reste toujours.",
+      "askTitle": "Retirer {{name}} de cet appareil ?",
+      "askWhat_one": "{{size}} seront retirés : les enregistrements et les documents de référence de {{count, number}} passage.",
+      "askWhat_many": "{{size}} seront retirés : les enregistrements et les documents de référence de {{count, number}} passages.",
+      "askWhat_other": "{{size}} seront retirés : les enregistrements et les documents de référence de {{count, number}} passages.",
+      "askMaterial": "{{size}} de documents de référence seront retirés.",
+      "askNothing": "Rien ne peut être retiré maintenant.",
+      "askMore_one": "{{count, number}} de plus",
+      "askMore_many": "{{count, number}} de plus",
+      "askMore_other": "{{count, number}} de plus",
+      "askServer": "Le serveur garde tout. Pour l’écouter de nouveau sans connexion, téléchargez-le de nouveau.",
+      "askStay_one": "{{count, number}} passage reste sur cet appareil, car il a du travail pas encore envoyé : {{names}}.",
+      "askStay_many": "{{count, number}} passages restent sur cet appareil, car ils ont du travail pas encore envoyé : {{names}}.",
+      "askStay_other": "{{count, number}} passages restent sur cet appareil, car ils ont du travail pas encore envoyé : {{names}}.",
+      "confirm": "Retirer {{size}}",
+      "cancelHelp": "Ferme ceci. Rien n’est retiré.",
+      "done": "{{size}} retirés de cet appareil.",
+      "low": "Stockage presque plein",
+      "free": "{{size}} libres sur cet appareil",
+      "lowHere": "Les marques ci-dessous montrent ce qui utilise le plus d’espace.",
+      "lowElsewhere": "Le contenu hors-ligne de LangQuest n’utilise que {{size}} ici. Pour avoir plus d’espace, supprimez des photos, des vidéos ou d’autres applications.",
+      "largest": "Utilise le plus d’espace",
+      "texts": "Textes et historique",
+      "barLangquest": "LangQuest",
+      "barOther": "Autres",
+      "barFree": "Libre"
     },
     "web": {
       "title": "Si la connexion est coupée",
@@ -5773,6 +5824,57 @@
       "stepsHelp": "Les petites marques : un microphone vert pour l’enregistrement, puis une pour chaque étape de ses vérifications.",
       "partlyHelp": "À moitié verte : certaines vérifications de cette étape sont faites, mais pas toutes.",
       "mustPassHelp": "Une marque entourée d’un trait : cette étape doit être validée avant les étapes suivantes."
+    },
+    "edit": {
+      "newFolderHelp": "Ajoute un dossier vide à la fin de la carte. Seule cette langue le reçoit.",
+      "rename": "Renommer",
+      "renameHelp": "Donne un nouveau nom à ce dossier. Seule cette langue reçoit le nouveau nom.",
+      "name": "Nom",
+      "nameHelp": "Tapez le nom que les gens voient sur la carte.",
+      "add": "Ajouter",
+      "saveHelp": "L’enregistre dans le modèle de cette langue. Les autres langues gardent leur modèle.",
+      "added": "{{name}} ajouté",
+      "renamed": "Renommé en {{name}}",
+      "noteAdded": "{{name}} ajouté sur la carte",
+      "noteRenamed": "Renommé en {{name}} sur la carte",
+      "addBook": "Ajouter un livre",
+      "addBookHelp": "Ajoute un livre que le modèle n’a pas. Seule cette langue le reçoit. Le livre attend d’être divisé.",
+      "findBook": "Chercher un livre",
+      "findBookHelp": "Tapez le nom d’un livre pour le trouver.",
+      "noBook": "Aucun livre n’a ce nom",
+      "bookHelp": "Ajoute ce livre au modèle de cette langue.",
+      "addItemHelp": "L’ajoute à la fin de ce dossier. Seule cette langue le reçoit.",
+      "arrange": "Déplacer ou retirer",
+      "arrangeHelp": "Ouvre tout ce que contient cette carte dans une liste, pour renommer, déplacer ou retirer. Seule cette langue change.",
+      "moveTo": "Déplacer ailleurs",
+      "moveToHelp": "Le place à la fin de l’endroit choisi.",
+      "top": "Le haut de la carte",
+      "noteArranged": "Modifié sur la carte",
+      "arranged": "Carte enregistrée",
+      "newer": "Quelqu’un d’autre a modifié cette carte. Enregistrer remplace ses changements par les vôtres.",
+      "removeNote": "Ce qui est enregistré est conservé. Seule cette langue change.",
+      "removeAsk": "Retirer de la carte ?",
+      "andMore": "et {{n, number}} de plus",
+      "leaveAsk": "Quitter sans enregistrer ?",
+      "leave": "Quitter"
+    },
+    "titles": {
+      "title": "Traduire les titres",
+      "linkHelp": "Ouvre la liste des titres, pour écrire ou enregistrer chacun dans cette langue.",
+      "none": "Pas encore traduit",
+      "said": "Enregistré",
+      "count": "{{done, number}} titres traduits sur {{total, number}}",
+      "sheet": "Traduire un titre",
+      "original": "Titre dans le modèle",
+      "inLanguage": "Titre en {{language}}",
+      "fieldHelp": "Écrivez le titre dans cette langue. Vous pouvez aussi l’enregistrer, ou faire les deux.",
+      "saveNext": "Enregistrer et passer au suivant",
+      "saveHelp": "Garde ce que vous avez écrit et enregistré pour ce titre.",
+      "saved": "Titre enregistré",
+      "record": "Enregistrer le titre à la voix",
+      "play": "Écouter le titre de {{title}}",
+      "playHelp": "Fait entendre le titre comme votre équipe l’a enregistré.",
+      "rowHelp": "Ouvre ce titre, pour l’écrire ou l’enregistrer dans cette langue."
     }
   },
   "reports": {
@@ -9130,6 +9232,16 @@
       "help": "Ouvre les interrupteurs de ce qui se télécharge pour le hors-ligne avec les passages sur lesquels vous travaillez.",
       "sub": "Les passages qu’on vous a demandés et ceux sur lesquels vous avez travaillé se téléchargent tout seuls pour le hors-ligne. Ils prennent ce qui est activé ici, et la liste du prochain téléchargement part de là. En ligne, tout s’ouvre toujours.",
       "note": "Un livre déjà téléchargé garde sa propre liste. Changez-la sur le livre."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Guides, notes, images, enregistrements et mots clés que vous avez déjà",
+      "help": "Ouvre la page qui transforme les fichiers de votre organisation en guides, notes et mots clés dans l’application. Il vous faut un ordinateur."
+    },
+    "phone": {
+      "title": "Utilisez un ordinateur pour cela",
+      "body": "Ouvrez LangQuest dans le navigateur d’un ordinateur. Ouvrez ensuite Documents de référence et choisissez Apporter notre propre contenu."
     }
   }
 }

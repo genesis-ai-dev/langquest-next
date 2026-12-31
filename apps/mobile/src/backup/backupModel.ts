@@ -16,6 +16,35 @@ export class BackupStopped extends Error {
   override name = 'BackupStopped';
 }
 
+/** A write would take the phone's own storage under the room kept for recording: thrown before it is written. */
+export class BackupNoRoom extends Error {
+  override name = 'BackupNoRoom';
+}
+
+/** How many bytes go between two reads of the phone's free room: each is a call to the system. */
+export const ROOM_CHECK_BYTES = 4 * 1024 * 1024;
+
+/**
+ * One backup's guard over what it writes to the phone's own storage: told each write's size before it
+ * goes, it throws `BackupNoRoom` when the write would leave less than `keep` free, as downloads and
+ * study files never do. `free` reads the room again every `every` bytes, and counts what went
+ * between; a room the system does not say (null) stops nothing, as for downloads.
+ */
+export function roomGuard(free: () => number | null, keep: number, every = ROOM_CHECK_BYTES): (bytes: number) => void {
+  let known: number | null = null;
+  let read = false;
+  let since = 0;
+  return (bytes) => {
+    if (!read || since + bytes > every) {
+      known = free();
+      read = true;
+      since = 0;
+    }
+    if (known !== null && known - since - bytes < keep) throw new BackupNoRoom();
+    since += bytes;
+  };
+}
+
 /** What went wrong that the same tap may put right: the card back in, room made, another folder chosen. */
 const MAY_WORK_AGAIN = new Set<BackupOutcome>(['no-room', 'phone-full', 'gone', 'other-backup', 'cancelled', 'failed']);
 export const mayWorkAgain = (o: BackupOutcome): boolean => MAY_WORK_AGAIN.has(o);

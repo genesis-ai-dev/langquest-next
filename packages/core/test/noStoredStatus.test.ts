@@ -44,6 +44,7 @@ const ALLOWED: Record<string, string> = {
   'backup_uploads.status': "where an uploaded backup stands (uploading, queued, opening, done, failed, expired), the backup-open job's own state (docs/backups.md), not a status of work",
   'org_exports.status': "where an organization export request stands (queued, running, ready, failed, expired), the job's own state (decisions.md 206), not a status of work",
   'org_verification_requests.status': "where an organization's blue check request stands, the server's own state (decisions.md 173), not a status of work",
+  'content_requests.status': "where an organization's request that LangQuest bring in its content stands (sent, making, ready, done, closed), LangQuest's own work for it (docs/own-content.md), not a status of translation work",
   'languoid_requests.status': 'where a request to add a language to the language list stands, the server\'s own state (docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md), not a status of work',
   'ops.roadmap_items.state': 'which part of the public roadmap a team-written item shows in (docs/roadmap.md), not a status of translation work',
   'ops.issues.state': "a team issue's workflow state (Backlog, Todo, In Progress, Live and the rest), as staff and Claude set it in Linear and later on the ops dashboard (docs/issues-plan.md), not a status of translation work",

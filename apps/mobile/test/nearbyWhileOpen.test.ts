@@ -30,6 +30,8 @@ const phone = vi.hoisted(() => {
     app: { state: 'active', listeners: new Set<(state: string) => void>() },
     /** A system question is up: a permission's, or a meeting's Wi-Fi join. */
     asking: false,
+    /** The microphone's question is up. */
+    microphone: false,
     joining: null as null | Promise<void>,
     findError: null as null | ((code: string) => void),
     /** Held back until the test lets the room's pieces come. */
@@ -57,6 +59,7 @@ vi.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: async () => { phone.
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string) => { phone.noted.push(where); }, reportError: () => 'E-0' }));
 vi.mock('../src/storage/store', () => ({ getStore: async () => ({ clearMeta: async () => undefined }) }));
 vi.mock('../src/recording/recorderState', () => ({ isRecording: phone.recording.get, onRecordingChange: phone.recording.on }));
+vi.mock('../src/recording/askForMicrophone', () => ({ microphonePromptOpen: () => phone.microphone }));
 vi.mock('../src/appLock/useAppLock', async () => {
   const { fakeReact: react } = await import('./fakeReact');
   return { useAppLock: () => ({ people: ['ana'], actorId: 'ana', locked: react.useSyncExternalStore(phone.locked.on, phone.locked.get) }) };
@@ -184,7 +187,7 @@ beforeEach(() => {
   phone.worn.set(false);
   phone.recording.set(false);
   phone.app.state = 'active';
-  Object.assign(phone, { asking: false, joining: null, pieces: null, startFails: false, rooms: [], log: [], most: 0, noted: [], diag: [] });
+  Object.assign(phone, { asking: false, microphone: false, joining: null, pieces: null, startFails: false, rooms: [], log: [], most: 0, noted: [], diag: [] });
 });
 afterEach(async () => {
   for (const s of open.splice(0)) s.close();
@@ -331,6 +334,23 @@ describe('it goes on', () => {
     await wait(15_500);
     expect(roomNow().log.at(-1)).toBe('release');
     expect(phone.rooms).toHaveLength(1);
+  });
+
+  // Carl's test of 2026-12-29: the microphone's question took the app off the screen, which stopped the room at each recording.
+  it('through the microphone\'s question, held for the recording it is asked for, and finds again after', async () => {
+    await mounted();
+    phone.recording.set(true);
+    phone.microphone = true;
+    await app('background');
+    phone.microphone = false;
+    await app('active');
+    expect(roomNow().log).toEqual(['start', 'hold, session cut']);
+    phone.recording.set(false);
+    await wait(15_000);
+    expect(roomNow().log).toEqual(['start', 'hold, session cut', 'release']);
+    // Off the screen with no question up is leaving, as before.
+    await app('background');
+    expect(runs()).toEqual([]);
   });
 
   it('but does not start while someone records', async () => {

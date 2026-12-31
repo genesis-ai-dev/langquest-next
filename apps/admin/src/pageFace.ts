@@ -25,6 +25,8 @@ dl.three.face dd b.fst { font-weight: 600; margin-right: 4px; }
 dl.three.face dd b.fst.bad { color: var(--red); } dl.three.face dd b.fst.good { color: var(--green); }
 dl.three.face dd.todo { font-weight: 600; }
 dl.three.face dd.todo .faceask { display: block; margin-top: 8px; }
+dl.three.face dd.todo .tsaid { white-space: pre-line; }
+dl.three.face dd.todo .fways { display: flex; flex-wrap: wrap; gap: 8px; }
 @container (max-width: 560px) { dl.three.face { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } dl.three.face dd { margin-bottom: 8px; } }
 `;
 
@@ -68,11 +70,14 @@ const dayOf = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTi
  * with the label that sends the text (askButton), and the line names the button. Caleb Koster, 2026-12-22, on
  * LAN-517's card ("Tell Claude to write the fix again, in the box below"): "if there is guidance to tell claude to do
  * something specific, it would be nice to have a button for that specific thing."
+ *
+ * When a person must act, short holds that action in two to six words, for the User issues timeline ("choose a way",
+ * pageIssueLine.ts); without it nobody has to do anything. ways: a button for each way Claude's question offers.
  */
 function issueNext(o) {
   const way = o.way || {}, pr = o.pr || null, fix = o.fix || null, issue = o.issue || 'the issue';
   const n = pr && pr.number ? pr.number : null;
-  const said = (todo, ask) => ({ todo, ask: ask || null });
+  const said = (todo, ask, short) => ({ todo, ask: ask || null, ...(ask || short ? { short: ask ? 'tap ' + ask.label : short } : {}) });
   // A message sent from this page that the server does not hold yet: no second tap while it goes.
   if ((o.notes || []).some((x) => x.local && x.state === 'sending')) return said('Nothing. Your message goes to Claude now.');
   // What the dots show failed or going on (pageTrack.ts issueTrack), so this line and the dots say the same.
@@ -82,7 +87,7 @@ function issueNext(o) {
     if (failed.words !== 'Claude did not answer') return said('Nothing. Claude\'s run failed. Claude tries again ' + failed.sub.replace(/^tries again /, '') + '.');
     const last = (o.notes || []).filter((x) => !x.local && x.text).pop();
     return last ? said('Claude did not answer your message. Tap Send it again.', { label: 'Send it again', text: String(last.text) })
-      : said('Claude did not answer your message. Send it again, in the box below.');
+      : said('Claude did not answer your message. Send it again, in the box below.', null, 'send your message again');
   }
   // Claude repairs its own fix that merges alone (scripts/agent-team.mjs nextStep), and hands it to a person after its last try.
   if (failed && failed.again && n) return said('Nothing. ' + (failed.key === 'checks' ? 'The checks of pull request ' + n + ' failed.' : 'Pull request ' + n + ' no longer fits the newest code.') + ' Claude repairs it at the next run of the watch.');
@@ -95,7 +100,9 @@ function issueNext(o) {
   if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return said('Nothing. Claude works on your message now.');
   if (way.tab === 'closed') return said('Nothing. ' + issue + ' is closed.');
   if (way.back) return said('Nothing. Claude looks at it again at the next run of the watch.');
-  if (way.gone) return said('Close ' + issue + ' if the problem is gone, or tell Claude what to do.');
+  // A change Claude offered in its last answer and waits to make (pageIssues.ts offerOf), unless a proven fix is ready to merge
+  // (LAN-551, 2026-12-27: the card asked to write a fix again that Claude had offered to close as not needed).
+  if (way.tab === 'you' && o.offer && !(n && o.canMerge && o.proven !== false)) return said('Claude offers this: ' + firstSaid(o.offer) + ' Tap Make this change.', { label: 'Make this change', text: ('Make this change: ' + o.offer).slice(0, 2000) });
   // An admin does not edit code, and Claude writes the fix again on today's code (docs/card-words.md: never ask a
   // person to do a step Claude can do). LAN-562: the line said "Fix the conflict", a step only a developer can do.
   if (n && pr.state === 'open' && pr.conflict) return said('Pull request ' + n + ' no longer fits the newest code. Tap Write the fix again.',
@@ -107,16 +114,30 @@ function issueNext(o) {
     // Caleb Koster, 2026-12-16: "The cause and the solution always need to be proven". An unproven fix never asks a
     // person to merge it: Claude proves it first (a plan going), or the card asks Claude to.
     if (o.proven === false) return planGoing(fix) ? said('Nothing. Claude proves the cause and the fix first.') : said('Tap Prove the cause and the fix.', proveAsk(n));
-    if (o.canMerge) return said('Tap Merge pull request ' + n + ', or read it first.');
-    return said('Read pull request ' + n + ', then merge it.');
+    if (o.canMerge) return said('Tap Merge pull request ' + n + ', or read it first.', null, 'merge pull request ' + n);
+    return said('Read pull request ' + n + ', then merge it.', null, 'read pull request ' + n);
   }
+  if (way.tab === 'nofix' && writesAgain(fix)) return said('Nothing. Claude writes the fix again when its turn comes.');
   if (way.tab === 'nofix' && planGoing(fix)) return said('Nothing. Claude proves the cause first, then writes the fix.');
-  if (planStopped(fix)) return said('Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. Tell Claude what to try next, in the box below.');
+  // Claude's question comes before its tries: LAN-330 (2026-12-27) had both, and only the person's choice moves it.
+  const ways = fix && fix.reason === 'decision' ? waysOf(fix.why) : [];
+  if (way.tab === 'you' && ways.length) return { todo: 'Choose a way, or write your own answer in the box below.' + ways.map((w, i) => '\n' + (i + 1) + '. ' + w).join(''), ask: null, short: 'choose a way',
+    ways: ways.map((w, i) => ({ label: 'Way ' + (i + 1), text: ('Do way ' + (i + 1) + ': ' + w).slice(0, 2000) })) };
+  if (way.tab === 'you' && fix && fix.reason === 'decision') return said('Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.'), null, 'choose a way');
+  const quiet = way.gone ? 'The problem does not show now. Close ' + issue + ', or tell' : 'Tell';
+  if (planStopped(fix)) return said('Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. ' + quiet + ' Claude what to try next, in the box below.', null, way.gone ? 'close it or tell Claude' : 'tell Claude what to try');
+  if (way.tab === 'nofix' && way.gone) return said('Nothing. The problem does not show now. Claude looks for its cause when its turn comes.');
   if (way.tab === 'nofix') return said('Nothing. Claude looks at it at the next run of the watch.');
   if (way.tab === 'open') return said('Nothing yet. The page reads the pull requests.');
-  if (fix && fix.reason === 'decision') return said('Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.'));
-  if (fix && fix.reason === 'not_a_bug') return said('Close ' + issue + ' if you agree that it is not a bug. If not, tell Claude why.');
-  return said('Tell Claude what to do next, in the box below.');
+  if (fix && fix.reason === 'not_a_bug') return said('Close ' + issue + ' if you agree that it is not a bug. If not, tell Claude why.', null, 'close it if you agree');
+  return said(quiet + ' Claude what to do next, in the box below.', null, way.gone ? 'close it or tell Claude' : 'tell Claude what to do');
+}
+/** The ways of a question Claude asks ("1. Wait. 2. Skip."), each without its number; none when it does not count 1, 2. */
+function waysOf(why) {
+  const t = String(why || '').replace(/\s+/g, ' ').trim(), at = [], re = /(^|\s)(\d)[.)]\s/g;
+  let m;
+  while ((m = re.exec(t))) if (Number(m[2]) === at.length + 1) at.push(m.index + m[1].length);
+  return at.length < 2 ? [] : at.map((p, i) => t.slice(p + 2, at[i + 1]).trim());
 }
 /** What to do, in words only (issueNext). */
 const issueTodo = (o) => issueNext(o).todo;
@@ -131,7 +152,8 @@ function askButton(issue, ask) {
 }
 /** What to do as HTML: the words, then the button of their ask (pageTrack.ts draws it again from the same). */
 function todoHtml(issue, next) {
-  return '<span class="tsaid">' + esc(next.todo) + '</span>' + askButton(issue, next.ask);
+  return '<span class="tsaid">' + esc(next.todo) + '</span>' + askButton(issue, next.ask) +
+    (issue && next.ways ? '<span class="fways">' + next.ways.map((w) => askButton(issue, w)).join('') + '</span>' : '');
 }
 
 /**

@@ -7,10 +7,13 @@
  * nothing until it is whole, and its number went to 97% at once and stayed
  * there for the whole download.
  *
- * On Android the code file is written to the disk as it comes, and it starts
- * with a Hermes header that holds its full size, so its share is known to the
- * byte. An iPhone keeps it in memory until it is whole: no number is true
- * there, and the line says only that the update is downloading.
+ * The code file is written to the disk as it comes, and it starts with a
+ * Hermes header that holds its full size, so its share is known to the byte.
+ * On Android expo-updates does that itself. On an iPhone it keeps the file in
+ * memory, so our patch writes it to the disk too
+ * (docs/decisions/2026-12-26-we-patch-expo-updates-on-iphone.md). An iPhone
+ * build from before the patch has no such file, and its line says only that
+ * the update is downloading.
  */
 
 /** The first bytes of the code file: a magic number (8), the bytecode version (4), a hash (20), the file's size (4). */
@@ -25,13 +28,18 @@ export function codeFileSize(head: Uint8Array): number | null {
 }
 
 /**
- * Where expo-updates writes the code file while it comes (Android's
- * `verifySHA256AndWriteToFile`): the asset's key and `.tmp`, in its own
- * folder in the app's documents. Null when the manifest names no plain key.
+ * Where the code file is while it comes, from the app's documents folder:
+ * `.tmp` after the asset's key on Android (`verifySHA256AndWriteToFile`), and
+ * after its whole name on an iPhone (patches/expo-updates), which keeps its
+ * updates in Application Support. Null when the manifest names no plain key,
+ * and on the web.
  */
-export function codeFileInProgress(manifest: unknown): string | null {
+export function codeFileInProgress(manifest: unknown, os: string): string | null {
   const key = (manifest as { launchAsset?: { key?: unknown } } | null | undefined)?.launchAsset?.key;
-  return typeof key === 'string' && /^[\w-]+$/.test(key) ? `.expo-internal/${key}.tmp` : null;
+  if (typeof key !== 'string' || !/^[\w-]+$/.test(key)) return null;
+  if (os === 'android') return `.expo-internal/${key}.tmp`;
+  // i18n-ignore: a folder on the phone
+  return os === 'ios' ? `../Library/Application Support/.expo-internal/${key}.bundle.tmp` : null;
 }
 
 /** What one look at the file found: its size now, and its size when whole. */

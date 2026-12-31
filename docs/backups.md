@@ -60,7 +60,8 @@ their own (The local stack's keys, there).
 `unsentStreams`). A change goes up before its recording, and a phone syncs only the language it
 has open, so the second kind matters: each language's session keeps its upload list in the
 store's meta (`packages/sync/src/unsentFiles.ts`), and a save, the count in the fold and the kept
-copy's update all read every language's from there. The list is all the server lacks, a teammate's
+copy's update all read every language's from there. A long list is kept in parts, so that one
+file sent writes one small part. The list is all the server lacks, a teammate's
 file this person may not send among it. A restore adds the recordings it brought back to it, and
 those it found here already, since a restore the phone stopped may have brought them; else
 nothing would say they are here while their language is closed. One open on screen is read again
@@ -169,6 +170,16 @@ its new name, or writes all of it into another one, with the key the phone kept 
 fold and Me look at the folder as they are looked at (`lookAtKept`), so a folder renamed since the last
 update is said at once, and a card put back in clears the words.
 
+Nothing a backup writes to the phone's own storage takes it under the 500 MB kept for recording
+(`RECORDING_RESERVE_BYTES`), which downloads and study files keep too: a save to a folder on the phone,
+in another app's folder (which keeps the file on the phone until it uploads it) or in one its address
+does not place, an iPhone's kept folder there, and a restore. Each write asks first, and the free room
+is read again every 4 MB (`roomGuard`, `roomFor`, `phoneRoom` in `backupPhone.native.ts`); a write
+that would eat into the 500 MB stops the work with "This phone is full" (`phone-full`), and its half
+file goes at once. A save leaves nothing; a kept folder keeps the whole pieces it wrote and opens as
+before; a restore keeps what came back. A card or a stick is not the phone's own storage, so writing
+there is not stopped: Android's kept folder is only ever there, and its full card says so as before.
+
 Whatever takes long shows how far it is, keeps the screen awake (`useKeepAwake`) and has a Cancel,
 which takes hold between two chunks and leaves no half a backup behind; what did not go through
 offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`).
@@ -269,8 +280,8 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   saved with; the phone shows what each one it opened holds and restores them all, one after another
   with one bar (`restoreBackups`), and says how many the password did not open, how many are
   someone else's, and how many of the files they picked do not read, and why. In a folder it looks in
-  the folders inside too. Only the signed-in person's own backups restore here. A phone with no room left
-  says so, and what was not restored is still in the backup. Their rows go in `pending`; teammates' as `nearby`, checked
+  the folders inside too. Only the signed-in person's own backups restore here. A phone with no room left,
+  or none above the 500 MB kept for recording, says so, and what was not restored is still in the backup. Their rows go in `pending`; teammates' as `nearby`, checked
   as Share nearby checks a batch, with their recordings marked as nearby files; rejected rows stay
   rejected. A restore only inserts, so twice is the same as once. A language the phone never
   downloaded is named as waiting; its work shows once it downloads.
@@ -356,8 +367,12 @@ file is deleted once opened. Past its 7 days an upload expires: its file goes (a
 aborted), then its row, so no record of who uploaded what, or whose work it held, stays. The
 Worker's ten-minute tick runs this for everyone (`expireBackups`), as the job does when it starts
 and the list does for its uploader; a row whose file did not go stays expired until the next pass.
-Deleting an account dates the uploads it made now (`_delete_account`), so the next tick removes
-them; one being opened goes once the job settles it. R2's default rule also drops a multipart
+The job starts when an upload completes, and the same tick also starts it for an upload in its
+week that waits: one queued, or one a run left opening when it died, past the job's 2-hour limit
+(`backupTick`). The job takes that one again and delivers it late, so no one has to look at the
+upload again. One still opening by a dead run when its week ends expires, with its file; one a run
+may still be opening is left to the job. Deleting an account dates the uploads it made now
+(`_delete_account`), so the next tick removes them; one being opened goes once the job settles it. R2's default rule also drops a multipart
 upload left unfinished for 7 days.
 
 ## Diagnostics

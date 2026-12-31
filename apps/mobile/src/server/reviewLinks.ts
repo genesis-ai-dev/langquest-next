@@ -1,3 +1,4 @@
+import { classifyTransferFailure } from '@langquest-next/sync';
 import { Platform } from 'react-native';
 import { accessToken } from './accessToken';
 import { limitedFetch } from './sessionSafeFetch';
@@ -47,8 +48,9 @@ export async function makeReviewLink(spec: ReviewLinkSpec): Promise<ReviewLinkAn
       body: JSON.stringify(spec)
     });
   } catch (e) {
-    // A lost network, and a sign-in that waits to renew, are a TypeError (accessToken.ts).
-    return { problem: e instanceof TypeError ? 'offline' : 'failed' };
+    // Read from its words: a browser's lost network is a TypeError, a phone's is Expo's own FetchError, and a
+    // sign-in that waits to renew says so (accessToken.ts).
+    return { problem: classifyTransferFailure(e) === 'offline' ? 'offline' : 'failed' };
   }
   const body = await res.json().catch(() => null) as { url?: string; code?: string } | null;
   if (res.ok && body?.url) return { url: body.url };

@@ -29,6 +29,7 @@ const JOB_SAID = {
   'flow.yml': ['Checks of the map\'s drafts', 'Checks a draft of the process, and puts an approved one live, at once'],
   'card-questions.yml': ['Questions to Claude', 'Answers the questions asked from the dashboard\'s cards, every 5 minutes'],
   'phone-tests.yml': ['Nightly phone tests', 'Tests the app on an Android and an iPhone each night'],
+  'phone-uploads.yml': ['Test of thousands of uploads', 'Sends a pile of waiting recordings from an Android phone, when someone starts it'],
   'release-branches.yml': ['Fixes to older store builds', 'Copies fixes to the builds in the stores'],
   'release-copy-conflict.yml': ['Copy conflicts', 'Asks for help when a fix does not copy'],
   'linear-sync.yml': ['Issue links', 'Moves the issues that a merge names or fixes'],

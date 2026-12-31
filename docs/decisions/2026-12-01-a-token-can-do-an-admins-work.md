@@ -89,3 +89,5 @@ accounts, with their own privileges); a token leaks and a year proves too long
 an organization's stream faster than phones can pull it (then limits by
 stream, or a draft a person publishes in the app); or admins want the API to
 do what the app does not (then the app gets it first).
+
+Amended (2026-12-28, Caleb Koster): the API also takes pictures, videos and audio for the library, and many documents at once; a token stores 5,000 documents an hour, not 60 (docs/decisions/2026-12-28-the-api-takes-files-and-whole-sets.md).

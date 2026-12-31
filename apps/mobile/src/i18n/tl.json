@@ -361,7 +361,8 @@
     "give_app": "Ibigay ang app",
     "key_word_fields": "Mga field ng susing salita",
     "shared_key_words": "Mga pinagsasaluhang susing salita",
-    "shared_key_word": "Pinagsasaluhang susing salita"
+    "shared_key_word": "Pinagsasaluhang susing salita",
+    "own_content": "Dalhin ang sarili naming nilalaman"
   },
   "native": {
     "microphone": "Nire-record ng LangQuest ang iyong boses para isalin ang mga sipi.",
@@ -1398,7 +1399,7 @@
       "patternOnHelp": "Iniaalok sa pangkat, sa wikang pinili para dito.",
       "all": "Lahat ng sanggunian",
       "allHelp": "Binubuksan ang lahat ng nasa aklatan ng organisasyon, at kung ano ang iniaalok sa bawat wika.",
-      "search": "Maghanap ng mga Bibliya, gabay, mga susing salita…",
+      "search": "Maghanap ng sanggunian…",
       "searchHelp": "Hinahanap ang mga Bibliya, gabay, mga susing salita at tala ayon sa pangalan, paglalarawan, kung kanino ito galing o wika.",
       "searchHint": "Mga pangalan, paglalarawan, kung kanino ito galing at ang wika nito, sa bawat organisasyong nagbabahagi sa iyo.",
       "goesWithFilter": "Kasama ng {{name}}",
@@ -2902,7 +2903,7 @@
       "termsTitle": "Mga Tuntunin ng Paggamit",
       "updated": "Na-update noong {{date}}",
       "intro": "Ang LangQuest ay para sa mga pangkat ng pagsasalin upang i-record, repasuhin at ayusin ang kanilang gawain. Sa paggawa ng account o pag-sign in, sumasang-ayon ka sa mga tuntuning ito. Dapat ay 18 taong gulang ka o higit pa. Gamitin ang sarili mong account at panatilihing pribado ang iyong password.",
-      "yourWork": "Bahagi ng gawain ng iyong organisasyon ang nire-record at isinusulat mo, ibinabahagi sa ilalim ng lisensiya nito. Nakikita ito ng mga miyembro ng iyong organisasyon.",
+      "yourWork": "Bahagi ng gawain ng iyong organisasyon ang nire-record at isinusulat mo. Nakikita ito ng mga miyembro ng iyong organisasyon. Sakop lang ng lisensiya ang gawang isinusumite o pina-publish ng iyong organisasyon. Hindi nito sakop ang mga borador, pagrepaso, puna, voice note o pangalan ng mga tao.",
       "licenses": "Ang mga Bibliya at iba pang tulong sa LangQuest ay may sariling lisensiya. Ikaw ang may pananagutang sumunod sa lisensiya ng bawat isa na ginagamit mo.",
       "notAllowedTitle": "Hindi pinapayagan",
       "notAllowedLead": "Huwag mag-record, sumulat o magbahagi ng:",
@@ -2966,7 +2967,7 @@
       "createdSub": "Buksan ang link na ipinadala namin sa {{email}}, saka mag-sign in. Maaari kang gumawa ng organisasyon, humiling na sumali sa isa, o mag-scan ng imbitasyon kapag handa ka na.",
       "createdSubJoining": "Buksan ang link na ipinadala namin sa {{email}}, saka mag-sign in sa device na ito. Naka-save ang iyong imbitasyon: sasali ka sa pangkat sa sandaling gawin mo ito.",
       "emailPlaceholder": "ikaw@example.com",
-      "passwordPlaceholder": "Pumili ng password (6 o higit pang character)",
+      "passwordPlaceholder": "6 o higit pang character",
       "confirmLabel": "Kumpirmahin ang password",
       "confirmPlaceholder": "Ilagay muli ang password",
       "mismatch": "Hindi magkatugma ang mga password.",
@@ -3313,6 +3314,9 @@
     "remote": {
       "joinRequest": "May taong humiling ng access",
       "contentReport": "May iniulat",
+      "contentRequest": "Sumagot ang LangQuest tungkol sa nilalaman mo",
+      "contentKey": "Narito na ang key para sa {{site}}",
+      "contentNew": "May bagong nilalaman ang {{site}}",
       "request": "Hiningan ka ng tulong",
       "requestOn": "Hiningan ka ng tulong: {{passage}}",
       "review": "Narepaso ang iyong rekording",
@@ -3629,6 +3633,13 @@
       "waitFor_other": "Masyadong maraming subok. Subukang muli pagkalipas ng {{count, number}} minuto."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Punan ang kulang sa bawat wika gamit ang mga larawan, mga salitang may larawan at mga talakayan. Ikaw ang pipili kung kailan pakikinggan ang mga rekording.",
+    "help": "Ino-on o ino-off ang Open Bible Media para sa lahat ng pangkat sa organisasyong ito.",
+    "study": "Mag-aral gamit ang sanggunian",
+    "studyHelp": "Buksan ang mga larawan, salita at talakayan para sa siping ito."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Wala pang nakasulat.",
@@ -3760,6 +3771,7 @@
       "opensPicture": "Binubuksan ang larawan",
       "answer": "Sagot",
       "answerNote": "Sagot",
+      "noLongerHere": "Wala na sa gabay: “{{words}}”",
       "picture": "Larawan: {{title}}",
       "help": {
         "question": "Isang tanong",
@@ -4606,9 +4618,9 @@
       }
     },
     "license": {
-      "subChoose": "Kung sino ang maaaring gumamit ng nire-record at isinusulat ng iyong pangkat. Maaari mo itong buksan mamaya, pero hindi na ito maisasara ulit.",
+      "subChoose": "Kung sino ang maaaring gumamit ng gawang isinusumite o pina-publish ng iyong pangkat. Hindi kasama ang mga borador, pagrepaso at voice note. Maaari mong buksan ang gawa mamaya, pero hindi na ito maisasara ulit.",
       "subOpen": "Permanente ang pagbubukas: pananatilihin ng sinumang kumopya ng iyong gawa ang mga tuntuning ito.",
-      "subView": "Ang mga tuntunin kung saan ibinabahagi ng iyong organisasyon ang mga rekording at sulat nito.",
+      "subView": "Ang lisensiya ng gawang isinusumite o pina-publish ng iyong organisasyon. Hindi kasama ang mga borador, pagrepaso at voice note.",
       "use": "Gamitin ang lisensiyang ito",
       "opening": "Binubuksan…",
       "yesOpenTo": "Oo, buksan: {{terms}}",
@@ -4690,7 +4702,8 @@
       "refused": "Pulang ulap na may babala: may tinanggihan ang server. I-tap para makita kung ano, at kung ano ang gagawin.",
       "tooOld": "Kulay-amber na ulap na may palasong pababa: masyadong luma ang app na ito para i-download ang mga pagbabago ng iyong pangkat. I-tap para i-update ito.",
       "withWaiting": "{{standing}} Ang numero ay kung ilang bagay ang naghihintay na ma-upload.",
-      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga file. Walang naghihintay na ma-upload."
+      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga file. Walang naghihintay na ma-upload.",
+      "lowStorage": "Markang kulay-amber: halos wala nang espasyo ang device na ito. I-tap para makita kung ano ang gumagamit nito."
     },
     "stock": {
       "addBible": "Pinapayagan kang magdagdag ng Bibliya para sa wikang ito.",
@@ -4815,6 +4828,40 @@
       "size": "{{size}} sa device na ito",
       "noFiles": "Wala pang file",
       "shared": "Ang file na ginagamit ng ilang sipi ay binibilang sa laki ng bawat isa, at isang beses lang sa kabuuan."
+    },
+    "space": {
+      "title": "Espasyong ginagamit sa device na ito",
+      "help": "Ipinapakita ang laman nito at ang espasyong ginagamit ng bawat bahagi.",
+      "rest": "Mga file na hindi sa iisang sipi lang",
+      "spare": "Mga download na hindi ginagamit ng anumang naka-save na sipi",
+      "other": "Iba pang file",
+      "notCounted": "Hindi binibilang ang app mismo.",
+      "waiting_one": "May gawang hindi pa na-upload ang {{count, number}} sipi",
+      "waiting_other": "May gawang hindi pa na-upload ang {{count, number}} sipi",
+      "remove": "Alisin ang {{name}} sa device na ito",
+      "removeHelp": "Ipinapakita kung ano ang aalisin, at nagtatanong muna bago mag-alis. Laging nananatili ang gawang hindi pa na-upload.",
+      "askTitle": "Alisin ang {{name}} sa device na ito?",
+      "askWhat_one": "Aalisin ang {{size}}: ang mga recording at sangguniang materyal ng {{count, number}} sipi.",
+      "askWhat_other": "Aalisin ang {{size}}: ang mga recording at sangguniang materyal ng {{count, number}} sipi.",
+      "askMaterial": "Aalisin ang {{size}} ng sangguniang materyal.",
+      "askNothing": "Walang maaalis ngayon.",
+      "askMore_one": "{{count, number}} pa",
+      "askMore_other": "{{count, number}} pa",
+      "askServer": "Nasa server pa rin ang lahat. Para mapatugtog ulit nang walang koneksyon, i-download ulit.",
+      "askStay_one": "Mananatili ang {{count, number}} sipi sa device na ito, dahil may gawa itong hindi pa na-upload: {{names}}.",
+      "askStay_other": "Mananatili ang {{count, number}} sipi sa device na ito, dahil may gawa ang mga itong hindi pa na-upload: {{names}}.",
+      "confirm": "Alisin ang {{size}}",
+      "cancelHelp": "Isinasara ito. Walang aalisin.",
+      "done": "Inalis ang {{size}} sa device na ito.",
+      "low": "Halos puno na ang storage",
+      "free": "{{size}} ang bakante sa device na ito",
+      "lowHere": "Ipinapakita ng mga marka sa ibaba kung ano ang gumagamit ng pinakamalaking espasyo.",
+      "lowElsewhere": "{{size}} lang ang ginagamit dito ng offline na content ng LangQuest. Para magkaroon ng mas malaking espasyo, mag-alis ng mga larawan, video o ibang app.",
+      "largest": "Gumagamit ng pinakamalaking espasyo",
+      "texts": "Mga teksto at history",
+      "barLangquest": "LangQuest",
+      "barOther": "Iba pa",
+      "barFree": "Bakante"
     },
     "web": {
       "title": "Kung maputol ang koneksiyon",
@@ -5579,6 +5626,57 @@
       "stepsHelp": "Ang maliliit na marka: berdeng mikropono para sa recording, saka isa para sa bawat hakbang ng mga pagsusuri nito.",
       "partlyHelp": "Kalahating berde: tapos na ang ilang pagsusuri sa hakbang na ito, hindi pa lahat.",
       "mustPassHelp": "Markang may guhit sa paligid: kailangang pumasa ang hakbang na ito bago ang mga hakbang pagkatapos nito."
+    },
+    "edit": {
+      "newFolderHelp": "Nagdadagdag ng walang lamang folder sa dulo ng mapa. Ang wikang ito lang ang makakakuha nito.",
+      "rename": "Palitan ang pangalan",
+      "renameHelp": "Binibigyan ng bagong pangalan ang folder na ito. Ang wikang ito lang ang makakakuha ng bagong pangalan.",
+      "name": "Pangalan",
+      "nameHelp": "I-type ang pangalang nakikita ng mga tao sa mapa.",
+      "add": "Idagdag",
+      "saveHelp": "Sine-save ito sa template ng wikang ito. Pinananatili ng ibang wika ang kanilang template.",
+      "added": "Naidagdag ang {{name}}",
+      "renamed": "Pinalitan ang pangalan ng {{name}}",
+      "noteAdded": "Naidagdag ang {{name}} sa mapa",
+      "noteRenamed": "Pinalitan ang pangalan ng {{name}} sa mapa",
+      "addBook": "Magdagdag ng aklat",
+      "addBookHelp": "Nagdadagdag ng aklat na wala sa template. Ang wikang ito lang ang makakakuha nito. Naghihintay ang aklat na mahati.",
+      "findBook": "Maghanap ng aklat",
+      "findBookHelp": "I-type ang pangalan ng aklat para mahanap ito.",
+      "noBook": "Walang aklat na may ganoong pangalan",
+      "bookHelp": "Idinadagdag ang aklat na ito sa template ng wikang ito.",
+      "addItemHelp": "Idinadagdag ito sa dulo ng folder na ito. Ang wikang ito lang ang makakakuha nito.",
+      "arrange": "Ilipat o alisin",
+      "arrangeHelp": "Binubuksan ang lahat ng nasa mapang ito sa isang listahan, para palitan ang pangalan, ilipat o alisin. Ang wikang ito lang ang magbabago.",
+      "moveTo": "Ilipat sa ibang lugar",
+      "moveToHelp": "Inilalagay ito sa dulo ng lugar na pipiliin mo.",
+      "top": "Itaas ng mapa",
+      "noteArranged": "Binago sa mapa",
+      "arranged": "Na-save ang mapa",
+      "newer": "May ibang nagbago ng mapang ito. Papalitan ng I-save ang mga pagbabago nila ng sa iyo.",
+      "removeNote": "Itinatago ang na-record para dito. Ang wikang ito lang ang magbabago.",
+      "removeAsk": "Alisin sa mapa?",
+      "andMore": "at {{n, number}} pa",
+      "leaveAsk": "Umalis nang hindi sine-save?",
+      "leave": "Umalis"
+    },
+    "titles": {
+      "title": "Isalin ang mga pamagat",
+      "linkHelp": "Binubuksan ang listahan ng mga pamagat, para i-type o i-record ang bawat isa sa wikang ito.",
+      "none": "Hindi pa naisalin",
+      "said": "Na-record",
+      "count": "{{done, number}} sa {{total, number}} pamagat ang naisalin",
+      "sheet": "Isalin ang pamagat",
+      "original": "Pamagat sa template",
+      "inLanguage": "Pamagat sa {{language}}",
+      "fieldHelp": "I-type ang pamagat sa wikang ito. Puwede mo rin itong i-record, o gawin ang dalawa.",
+      "saveNext": "I-save at pumunta sa susunod",
+      "saveHelp": "Sine-save ang na-type at na-record mo para sa pamagat na ito.",
+      "saved": "Na-save ang pamagat",
+      "record": "I-record ang pamagat",
+      "play": "I-play ang pamagat ng {{title}}",
+      "playHelp": "Pine-play ang pamagat gaya ng pag-record ng team mo.",
+      "rowHelp": "Binubuksan ang pamagat na ito, para i-type o i-record sa wikang ito."
     }
   },
   "reports": {
@@ -8763,6 +8861,16 @@
       "help": "Binubuksan ang mga switch para sa dina-download para sa offline kasama ng mga siping ginagawa mo.",
       "sub": "Kusang dina-download para sa offline ang mga siping hiniling sa iyo at ang mga ginawa mo. Dala ng mga ito ang naka-on dito, at dito nagsisimula ang listahan ng susunod na download. Kapag online, nabubuksan pa rin ang lahat.",
       "note": "May sariling listahan ang aklat na na-download mo na. Baguhin ito sa aklat."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Mga gabay, tala, larawan, rekording at susing salita na mayroon ka na",
+      "help": "Binubuksan ang pahinang ginagawang mga gabay, tala at susing salita sa app ang mga file ng organisasyon mo. Kailangan mo ng computer."
+    },
+    "phone": {
+      "title": "Gumamit ng computer para dito",
+      "body": "Buksan ang LangQuest sa browser ng isang computer. Pagkatapos ay buksan ang Sanggunian at piliin ang Dalhin ang sarili naming nilalaman."
     }
   }
 }

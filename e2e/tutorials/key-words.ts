@@ -57,7 +57,7 @@ export const keyWords: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => button(page, 'Say it in Lumari'),
-      say: 'Then tap here, and say your word for it.',
+      say: 'Then say your word for it. Tap here to record it.',
       tap: true,
       speak: 1
     },
@@ -71,7 +71,7 @@ export const keyWords: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => button(page, 'Add the word'),
-      say: 'Tap Add the word.',
+      say: 'To keep the word, tap Add the word.',
       tap: true,
       until: (page) => button(page, /^fox\. /).waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -79,7 +79,7 @@ export const keyWords: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => chip(page, 'Bible'),
-      say: 'Now tap Bible.',
+      say: 'To see the word in the passage, tap Bible.',
       tap: true,
       until: (page) => page.getByRole('link', { name: /^fox, key word/ }).locator('visible=true').first().waitFor({ timeout: 10_000 }),
       stay: 0.4
@@ -100,7 +100,7 @@ export const keyWords: Tutorial = {
     {
       screen: 'key_term_detail',
       part: (page) => button(page, 'Tie to your draft'),
-      say: 'Tap Tie to your draft, so reviewers know this word shaped your recording.',
+      say: 'To link this word to your recording, tap Tie to your draft. Reviewers see it there, and the team can come back to it later.',
       tap: true,
       until: (page) => id(page, 'toast').waitFor({ timeout: 10_000 }),
       stay: 2

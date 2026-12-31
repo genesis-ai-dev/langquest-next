@@ -157,7 +157,7 @@ export const thePathOfAPassage: Tutorial = {
       // Every check of the path, to the last one: with the light on some of them only, the frame check held the film
       // ("leaves out the Consultant check card", tutorials run 57).
       part: (page) => [button(page, /^\d+\. Peer check/), button(page, /^\d+\. Final approval/)],
-      say: 'Then come the checks that Lumari chose. The path shows each check, and who does it.'
+      say: 'Then come the checks that Lumari chose. The path shows each check, and any person chosen for it.'
     },
     back,
     open('Luke 14:1–14', 'Here, Grace has started.'),
@@ -220,7 +220,9 @@ export const thePathOfAPassage: Tutorial = {
     back,
     {
       screen: 'book_map',
-      part: (page) => [row(page, 'Luke 14:15–24'), row(page, 'Luke 15:11–32')],
+      // Two rows next to each other, waiting on two people. With rows between them, the lines of a long language
+      // (Burmese) pushed the upper one under the heading.
+      part: (page) => [row(page, 'Luke 14:15–24'), row(page, 'Luke 14:25–35')],
       say: 'So the map always shows where each passage is, and who it waits for.'
     },
     {

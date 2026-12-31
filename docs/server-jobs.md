@@ -28,6 +28,7 @@ Now, on a hosted project (decisions 141, 142):
 | v2 import | job container `JobRunner` v2-import | 4 GiB | 15 min, whole at 03:15 UTC | the Worker's job tick |
 | Fold canary: three languages folded afresh, compared with their snapshot and passage lines (`server/foldCanary.ts`) | job container `JobRunner` fold-canary | 4 GiB | daily, 04:05 UTC | the Worker's job tick |
 | R2 reconciliation without hashing, missing and orphaned files counted (`server/reconcileJob.ts`) | job container `JobRunner` blob-reconcile | 4 GiB | daily, 04:35 UTC | the Worker's job tick |
+| Second copy of the recordings at Backblaze: what R2 has and Backblaze does not is copied, and 25 files are read back (`server/secondCopy.ts`, `docs/blobs.md`) | job container `JobRunner` second-copy | 4 GiB | every 6 hours, from 05:20 UTC, once its key is applied | the Worker's job tick |
 | Tutorial videos chosen by the intake or on the ops dashboard, put up on YouTube (`server/tutorialPublish.ts`, decisions 180, 192) | job container `JobRunner` tutorial-publish | 4 GiB | after each intake, and on Publish | the end of an intake run (`AFTER`); the dashboard's Publish |
 | Tutorial films the nightly filming on GitHub made, brought into R2, the wide ones chosen for YouTube (`server/tutorialIntake.ts`, decisions 183, 192) | job container `JobRunner` tutorial-intake | 4 GiB | when the filming's films are in, and daily at 00:05 Pacific | `/api/tutorial-filmed` from `tutorials.yml`; the Worker's job tick |
 | Comments on the tutorial videos, kept for Claude's nightly look; accepted code changes filed as issues (`server/tutorialComments.ts`, `server/issues.ts`, decision 186) | job container `JobRunner` tutorial-comments | 4 GiB | daily at 00:00 Pacific, first in YouTube's day | the Worker's job tick |
@@ -128,7 +129,9 @@ support cost, data integrity, evolvability, elasticity per tenant, cost.
   the pass logs its progress every 25 languages to the container's logs.
   A deploy's rollout leaves a run alone for its first 90 minutes
   (`rollout_active_grace_period`), so the nightly whole read is not cut
-  off by evening merges; one stopped all the same resumes.
+  off by evening merges; one stopped all the same resumes. The second copy
+  resumes five minutes later (`goesOnSoon`), not at its next time: its first
+  copy ran for 3 hours before Cloudflare stopped it.
 - **The job tick is the trigger**, a second Worker cron, every five
   minutes: the pass each time, the import every 15 minutes, and the
   import's whole read at 03:15 UTC, owed until a run starts with it, the
@@ -156,7 +159,7 @@ support cost, data integrity, evolvability, elasticity per tenant, cost.
   the start again every five minutes, for an hour at most
   (`jobsModel.ts` `retryAt`, `jobs.ts` `startRefused`).
 - **Instance type** `standard-1` (4 GiB) for every job, one instance each
-  (`max_instances` 8, the number of jobs in `jobsModel.ts` `JOBS`;
+  (`max_instances` 10, the number of jobs in `jobsModel.ts` `JOBS`;
   `scripts/cloudflare-deploy.test.ts` fails when a job is added without it), with Node's heap at 3 GiB. Under F (decision 147)
   the pass holds the fold and then builds the rows, a batch at a time, and
   the lines from it: on a Santhali-size synthetic fixture the peak went from

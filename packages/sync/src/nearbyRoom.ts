@@ -78,7 +78,7 @@ interface Heard {
 const NONE = new Uint8Array(0);
 
 /** The same link, with `close` also running `closed` first. */
-function closingWith(link: NearbyLink, closed: () => void): NearbyLink {
+function closingWith(link: NearbyLink, closed: () => void, gone: () => void): NearbyLink {
   return {
     get kind() { return link.kind; },
     get canMoveFiles() { return link.canMoveFiles; },
@@ -92,7 +92,7 @@ function closingWith(link: NearbyLink, closed: () => void): NearbyLink {
     cancelFile: (id) => link.cancelFile(id),
     close: async () => {
       closed();
-      await link.close();
+      try { await link.close(); } finally { gone(); }
     }
   };
 }
@@ -138,6 +138,15 @@ export class NearbyRoom {
   private unsure = false;
   /** The session under way still talks over Bluetooth, which a scan would slow (`lookUp`). */
   private pipeOpen = false;
+  /**
+   * Settled once the last Bluetooth pipe has closed, its goodbye with it. The radio is not turned off before (2026-12-29):
+   * a phone that was called serves its pipe under what finding puts on the air, so stopping that cut the session with
+   * nothing said, and the teammate waited out its stall, a minute, before it shared again (Carl's test).
+   */
+  private pipeGone: Promise<void> = Promise.resolve();
+  private pipeOver: () => void = () => {};
+  /** `hold` waits for `pipeGone` before the radio stops finding: until then it finds on. */
+  private holdWaits = false;
   /** A phone was turned away `busy` since this phone's session began (2026-12-23): `final` says so. */
   private turnedAway = false;
   /** Teammates left alone until then, so a phone turned away meanwhile goes next (`yieldMs`). */
@@ -412,7 +421,11 @@ export class NearbyRoom {
       if (this.paused) this.pauseMs += passed;
       if (this.opt.runLimitMs !== undefined && now - this.startedAt >= this.opt.runLimitMs) return await this.halt('run');
       // Held for audio: a session under way goes on by itself; nothing new starts, and the radios stay quiet.
-      if (this.heldForAudio) return;
+      if (this.heldForAudio) {
+        // Still on the air under a Bluetooth session (`pipeGone`): what it says is fresh each turn there too.
+        if (this.holdWaits) await this.refreshFind().catch(() => undefined);
+        return;
+      }
       if (!this.paused) await this.refreshFind();
       if (!this.running) return;
       // What was heard ages only while this phone listens: a session, which holds the scan, once made it forget everyone.
@@ -706,6 +719,7 @@ export class NearbyRoom {
     await this.learnKeys();
     const greetDue = await this.opt.facts.greetDue?.() ?? null;
     const unitsKnown = await this.opt.facts.unitsKnown?.() ?? null;
+    const libraryKnown = await this.opt.facts.libraryKnown?.() ?? null;
     const wantedOf = await this.wants();
     const filesNow = this.opt.facts.filesFingerprint?.() ?? null;
     const inRange: PartnerInRange[] = [];
@@ -768,8 +782,9 @@ export class NearbyRoom {
       const filesChanged = record?.files !== undefined && filesNow !== null && record.files !== filesNow;
       const last = this.lastExchange.get(tag);
       const recent = last !== undefined && this.now - last < this.tune.partnerGapMs;
-      // A known teammate whose passages held whole were never said here: once a run, as a due meeting is (2026-11-30).
-      const unitsUnknown = unitsKnown !== null && key !== null && !this.dueSpent.has(tag) && !unitsKnown(key);
+      // A known teammate whose passages held whole were never said here, or its library files while a passage kept here lacks
+      // some: once a run, as a due meeting is (2026-11-30, 2026-12-29).
+      const unitsUnknown = key !== null && !this.dueSpent.has(tag) && (unitsKnown?.(key) === false || libraryKnown?.(key) === false);
       // Passages kept here that it holds whole, and library files and documents they need that it holds: wanted, unless the
       // same want brought nothing from it this run (2026-11-30, 2026-12-01, 2026-12-22).
       const wanted = key !== null ? wantedOf(key) : [];
@@ -806,8 +821,12 @@ export class NearbyRoom {
     }
     // Nobody is waited on at "Up to date": a wait begins again when there is next something to meet for.
     if (choice === null) this.waitingOn.clear();
-    if (choice?.partner !== this.chosen) this.echoTurn = 0;
-    this.chosen = choice?.partner ?? null;
+    // At "Up to date" nobody is chosen, turn after turn, and each teammate is echoed in its turn. Until 2026-12-29 the count
+    // began again every turn there, so only the first was: of three phones, one whose salt had turned was echoed by nobody
+    // and could connect to nobody for five minutes, whatever it wanted.
+    const chosen = choice?.partner ?? null;
+    if (chosen !== this.chosen) this.echoTurn = 0;
+    this.chosen = chosen;
     return choice;
   }
 
@@ -918,8 +937,9 @@ export class NearbyRoom {
       return;
     }
     this.pipeOpen = true;
+    const gone = this.pipeHeld();
     const session = this.opt.openSession({
-      role: 'i', link: closingWith(link, () => { this.pipeOpen = false; }), salt: base64urlDecode(seen.salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: seen.scan > 0, ...(h.alone ? {} : { heardTag: tag }),
+      role: 'i', link: closingWith(link, () => { this.pipeOpen = false; }, gone), salt: base64urlDecode(seen.salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: seen.scan > 0, ...(h.alone ? {} : { heardTag: tag }),
       radios: this.opt.radios(this.caps), otherWaiting: () => waiting, someoneWaits: (partner) => this.someoneWaits(partner)
     });
     this.session = session;
@@ -954,6 +974,7 @@ export class NearbyRoom {
     // The salt stays while a pipe that passed its opening is open, since a rotation swaps the GATT service under it.
     // The pipe closes when the Wi-Fi link takes over, and rotation runs again then (5.12, Rotation).
     let holding = false;
+    let gone = () => {};
     const release = () => {
       if (!holding) return;
       this.pipeOpen = false;
@@ -962,7 +983,7 @@ export class NearbyRoom {
       void this.opt.radio.holdSalt(false).catch(() => undefined);
     };
     const session: NearbyRoomSession = this.opt.openSession({
-      role: 'r', link: closingWith(pipe, release), salt: base64urlDecode(salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: false, seen, radios: this.opt.radios(this.caps),
+      role: 'r', link: closingWith(pipe, release, () => { gone(); }), salt: base64urlDecode(salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: false, seen, radios: this.opt.radios(this.caps),
       otherWaiting: () => false, someoneWaits: (partner) => this.someoneWaits(partner),
       onOpened: () => {
         this.strangers.delete(session);
@@ -974,6 +995,7 @@ export class NearbyRoom {
         this.turnedAway = false;
         holding = true;
         this.pipeOpen = true;
+        gone = this.pipeHeld();
         this.saltRelease = release;
         void this.opt.radio.holdSalt(true).catch(() => undefined);
         void this.holdScan(true);
@@ -1014,6 +1036,7 @@ export class NearbyRoom {
     if (this.session === session) {
       this.session = null;
       this.sessionKey = null;
+      this.pipeOver();
     }
     // A save the person asked for is answered once a session with that teammate ended done or moved a file (2026-11-30); a
     // busy teammate or a pipe that failed leaves it standing, and the room tries again.
@@ -1138,6 +1161,11 @@ export class NearbyRoom {
   private async resume(): Promise<void> {
     if (this.heldForAudio) return;
     this.paused = false;
+    if (this.holdWaits) {
+      // The audio was over before the session: the radio never stopped, and starting it would cut the session too.
+      this.holdWaits = false;
+      return;
+    }
     if (this.running) await this.startFind();
   }
 
@@ -1145,7 +1173,8 @@ export class NearbyRoom {
    * Playing or recording (2026-11-24 review, P2): the room stops finding and starts no session,
    * where before it was stopped and built again from scratch for every clip a reviewer played,
    * cutting any session and writing a diagnostic each time. A session already past Hello
-   * finishes, unless `cut` (recording), which stops it. `release` finds again.
+   * finishes, unless `cut` (recording), which stops it. On Bluetooth the radio is off only once that session's pipe has
+   * closed (`pipeGone`). `release` finds again.
    */
   async hold(cut: boolean): Promise<void> {
     if (!this.running) return;
@@ -1156,10 +1185,22 @@ export class NearbyRoom {
     }
     if (!this.paused) {
       this.paused = true;
+      this.holdWaits = true;
+      await this.pipeGone;
+      if (!this.holdWaits) return;
+      this.holdWaits = false;
       this.scanHeld = false;
       this.findingIs(false);
       await this.opt.radio.stopFind().catch(() => undefined);
     }
+  }
+
+  /** A Bluetooth pipe is up: `pipeGone` waits until what this gives is called. */
+  private pipeHeld(): () => void {
+    let over!: () => void;
+    this.pipeGone = new Promise((done) => { over = done; });
+    this.pipeOver = over;
+    return over;
   }
 
   /** The audio is over: the room finds again, as after a pause at "Up to date". */
@@ -1295,6 +1336,9 @@ export class NearbyRoom {
     this.scanHeld = false;
     this.paused = false;
     this.heldForAudio = false;
+    this.holdWaits = false;
+    // The session's own last words take two seconds at the most (`byeMs`), and native ends a write nobody answers in ten.
+    await this.pipeGone;
     this.findingIs(false);
     await this.opt.radio.stopAll();
     const ms = Math.max(0, this.now - this.startedAt);

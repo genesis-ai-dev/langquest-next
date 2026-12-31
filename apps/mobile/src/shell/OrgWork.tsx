@@ -7,6 +7,7 @@ import { recordUserEvent } from '../account/accountData';
 import { GlobalViewerLink } from '../account/GlobalViewerLink';
 import { useAccountSync, useDisplayNames, useProfileName } from '../account/useAccount';
 import { useGlobalViewer, useGlobalViewerNames } from '../account/useGlobalViewer';
+import { useKnownLanguages } from '../account/useKnownLanguages';
 import { useWelcomeBack } from '../account/useWelcomeBack';
 import { hasWelcome } from '../account/welcomeBack';
 import { FeedbackHost } from '../feedback/FeedbackSheet';
@@ -22,6 +23,7 @@ import type { FirstContactView } from '../session/firstContactModel';
 import { ReadOnlyContext } from '../session/useReadOnly';
 import { useSourceOffline } from '../sources/useSourceOffline';
 import { useHelpsAhead } from '../helps/useHelpsAhead';
+import { useOpenMedia } from '../reference/useOpenMedia';
 import { StudyPrefetch } from '../study/StudyPrefetch';
 import { BookDownloadWatch } from '../sync/BookDownloadWatch';
 import { LostFilesAlert } from '../sync/lostFiles';
@@ -129,7 +131,10 @@ export function OrgWork(props: Who & {
   );
   // A read-only session (a Global Viewer looking in) writes nothing, from any screen or hook (readOnly.ts).
   const { readOnly } = session;
-  const { org, language } = useReadOnlyHandles(readOnly, liveOrg, liveLanguage);
+  const { org: current, language } = useReadOnlyHandles(readOnly, liveOrg, liveLanguage);
+  const { chosen, loaded } = useKnownLanguages(props.actorId);
+  const media = useOpenMedia(current, language, chosen, loaded && props.serverSession && !readOnly);
+  const org = useMemo(() => ({ ...current, media }), [current, media]);
   // Members' names, which a Global Viewer's own directory does not hold.
   const viewedNames = useGlobalViewerNames(props.orgId, session.viewingAsGlobalViewer);
   // Languages follow the library versions their template and flow are at (docs/library.md).

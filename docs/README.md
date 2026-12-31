@@ -26,6 +26,7 @@ The design and the data
 - [blobs.md](./blobs.md) — Recordings and other files: uploads, downloads, confirmation by the server, and what a phone may delete
 - [backups.md](./backups.md) — Backups: the phone's unsent work sealed to a card or a stick, kept in a folder on Android, restored on the person's phone or delivered through the web app
 - [library.md](./library.md) — The library: templates, flows and reference material as versioned documents
+- [open-bible-media.md](./open-bible-media.md) — Public media releases, portable downloads and compatibility
 - [reference-material.md](./reference-material.md) — Reference material: Bible text and audio, study guides and notes, as library documents placed by where they apply (decision 62)
 - [source-bible-audio.md](./source-bible-audio.md) — Source Bible audio beside the recorder, and the source Bibles an organization manager adds
 - [languoids.md](./languoids.md) — Languages and regions: v2's reference tables filled from Glottolog, the explorer, search, and the interface-language proposal
@@ -46,6 +47,7 @@ People, organizations and outside apps
 
 - [global-viewers.md](./global-viewers.md) — Global Viewers: LangQuest support who read every organization, as its admins see it, on an authenticator-verified session; making one on a call, revoking, a lost authenticator, how it works
 - [verified-organizations.md](./verified-organizations.md) — The blue check after an organization's name: an admin asks with a code emailed to its domain, staff grant it on the ops dashboard, and where it shows
+- [own-content.md](./own-content.md) — An organization brings in its own files on a computer: how they are read, the saved rules, the preview, the count of what is in the app, publishing, and asking the LangQuest team to do it
 - [publisher-imports.md](./publisher-imports.md) — Importers staff turn on for a publisher's organization: its admins bring in their own material (FIA from Bible Aquifer), the server builds it, they publish it
 - [org-export.md](./org-export.md) — The organization export: one zip of every recording, its metadata, progress sheets and the raw log, and who may take it
 - [agent-api.md](./agent-api.md) — The LangQuest API, review links and MCP: how partner apps, AI agents and people without an account take part in a review
@@ -84,6 +86,7 @@ LangQuest v2
 - [streams-and-languages.md](./streams-and-languages.md) — Below an organization only languages, each its own stream (decision 63)
 - [book-download-plan.md](./book-download-plan.md) — Downloading a book says how it goes and how it ended, from the server or a teammate's phone
 - [offline-content-plan.md](./offline-content-plan.md) — A person chooses what reference material downloads, by type and with its size, from the server or a teammate's phone; admins turn types on and off
+- [open-bible-media-plan.md](./open-bible-media-plan.md) — Open Bible Media in passages and key words, default choices, gaps in other resources and offline sizes
 - [backup-files-plan.md](./backup-files-plan.md) — Backup files: a person saves the phone's unsent work to a card or a stick, and brings it back on their own phone after signing in, or through the web app
 - [big-languages-plan.md](./big-languages-plan.md) — Big languages on a 2 GB phone (decisions 143 and 147)
 - [issues-plan.md](./issues-plan.md) — The team's issues move from Linear into the database and the ops dashboard, step by step

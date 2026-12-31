@@ -5,9 +5,12 @@ import { handleBlobs, type BlobDeps } from './blobs';
 import type { Edge } from './edgeCache';
 import { handleHelpAudio } from './helpAudio';
 import { handleTutorialVideo } from './tutorialVideos';
-import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, type ReviewDeps } from './tutorialReview';
+import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, TRUTH_PATH, type ReviewDeps } from './tutorialReview';
 import { handleOrgExports, type ExportDeps } from './orgExports';
 import { handleBackups, isBackupPath, type BackupDeps } from './backups';
+import { handleContentAssistant, isAssistantPath, type AssistantDeps } from './contentAssistant';
+import { handleContentSources, isSourcePath, type SourceDeps } from './contentSources';
+import { handleContentRequests, isContentPath, type ContentDeps } from './contentRequests';
 import { handleDbl, type DblDoorDeps } from './dbl';
 import { FILMED_PATH, handleTutorialFilmed, type FilmedDeps } from './tutorialFilmed';
 import { handleUserIssues, USER_ISSUES_PATH, type UserIssuesDeps } from './userIssues';
@@ -62,6 +65,12 @@ export interface ApiDeps {
   backups?: BackupDeps;
   /** The Digital Bible Library door (`/api/orgs/:org/dbl/`, dbl.ts): an organization's key and the Bibles it opens; without it those routes answer 503. */
   dbl?: DblDoorDeps;
+  /** The files an organization sends to the LangQuest team (contentRequests.ts); without it those routes answer 503. */
+  contentRequests?: ContentDeps;
+  /** An organization's own website, app or API, read for its admin (contentSources.ts); without it those routes answer 503. */
+  contentSources?: SourceDeps;
+  /** The assistant that writes the rules of an organization's content (contentAssistant.ts); it says it is off while it has no key. */
+  contentAssistant?: AssistantDeps;
   /** The watch for user issues (`/api/user-issues`, userIssues.ts); without it that route answers 503. */
   userIssues?: UserIssuesDeps;
   /** Questions from the ops dashboard's cards (`/api/card-questions`, cardQuestions.ts); without it that route answers 503. */
@@ -118,8 +127,8 @@ function withCors(request: Request, res: Response): Response {
   if (!origin || !LOCAL_ORIGIN.test(origin)) return res;
   const headers = new Headers(res.headers);
   headers.set('access-control-allow-origin', origin);
-  headers.set('access-control-allow-headers', 'authorization, if-none-match, content-type, range, x-backup-size');
-  headers.set('access-control-expose-headers', 'etag, x-as-of, content-range, accept-ranges, content-length');
+  headers.set('access-control-allow-headers', 'authorization, if-none-match, content-type, range, x-backup-size, x-crc32');
+  headers.set('access-control-expose-headers', 'etag, x-as-of, content-range, accept-ranges, content-length, x-source');
   headers.set('vary', 'origin');
   return new Response(res.body, { status: res.status, headers });
 }
@@ -151,7 +160,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   }
   if (url.pathname.startsWith('/api/help-audio/')) return handleHelpAudio(request, deps.blobs?.bucket, deps.edge);
   if (url.pathname.startsWith('/api/tutorials/')) return handleTutorialVideo(request, deps.blobs);
-  if (url.pathname === REVIEW_PATH || url.pathname === FIXES_PATH || url.pathname.startsWith(PICTURES_PATH)) {
+  if (url.pathname === REVIEW_PATH || url.pathname === FIXES_PATH || url.pathname === TRUTH_PATH || url.pathname.startsWith(PICTURES_PATH)) {
     return deps.tutorialReview ? handleTutorialReview(request, { ...deps.tutorialReview, pictures: deps.blobs?.bucket }) : json(503, { error: 'The tutorial review is not set up here.' });
   }
   if (url.pathname.startsWith(PICTURE_PATH)) return handleTutorialPicture(request, deps.blobs?.bucket, deps.blobs?.serviceKey);
@@ -179,6 +188,9 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (/^\/api\/orgs\/[^/]+\/dbl\//.test(url.pathname)) {
     return deps.dbl ? handleDbl(request, deps.dbl) : json(503, { error: 'The Digital Bible Library is not set up here.' });
   }
+  if (isContentPath(url.pathname)) return deps.contentRequests ? handleContentRequests(request, deps.contentRequests) : json(503, { error: 'Content requests are not set up here.' });
+  if (isAssistantPath(url.pathname)) return deps.contentAssistant ? handleContentAssistant(request, deps.contentAssistant) : json(200, { on: false });
+  if (isSourcePath(url.pathname)) return deps.contentSources ? handleContentSources(request, deps.contentSources) : json(503, { error: 'Content sources are not set up here.' });
   if (isBackupPath(url.pathname)) return deps.backups ? handleBackups(request, deps.backups) : json(503, { error: 'Backups are not set up here.' });
   if (/^\/api\/orgs\/[^/]+\/exports(\/|$)/.test(url.pathname) || url.pathname.startsWith('/api/org-exports/')) {
     return deps.orgExports ? handleOrgExports(request, deps.orgExports) : json(503, { error: 'Exports are not set up here.' });

@@ -7,7 +7,7 @@ import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { arrangePlan, mayHandOn } from '../src/nearbyArrange';
 import type { NearbySessionOptions, NearbySessionTunables } from '../src/nearbySessionOptions';
-import { NEARBY_OPEN_FILE_BYTES, PACKED_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
+import { NEARBY_OPEN_FILE_BYTES, PACKED_ABILITY, SHORT_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOfI, sessionKeysOfR } from '../src/nearbyOpening';
 import type { NearbyCrypto } from '../src/nearbyLink';
@@ -17,7 +17,7 @@ import { fakeSha256, fakeSigner, memoryNearbyAir, memoryNearbyPair, type MemoryF
 import type { NearbyLink } from '../src/nearbyLink';
 import { OfflineError, type EventStore } from '../src/types';
 import { LANG, NOW, ORG, STORES, pageOf, teammate, wallClock, worker, type Teammate } from './nearbyFixtures';
-import { keys, newTime, record, SALT, sessionFor, settled, testPhone, unit, type TestPhone } from './nearbyKit';
+import { keys, LONG, newTime, record, SALT, sessionFor, settled, testPhone, unit, type TestPhone } from './nearbyKit';
 
 /**
  * A session between two phones on memory links (docs/nearby-sync-plan.md 5.3, 5.12).
@@ -1052,7 +1052,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     // each report says how many and whose tap would bring one up, for the card that asks.
     it('files no Wi-Fi link could carry are counted as waiting, with whose tap would bring a link up', async () => {
       const [a, b] = await two();
-      await record(a, shelf, 'ra');
+      await record(a, shelf, 'ra', 'u1', LONG);
       const air = memoryNearbyAir({ time, files: shelf });
       const iphone = { directByName: false, band5: false, hotspot: false, joinHotspot: false, joinsInRun: true };
       const android = { directByName: true, band5: false, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true };
@@ -1068,6 +1068,93 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(ra2.files.waiting?.tap).toBeNull();
     });
 
+    // Why: in Carl's test of three phones (2026-12-29) an iPhone's owner was asked to join a Wi-Fi network for one recording
+    // of 132 KB, which took 57 seconds to the first Android and 80 to the second. Bluetooth carries that in about ten.
+    describe('a few short recordings go over the pipe itself', () => {
+      const IPHONE = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+      const ANDROID = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
+      type Said = NonNullable<NearbySessionOptions['arrange']>['radios'];
+      /** A session of two phones on a pipe: both reports, what was said there, and how often a Wi-Fi link was joined. */
+      const meet = async (a: TestPhone, b: TestPhone, [x, y]: [Said, Said], o: { older?: boolean; b?: Partial<NearbySessionOptions>; knobs?: Parameters<ReturnType<typeof memoryNearbyAir>['radio']>[2] } = {}) => {
+        const air = memoryNearbyAir({ time, files: shelf });
+        const [ra, rb] = [air.radio('a', {}, o.knobs), air.radio('b', {}, o.knobs)];
+        let joins = 0;
+        for (const r of [ra, rb]) {
+          const join = r.join.bind(r);
+          r.join = async (...args) => { joins += 1; return join(...args); };
+        }
+        const pair = pairOf({ kind: 'bluetooth' });
+        // An older build neither says it nor knows it: here neither phone hears it of the other.
+        for (const end of o.older ? [pair.a, pair.b] : []) {
+          const send = end.send.bind(end);
+          end.send = (bytes) => {
+            const p = parseMessage(bytes);
+            return send(p.kind === 'message' && p.message.t === 'hello' ? encodeMessage({ ...p.message, can: p.message.can.filter((c) => c !== SHORT_FILES_ABILITY) }) : bytes);
+          };
+        }
+        const reports = await run(a, b, pair, { arrange: { radio: ra, radios: x } }, { arrange: { radio: rb, radios: y }, ...o.b });
+        expect(reports.map((r) => r.ended)).toEqual([{ how: 'done' }, { how: 'done' }]);
+        return { a: reports[0], b: reports[1], joins, said: [...typesOf(pair.sent.a.frames), ...typesOf(pair.sent.b.frames)] };
+      };
+
+      it('both ways at once, with nobody asked to join a network, and the work is across', async () => {
+        const [a, b] = await two();
+        const ah = [await record(a, shelf, 'ra', 'u1', 130_000), await record(a, shelf, 'ra2')];
+        const bh = await record(b, shelf, 'rb', 'u2', 100_000);
+        const s = await meet(a, b, [IPHONE, ANDROID]);
+        expect([s.joins, s.a.linkKind, s.b.linkKind]).toEqual([0, 'bluetooth', 'bluetooth']);
+        for (const p of [a, b]) expect([...p.files.here].sort()).toEqual([...ah, bh].sort());
+        expect([s.a.files.got, s.a.files.served, s.b.files.got, s.b.files.served]).toEqual([1, 2, 2, 1]);
+        // Nothing waits for Wi-Fi, so no card asks for a tap.
+        expect([s.a.files.waiting, s.b.files.waiting]).toEqual([undefined, undefined]);
+        expect([s.a.workDone, s.b.workDone]).toEqual([true, true]);
+        for (const t of ['host', 'holdings', 'lib-held']) expect(s.said).not.toContain(t);
+      });
+
+      it('under the switch too, where an iPhone joins nothing until its person taps', async () => {
+        const [a, b] = await two();
+        const ah = await record(a, shelf, 'ra');
+        const quiet = { directByName: false, band5: false, hotspot: false, joinHotspot: false, joinsInRun: true };
+        const s = await meet(a, b, [quiet, { ...quiet, directByName: true, hostsForRun: true }]);
+        expect(b.files.here.has(ah)).toBe(true);
+        expect([s.a.files.waiting, s.b.files.waiting]).toEqual([undefined, undefined]);
+      });
+
+      it('but Wi-Fi carries them when they are long together, or more than a hundred, or one of the phones is from before', async () => {
+        for (const [older, sizes] of [[false, [160_000, 160_000]], [false, Array<number>(101).fill(0)], [true, [0]]] as [boolean, number[]][]) {
+          const [a, b] = await two();
+          for (const [i, size] of sizes.entries()) await record(a, shelf, `r${i}`, 'u1', size);
+          const s = await meet(a, b, [IPHONE, ANDROID], { older });
+          expect([s.joins, s.b.linkKind, b.files.here.size]).toEqual([1, 'wifi-direct', sizes.length]);
+          expect(s.said).not.toContain('file-ask');
+          expect(s.said.includes('short-ask')).toBe(!older);
+        }
+      });
+
+      it('asks nobody to join a network for a recording neither phone holds', async () => {
+        const [a, b] = await two();
+        const hash = await record(a, shelf, 'ra');
+        a.files.here.delete(hash);
+        const s = await meet(a, b, [IPHONE, ANDROID]);
+        expect([s.joins, s.b.linkKind, s.b.files.wanted?.mine, b.files.here.size]).toEqual([0, 'bluetooth', false, 0]);
+        // A file wanted for work, which a phone asks for though it knows of nobody that holds it.
+        const wanted = b.files.wanted.bind(b.files);
+        b.files.wanted = async (h) => (await wanted(h)).map((f) => ({ ...f, group: 'needed' as const }));
+        const again = await meet(a, b, [IPHONE, ANDROID]);
+        expect([again.joins, again.b.linkKind, again.b.files.wanted?.mine]).toEqual([0, 'bluetooth', true]);
+        expect(again.said).toContain('short-held');
+      });
+
+      it('two Androids use Wi-Fi as before, and the pipe only where no Wi-Fi link comes up', async () => {
+        for (const [knobs, kind] of [[{}, 'wifi-direct'], [{ neverUp: ['wifi-direct', 'hotspot'] }, 'bluetooth']] as [{ neverUp?: ('wifi-direct' | 'hotspot')[] }, string][]) {
+          const [a, b] = await two();
+          const ah = await record(a, shelf, 'ra');
+          const s = await meet(a, b, [ANDROID, ANDROID], { knobs });
+          expect([s.b.linkKind, b.files.here.has(ah), s.b.files.waiting]).toEqual([kind, true, undefined]);
+        }
+      });
+    });
+
     // 2026-12-21: an iPhone cannot say its Wi-Fi is off, so the recordings of two iPhones waited and nothing said why.
     it('with no tap to help and an iPhone among the two, the report says Wi-Fi may be off; never where a tap helps, nor between two Androids', async () => {
       const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
@@ -1077,7 +1164,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       type Said = NonNullable<NearbySessionOptions['arrange']>['radios'];
       const waitingOf = async (x: Said, y: Said) => {
         const [a, b] = await two();
-        await record(a, shelf, 'ra');
+        await record(a, shelf, 'ra', 'u1', LONG);
         const air = memoryNearbyAir({ time, files: shelf });
         const [ra, rb] = await run(a, b, pairOf({ kind: 'bluetooth' }), { arrange: { radio: air.radio('a', {}, off), radios: x } }, { arrange: { radio: air.radio('b', {}, off), radios: y } });
         return [ra.files.waiting, rb.files.waiting];
@@ -1288,7 +1375,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       /** a, the iPhone, and b, the Android, with a file to move; `slow` is how long the iPhone's person takes over each question. */
       const meet = async (slow: number, older = false) => {
         const [a, b] = await two();
-        await record(a, shelf, 'ra');
+        await record(a, shelf, 'ra', 'u1', LONG);
         const air = memoryNearbyAir({ time, files: shelf });
         const [ar, br] = [air.radio('a'), air.radio('b')];
         const joins: { kind: string; deadlineMs: number | undefined }[] = [];
@@ -1328,7 +1415,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       describe('a join that fails is said to the other phone at once', () => {
         const failing = async (o: { deaf?: boolean; hostFails?: boolean } = {}) => {
           const [a, b] = await two();
-          await record(a, shelf, 'ra');
+          await record(a, shelf, 'ra', 'u1', LONG);
           const air = memoryNearbyAir({ time, files: shelf });
           const [ar, br] = [air.radio('a'), air.radio('b')];
           const joins: string[] = [];
@@ -1368,7 +1455,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
 
       it('a host that cannot make its group at 5 GHz makes it on any band, with no question more', async () => {
         const [a, b] = await two();
-        await record(a, shelf, 'ra');
+        await record(a, shelf, 'ra', 'u1', LONG);
         const air = memoryNearbyAir({ time, files: shelf });
         const [ar, br] = [air.radio('a'), air.radio('b')];
         const bands: boolean[] = [];
@@ -1444,7 +1531,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     // attempt had left open.
     it('two iPhones whose direct Wi-Fi never comes up go on over Bluetooth at once, and no message is lost', async () => {
       const [a, b] = await two();
-      await record(a, shelf, 'ra');
+      await record(a, shelf, 'ra', 'u1', LONG);
       const off = { neverUp: ['awdl'] as ('awdl')[] };
       const air = memoryNearbyAir({ time, files: shelf });
       const radios = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
@@ -1473,7 +1560,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
 
     it('an iPhone joins an Android\'s Wi-Fi Direct group as a plain client, and falls back to its hotspot (phase 5)', async () => {
       const [a, b] = await two();
-      await record(a, shelf, 'ra');
+      await record(a, shelf, 'ra', 'u1', LONG);
       const air = memoryNearbyAir({ time, files: shelf });
       const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
       const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
@@ -1482,7 +1569,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(ra.linkKind).toBe('wifi-direct');
       expect(b.files.here.size).toBe(1);
       const [c, d] = await two();
-      await record(c, shelf, 'rc');
+      await record(c, shelf, 'rc', 'u1', LONG);
       const stuck = { neverUp: ['wifi-direct'] as ('wifi-direct' | 'hotspot')[] };
       const [rc] = await run(c, d, pairOf({ kind: 'bluetooth' }), { arrange: { radio: air.radio('c', {}, stuck), radios: iphone } }, { arrange: { radio: air.radio('d', {}, stuck), radios: android } });
       expect(rc.linkKind).toBe('hotspot');

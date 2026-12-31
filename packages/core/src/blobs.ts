@@ -42,7 +42,8 @@ const VOICE_NOTE_FIELD: Partial<Record<EventType, string>> = {
   'v1.KeyTermAdjusted': 'blobHash',
   'v1.MaterialFieldSet': 'blobHash',
   'v1.KeyTermLinkNoted': 'blobHash',
-  'v1.KeyTermRowNoted': 'blobHash'
+  'v1.KeyTermRowNoted': 'blobHash',
+  'v1.UnitTitleRecordingSet': 'blobHash'
 };
 
 /**
@@ -118,6 +119,7 @@ export interface FilePlan {
   /** The server's latest verdict on a file. */
   verdict(hash: string): Verdict | undefined;
   units: LanguageState['units'];
+  unitPlaces: LanguageState['unitPlaces'] | undefined;
   /** Per offline scope asked about with this plan: the files its passages need, and those the server has, in order. */
   scoped: Map<string, Scoped>;
   /** The same answers by the scope's own identity: a caller that asks again with the same Set skips the sort and join. */
@@ -160,7 +162,7 @@ function planOf(state: LanguageState): FilePlan {
  * and the units they sit in.
  */
 export function filePlan(
-  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'sharedLinks'>,
+  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'unitPlaces' | 'unitTitleRecordings' | 'sharedLinks'>,
   refs: ReadonlyMap<string, BlobRef>,
   verdict: (hash: string) => Verdict | undefined,
   played: ReadonlySet<string> = new Set()
@@ -172,7 +174,7 @@ export function filePlan(
 }
 
 function planWith(
-  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'sharedLinks'>,
+  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'unitPlaces' | 'unitTitleRecordings' | 'sharedLinks'>,
   refs: ReadonlyMap<string, BlobRef>,
   order: ReadonlyMap<string, number>,
   verdict: (hash: string) => Verdict | undefined,
@@ -181,7 +183,7 @@ function planWith(
   const aside = new Set<string>();
   // A part as recorded that a version or draft still plays is not set aside (`playedParts`).
   for (const ref of refs.values()) if (ref.replaces && !played.has(ref.replaces)) aside.add(ref.replaces);
-  return { refs, order, aside, idx: audioIndex(state, refs, aside), verdict, units: state.units, scoped: new Map(), byScope: new WeakMap() };
+  return { refs, order, aside, idx: audioIndex(state, refs, aside), verdict, units: state.units, unitPlaces: state.unitPlaces, scoped: new Map(), byScope: new WeakMap() };
 }
 
 /**
@@ -306,12 +308,13 @@ const ADJUSTMENTS = 3;
 const RENDERINGS = 4;
 const LINK_NOTES = 5;
 const ROW_NOTES = 6;
-const RESPONSES = 7;
-const NOTES = 8;
-const DEPARTURES = 9;
-const REQUESTS = 10;
-const REVIEWS = 11;
-const KINDS = 12;
+const TITLES = 7;
+const RESPONSES = 8;
+const NOTES = 9;
+const DEPARTURES = 10;
+const REQUESTS = 11;
+const REVIEWS = 12;
+const KINDS = 13;
 
 /**
  * One file a record names: its kind, hash and passage, its format (null: a
@@ -388,6 +391,8 @@ function walkFiles(state: LanguageState, emit: Emit): void {
   for (const n of Object.values(state.sharedLinks?.notes ?? {})) if (n.blobHash) emit(LINK_NOTES, n.blobHash, '', null);
   // So does a voice note on a row (docs/decisions/2026-12-07-key-words-in-rows.md).
   for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash) emit(ROW_NOTES, n.blobHash, '', null);
+  // A title said aloud shows on the map, whichever passages a phone keeps.
+  for (const r of Object.values(state.unitTitleRecordings ?? {})) if (r.value.blobHash) emit(TITLES, r.value.blobHash, '', null);
   for (const id of Object.keys(state.responses)) recordFiles(state, 'responses', id, emit);
   for (const id of Object.keys(state.notes)) recordFiles(state, 'notes', id, emit);
   for (const id of Object.keys(state.departures)) recordFiles(state, 'departures', id, emit);
@@ -690,7 +695,7 @@ interface AudioIndex {
   everywhere: string[];
 }
 
-function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'sharedLinks'>, refs: ReadonlyMap<string, BlobRef>, aside: ReadonlySet<string>): AudioIndex {
+function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'unitTitleRecordings' | 'sharedLinks'>, refs: ReadonlyMap<string, BlobRef>, aside: ReadonlySet<string>): AudioIndex {
   const own = new Map<string, string[]>();
   const byScope = new Map<string, string[]>();
   const everywhere: string[] = [];
@@ -728,6 +733,8 @@ function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'share
   }
   // A voice note on a row has no word of its own to follow: every phone of the language keeps it.
   for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash) everywhere.push(n.blobHash);
+  // Nor has a title said aloud: the map lists every passage, kept or not.
+  for (const r of Object.values(state.unitTitleRecordings ?? {})) if (r.value.blobHash) everywhere.push(r.value.blobHash);
   return { own, byScope, everywhere };
 }
 

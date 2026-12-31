@@ -47,6 +47,14 @@ export interface FilmRow {
   chosenAt: string | null; publishedAt: string | null; youtubeId: string | null; failed: string | null; failedAt: string | null;
 }
 
+/**
+ * A film's place in the upload order, and what its score is made of, from diag.ops_tutorial_queue()
+ * (docs/decisions/2026-12-28-the-upload-order-is-a-score.md). `place`: null when it uses no upload; `first`: YouTube has
+ * no film of the video in this language; `wrong`: 3, 1 or 0, null with `first`; `rated`: Claude compared the two films.
+ */
+export interface UploadScore { place: number | null; first: boolean; wrong: 0 | 1 | 3 | null; why: string | null; rated: boolean; views: number; score: number | null }
+type QueueRow = UploadScore & { tutorial: string; language: string; sha256: string };
+
 /** A change a cause or a slot names (e2e/tutorials/why.ts Ref). */
 interface Ref { sha: string; pr: number | null; subject: string }
 /** Why a film was made (e2e/tutorials/why.ts Cause). */
@@ -109,6 +117,8 @@ export interface VideosInput {
   /** How much each stage does at a time and Claude's looks (diag.ops_tutorial_stages), and the newest look an admin started, for the queues. */
   stages?: StageRead | null;
   review?: ReviewRuns | null;
+  /** The films that wait for YouTube, each with its score, in the upload order (diag.ops_tutorial_queue). */
+  queue?: QueueRow[] | null;
   /** The runs of the jobs that spend YouTube's day (diag.ops_youtube_runs), for the tab YouTube use. */
   runs?: YouTubeRun[] | null;
 }
@@ -159,6 +169,10 @@ export interface VideoRow {
   film: { madeAt: string; why: string | null; causes: FilmCause[]; up: boolean } | null;
   /** The video on YouTube now in this language (https://youtu.be/…), or null when no film of it went up. Every place the page names the video links to it. */
   youtube: string | null;
+  /** When YouTube has an older film than the newest one: when that older film was made, and the newest film on LangQuest. Each link to YouTube says so. */
+  older?: { madeAt: string; newest: string; newestAt: string };
+  /** The upload score of the newest film while YouTube does not have it (ops.tutorial_queue; pageScore.ts says what it is). */
+  score?: UploadScore;
   marks: Mark[];
   /** The newest instruction to Claude on this video in this language, and how it goes: the talk in the video's own window. */
   told?: { at: string; text: string; looked: boolean; fix: Fix | null };
@@ -342,6 +356,8 @@ function stoppedOf(note: string | null | undefined, app = false): NonNullable<Ad
 }
 /** A stopped fix in one plain paragraph: where a card's talk or the record says what Claude did. */
 const stoppedSaid = (x: NonNullable<AdminItem['stopped']>) => `Claude stopped: ${x.label.toLowerCase()}. ${x.says}${x.plain ? ` ${x.plain}` : ''} ${x.youCan}`;
+/** The day a film was made, as the page writes a day: "Oct 30". */
+const dayMade = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 /** A language's English name, as the dashboard says it in a sentence. */
 const langName = (l: string) => LANGUAGE_NAMES[l] ?? l;
 /**
@@ -646,7 +662,17 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   const clockOf = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   /** The film of a video that is on YouTube now: the newest that went up (an older version is unlisted when a new one goes up). */
   const upNow = (own: FilmRow[]) => [...own].reverse().find((f) => f.youtubeId);
+  const queued = new Map((input.queue ?? []).map(({ tutorial, language, sha256, ...score }) => [`${language}\u0000${tutorial}`, { sha256, score }]));
+  /** The score of a video's newest film: a score of an older film says nothing once a newer one came in. */
+  const scoreOf = (tutorial: string, language: string, newest: FilmRow | null | undefined): UploadScore | undefined => {
+    const q = queued.get(`${language}\u0000${tutorial}`);
+    return q && q.sha256 === newest?.sha256 ? q.score : undefined;
+  };
   const youtubeNow = (own: FilmRow[]) => { const up = upNow(own); return up ? `https://youtu.be/${up.youtubeId}` : null; };
+  const olderUp = (tutorial: string, language: string, own: FilmRow[]): Pick<VideoRow, 'older'> => {
+    const up = upNow(own), newest = own[own.length - 1];
+    return up && newest && newest !== up ? { older: { madeAt: up.madeAt, newest: `/api/tutorials/${language}/${tutorial}/${newest.sha256}.mp4`, newestAt: newest.madeAt } } : {};
+  };
   const watchOf = (tutorial: string, language: string, times: number[], held: HeldFilm | null): Watch[] => {
     const own = filmsOf.get(`${language}\u0000${tutorial}`) ?? [];
     const newest = own[own.length - 1];
@@ -656,8 +682,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const before = held ? ', the film before it' : '';
     return [
       ...(held ? [{ film: 'held' as const, label: 'The held film, not on YouTube', links: links(`/api/tutorials/${language}/${tutorial}/${held.sha256}.mp4`, '#t=') }] : []),
-      ...(newest && newest.sha256 !== held?.sha256 && newest.sha256 !== up?.sha256 ? [{ film: 'langquest' as const, label: `The newest film, on LangQuest${before}`, links: links(`/api/tutorials/${language}/${tutorial}/${newest.sha256}.mp4`, '#t=') }] : []),
-      ...(up ? [{ film: 'youtube' as const, label: `On YouTube now${before}`, links: links(`https://youtu.be/${up.youtubeId}`, '?t=') },
+      ...(newest && newest.sha256 !== held?.sha256 && newest.sha256 !== up?.sha256 ? [{ film: 'langquest' as const, label: `The newest film, made ${dayMade(newest.madeAt)}, on LangQuest${before}`, links: links(`/api/tutorials/${language}/${tutorial}/${newest.sha256}.mp4`, '#t=') }] : []),
+      ...(up ? [{ film: 'youtube' as const, label: `On YouTube now, made ${dayMade(up.madeAt)}${before}`, links: links(`https://youtu.be/${up.youtubeId}`, '?t=') },
         { film: 'langquest' as const, label: `The same film, on LangQuest${before}`, links: links(`/api/tutorials/${language}/${tutorial}/${up.sha256}.mp4`, '#t=') }] : [])
     ];
   };
@@ -836,7 +862,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       if (newest && !newest.youtubeId) {
         if (newest.failed && RECONNECT.test(newest.failed)) add({ key: 'upload', text: 'Upload refused: connect the channel again', level: 'bad' });
         else if (!newest.chosenAt) add({ key: 'publish', text: 'Ready to publish', level: 'warn' });
-        else add({ key: 'upload', text: 'New film waits for upload (YouTube daily limit)', level: 'info' });
+        // Claude compared the two films, and a viewer sees no difference: the film on YouTube stays.
+        else if (scoreOf(tutorial, language, newest)?.wrong !== 0) add({ key: 'upload', text: 'New film waits for upload (YouTube daily limit)', level: 'info' });
       }
       if (!newest && !(sv?.film)) add({ key: 'new', text: 'No film yet', level: isNightly(language) ? 'info' : 'warn' });
       if (!isNightly(language)) add({ key: 'paused', text: 'Language paused', level: 'warn' });
@@ -899,11 +926,12 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       marks.sort((a, b) => a.at.localeCompare(b.at));
 
       const filmWhy = sv?.film && newest && sv.film.sha256 === newest.sha256 ? whyText(sv.film.why) : null;
+      const score = scoreOf(tutorial, language, newest);
       videos.push({
-        tutorial, language, title: title(tutorial), states, marks,
+        tutorial, language, title: title(tutorial), states, marks, ...(score ? { score } : {}),
         film: newest ? { madeAt: newest.madeAt, why: filmWhy, causes: sv?.film && sv.film.sha256 === newest.sha256 ? filmCauses(sv.film.why) : [], up: !!newest.youtubeId }
           : sv?.film?.filmedAt ? { madeAt: sv.film.filmedAt, why: whyText(sv.film.why), causes: filmCauses(sv.film.why), up: false } : null,
-        youtube: youtubeNow(own)
+        youtube: youtubeNow(own), ...olderUp(tutorial, language, own)
       });
       if (sv?.tonight === 'held' || sv?.tonight === 'failed') found[videos.length - 1] = {
         picture: (sv.tonight === 'held' ? sv.heldFilm && heldPictures(tutorial, language, sv.heldFilm)[0] : sv.stopped && stoppedPictures(tutorial, language, sv.stopped)[0]) || null,
@@ -936,7 +964,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     if (j2) worker.push({ when: j2.state === 'running' ? 'now' : 'next', kind: 'filming', title: `Filming ${language} now`, detail: j2.state === 'running' ? `Step: ${j2.step ?? 'running'}. Each video is tried; one films again only when its script or screen words changed.` : `Waits its turn: ${settingsOf(input.stages?.settings).filmLanguages} languages film at the same time.`, at: j2.startedAt, ...(j2.url ? { link: j2.url } : {}) });
     else if (slotted && isNightly(language)) worker.push({ when: 'next', kind: 'check', title: `Tonight: check ${slotted} ${slotted === 1 ? 'video' : 'videos'} in ${language} for screen changes`, detail: 'A screen each one shows changed. A video films again only when its words changed; otherwise its film stays.' });
     const waiting = (tutorials?.waiting ?? []).filter((w) => w.language === language && w.chosenAt && !(w.failed && RECONNECT.test(w.failed)));
-    if (waiting.length) worker.push({ when: 'next', kind: 'upload', title: `Put ${waiting.length} new ${waiting.length === 1 ? 'film' : 'films'} in ${language} on YouTube`, detail: 'They go up by themselves. YouTube takes about 100 a day for all channels, so some wait a day.', at: waiting[0]!.chosenAt });
+    if (waiting.length) worker.push({ when: 'next', kind: 'upload', title: `Put ${waiting.length} new ${waiting.length === 1 ? 'film' : 'films'} in ${language} on YouTube`, detail: 'They go up by themselves, in the order of their upload score. The tab YouTube use shows the order and the formula.', at: waiting[0]!.chosenAt });
   }
 
   // ---- the rest of the admin list ----
@@ -1036,7 +1064,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       issues: new Set(admin.filter((a) => (a.language === l || !!a.problem?.languages.includes(l)) && a.tutorial && a.who === 'you').map((a) => a.tutorial)).size
         + admin.filter((a) => a.language === l && !a.tutorial && a.who === 'you').length })),
     videos, admin, worker, changes, missing, line: changeLine(feedback?.suggestions ?? [], films, input.prs, title, now),
-    youtube: youtubeUse(films, input.runs ?? null, title, now),
+    youtube: youtubeUse(films, input.runs ?? null, title, now, new Set((input.queue ?? []).filter((q) => q.place === null).map((q) => q.sha256))),
     stages: videoStages({ videos, films: films ?? [], suggestions: feedback?.suggestions ?? [], status, read: input.stages ?? null, review: input.review ?? null, filming: input.filming, found, asks }, now)
   };
 }
@@ -1084,19 +1112,20 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
   const db = (async () => {
     try {
       return await withDiag(diagConnection(env), async (query) => {
-        const [films, feedback, tutorials, records, switches, runs, stages] = await Promise.all([
+        const [films, feedback, tutorials, records, switches, runs, stages, queue] = await Promise.all([
           maybe<FilmRow[]>(query, 'select diag.ops_tutorial_films() as v'),
           maybe<VideosInput['feedback']>(query, 'select diag.ops_tutorial_feedback() as v'),
           maybe<Parameters<typeof tutorialsOf>[0]>(query, 'select diag.ops_tutorials() as v'),
           maybe<CardRecord[]>(query, "select diag.ops_card_record('video') as v"),
           maybe<FilmingSwitch[]>(query, 'select diag.ops_tutorial_filming() as v'),
           maybe<YouTubeRun[]>(query, 'select diag.ops_youtube_runs() as v'),
-          maybe<StageRead>(query, 'select diag.ops_tutorial_stages() as v')
+          maybe<StageRead>(query, 'select diag.ops_tutorial_stages() as v'),
+          maybe<QueueRow[]>(query, 'select diag.ops_tutorial_queue() as v')
         ]);
-        return { films, feedback, tutorials, records, switches, runs, stages };
+        return { films, feedback, tutorials, records, switches, runs, stages, queue };
       });
     } catch {
-      return { films: null, feedback: null, tutorials: null, records: null, switches: null, runs: null, stages: null };
+      return { films: null, feedback: null, tutorials: null, records: null, switches: null, runs: null, stages: null, queue: null };
     }
   })();
   const workflow = gh<{ content: string }>('/contents/.github/workflows/tutorials.yml?ref=main', 'GitHub tutorials.yml')
@@ -1112,6 +1141,6 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
   for (const [l, f] of files) if (f) status[l] = f;
   // The dashboard's switches choose the languages; tutorials.yml's list only where the database has no switches yet.
   const chosen = Array.isArray(d.switches) ? d.switches.filter((x) => x.nightly).map((x) => x.language) : nightly;
-  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named, runs: d.runs, stages: d.stages, review });
+  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named, runs: d.runs, stages: d.stages, queue: d.queue, review });
   return ok(d.records ? { ...board, records: d.records } : board);
 }

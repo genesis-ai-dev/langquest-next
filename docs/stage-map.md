@@ -248,8 +248,9 @@ have none of this. What each button does is in `docs/tutorial-videos.md`
 
 These parts are the dashboard's, `apps/admin/src/pageStageVideos.ts`, and come
 in through `host.ts` (`VideoHost`) with their look, because a shadow root keeps
-the page's styles and taps out. A tap answers in the map, since the map covers
-the notice at the top of the page.
+the page's styles and taps out. A tap answers in the map. An answer of
+the dashboard's own notice, and the line that says Claude is at its limit, have
+a row over the map: the map gets lower while one shows, and nothing covers it.
 
 `#stages/<id>` opens the map at one stage, or at an area (`#stages/videos`,
 `#stages/film`). The ids are those of `scripts/flow.json`. The calendar of

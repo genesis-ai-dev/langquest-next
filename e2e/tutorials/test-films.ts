@@ -25,7 +25,7 @@ export interface StatusEntry {
   why: unknown[]; slots: unknown[]; checked: unknown[];
   held?: string[]; heldFilm?: HeldFilm;
   /** How the video read in the film that was held (collect.ts). */
-  read?: { look: string; script: string; frame: string };
+  read?: { look: string; script: string; frame: string; plays?: string };
   /** When a video whose changes collect (`waits`) is filmed for all of them. */
   until?: string;
   /** What the newest film shows of the video's problems that waited for an answer (server/tutorialRefilm.ts), and when it was made. */
@@ -126,4 +126,13 @@ export function keepTaken(mine: Release, there: Release, has: (commit: string) =
     return { ...v, film: taken.film };
   });
   return { films: [...films.values()].sort((a, b) => a.position - b.position), status: { ...mine.status, videos } };
+}
+
+/** Why a film stopped, in the words its log ends with: from the last error to where its stack begins; null when the log has none. */
+export function stopOf(log: string): string | null {
+  const lines = log.split('\n');
+  const from = lines.map((l) => /^\w*Error: /.test(l)).lastIndexOf(true);
+  if (from < 0) return null;
+  const to = lines.findIndex((l, i) => i > from && /^\s+at /.test(l));
+  return lines.slice(from, to < 0 ? from + 6 : to).join(' ').replace(/\s+/g, ' ').trim().slice(0, 600) || null;
 }

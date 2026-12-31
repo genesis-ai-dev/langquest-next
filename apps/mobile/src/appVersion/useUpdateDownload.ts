@@ -19,12 +19,13 @@ function lookAt(path: string): CodeFileLook | null {
 
 /**
  * The share of an over-the-air update that has come, 0 to 1, while it
- * downloads (updateDownloadModel.ts); null when the phone cannot know it: on
- * an iPhone, before the file starts, or when it cannot be read.
+ * downloads (updateDownloadModel.ts); null when the phone cannot know it:
+ * before the file starts, when it cannot be read, or on an iPhone build from
+ * before the patch that writes it.
  */
 export function useUpdateDownload(downloading: boolean, manifest: unknown): number | null {
   const [share, setShare] = useState<number | null>(null);
-  const path = downloading && Platform.OS === 'android' ? codeFileInProgress(manifest) : null;
+  const path = downloading ? codeFileInProgress(manifest, Platform.OS) : null;
   useEffect(() => {
     if (!path) return;
     let first: CodeFileLook | null = null;

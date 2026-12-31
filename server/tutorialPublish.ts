@@ -70,6 +70,7 @@ try {
     },
     branded: (channel, brand, failed) => rpc<void>('ops_youtube_branded', { p_channel: channel.channelId, p_branded: brand, p_failed: failed }),
     homed: (channelId, home) => rpc<void>('ops_youtube_homed', { p_channel: channelId, p_home: home }),
+    viewed: (channelId, views) => rpc<void>('ops_youtube_viewed', { p_channel: channelId, p_views: views }),
     held: (channel, count) => rpc<void>('ops_youtube_held', { p_channel: channel.channelId, p_count: count }),
     refreshToken: (channelId) => rpc<string | null>('ops_youtube_refresh', { p_channel: channelId }),
     file: async (video) => {
