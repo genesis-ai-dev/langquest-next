@@ -49,9 +49,10 @@ export async function closeGone(db: SupabaseClient): Promise<number> {
 /**
  * Each problem of a tutorial video that waits on a person, filed as an issue now (migration
  * 20261216011500_tutorial_problems.sql): after the nightly look made its suggestions, and after a change Claude
- * could not make. At most `limit` in one call; the comments job files the rest at night. Returns how many it filed.
+ * could not make. A look files all it found (100 is the database function's own most in one call), so none waits a
+ * day for the comments job, which files what could not be filed. Returns how many it filed.
  */
-export async function fileProblems(db: SupabaseClient, limit = 10): Promise<number> {
+export async function fileProblems(db: SupabaseClient, limit = 100): Promise<number> {
   const { data, error } = await db.rpc('ops_suggestions_to_file', { p_limit: limit });
   if (error) throw new Error(`ops_suggestions_to_file: ${error.message}`);
   let filed = 0;
