@@ -40,7 +40,7 @@ const WEB = Platform.OS === 'web';
 export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget, language?: AudioLanguage | null, place?: JournalPlace) {
   const readOnly = useReadOnly();
   const delivery = useTakeDelivery(onCard, target, language, place);
-  const takeWaiting = useWaitingTakes(delivery);
+  const { takeWaiting, letGo } = useWaitingTakes(delivery);
   const { mounted, queue, fail, count, work, deliver, said, clearProblem, busy, error, micRefused, failureCount, retryFailed } = delivery;
   const [vadOn, setVadOn] = useState(false);
   const [vadPaused, setVadPaused] = useState(false);
@@ -285,7 +285,7 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
   const snap = shownSession?.snapshot();
   return {
     vadOn, vadPaused, vadCapturing, manualOn, error, micRefused,
-    busy, failureCount, retryFailed, takeWaiting,
+    busy, failureCount, retryFailed, takeWaiting, letGo,
     toggleVad, stopVad, pauseVad, resumeVad, manualDown, manualUp,
     /** A session is open: recording, or stopped with its parts still boxes to hear, move or drop. */
     sessionOpen,

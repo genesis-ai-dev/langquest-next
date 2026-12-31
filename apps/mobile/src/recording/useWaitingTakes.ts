@@ -7,16 +7,28 @@ import { cutWav, deleteRecorderFile } from '../audio/wavCut';
 import { recorderFaultCode } from '../diagnostics/recorderFaultModel';
 import { noteExpected } from '../diagnostics/report';
 import { getBlobStore } from '../sync/blobs';
-import { getRecordingJournal, heldTakes, liveParts, recorderFileExists } from './recordingJournal';
-import { waitingAt } from './recordingJournalModel';
+import { forgetTakes, getRecordingJournal, heldTakes, liveParts, recorderFileExists } from './recordingJournal';
+import { waitingAt, type JournalEntry } from './recordingJournalModel';
 import type { useTakeDelivery } from './useTakeDelivery';
 
-/** Takes back what waits for the draft under `key`; one whose sound is gone stays in the journal. */
-export function useWaitingTakes({ fail, work, deliver }: Pick<ReturnType<typeof useTakeDelivery>, 'fail' | 'work' | 'deliver'>) {
-  return useCallback(async (key: string): Promise<void> => {
+/** Not one a recorder on screen is saving, offers to retry or still records. */
+const free = (e: JournalEntry) => !liveParts.has(e.id) && !heldTakes.has(e.id);
+
+/**
+ * `takeWaiting` takes back what waits for the draft under `key` (with
+ * `takeId`, only what was said about that version); one whose sound is gone
+ * stays in the journal. `letGo` is for a place that holds one voice note:
+ * what was said there before the one just kept is not needed any more.
+ */
+export function useWaitingTakes({ fail, work, deliver, dropFailed }: Pick<ReturnType<typeof useTakeDelivery>, 'fail' | 'work' | 'deliver' | 'dropFailed'>) {
+  const letGo = useCallback((key: string, takeId?: string): Promise<void> => {
+    dropFailed();
+    return forgetTakes((entries) => waitingAt(entries, key, takeId).filter(free));
+  }, [dropFailed]);
+  const takeWaiting = useCallback(async (key: string, takeId?: string): Promise<void> => {
     const journal = getRecordingJournal();
     const all = await journal.all().catch((e: unknown) => { noteExpected('recording recovery', e); return []; });
-    const waiting = waitingAt(all, key).filter((e) => !liveParts.has(e.id) && !heldTakes.has(e.id));
+    const waiting = waitingAt(all, key, takeId).filter(free);
     if (waiting.length === 0) return;
     /** Not handed to the delivery: let go at the end, for the next time the draft opens. */
     const left = new Set(waiting.map((e) => e.id));
@@ -51,4 +63,5 @@ export function useWaitingTakes({ fail, work, deliver }: Pick<ReturnType<typeof 
       work(-1);
     }
   }, [deliver, fail, work]);
+  return { takeWaiting, letGo };
 }

@@ -62,7 +62,7 @@ export function useBackTranslation(ctx: Ctx, v: PassageView, kind: KindDef, of: 
   const persist = useCallback(async (card: RecordedCard) => {
     const at = card.place;
     const piece = { hash: card.ref.hash, durationMs: card.durationMs, format: card.ref.format };
-    await add(at ? pieceFor({ startMs: at.atMs }, piece) : piece, at?.takeId);
+    await add(at?.atMs === undefined ? piece : pieceFor({ startMs: at.atMs }, piece), at?.takeId);
   }, [add]);
   const rec = useRecorder(persist, undefined, ctx.language, part ? { key: draftKey, takeId: of.takeId, atMs: part.startMs } : undefined);
   // A piece too short to keep is said (decisions.md 106).

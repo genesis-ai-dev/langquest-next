@@ -25,6 +25,7 @@ import type { VerseRow } from '../sources/model';
 import { saveNote } from '../study/studyActions';
 import { C, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
 import { VoiceNote } from '../recording/voiceNote';
+import { noteIn } from '../recording/notePlace';
 import { firstTouched, keyLabel, runKey, tapVerse, wordHits, type OtherSays, type VerseRun } from './helpsModel';
 import { styles as ps } from '../recording/blockStyles';
 import { BibleSheet, type Bible } from './BibleSheet';
@@ -277,7 +278,7 @@ export function PassageNoteEditor({ ctx }: { ctx: Ctx }) {
       header={<>{header}<View style={styles.chipBar}><BibleChips ctx={ctx} bible={bible} /></View></>}
       footer={(
         <>
-          <VoiceNote ctx={ctx} label={t('notes.onVerses.say')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
+          <VoiceNote ctx={ctx} label={t('notes.onVerses.say')} hash={hash} at={noteIn(draft)} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
           {/* One line until there is more to show, so the verses keep most of a small phone (UI audit, finding 44). */}
           <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} autoCapitalize="sentences" help={t('reference.notes.typeHelp')} multiline style={styles.typeLine} />
           <PrimaryBtn help={t('help.stock.addNote')} label={t('common.addNote')} icon="check" disabled={!ready} busy={busy} onPress={() => void add()} />

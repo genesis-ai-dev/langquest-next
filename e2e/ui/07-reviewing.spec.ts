@@ -381,6 +381,45 @@ test('REV-073 Who is listening said aloud, and nothing else, is kept when the re
   await expect(button(page, /^Play voice note/)).toBeVisible();
 });
 
+test('REV-077 A voice note that did not save is tried again, and is back after the app closes (LAN-611)', async ({ page }) => {
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await button(page, 'Who is listening?, optional').click();
+  // The device has no room for the sound: what the browser throws when its storage is full.
+  await page.evaluate(() => {
+    const full = () => new DOMException('full', 'QuotaExceededError');
+    const files = FileSystemFileHandle.prototype;
+    const write = files.createWritable;
+    files.createWritable = async () => { throw full(); };
+    const keep = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+      if (key.startsWith('draft:v1:review:')) throw full();
+      keep.call(this, key, value);
+    };
+    Object.assign(window, { roomForSound: () => { files.createWritable = write; } });
+  });
+  await speakInto(page, 'Say who is listening and where');
+  await expect(button(page, 'Retry saving')).toBeVisible();
+  await expect(button(page, /^Play voice note/)).toHaveCount(0);
+  // Room for the sound, still none for the draft: the note is there, and only the recording journal has it on the device.
+  await page.evaluate(() => { (window as unknown as { roomForSound: () => void }).roomForSound(); });
+  await button(page, 'Retry saving').click();
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await expect(button(page, 'Retry saving')).toHaveCount(0);
+  // The app closes, and opens again with room.
+  await page.reload();
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await button(page, /^Who is listening\?, /).click();
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(button(page, 'Who is listening?, Said aloud, Change')).toBeVisible();
+});
+
 test('REV-010 What changed in a later version', async ({ page }) => {
   await open(page, world(), 'REV');
   await startCheck(page, 'P-S');

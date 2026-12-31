@@ -24,6 +24,7 @@ import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
 import { C, space } from '../ui/theme';
 import { VoiceNote } from '../recording/voiceNote';
+import { noteIn } from '../recording/notePlace';
 import type { GlossaryEntry, StudyMedia, StudyMediaKind, StudyResource } from './guides';
 import { useStudyFileUri } from './useStudyFileUri';
 import { VideoPlayer } from './lazyVideoPlayer';
@@ -186,7 +187,7 @@ export function ContributeSheet(props: {
       footer={<PrimaryBtn help={t('help.stock.saveAnswer')} label={props.answer ? t('study.contribute.addAnswer') : t('common.addNote')} busy={busy} disabled={!text.trim() && !hash}
         onPress={() => void add()} />}>
       <View style={styles.where}><Text style={txt.smMuted}>{props.where}</Text></View>
-      <VoiceNote ctx={props.ctx} label={t('study.contribute.record')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
+      <VoiceNote ctx={props.ctx} label={t('study.contribute.record')} hash={hash} at={noteIn(draft)} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
       <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} help={t('study.contribute.typeHelp')} multiline />
     </Sheet>
   );

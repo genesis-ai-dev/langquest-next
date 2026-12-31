@@ -27,10 +27,11 @@ export interface RecordedCard {
   ref: RecordingFile;
   durationMs: number;
   size: number;
-  /** The draft it was made for, as it was when it was said. */
+  /** The draft it was made for, as that was when it was said. */
   place?: JournalPlace;
 }
-export type RecorderCardHandler = (card: RecordedCard) => void | Promise<void>;
+/** Keeps a recording. `false`: the screen has it, and the phone could not write it down: the journal goes on holding it, for the next launch. */
+export type RecorderCardHandler = (card: RecordedCard) => void | false | Promise<void | false>;
 export interface PendingFile {
   id: string;
   uri: string;
@@ -131,9 +132,10 @@ export function useTakeDelivery(onCard: RecorderCardHandler, target: JournalTarg
         }
         await journal.put({ ...entry(), stage: 'ingested',
           hash: file.card.ref.hash, size: file.card.size });
-        await handler.current(file.place ? { ...file.card, place: file.place } : file.card);
+        const kept = await handler.current(file.place ? { ...file.card, place: file.place } : file.card);
         count('takes');
         count('takeMs', file.card.durationMs);
+        if (kept === false) return;
         await journal.remove(file.id);
         heldTakes.delete(file.id);
       } catch (e) {
@@ -155,11 +157,17 @@ export function useTakeDelivery(onCard: RecorderCardHandler, target: JournalTarg
     for (const file of files) await deliver(file);
   }, [clearProblem, deliver]);
 
+  /** What failed here is not needed any more: another was said in its place. */
+  const dropFailed = useCallback(() => {
+    for (const f of failures.current.splice(0)) heldTakes.delete(f.id);
+    setFailureCount(0);
+  }, []);
+
   return {
     /** The screen is still there: set by useRecorder as it comes and goes. */
     mounted,
     /** Every delivery so far, for a stop that waits until all are kept. */
-    queue, targetRef, placeRef, fail, count, work, deliver, retryFailed, failureCount, busy: working > 0, error, micRefused,
+    queue, targetRef, placeRef, fail, count, work, deliver, retryFailed, dropFailed, failureCount, busy: working > 0, error, micRefused,
     /** Say something that is not a failure. */
     said: setError, clearProblem
   };

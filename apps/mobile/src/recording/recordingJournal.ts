@@ -4,8 +4,10 @@ import { Platform } from 'react-native';
 import { registerDeviceProbe } from '../diagnostics/diagnostics';
 import {
   journalCounts, parseJournal, removeEntry, resumeEntries, upsertEntry,
-  type JournalEntry, type ResumeDeps, type ResumeResult
+  waitingInDraft, type JournalEntry, type ResumeDeps, type ResumeResult
 } from './recordingJournalModel';
+import { deleteQuietly } from './deleteQuietly';
+import { noteExpected } from '../diagnostics/report';
 
 /**
  * SQLite-backed recording journal (PLAN.md section 14 spirit: derived work
@@ -126,4 +128,21 @@ export function getRecordingJournal(): RecordingJournal {
     registerDeviceProbe('recordingJournal', () => created.counts());
   }
   return journal;
+}
+
+/** Recordings that wait and that nobody needs any more: they leave the journal, and a phone lets their files go. Never throws. */
+export async function forgetTakes(which: (entries: readonly JournalEntry[]) => readonly JournalEntry[]): Promise<void> {
+  try {
+    const journal = getRecordingJournal();
+    for (const e of which(await journal.all())) {
+      await journal.remove(e.id);
+      // A session's chunk may hold other parts (finishedChunks).
+      if (Platform.OS !== 'web' && !e.range) deleteQuietly(e.uri);
+    }
+  } catch (e) { noteExpected('recording recovery', e); }
+}
+
+/** A draft was finished, or dropped on purpose: a voice note that never got into it is not for the next one there. */
+export function forgetNotesOf(draftKey: string): Promise<void> {
+  return forgetTakes((entries) => waitingInDraft(entries, draftKey));
 }

@@ -102,7 +102,10 @@ const fake = vi.hoisted(() => ({
   counts: new Map<string, number>(),
   listeners: new Map<string, (e: never) => void>(),
   takeUri: '',
-  noted: [] as string[]
+  noted: [] as string[],
+  /** What drafts/useDraft.ts keeps on the phone, and whether writing it fails. */
+  drafts: new Map<string, string>(),
+  draftsFull: false
 }));
 
 vi.mock('react', () => ({ useState: react.useState, useRef: react.useRef, useEffect: react.useEffect, useInsertionEffect: react.useEffect, useMemo: react.useMemo, useCallback: react.useCallback }));
@@ -142,6 +145,13 @@ vi.mock('../modules/microphone-energy', () => {
     }
   };
 });
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: async (key: string) => fake.drafts.get(key) ?? null,
+    setItem: async (key: string, value: string) => { if (fake.draftsFull) throw new Error('database or disk is full'); fake.drafts.set(key, value); },
+    removeItem: async (key: string) => { fake.drafts.delete(key); }
+  }
+}));
 vi.mock('../src/audio/audioSession', () => ({ holdMicrophone: () => {}, setSessionAudioMode: async () => {}, stopAudioPlayback: () => {} }));
 vi.mock('../src/audio/wavCut', () => ({
   cutWav: async (uri: string, fromMs: number, toMs: number) => {
@@ -280,6 +290,8 @@ beforeEach(() => {
   fake.counts.clear();
   fake.listeners.clear();
   fake.noted.length = 0;
+  fake.drafts.clear();
+  fake.draftsFull = false;
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -485,5 +497,116 @@ describe('a back translation part whose save fails on a full phone', () => {
     expect(back.now().error).toBe('');
     expect(fake.noted).toContain('recording recovery entry');
     expect(await journalNow()).toHaveLength(1);
+  });
+});
+
+describe('a voice note whose save fails on a full phone', () => {
+  const KEY = 'draft:v1:note:me:lang:passage:verse:1';
+
+  /** A form with a voice note in a draft on this phone, as the notes on a passage are (reviewing/review.tsx). */
+  async function form(key = KEY, about?: string) {
+    const { useDraft } = await import('../src/drafts/useDraft');
+    const { EMPTY_NOTE, isNoteDraft } = await import('../src/drafts/draftModel');
+    const { noteIn } = await import('../src/recording/notePlace');
+    const { useNoteRecorder } = await import('../src/recording/useNoteRecorder');
+    let shown: { rec: Recorder; hash: string | null; put: (hash: string | null) => void; clear: () => Promise<void> } | null = null;
+    const root = new react.Root(() => {
+      const draft = useDraft(key, EMPTY_NOTE, isNoteDraft);
+      const put = (hash: string | null) => draft.set((d) => ({ ...d, hash }));
+      const rec = useNoteRecorder((card) => put(card.ref.hash), target, { ...noteIn(draft), ...(about ? { takeId: about } : {}) }, !draft.value.hash);
+      shown = { rec: rec as Recorder, hash: draft.value.hash, put, clear: draft.clear };
+    });
+    root.draw();
+    const now = () => shown!;
+    const quiet = async () => { await settled(); await settled(); await vi.waitFor(() => { expect(now().rec.busy).toBe(false); }); await settled(); };
+    await quiet();
+    return { now, rec: () => now().rec, quiet, close: () => root.close() };
+  }
+
+  /** The app closed, and the same form opened at the next launch. */
+  async function nextLaunch(key = KEY, about?: string) {
+    const after = await restart();
+    expect(after.appended).toEqual([]);
+    return form(key, about);
+  }
+
+  it('offers Retry, and Retry keeps it', async () => {
+    const { now, rec, quiet } = await form();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(rec, 'file:///rec/said.wav');
+    expect(rec().failureCount).toBe(1);
+    expect(now().hash).toBeNull();
+    await rec().retryFailed();
+    await quiet();
+    expect(now().hash).toBe('h-said.m4a');
+    expect(rec().failureCount).toBe(0);
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('is back in its own draft when the form opens after the app closed, once', async () => {
+    const first = await form();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.rec, 'file:///rec/said.wav');
+
+    expect((await nextLaunch('draft:v1:note:someone-else:lang:passage:verse:1')).now().hash).toBeNull();
+    expect((await form('draft:v1:note:me:lang:passage:verse:12')).now().hash).toBeNull();
+    const back = await form();
+    expect(back.now().hash).toBe('h-said.m4a');
+    expect(await journalNow()).toEqual([]);
+    // Taken off, it stays off.
+    back.now().put(null);
+    await back.quiet();
+    expect(back.now().hash).toBeNull();
+  });
+
+  it('is on the phone before the journal lets it go: closing the app at once loses nothing', async () => {
+    const { rec } = await form();
+    await holdToRecord(rec, 'file:///rec/said.wav');
+    expect(await journalNow()).toEqual([]);
+    expect(fake.drafts.get(KEY)).toContain('h-said.m4a');
+  });
+
+  it('comes back when its draft could not be written, and only at the next launch', async () => {
+    const { now, rec, quiet } = await form();
+    fake.draftsFull = true;
+    await holdToRecord(rec, 'file:///rec/said.wav');
+    await quiet();
+    // The form has it, and says nothing failed but its draft's mark; saying it again is not undone by the first one.
+    expect(now().hash).toBe('h-said.m4a');
+    now().put(null);
+    await quiet();
+    expect(now().hash).toBeNull();
+    fake.draftsFull = false;
+    fake.drafts.clear();
+    expect((await nextLaunch()).now().hash).toBe('h-said.m4a');
+  });
+
+  it('is not kept beside one said again after it', async () => {
+    const { now, rec, quiet } = await form();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(rec, 'file:///rec/first.wav');
+    await holdToRecord(rec, 'file:///rec/second.wav');
+    await quiet();
+    expect(now().hash).toBe('h-second.m4a');
+    expect(rec().failureCount).toBe(0);
+    expect(await journalNow()).toEqual([]);
+    expect([...fake.files]).toEqual([]);
+  });
+
+  it('goes with the draft when the form is finished without it', async () => {
+    const { now, rec } = await form();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(rec, 'file:///rec/said.wav');
+    await now().clear();
+    expect(await journalNow()).toEqual([]);
+    expect((await nextLaunch()).now().hash).toBeNull();
+  });
+
+  it('about one version does not come back in the review of the next one', async () => {
+    const first = await form(KEY, 'version-1');
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.rec, 'file:///rec/said.wav');
+    expect((await nextLaunch(KEY, 'version-2')).now().hash).toBeNull();
+    expect((await form(KEY, 'version-1')).now().hash).toBe('h-said.m4a');
   });
 });

@@ -299,6 +299,26 @@ Expected:
 - Step 4 leaves with the toast "Your review is kept on this phone. It is not sent yet.", and sends nothing (decision 127).
 - After step 5 the row reads "Said aloud" again, and step 6 shows the recording with its play button (LAN-418).
 
+### REV-077 A voice note that did not save is tried again, and is back after the app closes
+Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- On a passage nobody has recorded, TRANS published Version 1. REV opens it and taps "Do the peer check", on a device with no room left.
+
+Steps:
+1. Tap "Who is listening?", then "Say who is listening and where", speak, and tap "Stop recording".
+2. Make room for the recording and tap "Retry saving".
+3. Kill the app (iOS, Android) or reload (Web) while the review itself still has no room to be kept.
+4. Make room, open the review again and tap "Who is listening?".
+
+Expected:
+- Step 1 says what went wrong and offers "Retry saving". Nobody has to say it again.
+- After step 2 the recording is there with its play button, and "Retry saving" is gone.
+- After step 4 the recording is there again, and "Done" shows "Said aloud".
+- The same holds for every voice note in something kept on the device until it is done (decision 127): notes on a passage, a verse or a study, a question's answer, "What should change?", key words, a back translation's note, and what changed in a version. Another account on the same device never gets it, and sending or finishing drops it.
+
+How: the recording journal keeps which draft, and which of its notes, a recording is for (`JournalPlace`, `noteKeyOf`) until the draft is written; the note's microphone takes back what waits for it (`useNoteRecorder.ts`). In a form that keeps nothing on the device, "Retry saving" works while the form is open. The full phone itself is in `apps/mobile/test/recorderSaves.test.ts`.
+
 ### REV-010 What changed in a later version
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -577,7 +597,7 @@ Expected:
 - Sending the review drops the draft; a draft about a version that is gone is dropped and the review starts fresh.
 - The phone steps are in the Maestro flow `flows/REV-008.yaml` (after REV-008's Back).
 
-Changed (2026-10-15, decision 127): "Leave without saving?" with "Keep reviewing" and "Leave" is gone; leaving keeps the review instead (`reviewing/reviewDraft.ts`). Still open: if the app is killed, voice notes and big-mic recordings are not resumed, because the recording journal only gives back recordings that have a passage or a back translation to go to (`src/recording/`, REC-023, REV-076).
+Changed (2026-10-15, decision 127): "Leave without saving?" with "Keep reviewing" and "Leave" is gone; leaving keeps the review instead (`reviewing/reviewDraft.ts`). A voice answer or note that ended, or whose save failed, comes back too when the app is killed (REV-077); one still being spoken is lost (REC-023).
 
 ### REV-074 Words typed just before an update's restart are kept with the review
 Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
