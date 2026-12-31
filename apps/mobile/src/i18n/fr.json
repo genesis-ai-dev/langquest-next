@@ -4107,8 +4107,8 @@
       "feedbackSub": "{{kind}} · à modifier",
       "fix": "Corrigez-le, ou gardez-le et dites pourquoi",
       "status": {
-        "movedPast": "ignoré",
-        "movedPastWhy": "ignoré · {{reason}}",
+        "movedPast": "ignorée",
+        "movedPastWhy": "ignorée · {{reason}}",
         "setAside": "mis de côté",
         "answered": "traité",
         "answeredBack": "répondu · retour à la vérification",
