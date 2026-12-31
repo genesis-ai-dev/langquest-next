@@ -147,7 +147,9 @@ export function storageAlerts(s: Storage, now = Date.now()): Alert[] {
     const hours = s.backups.latest ? (now - Date.parse(s.backups.latest)) / 3_600_000 : null;
     if (!s.backups.pitr && (hours === null || hours > 36)) out.push({ level: 'urgent', key: 'backup-old', text: `The database's latest backup is ${hours === null ? 'missing' : `${Math.round(hours)} hours old`}, and point-in-time recovery is off.` });
   }
-  if (s.reconcile && num(s.reconcile.n.missing) > 0) out.push({ level: 'urgent', key: 'r2-missing', text: `The R2 reconciliation found ${plural(num(s.reconcile.n.missing), 'recording')} the log names but R2 does not have.` });
+  // What Backblaze had is back already and not counted here. No answer from Backblaze is a fault of its own, which a person can see to.
+  const notAsked = num(s.reconcile?.n.not_asked);
+  if (s.reconcile && num(s.reconcile.n.missing) > 0) out.push({ level: 'urgent', key: 'r2-missing', text: `The R2 reconciliation found ${plural(num(s.reconcile.n.missing), 'recording')} the log names but R2 does not have.${notAsked > 0 ? ` Backblaze gave no answer about ${notAsked} of them, so the next night asks again.` : ''}` });
   // Copied files are safe, but something uploads or imports recordings under the wrong file type.
   if (s.reconcile && num(s.reconcile.n.repaired) > 0) out.push({ level: 'watch', key: 'r2-repaired', text: `The R2 reconciliation copied ${plural(num(s.reconcile.n.repaired), 'recording')} to the file type the log names: something saved ${num(s.reconcile.n.repaired) === 1 ? 'it' : 'them'} under another type.` });
   // A run that stops, or fails again and again, has the job's own line; this one is about the files.

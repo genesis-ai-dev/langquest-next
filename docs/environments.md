@@ -77,7 +77,8 @@ optional too: the server's backup keys (The backup key, below); without it the
 job that opens an uploaded backup refuses each one, and phones whose build
 carries no `EXPO_PUBLIC_BACKUP_KEYS` offer no backup.
 `SECOND_COPY_B2_KEY` is optional the same way: Backblaze's key for the second
-copy of the recordings (The Backblaze key, below); without it nothing is copied.
+copy of the recordings (The Backblaze key, below); without it nothing is
+copied, and the nightly check asks phones for a recording R2 lost.
 `npm run secrets` puts each where it is used, as `scripts/secrets.mjs`
 declares:
 
@@ -254,8 +255,9 @@ with `node scripts/backup-keys.mjs make` (the public entry lands in the file
 
 `SECOND_COPY_B2_KEY`, `<key id>:<application key>`, lets the job `second-copy`
 add files to the second copy of the recordings (`docs/blobs.md`, The second
-copy). It is limited to the bucket `langquest-next-second-copy` and may list,
-read and add files there, never delete one.
+copy), and the job `blob-reconcile` read back from it a file that R2 lost. It
+is limited to the bucket `langquest-next-second-copy` and may list, read and
+add files there, never delete one.
 
 A person makes it once, on a machine with `.env.keys`: on
 [Backblaze](https://secure.backblaze.com/user_signin.htm), Application Keys,

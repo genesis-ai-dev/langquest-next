@@ -152,7 +152,8 @@ export interface Env {
   /**
    * Backblaze's key for the second copy of the recordings (docs/blobs.md), `<key id>:<application key>`,
    * limited to its bucket and unable to delete, made by scripts/second-copy-key.sh. Optional
-   * (`npm run secrets`): the job that copies stays off without it.
+   * (`npm run secrets`): the job that copies stays off without it, and the nightly check of R2 asks phones for a file
+   * R2 lost instead of Backblaze.
    */
   SECOND_COPY_B2_KEY?: string;
 }
