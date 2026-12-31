@@ -72,6 +72,13 @@
     "phoneLanguageSub": "Sasa ni {{language}}",
     "draftNote": "Tafsiri za rasimu zimefanywa na mashine na bado zinakaguliwa. Baadhi ya maneno huenda si sahihi.",
     "restarting": "Inabadilisha lugha…",
+    "oldAudio": {
+      "ask": "Uondoe sauti ya zamani ya msaada kwenye kifaa hiki?",
+      "note": "Msaada hutumia sauti hii tu wakati programu iko katika lugha hii. Ukichagua lugha hii tena, sauti itapakuliwa tena.",
+      "remove": "Huondoa sauti ya zamani ya msaada, kisha hubadilisha lugha.",
+      "keep": "Iache",
+      "keepHelp": "Huacha sauti ya zamani ya msaada, na hubadilisha lugha."
+    },
     "help": "Chagua lugha ambayo LangQuest itazungumza nawe.",
     "draftBadge": "Rasimu",
     "draftSub": "{{language}} · tafsiri ya rasimu",
