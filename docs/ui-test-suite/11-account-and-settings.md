@@ -868,6 +868,32 @@ Fixed (2026-10-12): picking the language already showing saves the choice
 and closes the sheet (`uiLanguageChoice.ts`); it no longer waits on a
 restart that never comes.
 
+### ACCT-065 Changing the language asks about the old help audio
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
+
+Preconditions:
+- The app is in English. The phone was on Wi-Fi with the app open long enough
+  to keep the English help audio (about 36 MB).
+
+Steps:
+1. Tap "Me", "Language", then "Español".
+2. Close the sheet with ✕. Open "Language" again.
+3. Tap "Español", then "Keep it".
+4. In Spanish, open the Language sheet and tap "Français".
+5. Tap the red button.
+
+Expected:
+- Step 1: the sheet asks "Remove the old help audio from this device?", with
+  "English" and its size. The app does not restart yet.
+- Step 2: the app is still in English, and "English" or the first row is
+  still checked.
+- Step 3: "Changing the language…", then the app opens in Spanish.
+- Step 4: the sheet asks again, and names English (and Spanish, once its
+  audio is kept too).
+- Step 5: the app opens in French. The help audio named in step 4 is gone
+  from the phone.
+- On the web, the sheet never asks: the browser keeps its own cache.
+
 ---
 
 ## Help mode
