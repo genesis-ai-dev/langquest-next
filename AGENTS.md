@@ -51,8 +51,9 @@ for the server, sync or a screen a `@p0` test covers), and push without
 cause is the change, `main`, or a flaky test.
 
 Commit messages and pull request titles and text name a Linear ID (`LAN-12`)
-only for the issues the work fixes or is part of: the ops dashboard reads
-every ID named as a fix (`CONTRIBUTING.md`, Commit messages and issues).
+only for the issues the work fixes or is part of: "Fixes LAN-12", or "Part
+of LAN-12" when the issue stays open (`CONTRIBUTING.md`, Commit messages and
+issues).
 
 ## Cloud threads (Claude Code on a cloud machine)
 

@@ -137,59 +137,24 @@ function storeWaits(pipeline) {
 }
 
 /**
- * Problems the watch filed in Linear that are still open, each with what is
- * verified about it ('state'), so a row says only what is true
- * (docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md):
- *   working   a run handed it to the fix jobs less than CLAUDE_HOURS ago and
- *             no record came back since, or a run works on an admin's
- *             instruction on it (a note in state working)
- *   again     its pull request is no longer open, the issue is open again, and no run takes it (sources/ops.ts withOver)
- *   merging   the agent team's pull request merges without a person
- *   review    the team's draft pull request waits for a developer to read it
- *   proving   the cause is not proven yet, and Claude carries out its plan to prove it (docs/agent-team.md
- *             "When the cause is not proven yet"); its why is what Claude does next
- *   stopped   the team looked and changed nothing; a developer decides
- *   noanswer  a run handed it over more than CLAUDE_HOURS ago and no record came back
- *   person    a developer has it In Progress or In Review in Linear: Claude leaves it
- *   queued    Claude never tried it: a later run takes it, the oldest first
- *             (ops_user_issue_untried, scripts/user-issues-fix.mjs untriedToTake)
+ * The problems the watch filed that are still open, for the Overview: each with where it is, as the server's one rule
+ * says (state is the rule's own word, i.way.why of server/issueWay.ts; wayWords.ts has its sentence and says if it is
+ * on its way or for a person to decide), so a row says only what is true
+ * (docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md). A message that a run works on now is 'working',
+ * and one sent a moment ago is 'told', before the rule has read it. why: what Claude does next, or what it wrote;
+ * nextAt: when it goes on by itself.
  */
-const CLAUDE_HOURS = 2;
-function claudeWork(userissues, now) {
+function claudeWork(userissues) {
   const notes = (userissues && userissues.notes) || {}, fixes = (userissues && userissues.fixes) || {}, tries = (userissues && userissues.tries) || {};
-  const at = now || Date.now(), seen = new Set();
-  return ((userissues && userissues.issues) || []).filter((i) => i.verdict === 'filed' && !i.closedAt && !i.fixedAt && !(i.issue && seen.has(i.issue)) && (seen.add(i.issue), true)).map((i) => {
-    const fix = i.issue ? fixes[i.issue] || null : null;
-    const tried = i.issue && tries[i.issue] ? Date.parse(tries[i.issue]) : NaN;
-    // Handed over after the newest record (or with none): its answer has not come back yet.
-    const after = Number.isFinite(tried) && !(fix && Date.parse(fix.at) >= tried);
-    const working = (i.issue && notes[i.issue] || []).some((n) => n.state === 'working') || (after && at - tried < CLAUDE_HOURS * 3600e3);
-    const state = working ? 'working'
-      : i.over ? 'again'
-      : after && !fix ? 'noanswer'
-      : fix && fix.pr ? (fix.decision === 'merge' ? 'merging' : 'review')
-      // A plan at its last try stopped (pageIssues.ts planStopped): it waits for a new fact or a person, so a developer decides.
-      : fix && fix.plan && fix.plan.next && !((Number(fix.plan.tries) || 1) >= 3) ? 'proving'
-      : fix ? 'stopped'
-      : /^In (Progress|Review)$/.test(i.state || '') ? 'person'
-      : 'queued';
-    return { ...i, linear: i.state || null, state, pr: fix && fix.pr ? fix.pr : null, why: state === 'proving' ? 'Next: ' + fix.plan.next : fix && fix.why ? fix.why : null, startedAt: Number.isFinite(tried) ? new Date(tried).toISOString() : null, nextAt: state === 'proving' ? fix.plan.nextAt || null : null };
+  const seen = new Set();
+  return ((userissues && userissues.issues) || []).filter((i) => i.verdict === 'filed' && i.issue && !(i.way ? i.way.who === 'done' : i.closedAt) && !i.fixedAt && !seen.has(i.issue) && (seen.add(i.issue), true)).map((i) => {
+    const fix = fixes[i.issue] || null, way = i.way || null, tried = Date.parse(tries[i.issue] || '');
+    const has = (state) => (notes[i.issue] || []).some((n) => !n.claude && n.state === state);
+    const state = has('working') ? 'working' : has('waiting') ? 'told' : way ? way.why : '';
+    return { ...i, linear: i.state || null, state, pr: (way && way.pr) || null, why: state === 'plan' && fix && fix.plan ? 'Next: ' + fix.plan.next : fix && fix.why ? fix.why : null,
+      startedAt: Number.isFinite(tried) ? new Date(tried).toISOString() : null, nextAt: way && way.at ? new Date(way.at * 1000).toISOString() : null };
   });
 }
-/** Where each of claudeWork's states goes on the Overview: on its way, or a choice for a developer. */
-const CLAUDE_GROUP = { proving: 'way', working: 'way', merging: 'way', person: 'way', queued: 'way', review: 'decide', again: 'decide', stopped: 'decide', noanswer: 'decide' };
-/** What an Overview row says about one of claudeWork's issues. */
-const CLAUDE_WORK = {
-  working: 'Claude works on it now.',
-  merging: 'Claude wrote a fix. It merges when its checks pass.',
-  review: 'Claude wrote a fix. It waits for you to read it.',
-  again: 'Its pull request is not open now, but the issue is open.',
-  proving: 'Claude proves the cause first, then writes the fix.',
-  stopped: 'Claude tried and stopped.',
-  noanswer: 'Claude started and gave no answer.',
-  person: 'A developer works on it.',
-  queued: 'Claude has not tried it yet.'
-};
 /** The issues Claude never tried, in the order the runs take them: the oldest first. */
 function claudeQueue(work) {
   return work.filter((i) => i.state === 'queued').sort((a, b) => String(a.firstAt || '').localeCompare(String(b.firstAt || '')) || String(a.issue).localeCompare(String(b.issue)));
@@ -214,7 +179,7 @@ function claudeLine(userissues, work) {
   if (!order) return claudeQueue(work).map((i, n, all) => ({ ...i, place: n + 1, of: all.length, whyFirst: null }));
   const byIssue = new Map(work.map((w) => [w.issue, w]));
   const urgency = (o) => [1, 2, 4].includes(o.priority) ? o.priority : 3;
-  return order.filter((o) => o && o.issue && (!byIssue.has(o.issue) || ['queued', 'proving'].includes(byIssue.get(o.issue).state)))
+  return order.filter((o) => o && o.issue && (!byIssue.has(o.issue) || ['queued', 'plan', 'writesAgain'].includes(byIssue.get(o.issue).state)))
     .sort((a, b) => urgency(a) - urgency(b))
     .map((o, n, all) => ({ ...(byIssue.get(o.issue) || { issue: o.issue }), from: o.from, place: n + 1, of: all.length, whyFirst: whyInOrder(o) }));
 }

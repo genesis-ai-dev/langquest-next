@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ISSUE_LOGIC } from '../src/pageIssues';
-import { fixPrs, withChecks, type FixPr } from '../src/sources/fixes';
+import { ruled, WAY_JS } from './ruled';
 
 // Where an issue is now, as a row of dots on its card (pageTrack.ts). Caleb Koster, 2026-12-22, after he tapped
 // "merge it" on the LAN-300 card: the card must show at once what happens now, so the reader knows whether to act.
@@ -9,7 +9,7 @@ type Row = Record<string, unknown>;
 type Dot = { key: string; words: string; sub: string; state: string; ran?: string };
 type Track = { dots: Dot[]; who: string; chip: string };
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const logic = new Function('esc', `${ISSUE_LOGIC}; return { issueTrack, issueWay, trackHtml, trackDot, issueTodo, issueNext, issueSoFar, runFailed, howLong };`)(esc) as {
+const logic = new Function('esc', `${WAY_JS} ${ISSUE_LOGIC}; return { issueTrack, issueWay, trackHtml, trackDot, issueTodo, issueNext, issueSoFar, runFailed, howLong };`)(esc) as {
   issueWay: (r: Row, prs: Row[], notes?: Row[] | null, fix?: Row | null) => Row & { tab: string; pill: string; pr: Row | null };
   howLong: (since: string | null, now: number) => string;
   issueTrack: (o: Row) => Track; trackHtml: (id: string, t: Track) => string; trackDot: (t: Track) => string;
@@ -91,7 +91,7 @@ describe('the dots of an issue', () => {
     const conflict = logic.issueTrack({ ...LAN_300, way: { tab: 'you', pr: { ...PR_1312, conflict: true } }, notes: [] });
     expect(said(conflict)[2]).toBe('Merge:failed');
     expect(conflict.chip).toBe('Failed · tell Claude');
-    const proving = logic.issueTrack({ ...LAN_300, way: { tab: 'nofix', pr: null }, fix: { plan: { next: 'Read the runs', tries: 1, nextAt: '2026-12-22T03:00:00Z' } }, notes: [] });
+    const proving = logic.issueTrack({ ...LAN_300, way: { why: 'plan', tab: 'nofix', pr: null }, fix: { plan: { next: 'Read the runs', tries: 1, nextAt: '2026-12-22T03:00:00Z' } }, notes: [] });
     // No fix is written, so the row ends here (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
     expect(said(proving)).toEqual(['Found:done', 'Claude proves the cause:now']);
     expect(logic.trackDot(proving)).toBe('<i class="tdot" aria-hidden="true"></i>');
@@ -133,7 +133,7 @@ describe('how long a step goes on', () => {
     const got = { run: { run: { status: 'in_progress', createdAt: ago(5) }, stages: [] } };
     expect(ran({ way: { tab: 'you', pr: PR_1312 }, notes: [{ at: ago(6), text: 'merge it', state: 'working' }], got })).toEqual(['Claude works on it: running for 5 min']);
     // Between two tries to prove the cause nothing runs.
-    expect(ran({ way: { tab: 'nofix', pr: null }, fix: { plan: { next: 'Read the runs', tries: 1, at: ago(90) } } })).toEqual(['Claude proves the cause: last try 1 h 30 min ago']);
+    expect(ran({ way: { why: 'plan', tab: 'nofix', pr: null }, fix: { plan: { next: 'Read the runs', tries: 1, at: ago(90) } } })).toEqual(['Claude proves the cause: last try 1 h 30 min ago']);
     expect(logic.trackHtml('LAN-1', logic.issueTrack({ ...LAN_300, notes: [], way: { tab: 'claude', pr } }))).toContain('<small>on GitHub</small><small class="tran">running for 7 min</small>');
   });
 });
@@ -142,10 +142,12 @@ describe('how long a step goes on', () => {
 describe('the pill, What to do and the dots say who acts, the same', () => {
   const row = { issue: 'LAN-300', state: 'Todo', closedAt: null };
   const FIX = { pr: 1312, decision: 'waits', verdict: 'fix' };
+  // The page's words for the one rule's answer to these facts (ruled.ts).
+  const wayOf = (prs: Row[], fix: Row | null) => logic.issueWay(ruled(row, prs, null, fix), prs, null, fix);
   it('for each state of a pull request, with Claude\'s record and without', () => {
-    const prs = [{}, { draft: true }, { conflict: true }, { autoMerge: true }, ...['running', 'passed', 'failed'].map((checks) => ({ autoMerge: true, checks })), { autoMerge: true, conflict: true, checks: 'running' }];
+    const prs = [{}, { team: true, autoMerge: true, checks: 'failed' }, { team: true, autoMerge: true, conflict: true }, { draft: true }, { conflict: true }, { autoMerge: true }, ...['running', 'passed', 'failed'].map((checks) => ({ autoMerge: true, checks })), { autoMerge: true, conflict: true, checks: 'running' }];
     for (const over of prs) for (const fix of [null, FIX, { ...FIX, decision: 'merge' }]) {
-      const way = logic.issueWay(row, [{ ...PR_1312, draft: false, issues: ['LAN-300'], ...over }], null, fix);
+      const way = wayOf([{ ...PR_1312, draft: false, issues: ['LAN-300'], ...over }], fix);
       const track = logic.issueTrack({ ...LAN_300, way, fix, notes: [] });
       const todo = logic.issueTodo({ way, pr: way.pr, fix, notes: [], issue: 'LAN-300', track });
       const said = JSON.stringify([over, fix, way.pill, track.chip, todo]);
@@ -157,9 +159,9 @@ describe('the pill, What to do and the dots say who acts, the same', () => {
   it('follows the pull request of Claude\'s record, not another that names the issue (LAN-295 on 2026-12-22)', () => {
     const other = { number: 1383, state: 'open', title: 'Make each issue card say how the cause leads to what people see', autoMerge: true, checks: 'running', issues: ['LAN-300'] };
     const fix = { ...PR_1312, issues: ['LAN-300'] };
-    expect(logic.issueWay(row, [other, fix], null, FIX)).toMatchObject({ tab: 'you', pill: 'Waits on you', pr: { number: 1312 } });
+    expect(wayOf([other, fix], FIX)).toMatchObject({ tab: 'you', pill: 'Waits on you', pr: { number: 1312 } });
     // With no open pull request in the record, the one that names the issue is the fix.
-    expect(logic.issueWay(row, [other], null, null)).toMatchObject({ tab: 'claude', pill: 'Merges when checks pass', pr: { number: 1383 } });
+    expect(wayOf([other], null)).toMatchObject({ tab: 'claude', pill: 'Merges when checks pass', pr: { number: 1383 } });
   });
 });
 
@@ -170,43 +172,5 @@ describe('So far and an open pull request', () => {
     const now = logic.issueSoFar({ firstAt: LAN_300.firstAt, steps, notes: [], openPrs: [1312] });
     expect(now).not.toContain('merged');
     expect(now).toContain('Claude wrote pull request 1312 on Dec 17.');
-  });
-});
-
-describe('the merge of a pull request, as GitHub says it', () => {
-  it('marks a pull request whose auto-merge is on', () => {
-    const p = { number: 1, title: 'LAN-1: x', html_url: 'u', state: 'open', merged_at: null, updated_at: '', body: null };
-    expect(fixPrs([{ ...p, auto_merge: { merge_method: 'merge' } }, { ...p, number: 2, title: 'LAN-2: y', auto_merge: null }], NOW).map((x) => !!x.autoMerge)).toEqual([true, false]);
-  });
-
-  it('reads the checks of each pull request whose merge started: running, failed or passed', async () => {
-    const prs: FixPr[] = [1, 2, 3, 4, 5].map((n) => ({ number: n, title: 't', url: 'u', state: 'open', mergedAt: null, issues: ['LAN-' + n], autoMerge: n !== 5 }));
-    const gha = { slug: 'github-actions' };
-    const runs: Record<number, unknown[]> = {
-      1: [{ name: 'unit (1)', status: 'in_progress', conclusion: null, app: gha }],
-      2: [{ name: 'unit (1)', status: 'completed', conclusion: 'failure', app: gha }],
-      3: [{ name: 'gate', status: 'completed', conclusion: 'success', app: gha }, { name: 'Supabase Preview', status: 'completed', conclusion: 'failure', app: { slug: 'supabase' } }]
-    };
-    const read: number[] = [];
-    await withChecks(prs, async (n) => { read.push(n); if (n === 4) throw new Error('down'); return { check_runs: runs[n] as never }; });
-    expect(read.sort()).toEqual([1, 2, 3, 4]);
-    expect(prs.map((p) => p.checks ?? null)).toEqual(['running', 'failed', 'passed', null, null]);
-  });
-
-  it('reads when the merge, its checks and the merge queue began', async () => {
-    const at = (min: number) => `2026-12-22T04:${String(min).padStart(2, '0')}:00Z`;
-    const gha = { slug: 'github-actions' };
-    const prs: FixPr[] = [1, 2, 3, 4].map((n) => ({ number: n, title: 't', url: 'u', state: 'open', mergedAt: null, issues: ['LAN-' + n], autoMerge: true }));
-    const done = { name: 'gate', status: 'completed', conclusion: 'success', app: gha, started_at: at(20), completed_at: at(30) };
-    const runs: Record<number, unknown[]> = {
-      1: [{ name: 'unit (2)', status: 'in_progress', conclusion: null, app: gha, started_at: at(12) }, { name: 'unit (1)', status: 'completed', conclusion: 'success', app: gha, started_at: at(10), completed_at: at(15) }],
-      2: [{ ...done, conclusion: 'failure' }], 3: [done], 4: [done]
-    };
-    const events: Record<number, { event: string; created_at: string }[]> = {
-      1: [{ event: 'auto_merge_enabled', created_at: at(1) }, { event: 'auto_merge_disabled', created_at: at(2) }, { event: 'auto_merge_enabled', created_at: at(9) }],
-      2: [], 3: [{ event: 'auto_merge_enabled', created_at: at(9) }, { event: 'added_to_merge_queue', created_at: at(31) }]
-    };
-    await withChecks(prs, async (n) => ({ check_runs: runs[n] as never }), async (n) => { if (n === 4) throw new Error('down'); return events[n]!; });
-    expect(prs.map((p) => [p.mergeStartedAt ?? null, p.checksAt ?? null])).toEqual([[at(9), at(10)], [null, at(30)], [at(9), at(31)], [null, at(30)]]);
   });
 });

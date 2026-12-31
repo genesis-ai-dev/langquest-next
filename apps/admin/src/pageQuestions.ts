@@ -134,8 +134,8 @@ const yqYesNo = (ask) => /^(do|does|did|is|are|was|must|should|shall|can|could|m
  * The question of one issue that waits on a person, or null when no person has to answer. The same order as the
  * card's What to do (pageFace.ts issueNext), so the list and the card never ask two different things.
  *
- * o: issue, title, href, at (when it began), tab (issueWay, researchWay), pr (its open pull request), fix (the team's
- * record), over (its pull request is no longer open, but the issue is), proven, canMerge (the card has the Merge button), offer, gone, item (a research item), choice(c) (the text
+ * o: issue, title, href, at (when it began), way (issueWay, researchWay: a question only when its tab is 'you'), pr (its
+ * open pull request), fix (the team's record), proven, canMerge (the card has the Merge button), offer, gone, item (a research item), choice(c) (the text
  * of a choice of it), note (the last message), stopped (a person tapped Stop it, and the watch did not run since).
  */
 function yqAsk(o) {
@@ -144,19 +144,22 @@ function yqAsk(o) {
   const live = 'It goes live when its tests pass.';
   const change = firstSaid(fix && fix.card && fix.card.solution);
   if (o.stopped && n) return { ...row, at: o.note.at, rank: row.rank === 'ask' ? 'ready' : row.rank, ask: 'Do you want this change?', said: 'Stopped. It waits for your Yes.', change, why: 'You stopped it.', yes: { text: 'merge it', then: live }, merges: true };
-  if (o.tab !== 'you') return null;
+  const way = o.way || {};
+  if (way.tab !== 'you') return null;
   // What Claude said to the last message, so an answer that comes back here is not lost in the full card.
   const reply = o.note && o.note.state === 'answered' ? firstSaid(o.note.answer) : '';
   if (o.note && o.note.state === 'stopped') row.said = 'Claude did not act on your last message. Answer again.';
   else if (reply && faceWords(reply) <= FACE_LIMITS.line) row.said = 'Claude answered you: ' + reply;
   const ready = !!n && !!o.canMerge && o.proven !== false;
-  if (o.over && !n) {
-    const next = overNext(o.over, o.issue);
-    return { ...row, ask: 'Must Claude try again?', said: 'Pull request ' + o.over + ' is not open now, but the issue is open.', why: 'Claude does not start again without a person.', yes: { text: next.ask.text, then: 'Claude tries again.' }, no: YQ_NO_ISSUE };
+  // A video's own card asks its question (yqVideo).
+  if (way.why === 'video') return null;
+  if (way.why === 'outage') return { ...row, pr: null, ask: 'Must Claude repair this?', said: 'The fix merged and did not go live.', why: 'Claude does not start again without a person.', yes: { text: 'The last fix did not go live: its deploy failed. Find why, and repair it.', then: 'Claude repairs it.' }, no: YQ_NO_ISSUE };
+  if (way.over && !n) {
+    const next = overNext(way.over, o.issue);
+    return { ...row, ask: 'Must Claude try again?', said: 'Pull request ' + way.over + ' is not open now, but the issue is open.', why: 'Claude does not start again without a person.', yes: { text: next.ask.text, then: 'Claude tries again.' }, no: YQ_NO_ISSUE };
   }
   if (o.offer && !(ready && !pr.conflict)) return { ...row, ask: 'Must Claude make this change?', said: o.offer, why: 'Claude offers this, and waits for your Yes.', yes: { text: ('Make this change: ' + o.offer).slice(0, 2000), then: 'Claude makes this change.' }, no: { text: 'No. Do not make this change.', then: 'Claude leaves it as it is.' } };
   if (n) {
-    if (o.proven === false && planGoing(fix)) return null;
     if (pr.conflict && ready) return { ...row, rank: row.rank === 'ask' ? 'ready' : row.rank, ask: 'Do you want this change?', change, said: 'The app changed since Claude wrote it.',
       yes: { text: 'Merge it. First write it again on the newest code: pull request ' + n + ' no longer fits it.', then: 'Claude first writes it again on the newest code. Then it goes live.' }, merges: true };
     if (pr.conflict && (pr.team || fix)) return { ...row, ask: 'Must Claude write this change again?', change, said: 'The app changed since Claude wrote it.',
@@ -169,7 +172,6 @@ function yqAsk(o) {
     return { ...row, rank: 'other', ask: 'What must happen with this change?', change: change || pr.title || '', why: pr.team ? 'Claude has no record of this change, so a Yes cannot make it live.' : 'A person wrote this change, so Claude does not make it live.', yes: null, no: null };
   }
   if (item && item.ask && !o.note) return { ...row, at: o.at || '', ask: 'Which one do you want?', why: item.ask.why || 'It needs a choice that only a person can make.', yes: null, no: null, ways: item.ask.choices.map((c, i) => ({ label: c.label, small: c.then || '', pick: i === 0, text: o.choice(c).slice(0, 2000) })) };
-  if (item && !fix) return null;
   if (reason === 'decision') {
     const ways = waysOf(fix.why), lead = yqLead(fix.why);
     if (ways.length) return { ...row, ask: lead.ask || 'Which way must Claude take?', said: lead.said, yes: null, no: null, ways: ways.map((w, i) => ({ label: w, small: '', pick: false, text: ('Do way ' + (i + 1) + ': ' + w).slice(0, 2000) })) };
@@ -179,7 +181,7 @@ function yqAsk(o) {
   const close = (as) => ({ close: as, then: 'The issue closes. Nothing changes in the app.' });
   if (reason === 'not_a_bug') return { ...row, ask: 'Must this issue close?', said: 'Claude found no bug. ' + firstSaid(fix.why), yes: close('canceled'), no: { text: 'No. This is a real problem. Look at it again.', then: 'Claude looks at it again.' } };
   if (o.gone) return { ...row, ask: 'Must this issue close?', said: 'The problem does not show now.', why: 'Claude did not end the problem itself, so a person says that it is over.', yes: close('completed'), no: { text: 'No. Keep this issue open, and find the cause.', then: 'Claude looks for the cause again.' } };
-  if (fix && /ended before it wrote its verdict/.test(fix.why || '')) return { ...row, ask: 'Must Claude try again?', said: 'Claude stopped before it had an answer.', why: 'Claude does not start again without a person.', yes: { text: 'Try again: your last run ended before it wrote its verdict.', then: 'Claude tries again.' } };
+  if (way.why === 'noAnswer' || (fix && /ended before it wrote its verdict/.test(fix.why || ''))) return { ...row, ask: 'Must Claude try again?', said: 'Claude stopped before it had an answer.', why: 'Claude does not start again without a person.', yes: { text: 'Try again: your last run ended before it wrote its verdict.', then: 'Claude tries again.' } };
   const tries = planStopped(fix) ? Number(fix.plan.tries) || PLAN_TRIES : 0;
   return { ...row, ask: 'Must Claude try again?', said: tries ? 'Claude stopped after ' + tries + ' tries.' : firstSaid(fix && fix.why) || row.said, why: tries ? 'Claude does not start again without a person.' : yqWhy(reason, ''), yes: { text: 'Try again: find the cause, prove it, and write the fix.', then: 'Claude tries again.' } };
 }
@@ -285,17 +287,19 @@ function yqRead() {
   const rows = [], later = [], done = new Set(), goesPr = new Set();
   // An open pull request by its number. While the pull requests cannot be read, the record's number stands for it.
   const prOf = (n) => prs.find((p) => p.state === 'open' && Number(p.number) === Number(n)) || (n && !(fixData && fixData.state === 'ok') ? { number: Number(n), state: 'open', team: true } : null);
+  /** Where an open issue is that has no row of its own here (pageIssues.ts issueWay). */
+  const ruledWay = (issue, list, fix) => { const way = ruleOf(issue); return way ? issueWay({ issue, way }, list, [], fix) : null; };
   /** One issue, by its way: a question, a change that merges by itself, or neither. */
   const take = (o) => {
     if (!o.issue || done.has(o.issue)) return;
     const notes = o.notes || [], note = notes[notes.length - 1] || null, pr = o.pr && o.pr.state !== 'merged' ? o.pr : null;
     const goes = notes.some((x) => x.state === 'waiting' || x.state === 'working' || (x.local && x.state === 'sending'));
     const stop = !!note && String(note.text || '').trim() === STOP_ASK.text, sending = !!note && note.state === 'sending';
-    const at = pr ? mergesLater(pr, o.fix) : '';
+    const at = (pr && o.way.later) || '';
     if (at && (!goes || (stop && sending))) { later.push({ id: o.issue, issue: o.issue, title: o.title, href: o.href, pr: pr.number, fix: o.fix, change: firstSaid(o.fix && o.fix.card && o.fix.card.solution) || pr.title || '', at, stopping: sending }); done.add(o.issue); return; }
     const stopped = goes && stop && !sending && !!pr;
     // Claude acts now: on the person's last message, or on what the daily check found.
-    if ((goes && !stopped) || (pr && pr.rewriting)) { done.add(o.issue); if (pr) goesPr.add(Number(pr.number)); return; }
+    if ((goes && !stopped) || o.way.why === 'again') { done.add(o.issue); if (pr) goesPr.add(Number(pr.number)); return; }
     const shown = fixFor(o.fix, pr), proof = pr ? fixProof(shown) : null;
     const q = yqAsk({ ...o, pr, fix: shown || (pr ? null : o.fix), note, stopped, proven: pr && shown ? !!(proof && proof.state === 'proven') : undefined, canMerge: !!pr && (!!o.merge || !!mergeButton(o.issue, shown, notes)), offer: offerOf(o.issue, notes), choice: choiceText });
     if (q) { rows.push(q.issue && o.sid ? { ...q, sid: o.sid } : q); done.add(o.issue); }
@@ -304,26 +308,25 @@ function yqRead() {
   for (const item of (rd && rd.items) || []) {
     const fix = item.issue ? (rd.fixes || {})[item.issue] || fixes[item.issue] || null : null;
     const notes = item.issue ? sent[item.issue] || (rd.notes || {})[item.issue] || [] : [];
-    const pr = fix && fix.pr ? prOf(fix.pr) : null;
-    // A change that is no longer open waits for nobody.
-    if (!item.issue || item.closedAt || (fix && fix.pr && !pr && !item.over)) continue;
-    take({ issue: item.issue, title: item.title, href: cardHref('research', 'research:' + item.tag), at: item.firstAt, tab: researchWay(item, fix, [], laterOf(fix)).tab, pr, fix, notes, item, over: item.over });
+    const way = researchWay(item, []);
+    if (item.issue && way.tab !== 'fixed' && way.tab !== 'reject') take({ issue: item.issue, title: item.title, href: cardHref('research', 'research:' + item.tag), at: item.firstAt, way, pr: way.pr ? prOf(way.pr.number) : null, fix, notes, item });
   }
   for (const w of issueWays() || []) {
     const r = w.row;
-    if (r.issue && !r.closedAt) take({ issue: r.issue, title: r.title || firstSaid(r.problem) || r.issue, href: cardHref('userissues', r.issue), at: r.firstAt, tab: w.way.tab, pr: w.way.pr && w.way.pr.number ? w.way.pr : null, fix: w.fix, notes: sent[r.issue] || [], gone: r.gone, over: w.way.over });
+    if (r.issue && w.way.tab !== 'closed') take({ issue: r.issue, title: r.title || firstSaid(r.problem) || r.issue, href: cardHref('userissues', r.issue), at: r.firstAt, way: w.way, pr: w.way.pr && w.way.pr.number ? w.way.pr : null, fix: w.fix, notes: sent[r.issue] || [], gone: r.gone });
   }
   for (const a of (VIDEOS && VIDEOS.admin) || []) {
     if (a.kind === 'approve' && a.who === 'you' && a.suggestion) rows.push({ ...yqVideo(a, detailParts(a.suggestion.detail)), href: cardHref('tutorials', cardId(a)) });
     else if (a.kind === 'appFix' && a.app && a.app.issue) {
-      const pr = a.app.pr ? prOf(a.app.pr) : null;
-      if (pr && (a.app.stage === 'yours' || pr.mergesAt)) take({ issue: a.app.issue, title: a.title, href: cardHref('tutorials', cardId(a)), sid: a.sid, at: a.at, tab: a.app.stage === 'yours' ? 'you' : 'claude', pr, fix: fixes[a.app.issue] || null, notes: sent[a.app.issue] || [], merge: a.app.stage === 'yours' && !fixes[a.app.issue] });
+      const fix = fixes[a.app.issue] || null, way = ruledWay(a.app.issue, prs, fix);
+      if (way && way.pr) take({ issue: a.app.issue, title: a.title, href: cardHref('tutorials', cardId(a)), sid: a.sid, at: a.at, way, pr: way.pr, fix, notes: sent[a.app.issue] || [], merge: way.tab === 'you' && !fix });
     }
   }
-  // A pull request of the team that is on no page's list still waits: it comes last, with the address of its issue.
-  for (const p of prs) {
-    const issue = p.state === 'open' && p.team && !p.autoMerge ? (p.issues || []).find((i) => fixes[i] && Number(fixes[i].pr) === Number(p.number)) : null;
-    if (issue) take({ issue, title: (fixes[issue].card && fixes[issue].card.title) || p.title || issue, href: '#g/issues/' + encodeURIComponent(issue), at: fixes[issue].at, tab: fixes[issue].decision === 'waits' ? 'you' : 'claude', pr: p, fix: fixes[issue], notes: sent[issue] || [] });
+  // An issue that is on no page's list (a nightly test's, or one that a person made) and waits still: it comes last, with
+  // the address of its issue. One with no record of the team and no pull request has no question that the page can ask.
+  for (const issue of Object.keys((ud && ud.ways) || {})) {
+    const fix = fixes[issue] || null, way = done.has(issue) ? null : ruledWay(issue, prs, fix);
+    if (way && (way.pr ? fix && Number(fix.pr) === Number(way.pr.number) : fix && way.tab === 'you')) take({ issue, title: (fix.card && fix.card.title) || (way.pr && way.pr.title) || issue, href: '#g/issues/' + encodeURIComponent(issue), at: fix.at, way, pr: way.pr, fix, notes: sent[issue] || [] });
   }
   const failedPart = ([p]) => results[p] && results[p].state === 'error';
   return { rows: yqByPr(yqSort(rows), goesPr), later: yqByPr(later.sort((a, b) => String(a.at).localeCompare(String(b.at)))), loading: YQ_PARTS.some(([p]) => !results[p]) || !fixData,

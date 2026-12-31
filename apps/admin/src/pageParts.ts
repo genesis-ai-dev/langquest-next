@@ -15,6 +15,7 @@ import { METERS_CSS, METERS_LOGIC, METERS_SCRIPT } from './pageMeters';
 import { HOVER_CSS, HOVER_LOGIC, HOVER_SCRIPT } from './pageHover';
 import { REF_CSS, REF_LOGIC, REF_SCRIPT } from './pageRefs';
 import { START_CSS, START_LOGIC, START_SCRIPT } from './pageStart';
+import { WAY_LOGIC, WAY_WORDS } from './wayWords';
 import { ICONS, MENU_SCRIPT, NAV, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
 import { QUESTIONS_CSS, QUESTIONS_LOGIC, QUESTIONS_SCRIPT } from './pageQuestions';
 import { OVERVIEW_CSS, OVERVIEW_LOGIC, OVERVIEW_SCRIPT } from './pageOverview';
@@ -95,7 +96,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   '',
   heading('the start page, each section\'s numbers over a range, and the detail panel (pageStart.ts)'),
   constant('METRIC', METRICS, true), constant('GLANCE', GLANCE),
-  START_LOGIC, START_SCRIPT,
+  // The words for each answer of the one rule (server/issueWay.ts), before every page that reads them.
+  constant('WAY_WORDS', WAY_WORDS, true), WAY_LOGIC, START_LOGIC, START_SCRIPT,
   heading('the menu and the top line (pageShell.ts), and the Overview (pageOverview.ts)'),
   constant('NAV', NAV), constant('SHAPES', ICONS, true), constant('STAGES_TITLE', STAGES_TITLE),
   SHELL_LOGIC, SHELL_SCRIPT, OVERVIEW_LOGIC, OVERVIEW_SCRIPT,

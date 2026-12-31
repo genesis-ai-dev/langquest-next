@@ -198,7 +198,7 @@ let reportTabChosen = null;
 /** A report's card: what the person said, then its Linear issue's Wrong, Known and Next, as a user issue's card. */
 function reportCard(r, tab, ud, prs) {
   const at = reportTab(r);
-  const row = r.issue && ud ? (ud.issues || []).find((x) => x.issue === r.issue) || null : null;
+  const row = r.issue && ud ? ruled((ud.issues || []).find((x) => x.issue === r.issue) || null) : null;
   // The issue's talk with Claude, with what this page sent and the server does not hold yet: the same talk as on its card on User issues.
   const notes = ud ? notesWithSends(ud.notes, SENDS) : null;
   const way = row && at === 'open' ? issueWay(row, prs, notes ? notes[r.issue] : null, ud.fixes ? ud.fixes[r.issue] : null) : null;
@@ -229,8 +229,9 @@ function reportCard(r, tab, ud, prs) {
   const pics = r.issue && at === 'open' ? fixPictures(record, r.issue, !!fixFor(record, way ? way.pr : null), ud && ud.diagrams ? ud.diagrams[r.issue] : null, own)
     : r.screenshot || r.picture ? fixPictures(null, '', false, null, own) : '';
   const openNext = () => {
-    if (way && way.pr && way.pr.number) return prLink(way.pr) + (way.tab === 'merged' ? ' merged. ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + '.' : way.tab === 'claude' ? ' ' + mergesAlone(mergesLater(way.pr, record)) : ' waits on its merge.');
-    if (fixFor(record, null) && record.decision === 'none') return planGoing(record) ? planLine(record.plan) : noFixSaid(record);
+    if (way && way.pr && way.pr.number) return prLink(way.pr) + (way.tab === 'merged' ? ' merged. ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + '.' : way.tab === 'claude' ? ' ' + mergesAlone(way) : ' waits on its merge.');
+    if (way && (way.why === 'plan' || way.why === 'writesAgain') && planGoing(record)) return planLine(record.plan);
+    if (way && way.why && way.tab !== 'closed') return noFixYet(way, record);
     return r.solution ? esc(r.solution) : way ? esc(stepWords(ISSUE_STEPS, way.at) || way.pill) + '.' : '';
   };
   const next = {

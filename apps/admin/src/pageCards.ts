@@ -73,16 +73,16 @@ const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (ea
 /**
  * Where a line is (f from pageFixes.ts lineFix): the pill [words, level], the
  * step it waits at (0 when the steps do not apply) and the steps' words.
- * alone: its open fix merges without a person (Claude's rules, or auto-merge is on); 'later' when after a time. asked: an
- * instruction to Claude waits for an answer, so Claude acts next.
+ * rule: where its one issue is and who acts next (pageIssues.ts issueWay), or null: a line whose fix is open, or whose
+ * issue has no fix yet, says what the issue's own card says.
  */
-function lineWay(f, alone, asked) {
+function lineWay(f, rule) {
   const steps = LINE_STEPS;
   const way = {
     none: { pill: ['Not an issue yet', ''], at: 2 },
-    issue: { pill: ['No fix yet', ''], at: 3 },
+    issue: { pill: rule && rule.why && rule.tab !== 'closed' ? [rule.pill, rule.level] : ['No fix yet', ''], at: 3 },
     part: { pill: [f.fixed + ' of ' + ((f.each && f.each.length) || 0) + ' issues have a fix', ''], at: 3 },
-    open: alone ? { pill: [alone === 'later' ? 'Merges by itself' : 'Merges when checks pass', 'claude'], at: 4 } : { pill: ['Waits on you', 'you'], at: 4 },
+    open: { pill: rule && rule.why && rule.tab !== 'closed' ? [rule.pill, rule.level] : ['Fix written', ''], at: 4 },
     merged: { pill: ['Fix merged', 'claude'], at: 5 },
     stuck: { pill: ['Still here after its fix', 'you'], at: 5, steps: steps.slice(0, 4).concat([['Gone', 'still here after its check']]) },
     // Linear closed its issue: the line waits for its check, as after a merge. Then still on the page: the problem shows again, and Claude looks again.
@@ -92,7 +92,7 @@ function lineWay(f, alone, asked) {
     person: { pill: ['Waits on you', 'you'], at: 0 }
   }[f.state] || { pill: ['', ''], at: 0 };
   const out = { pill: way.pill, at: way.at, steps: way.steps || steps };
-  return asked && f.issues && f.issues.length === 1 ? { ...out, pill: ['Claude acts next', 'claude'] } : out;
+  return rule && rule.why === 'told' && f.issues && f.issues.length === 1 ? { ...out, pill: [rule.pill, rule.level] } : out;
 }
 
 /**
@@ -154,16 +154,17 @@ function lineCard(a, group, opts) {
   // "User issues open" counts Linear issues itself: its own cards are the issues on this page.
   const f = unread || a.key === 'user-issues-open' || a.key === 'user-issues-waiting' ? null : fixOf(a);
   const issue = f && f.issues.length === 1 ? f.issues[0] : null;
-  const row = issue && ud ? (ud.issues || []).find((x) => x.issue === issue) || null : null;
+  const row = issue && ud ? ruled((ud.issues || []).find((x) => x.issue === issue) || null) : null;
   const recorded = issue && ud && ud.fixes ? ud.fixes[issue] || null : null;
   // The problem shows again after Linear closed the issue: what Claude found before the close is not what is true now (the card's Steps keep it).
   const record = recorded && f && f.state === 'back' && row && row.closedAt && Date.parse(recorded.at) < Date.parse(row.closedAt) ? null : recorded;
   const notes = issue && ud && ud.notes ? ud.notes[issue] || [] : [];
   const pr = f && f.pr && f.pr.number ? f.pr : null;
   const shown = fixFor(record, pr);
-  const alone = mergesLater(pr, record) ? 'later' : (!!shown && record.decision === 'merge') || !!(pr && pr.autoMerge && !prStuck(pr));
-  const asked = notes.some((n) => n.state === 'waiting' || n.state === 'working');
-  const way = f ? lineWay(f, alone, asked)
+  // Who acts on its issue is the one rule's answer (server/issueWay.ts), as on the issue's own card.
+  const rule = row ? issueWay(row, fixPrList(), notes, record) : issue ? issueWay({ issue, way: ruleOf(issue) }, fixPrList(), notes, record) : null;
+  const asked = !!rule && rule.why === 'told';
+  const way = f ? lineWay(f, rule)
     : { pill: unread ? ['Could not read', ''] : ['Waits on you', 'you'], at: 0, steps: LINE_STEPS };
   const where = 'Found in ' + esc(PART_TITLE[a.part] || titleOf(group)) + (row && row.firstAt ? ' · first seen ' + when(row.firstAt) : '') + (row && row.people ? ' · ' + num(row.people) + (Number(row.people) === 1 ? ' person' : ' people') : '');
   const link = safeLink(a.link);
@@ -199,7 +200,7 @@ function lineCard(a, group, opts) {
     short: (() => {
       const n = issue && f ? nextSaid(f.state, !!(a.issues && a.issues.length), asked, issue) : '';
       const fixed = f && !why ? fixHtml(a) : f && why === 'count' ? fixHtml(a) : !f && t.next ? esc(t.next) : '';
-      const claude = shown ? fixLine(shown, { tab: f.state === 'merged' || f.state === 'stuck' ? 'merged' : '' }) : '';
+      const claude = shown ? fixLine(shown, { ...rule, tab: f.state === 'merged' || f.state === 'stuck' ? 'merged' : '' }) : '';
       const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
       return {
         lines: [
@@ -213,7 +214,7 @@ function lineCard(a, group, opts) {
           // With a fix of Claude's: what it changes for the people first (pageIssues.ts fixWords).
           // What the after-merge check found for the line's issue (pageMergeChecks.ts).
           ...(issue && mergeCheckLine(issue) ? [mergeCheckLine(issue)] : []),
-          ['Next', (record && !record.pr && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed && shown ? fixWords(shown) : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
+          ['Next', (rule && (rule.why === 'plan' || rule.why === 'writesAgain') && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed && shown ? fixWords(shown) : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
         ],
         bar: side,
         more: (way.at ? '<div class="iprog">' + stepsHtml(way.steps, way.at) + '</div>' : '') +

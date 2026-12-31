@@ -7,13 +7,16 @@ import { VL_LOGIC } from '../src/pageLineVideos';
 import { UL_LOGIC } from '../src/pageLineUploads';
 import { changeLine, changeMoments } from '../src/sources/videoLine';
 import { page } from '../src/page';
+import { WAY_WORDS } from '../src/wayWords';
+import type { Why } from '../../../server/issueWay';
+import { WAY_JS } from './ruled';
 
 type Seg = { s: number; e: number; st: string; text?: string; tip?: string };
 type Life = { segs: Seg[]; start: number; end: number | null; endAs: string | null; now: string | null };
-type Way = { tab: string; pill: [string, string] };
+type Way = { why: string; tab: string; pill: [string, string] };
 
 /** The timelines' pure parts, as the page runs them. */
-const logic = new Function(`${LN_LOGIC}; ${IL_LOGIC}; ${RSL_LOGIC}; ${VL_LOGIC}; ${UL_LOGIC};
+const logic = new Function(`${WAY_JS} ${LN_LOGIC}; ${IL_LOGIC}; ${RSL_LOGIC}; ${VL_LOGIC}; ${UL_LOGIC};
   return { lnParts, lnPack, lnSpanSaid, lnNowPill, rslLife, rslWayState, vlLife, vlSent, ulCells, ulState, ulUsual, ulShort };`)() as {
   lnParts: (m: { t: number; st: string }[], ends: string[], now: number) => Life;
   lnPack: (items: { id: string; start: number; end: number | null; row?: number }[], gap: number) => number;
@@ -64,17 +67,18 @@ describe('a bar from the moments its state changed', () => {
 
 describe('the Research page\'s timeline', () => {
   const item = (o: object) => ({ tag: 't1', title: 'A hole', decision: 'recommend', action: 'fix', issue: 'LAN-1', firstAt: at(0), at: at(0), ...o });
-  const team: Way = { tab: 'team', pill: ['The fix team has it', ''] };
+  /** Where the item's card says it is, for an answer of the one rule (pageResearch.ts researchWay). */
+  const say = (why: Why): Way => ({ why, tab: WAY_WORDS[why].research[0], pill: [WAY_WORDS[why].research[1], WAY_WORDS[why].research[2]] });
 
   it('goes from found to the fix team to a fix that merges, and ends Fixed', () => {
     const l = logic.rslLife(item({}), [{ at: at(0), k: 'filed' }, { at: at(1), k: 'handed' }, { at: at(5), k: 'fix', dec: 'merge', ver: 'fix', pr: 9 }], { decision: 'merge', at: at(5) }, null,
-      { tab: 'fixed', pill: ['Fixed by Claude', 'done'] }, NOW);
+      say('closed'), NOW);
     expect(states(l)).toEqual(['team', 'claude']);
     expect([l.end, l.endAs]).toEqual([T + 5 * H, 'fixed']);
   });
 
   it('waits on the developer for a choice until the answer, then Claude acts', () => {
-    const l = logic.rslLife(item({ action: 'ask' }), [], null, [{ at: at(20), state: 'working' }], { tab: 'team', pill: ['Claude acts next', 'claude'] }, NOW);
+    const l = logic.rslLife(item({ action: 'ask' }), [], null, [{ at: at(20), state: 'working' }], say('told'), NOW);
     expect(states(l)).toEqual(['you', 'claude']);
     expect(l.end).toBeNull();
     expect(l.segs[1]!.e).toBe(NOW);
@@ -82,21 +86,25 @@ describe('the Research page\'s timeline', () => {
 
   it('a fix that waits on the developer is Claude\'s from the instruction sent from its card', () => {
     const l = logic.rslLife(item({}), [{ at: at(1), k: 'handed' }, { at: at(2), k: 'fix', dec: 'waits', ver: 'review', pr: 3 }], { decision: 'waits', pr: 3, at: at(2) },
-      [{ at: at(40), state: 'waiting', local: true }], { tab: 'team', pill: ['Claude acts next', 'claude'] }, NOW);
+      [{ at: at(40), state: 'waiting', local: true }], say('told'), NOW);
     expect(l.segs.map((g) => [g.st, (g.s - T) / H])).toEqual([['team', 0], ['claude', 1], ['you', 2], ['claude', 40]]);
   });
 
   it('ends a rejected item where it was found, and keeps a watched item open', () => {
-    expect(logic.rslLife(item({ decision: 'reject' }), null, null, null, { tab: 'reject', pill: ['Rejected', ''] }, NOW)).toMatchObject({ end: T, endAs: 'reject' });
-    expect(logic.rslLife(item({ decision: 'watch' }), null, null, null, { tab: 'watch', pill: ['Claude watches it', ''] }, NOW)).toMatchObject({ end: null, now: 'watch' });
+    expect(logic.rslLife(item({ decision: 'reject' }), null, null, null, { why: '', tab: 'reject', pill: ['Rejected', ''] }, NOW)).toMatchObject({ end: T, endAs: 'reject' });
+    expect(logic.rslLife(item({ decision: 'watch' }), null, null, null, { why: '', tab: 'watch', pill: ['Claude watches it', ''] }, NOW)).toMatchObject({ end: null, now: 'watch' });
   });
 
   it('ends the open bar in the state the card\'s pill says now', () => {
     const l = logic.rslLife(item({}), [{ at: at(1), k: 'handed' }, { at: at(2), k: 'fix', dec: 'waits', ver: 'review', pr: 3 }], { decision: 'waits', pr: 3, at: at(2) }, null,
-      { tab: 'you', pill: ['Fix waits on you', 'you'] }, NOW);
+      say('read'), NOW);
     expect(states(l)).toEqual(['team', 'claude', 'you']);
-    expect(logic.rslWayState(team, 'proves')).toBe('proves');
-    expect(logic.rslWayState({ tab: 'team', pill: ['Waits on the fix team', ''] }, 'claude')).toBe('team');
+    expect(logic.rslWayState(say('plan'), 'claude')).toBe('proves');
+    expect(logic.rslWayState(say('working'), 'proves')).toBe('claude');
+    expect(logic.rslWayState(say('queued'), 'claude')).toBe('team');
+    // The rule could not be read: the steps say it.
+    expect(logic.rslWayState({ why: '', tab: 'team', pill: ['Open', ''] }, 'proves')).toBe('proves');
+    for (const why of Object.keys(WAY_WORDS) as Why[]) expect(logic.rslWayState(say(why), 'x') === 'you', why).toBe(say(why).tab === 'you');
   });
 });
 

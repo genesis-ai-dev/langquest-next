@@ -249,19 +249,16 @@ const keysSent = () => new Set(PARTS.flatMap((p) => ((RAW[p] && RAW[p].alerts) |
 const partAnswered = (part) => Boolean(results[part]) && results[part].state === 'ok';
 const liveOf = (ud) => {
   const live = withGoneIssues(withLiveLines(ud, pageLines(), KINDS, fixPrList(), Date.now()), goneIssues(ud, keysSent(), partAnswered, KINDS));
-  return live && live.issues ? { ...live, issues: markOver(live.issues, live.fixes, githubNow(), ud) } : live;
+  return live && live.issues ? { ...live, issues: live.issues.map(ruled) } : live;
 };
-const githubNow = () => (fixData && fixData.state === 'ok' ? fixData.data : null);
-/**
- * The Research part's answer with what GitHub says of each item's pull request: no longer open (pageIssues.ts
- * markOver), or given back to Claude by the daily check (rewriting). Each place that counts the items reads this.
- */
+/** The one rule's answer for an issue (server/issueWay.ts): one read for every page, or null for a closed issue and before it is read. */
+function ruleOf(issue) { const ud = userIssuesData(); return (issue && ud && ud.ways && ud.ways[issue]) || null; }
+/** An issue's row, or a research item, with that answer (pageIssues.ts issueWay and pageResearch.ts researchWay put it in words). */
+const ruled = (r) => { const way = r ? ruleOf(r.issue) : null; return way ? { ...r, way } : r; };
+/** The Research part's answer with the rule's answer for each item: each place that counts the items reads this. */
 function researchNow(d) {
   const r = d || okData(results, 'research');
-  if (!r || !r.items) return r;
-  const again = new Set(readPrs().filter((p) => p.state === 'open' && p.rewriting).map((p) => Number(p.number)));
-  const back = (i) => { const fix = i.issue && r.fixes ? r.fixes[i.issue] : null; return !!fix && again.has(Number(fix.pr)); };
-  return { ...r, items: markOver(r.items, r.fixes, githubNow(), userIssuesData()).map((i) => (back(i) ? { ...i, rewriting: true } : i)) };
+  return r && r.items ? { ...r, items: r.items.map(ruled) } : r;
 }
 /**
  * The same answer for each place that counts the issues (the menu, the Overview, the tabs, the picture), read once while

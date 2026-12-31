@@ -8,7 +8,8 @@ import { FLOW_LIMITS } from '../../../../server/flow';
 import type { IssueWait, Waits } from '../../map/host';
 import type { Past } from '../../map/moves';
 import type { LineStep } from './issueLine';
-import { isOpen, sourceOf, stageAfter, type IssueFacts } from './stageMap';
+import { isOpen, type IssueWay } from '../../../../server/issueWay';
+import { sourceOf, stageAfter, type MapIssue } from './stageMap';
 import { MAP_STAGE, STAGES, usualDay } from './videoStages';
 import type { Videos } from './videos';
 
@@ -18,12 +19,7 @@ export interface WaitFacts {
   /** Every kept step of each issue (diag.ops_user_issue_line). */
   line: Record<string, LineStep[]> | null;
   order: OrderRow[] | null;
-  /** When Claude tries an issue again (diag.ops_user_issue_plans). */
-  plans: Record<string, { nextAt: string }> | null;
 }
-
-/** A try that began this long ago, with no end in the records, still runs. */
-const WORKS_S = 3 * 3600;
 
 const seconds = (at: string) => Math.floor(Date.parse(at) / 1000);
 /** How urgent an issue is, as mostUrgentFirst (scripts/user-issues-fix.mjs) puts them: by the priority. */
@@ -89,7 +85,7 @@ export function flowOf(past: Past, line: WaitFacts['line']): Waits['flow'] {
 }
 
 /** Since when an issue is at its stage, and how many times Claude took it. */
-export function issueWait(i: IssueFacts, stage: string, steps: readonly LineStep[]): IssueWait {
+export function issueWait(i: MapIssue, stage: string, steps: readonly LineStep[]): IssueWait {
   const film = sourceOf(i) === 'film';
   let here: string | null = null, since = i.made, tries = 0;
   for (const s of steps) {
@@ -101,19 +97,19 @@ export function issueWait(i: IssueFacts, stage: string, steps: readonly LineStep
   return { made: i.made, since, tries, ...(here && here !== stage ? { after: true } : {}) };
 }
 
-export function waitsOf(issues: readonly IssueFacts[], at: ReadonlyMap<number, string>, facts: WaitFacts, videos: Pick<Videos, 'videos' | 'stages'> | null, past: Past, now: number): Waits {
-  const open = issues.filter(isOpen), inFix = open.filter((i) => at.get(i.n) === 'fix');
-  const runs = facts.order && fixRuns(inFix.filter((i) => i.asked).map((i) => `LAN-${i.n}`), facts.order);
+/** `rule`: where each issue is and who acts next (server/issueWay.ts), by its number. */
+export function waitsOf(issues: readonly MapIssue[], rule: ReadonlyMap<number, IssueWay>, facts: WaitFacts, videos: Pick<Videos, 'videos' | 'stages'> | null, past: Past, now: number): Waits {
+  const open = issues.filter(isOpen), inFix = open.filter((i) => rule.get(i.n)?.stage === 'fix');
+  const runs = facts.order && fixRuns(inFix.filter((i) => rule.get(i.n)!.why === 'told').map((i) => `LAN-${i.n}`), facts.order);
   const out: Waits = { issues: {}, videos: {}, ids: [], tries: {}, each: { fix: { n: FLOW_LIMITS.issues } },
     flow: flowOf(past, facts.line), days: Math.max(1, (now - past.from) / 86_400) };
   for (const i of open) {
-    const id = `LAN-${i.n}`, stage = at.get(i.n) ?? '', steps = facts.line?.[id] ?? [], wait = issueWait(i, stage, steps);
+    const id = `LAN-${i.n}`, way = rule.get(i.n), stage = way?.stage ?? '', steps = facts.line?.[id] ?? [], wait = issueWait(i, stage, steps);
     if (stage === 'fix') {
-      const last = steps[steps.length - 1], run = runs?.get(id), next = facts.plans?.[id] && seconds(facts.plans[id].nextAt);
-      if (last && (last.k === 'handed' || last.k === 'taken') && now - seconds(last.at) < WORKS_S) wait.now = true;
+      const run = runs?.get(id), next = way?.at;
+      if (way?.why === 'working') wait.now = true;
       else if (typeof run === 'number') wait.run = run;
       else if (run) wait.held = run;
-      // A plan with no next time is written as infinity, which is no date.
       else if (next && next > now) wait.next = next;
     }
     out.issues[i.n] = wait;

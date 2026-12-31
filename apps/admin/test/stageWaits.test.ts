@@ -4,16 +4,15 @@ import { FLOW_LIMITS } from '../../../server/flow';
 import type { Waits } from '../map/host';
 import { alarmsOf, bandOf, inOrder, rowsOf, runsOf, shareBand, trafficOf, type Row } from '../map/stuck';
 import { TODAY } from '../map/today';
-import { fixPrs } from '../src/sources/fixes';
 import type { LineStep } from '../src/sources/issueLine';
-import { stageMapData, type IssueFacts, type StageFacts } from '../src/sources/stageMap';
+import { rulesOf, stageMapData, type MapIssue, type StageFacts } from '../src/sources/stageMap';
 import { fixRuns, flowOf, issueWait, type OrderRow } from '../src/sources/stageWaits';
 import { usualDay } from '../src/sources/videoStages';
 import { VS_LOGIC } from '../src/pageVideoStages';
 import type { Videos } from '../src/sources/videos';
 
 const NOW = Date.UTC(2026, 11, 24, 17), S = NOW / 1000, H = 3600, DAY = 24 * H;
-const issue = (n: number, over: Partial<IssueFacts> = {}): IssueFacts => ({ n, state: 'Backlog', type: 'backlog', made: S - 90 * DAY, kinds: ['error'], filed: true, ...over });
+const issue = (n: number, over: Partial<MapIssue> = {}): MapIssue => ({ n, state: 'Backlog', type: 'backlog', made: S - 90 * DAY, kinds: ['error'], ...over });
 const step = (hoursAgo: number, k: string, over: Partial<LineStep> = {}): LineStep => ({ at: new Date(NOW - hoursAgo * H * 1000).toISOString(), k, ...over });
 const row = (n: number, over: Partial<OrderRow> = {}): OrderRow => ({ issue: `LAN-${n}`, ...over });
 
@@ -39,12 +38,6 @@ describe('the runs of the fix team', () => {
     expect(Object.fromEntries(runs)).toEqual({ 'LAN-9': 1, 'LAN-1': 1, 'LAN-2': 1, 'LAN-3': 'group', 'LAN-4': 2, 'LAN-5': 2, 'LAN-6': 'group' });
     expect([...fixRuns(['LAN-9'], [row(1), row(2, { priority: 4 }), row(3, { priority: 1 }), row(4, { sent: true, priority: 2 })])]).toEqual([['LAN-9', 1], ['LAN-3', 1], ['LAN-4', 1], ['LAN-1', 2], ['LAN-2', 2]]);
   });
-
-  it('counts only the open pull requests of the fix team', () => {
-    const pull = (number: number, ref: string, merged = false) => ({ number, title: `Fix LAN-${number}`, html_url: '', state: merged ? 'closed' : 'open', merged_at: merged ? new Date(NOW).toISOString() : null, updated_at: '', body: '', head: { ref } });
-    const pulls = [pull(1, 'user-issue/lan-1'), pull(2, 'claude/other'), pull(3, 'user-issue/lan-3', true)];
-    expect(fixPrs(pulls, NOW).filter((p) => p.team).map((p) => p.number)).toEqual([1]);
-  });
 });
 
 describe('how long an issue waits', () => {
@@ -64,13 +57,16 @@ describe('what waits at each stage', () => {
     done: { film: { ok: [0, 0, 0, 0, 0, 0, 0] }, tube: { ok: [9, 0, 70, 60, 80, 70, 75, 90] } }, settings: { lookFilms: 1, filmLanguages: 5, fixChanges: 3 }
   };
   const videos = { videos: ['a', 'b', 'c'].map((t) => ({ tutorial: t, language: 'fr', title: t.toUpperCase() })), stages } as unknown as Videos;
-  const facts: StageFacts = { issues: [issue(1), issue(2), issue(3, { next: 'set' }), issue(4, { next: 'set' }), issue(5, { type: 'completed' })], steps: {}, used: {}, did: { tries: 0, tried: 0, ready: 0, nofix: 0, back: 0 }, live: 0, mergeHours: [] };
+  const facts: StageFacts = { issues: [issue(1), issue(2), issue(3), issue(4), issue(5, { type: 'completed' })], steps: {}, used: {}, did: { tries: 0, tried: 0, ready: 0, nofix: 0, back: 0 }, live: 0, mergeHours: [] };
   const line = { 'LAN-1': [step(200, 'filed')], 'LAN-2': [step(1, 'handed')], 'LAN-3': [step(80, 'handed'), step(60, 'fix', { dec: 'none' })] };
-  const plans = { 'LAN-3': { nextAt: new Date(NOW + 2 * H * 1000).toISOString() }, 'LAN-4': { nextAt: 'infinity' } };
-  const { waits, live } = stageMapData(facts, [], videos, { from: S - 72 * H, start: [['a', 'fr', S - 80 * H, 'yn']], moves: [['a', 'fr', S - 5 * H, 'ln']] }, NOW, { line, order: [row(1), row(2)], plans });
+  // What the one rule knows of them: 1 is in the order, 2 is with Claude now, 3 has its next try, and 4 waits on a person.
+  const more = { 1: { queue: 'new' }, 2: { tried: S - H }, 3: { next: S + 2 * H }, 4: { next: 'never' as const }, 5: {} };
+  const rule = rulesOf(facts.issues.map((i) => ({ ...i, ...more[i.n as keyof typeof more] })), S);
+  const { waits, live } = stageMapData(facts, rule, [], videos, { from: S - 72 * H, start: [['a', 'fr', S - 80 * H, 'yn']], moves: [['a', 'fr', S - 5 * H, 'ln']] }, NOW, { line, order: [row(1), row(2)] });
 
   it('says for each issue which run takes it', () => {
-    expect(live.issues['fix']).toEqual({ failure: [1, 2, 3, 4] });
+    expect(live.issues['fix']).toEqual({ failure: [1, 2, 3] });
+    expect(live.issues['answer']).toEqual({ failure: [4] });
     expect(waits!.issues[1]).toEqual({ made: S - 90 * DAY, since: S - 200 * H, tries: 0, run: 1 });
     expect(waits!.issues[2]).toMatchObject({ tries: 1, now: true });
     expect(waits!.issues[3]).toMatchObject({ next: S + 2 * H, after: true });

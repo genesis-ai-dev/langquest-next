@@ -3,15 +3,18 @@ import fc from 'fast-check';
 import { IL_LOGIC, IL_SCRIPT } from '../src/pageIssueLine';
 import { page } from '../src/page';
 import { CARD_SCRIPT } from '../src/pageCards';
+import { WAY_WORDS } from '../src/wayWords';
+import type { Why } from '../../../server/issueWay';
+import { WAY_JS } from './ruled';
 
 type Seg = { s: number; e: number; st: string };
 type Life = { segs: Seg[]; start: number; end: number | null; endAs: string | null; now: string };
 type Step = { at: string; k: string; dec?: string | undefined; ver?: string | undefined; st?: string | undefined; pr?: number };
-type Way = { tab: string; pill: string; pr?: { mergeStartedAt?: string; mergedAt?: string } };
+type Way = { why: string; tab: string; pill: string; pr?: { mergeStartedAt?: string; mergedAt?: string } };
 
 type Claims = Record<string, { who: string; at: string; mine: boolean }> | null;
 /** The timeline's pure parts, as the page runs them (pageIssueLine.ts IL_LOGIC). */
-const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound, ilClaimOf, ilClaimChoices, ilNoneSaid, ilNowSaid, ilTip, ilSaid };`)() as {
+const logic = new Function(`${WAY_JS} ${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound, ilClaimOf, ilClaimChoices, ilNoneSaid, ilNowSaid, ilTip, ilSaid };`)() as {
   ilClaimOf: (issue: string, claims: Claims) => string;
   ilClaimChoices: (claims: Claims, chosen: string) => [string, string][];
   ilNoneSaid: (find: string, chosen: string) => string;
@@ -30,16 +33,18 @@ const T = Date.parse('2026-12-01T12:00:00Z');
 const at = (h: number) => new Date(T + h * H).toISOString();
 const NOW = T + 100 * H;
 const states = (l: Life) => l.segs.map((g) => g.st);
+/** What the issue's card says for an answer of the one rule (pageIssues.ts issueWay). */
+const say = (why: Why, pr?: Way['pr']): Way => ({ why, tab: WAY_WORDS[why].tab, pill: WAY_WORDS[why].pill, ...(pr ? { pr } : {}) });
 
 describe('the states of an issue over time', () => {
   // Caleb 12-15: after a message to Claude the bar must say what the card says, from the message on.
   it('is Claude\'s from an instruction sent from its card, and waits on the developer up to it', () => {
     const steps = [{ at: at(0), k: 'filed' }, { at: at(0), k: 'handed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 }];
-    const l = logic.ilLife(steps, { firstAt: at(0) }, { tab: 'you', pill: 'Claude acts next' }, NOW, [{ at: at(50), state: 'waiting' }]);
+    const l = logic.ilLife(steps, { firstAt: at(0) }, say('told'), NOW, [{ at: at(50), state: 'waiting' }]);
     expect(l.segs.map((g) => [g.st, (g.s - T) / H])).toEqual([['claude', 0], ['you', 1], ['claude', 50]]);
     expect(l.now).toBe('claude');
     // An answered instruction does not move the bar; the card's pill says the state.
-    const back = logic.ilLife(steps, { firstAt: at(0) }, { tab: 'you', pill: 'Waits on you' }, NOW, [{ at: at(50), state: 'answered' }]);
+    const back = logic.ilLife(steps, { firstAt: at(0) }, say('read'), NOW, [{ at: at(50), state: 'answered' }]);
     expect(states(back)).toEqual(['claude', 'you']);
   });
 
@@ -47,18 +52,18 @@ describe('the states of an issue over time', () => {
   it('is a merge from the moment it started, and waits on the developer only up to it', () => {
     const steps = [{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 }];
     const bar = (way: Way) => logic.ilLife(steps, { firstAt: at(0) }, way, NOW).segs.map((g) => [g.st, (g.s - T) / H]);
-    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: { mergeStartedAt: at(99) } })).toEqual([['nofix', 0], ['you', 1], ['merging', 99]]);
-    expect(bar({ tab: 'merged', pill: 'Merged', pr: { mergedAt: at(98) } })).toEqual([['nofix', 0], ['you', 1], ['merged', 98]]);
+    expect(bar(say('merges', { mergeStartedAt: at(99) }))).toEqual([['nofix', 0], ['you', 1], ['merging', 99]]);
+    expect(bar(say('deploys', { mergedAt: at(98) }))).toEqual([['nofix', 0], ['you', 1], ['merged', 98]]);
     // No time, or one before the last step: the state now from the last step on, as before.
-    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: {} })).toEqual([['nofix', 0], ['merging', 1]]);
-    expect(bar({ tab: 'claude', pill: 'Merges when checks pass', pr: { mergeStartedAt: at(0.5) } })).toEqual([['nofix', 0], ['merging', 1]]);
+    expect(bar(say('merges', {}))).toEqual([['nofix', 0], ['merging', 1]]);
+    expect(bar(say('merges', { mergeStartedAt: at(0.5) }))).toEqual([['nofix', 0], ['merging', 1]]);
   });
 
   it('follows the steps: found, Claude tries, a fix waits on a developer, merged, closed', () => {
     const l = logic.ilLife([
       { at: at(0), k: 'filed' }, { at: at(0), k: 'handed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 },
       { at: at(10), k: 'merged', pr: 5 }, { at: at(10), k: 'state', st: 'Deploying' }, { at: at(12), k: 'state', st: 'Live' }, { at: at(12), k: 'closed', st: 'Deploying' }
-    ], { firstAt: at(0) }, { tab: 'closed', pill: 'Closed' }, NOW);
+    ], { firstAt: at(0) }, say('closed'), NOW);
     expect(states(l)).toEqual(['claude', 'you', 'merged']);
     expect(l.start).toBe(T);
     expect(l.end).toBe(T + 12 * H);
@@ -69,14 +74,14 @@ describe('the states of an issue over time', () => {
     const l = logic.ilLife([
       { at: at(0), k: 'filed' }, { at: at(1), k: 'handed' }, { at: at(2), k: 'fix', ver: 'unconfirmed' }, { at: at(2.05), k: 'plan' },
       { at: at(8), k: 'handed' }, { at: at(9), k: 'fix', dec: 'merge', ver: 'fix', pr: 7 }
-    ], { firstAt: at(0) }, { tab: 'claude', pill: 'Merges when checks pass' }, NOW);
+    ], { firstAt: at(0) }, say('merges'), NOW);
     expect(states(l)).toEqual(['nofix', 'claude', 'proves', 'claude', 'merging']);
     expect(l.end).toBeNull();
     expect(l.segs.at(-1)!.e).toBe(NOW);
   });
 
   it('ends the open bar in the state the card says now', () => {
-    const l = logic.ilLife([{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'none', ver: 'decision' }], { firstAt: at(0) }, { tab: 'you', pill: 'Waits on you' }, NOW);
+    const l = logic.ilLife([{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'none', ver: 'decision' }], { firstAt: at(0) }, say('read'), NOW);
     expect(states(l)).toEqual(['nofix', 'you']);
     expect(l.now).toBe('you');
   });
@@ -84,29 +89,36 @@ describe('the states of an issue over time', () => {
   it('keeps a close and an opening again in one bar, with the closed time between', () => {
     const l = logic.ilLife([
       { at: at(0), k: 'filed' }, { at: at(2), k: 'merged', pr: 3 }, { at: at(3), k: 'closed' }, { at: at(40), k: 'reopened' }, { at: at(41), k: 'fix', dec: 'waits', ver: 'review' }
-    ], { firstAt: at(0) }, { tab: 'you', pill: 'Waits on you' }, NOW);
+    ], { firstAt: at(0) }, say('read'), NOW);
     expect(states(l)).toEqual(['nofix', 'merged', 'closed', 'claude', 'you']);
     expect(l.end).toBeNull();
   });
 
   it('ends an issue Linear closed with no close among its steps, and says canceled for a canceled one', () => {
-    const l = logic.ilLife([{ at: at(0), k: 'filed' }], { firstAt: at(0), closedAt: at(30), state: 'Canceled' }, { tab: 'closed', pill: 'Canceled' }, NOW);
+    const l = logic.ilLife([{ at: at(0), k: 'filed' }], { firstAt: at(0), closedAt: at(30), state: 'Canceled' }, say('canceled'), NOW);
     expect(l.end).toBe(T + 30 * H);
     expect(l.endAs).toBe('canceled');
     expect(states(l)).toEqual(['nofix']);
   });
 
   it('draws an issue with no steps from when it was first seen, in the state of its card', () => {
-    const l = logic.ilLife(null, { firstAt: at(5) }, { tab: 'nofix', pill: 'No fix yet' }, NOW);
+    const l = logic.ilLife(null, { firstAt: at(5) }, say('new'), NOW);
     expect(l.segs).toEqual([{ s: T + 5 * H, e: NOW, st: 'nofix' }]);
   });
 
   it('gives each part the card pill\'s words', () => {
-    for (const [pill, st] of [['Waits on you', 'you'], ['No fix yet', 'nofix'], ['Claude proves the cause', 'proves'], ['Claude acts next', 'claude'], ['Merges when checks pass', 'merging'], ['Merged', 'merged']] as const) {
-      expect(logic.ilWayState({ tab: 'x', pill })).toBe(st);
-      expect(logic.IL_SAID[st]).toBe(pill);
+    for (const [why, st] of [['read', 'you'], ['new', 'nofix'], ['plan', 'proves'], ['told', 'claude'], ['merges', 'merging'], ['deploys', 'merged']] as const) {
+      expect(logic.ilWayState(say(why))).toBe(st);
+      expect(logic.IL_SAID[st]).toBe(say(why).pill);
     }
-    expect(logic.ilWayState({ tab: 'open', pill: 'Open' })).toBeNull();
+    // Each answer of the rule has a state with words, and the bar waits on you when the card does.
+    for (const why of Object.keys(WAY_WORDS) as Why[]) {
+      const st = logic.ilWayState(say(why))!;
+      expect(logic.IL_SAID[st], why).toBeTruthy();
+      expect(st === 'you', why).toBe(say(why).tab === 'you');
+    }
+    expect(logic.ilWayState({ why: 'back', tab: 'nofix', pill: 'Claude looks again' })).toBe('claude');
+    expect(logic.ilWayState({ why: '', tab: 'open', pill: 'Open' })).toBeNull();
   });
 
   it('never draws a part that ends before it starts, and the parts follow each other', () => {

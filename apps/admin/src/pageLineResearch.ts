@@ -27,18 +27,11 @@ const RSL_STATES = { team: 'Waits on the fix team', you: 'Waits on you', claude:
 const RSL_ENDS = { fixed: 'Fixed', reject: 'Rejected' };
 /** What an issue line state (pageIssueLine.ts ilAfter) is on this page. */
 const RSL_FROM_IL = { nofix: 'team', claude: 'claude', proves: 'proves', you: 'you', merging: 'merging', merged: 'fixed', closed: 'fixed', canceled: 'reject' };
-/** The state the card's pill says now (pageResearch.ts researchWay), with the state the steps give. */
+/** The state the card's pill says now (pageResearch.ts researchWay), or the state the steps give when the pill says nothing of it. */
 function rslWayState(way, cur) {
   if (!way) return cur;
-  if (way.tab === 'fixed') return 'fixed';
-  if (way.tab === 'reject') return 'reject';
-  if (way.tab === 'watch') return 'watch';
-  if (way.tab === 'you') return 'you';
-  if (way.pill && way.pill[0] === 'Claude acts next') return 'claude';
-  if (way.pill && /^Merges /.test(way.pill[0])) return 'merging';
-  if (way.pill && way.pill[0] === 'Claude proves the cause') return 'proves';
-  if (way.pill && way.pill[0] === 'The fix team has it') return cur === 'proves' || cur === 'merging' ? cur : 'claude';
-  return 'team';
+  if (['fixed', 'reject', 'watch', 'you'].includes(way.tab)) return way.tab;
+  return way.why === 'queued' ? 'team' : (way.why && RSL_FROM_IL[WAY_WORDS[way.why].bar]) || cur;
 }
 /**
  * One item's bar (pageLine.ts lnParts): item from the Research page's answer; steps, its Linear issue's steps;

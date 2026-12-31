@@ -117,25 +117,22 @@ function unreadSaid(parts) {
 /** A run of Claude's that ended before it wrote its verdict (scripts/agent-team.mjs ENDED): a run that failed, not a choice for a person. */
 const RUN_ENDED = /ended before it wrote its verdict/;
 /**
- * The user issues that wait on a person, by what waits (each list is the issues' rows): a fix to read, an
- * issue where Claude stopped or asks a question, and those where Claude's run ended with no verdict. ways: each issue with its way (pageIssues.ts issueWay) and the agent team's record.
+ * The user issues that wait on a person, by what waits (each list is the issues' rows): a fix to read, one that did not
+ * go live, an issue where Claude stopped or asks a question, and those where Claude's run ended with no answer. ways:
+ * each issue with its way (pageIssues.ts issueWay) and the agent team's record.
  */
 function issuesYou(ways) {
-  const out = { read: [], fixes: 0, stopped: [], ended: [] };
-  for (const w of ways) {
-    // One that Claude works on now needs no answer (pageIssues.ts waitsOnYou).
-    if (w.way.tab !== 'you' || w.way.level === 'claude') continue;
-    (w.way.pr ? out.read : w.fix && RUN_ENDED.test(w.fix.why || '') ? out.ended : out.stopped).push(w.row);
-  }
+  const out = { read: [], fixes: 0, live: [], stopped: [], ended: [] }, you = ways.filter((w) => w.way.tab === 'you'), read = (w) => ['read', 'stuck'].includes(w.way.why);
+  for (const w of you) (read(w) ? out.read : w.way.why === 'outage' ? out.live : w.way.why === 'noAnswer' || (w.fix && RUN_ENDED.test(w.fix.why || '')) ? out.ended : out.stopped).push(w.row);
   // One pull request can fix several issues: it is one fix to read (pageIssues.ts decisions).
-  out.fixes = new Set(ways.filter((w) => w.way.tab === 'you' && w.way.level !== 'claude' && w.way.pr).map((w) => Number(w.way.pr.number))).size;
+  out.fixes = new Set(you.filter(read).map((w) => Number(w.way.pr.number))).size;
   return out;
 }
 /** issuesYou in a few words: "5 fixes to read, for 9 issues · 4 where Claude stopped". */
 function issuesYouSaid(y) {
   const n = (list, one, many) => list.length ? list.length + ' ' + (list.length === 1 ? one : many) : '';
-  return [y.fixes ? y.fixes + (y.fixes === 1 ? ' fix to read' : ' fixes to read') + (y.read.length > y.fixes ? ', for ' + y.read.length + ' issues' : '') : '', n(y.stopped, 'where Claude stopped', 'where Claude stopped'),
-    n(y.ended, 'where Claude\'s run ended with no answer', 'where Claude\'s run ended with no answer')].filter(Boolean).join(' · ');
+  return [y.fixes ? y.fixes + (y.fixes === 1 ? ' fix to read' : ' fixes to read') + (y.read.length > y.fixes ? ', for ' + y.read.length + ' issues' : '') : '', n(y.live, 'fix that did not go live', 'fixes that did not go live'),
+    n(y.stopped, 'where Claude stopped', 'where Claude stopped'), n(y.ended, 'where Claude\'s run ended with no answer', 'where Claude\'s run ended with no answer')].filter(Boolean).join(' · ');
 }
 
 const WEEK_MS = 7 * 864e5;
@@ -236,14 +233,15 @@ function wayRow(x) {
  */
 function wayItems(plan, work, store, now) {
   const out = [];
-  for (const i of work.filter((w) => w.state === 'working')) {
-    out.push({ at: 0, who: 'claude', when: ['Now', i.startedAt ? 'since ' + new Date(i.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''], title: i.title || i.issue || 'An issue',
-      said: esc(CLAUDE_WORK.working), from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
-  }
+  const add = (i, at, who, when, more) => out.push({ at, who, when, title: i.title || i.issue || 'An issue', said: esc(WAY_WORDS[i.state].said) + (more || ''), from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
+  const next = nextRunAt(now), of = (...states) => work.filter((w) => states.includes(w.state));
+  for (const i of of('working')) add(i, 0, 'claude', ['Now', i.startedAt ? 'since ' + new Date(i.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '']);
+  for (const i of of('again', 'video-change')) add(i, 1, 'claude', ['Soon', 'Claude writes it']);
+  for (const i of of('told', 'repairs')) add(i, next, 'claude', [whenOf(next, now)[0], 'next run, about'], i.pr ? ' ' + prOut(i.pr) + '.' : '');
   const line = claudeLine(userIssuesData(), work);
   const take = line.slice(0, FIX_ROOM), taken = new Set(take.map((i) => i.issue));
   if (line.length) {
-    const next = nextRunAt(now), rest = line.length - take.length, ordered = take.some((i) => i.whyFirst);
+    const rest = line.length - take.length, ordered = take.some((i) => i.whyFirst);
     out.push({ at: next, who: 'claude', when: [whenOf(next, now)[0], 'next run, about'],
       title: 'Claude tries a fix for ' + (take.length === 1 ? '1 problem' : take.length + ' problems, ' + (ordered ? 'the most urgent first' : 'one after the other')),
       said: ordered ? '<span class="order">' + take.map((i) => '<span><b>' + i.place + '.</b> ' + issueLink(i) + (i.title ? ' ' + esc(i.title) : '') + '<small>' + esc(i.whyFirst) + '</small></span>').join('') + '</span>'
@@ -254,17 +252,14 @@ function wayItems(plan, work, store, now) {
   }
   // The cause is not proven yet: Claude goes on with its plan at the time it chose (docs/agent-team.md "When the cause is not proven yet").
   // An issue the next run takes is in the row above.
-  for (const i of work.filter((w) => w.state === 'proving' && !taken.has(w.issue))) {
-    const at = Math.max(Date.parse(i.nextAt || '') || 0, nextRunAt(now));
-    out.push({ at, who: 'claude', when: [whenOf(at, now)[0], 'Claude goes on, about'], title: i.title || i.issue || 'An issue',
-      said: esc(CLAUDE_WORK.proving) + (i.why ? ' ' + esc(i.why) : ''), from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
+  for (const i of of('plan', 'writesAgain').filter((w) => !taken.has(w.issue))) {
+    const at = Math.max(Date.parse(i.nextAt || '') || 0, next);
+    add(i, at, 'claude', [whenOf(at, now)[0], 'Claude goes on, about'], i.why ? ' ' + esc(i.why) : '');
   }
-  for (const i of work.filter((w) => w.state === 'merging')) {
-    // After a time, when no person stops it (sources/fixes.ts mergesAt).
-    const later = laterOf({ pr: i.pr, decision: 'merge' }), at = later ? Math.max(Date.parse(later), nextRunAt(now)) : now + 1;
-    out.push({ at, who: later ? 'claude' : 'check', when: later ? whenOf(at, now) : ['Soon', 'when checks pass'], title: i.title || i.issue || 'An issue',
-      said: esc(later ? 'Claude wrote a fix. It merges by itself.' : CLAUDE_WORK.merging) + ' ' + prOut(i.pr) + '.', from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
-  }
+  for (const i of of('merges')) add(i, now + 1, 'check', ['Soon', 'when checks pass'], ' ' + prOut(i.pr) + '.');
+  for (const i of of('deploys')) add(i, now + 1, 'check', ['Soon', 'goes live'], i.pr ? ' ' + prOut(i.pr) + '.' : '');
+  // After a time, when no person stops it.
+  for (const i of of('day')) { const at = Math.max(Date.parse(i.nextAt || '') || 0, next); add(i, at, 'claude', whenOf(at, now), ' ' + prOut(i.pr) + '.'); }
   for (const r of plan.way) {
     for (const a of r.alerts) {
       const f = fixOf(a), t = lineWords(a.text);
@@ -274,10 +269,7 @@ function wayItems(plan, work, store, now) {
         title: t.title.replace(/\.$/, ''), said, from: esc(titleOf(r.group)), href: cardHref(r.group, lineCardId(a)) });
     }
   }
-  for (const i of work.filter((w) => w.state === 'person')) {
-    out.push({ at: Infinity, who: 'dev', when: ['No time', 'an issue'], title: i.title || i.issue || 'An issue', said: esc(CLAUDE_WORK.person) + (i.linear ? ' (' + esc(i.linear) + ')' : ''),
-      from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
-  }
+  for (const i of of('developer')) add(i, Infinity, 'dev', ['No time', 'an issue'], i.linear ? ' (' + esc(i.linear) + ')' : '');
   for (const w of store) {
     out.push({ at: Infinity, who: 'store', when: [w.lane === 'iPhone' ? 'Apple' : 'Google', 'decides'], title: w.lane + ' ' + (w.title || ''),
       said: 'Waits on ' + (w.lane === 'iPhone' ? 'Apple' : 'Google') + ' · ' + esc(w.stage), from: [w.at ? 'sent ' + esc(ago(w.at)) : '', w.state ? esc(w.state) : ''].filter(Boolean).join(' · '),
@@ -366,7 +358,7 @@ function drawStart() {
   const plan = overviewPlan();
   const waiting = startPlan(SECTIONS, results, LEVELS).waiting.length;
   const now = Date.now();
-  const work = claudeWork(countedIssues(), now);
+  const work = claudeWork(countedIssues());
   const store = storeWaits(results.pipeline && results.pipeline.state === 'ok' ? results.pipeline.data : null);
   const way = wayItems(plan, work, store, now);
   const claude = planOf(results, now);

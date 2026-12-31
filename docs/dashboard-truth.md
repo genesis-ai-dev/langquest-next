@@ -2,7 +2,7 @@
 
 Kind: reference
 
-Caleb Koster, with Claude, 2026-12-31. Four parts are built; each part below says its state.
+Caleb Koster, with Claude, 2026-12-31. The parts below are built; each says its state.
 
 What the pages of the ops dashboard say about issues, fixes and pull requests comes from facts that are
 kept once, and from one rule that reads them. The reason and the choices are in
@@ -31,10 +31,45 @@ No code calls `ops_user_issue_states()` or `ops_user_issue_priorities_done()` an
 
 Tests: `server/oneIssueListSmoke.sql`, `server/userIssuesSmoke.sql`.
 
+## One rule
+
+State: built. Each page, the map and the counts ask it.
+
+`issueWay()` in `server/issueWay.ts` says where an issue is: its stage on the approved flow (`scripts/flow.json`),
+who acts next (`claude`, `person`, `itself` when nobody has to, `done`), and why. The first of these that is true
+is the answer:
+
+1. It is closed.
+2. Claude has an instruction with no answer yet: a person's (`told`), or one of Claude's own look at the
+   tutorial films (`working` when a run has it, else `queued`).
+3. A pull request that is its fix is open. That one says it: Claude writes it again, it merges by itself, Claude
+   repairs it, or a person reads it.
+4. Its fix merged and is not live yet, or the deploy failed.
+5. It is about a tutorial video, not about the app.
+6. An agent has it: a run now, a planned try, or a place in the agents' own order (`ops_user_issue_order`).
+7. Nobody takes it, so a person decides. What happened last says what they are asked.
+
+| What | Where |
+| --- | --- |
+| The rule, pure, with the count of answers that a person owes (`answersOf`) | `server/issueWay.ts` |
+| The facts, all of one moment: numbers and codes, no text and no person | `diag.ops_issue_facts()` |
+| The words of each answer on each page | `apps/admin/src/wayWords.ts` |
+| Who asks it | `sources/ops.ts` for the pages, `sources/stageMap.ts` for the map, `sources/videos.ts` for a fix in the app that a video needs |
+
+A page never works out on its own who acts next. It adds one thing: a message that a person sent a moment ago
+is `told` at once, before the next read (`toldNow`). When the facts cannot be read, a page says Open, and
+never guesses. An answer is never stored, and the facts and the pull requests are read again for each page
+that asks: the only copies are the Tutorial videos page's, which reads files on GitHub and is kept for a minute.
+
+**To change it.** A new answer is a new word of `Why`; the pages do not compile before `wayWords.ts` has its
+words. When the approved flow changes a stage, change the rule with it.
+
+Tests: `apps/admin/test/issueWay.test.ts` (the rule), `apps/admin/test/numbers.test.ts` (each page and each count say
+the same of one issue), and the pages' own tests, which ask the real rule (`apps/admin/test/ruled.ts`).
+
 ## Pull requests in the database
 
-State: the tables, the reader and the door are built. The pages still read GitHub on their own until the
-next change.
+State: built. The pages read it (`apps/admin/src/sources/fixes.ts`), and none asks GitHub for the pull requests.
 
 | What | Where |
 | --- | --- |
@@ -86,7 +121,7 @@ is not GitHub's (`hooks` in https://api.github.com/meta) and to a message about 
 each five minutes. When they stop, the dashboard's server jobs say so, as for every job.
 Its counts: `read` pull requests kept, `changed` changes, `unread` answers that GitHub did not give.
 
-Tests: `apps/web/test/pulls.test.ts`, `server/pullRequestsSmoke.sql`.
+Tests: `apps/web/test/pulls.test.ts`, `server/pullRequestsSmoke.sql`, `apps/admin/test/fixes.test.ts`.
 
 ## What starts an agent
 
@@ -137,7 +172,7 @@ Tests: `apps/web/test/agentStarts.test.ts`, `server/agentStartsSmoke.sql`.
 
 ## The comparison with GitHub each night
 
-State: the comparison is built. The dashboard shows what it finds after the next change.
+State: built.
 
 The reads of the day look only at what is new, so a row that one of them kept wrong would stay wrong. From
 09:30 UTC the app's Worker compares everything once (`server/pullsCompare.ts`, `compareTick` in
@@ -158,7 +193,12 @@ The reads of the day look only at what is new, so a row that one of them kept wr
 | `moved-not-merged` | an issue is Verifying or Deploying, and none of its fixes merged |
 | `closed-with-fix` | a pull request is open, and all its issues closed a day ago or more |
 
-`diag.ops_github_differences()` gives them to the dashboard. The job run is `github_compare`, with its counts
+`diag.ops_github_differences()` gives them to the dashboard, which shows a line for each (`github-difference`, at
+most 5), and the watch files an issue for each line. The job run is `github_compare`, with its counts
 `read`, `corrected` and `differences`.
 
-Tests: `apps/web/test/pullsCompare.test.ts`, `server/githubCompareSmoke.sql`.
+**The order against the rule.** On each read the dashboard also compares the order that the agents take
+(`ops_user_issue_order`) with the one rule: an issue in it for which the rule says that a person, or nobody,
+does the next thing is a wrong fact (`orderAgainstRule`, in the line `dashboard-numbers`).
+
+Tests: `apps/web/test/pullsCompare.test.ts`, `server/githubCompareSmoke.sql`, `apps/admin/test/numbers.test.ts`.
