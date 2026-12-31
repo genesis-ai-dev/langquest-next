@@ -26,8 +26,8 @@ export interface WaitFacts {
 const WORKS_S = 3 * 3600;
 
 const seconds = (at: string) => Math.floor(Date.parse(at) / 1000);
-/** How urgent an issue is, as mostUrgentFirst (scripts/user-issues-fix.mjs) puts them: what a person sent, then the priority. */
-const urgency = (o: OrderRow) => (o.sent === true ? 0 : o.priority === 1 || o.priority === 2 || o.priority === 4 ? o.priority : 3);
+/** How urgent an issue is, as mostUrgentFirst (scripts/user-issues-fix.mjs) puts them: by the priority. */
+const urgency = (o: OrderRow) => (o.priority === 1 || o.priority === 2 || o.priority === 4 ? o.priority : 3);
 const areaOf = (o: OrderRow) => (typeof o.area === 'string' ? o.area.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() : '') || null;
 
 /**

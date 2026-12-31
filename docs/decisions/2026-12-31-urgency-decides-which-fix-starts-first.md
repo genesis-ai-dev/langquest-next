@@ -14,8 +14,11 @@ that gets ignored. Things should be prioritized by urgency, not by queue max."
 
 So the limit is gone from the flow (`pauseMax` and `pauseAt` in
 `scripts/flow.json`), the code and the map. `mostUrgentFirst()` in
-`scripts/user-issues-fix.mjs` puts the order by urgency: what a person sent,
-then Urgent, High, Medium or none, Low. Before, the place in the strategist's
+`scripts/user-issues-fix.mjs` puts the order by urgency: Urgent, High,
+Medium or none, Low. What a person sent goes first only among issues of the
+same urgency: Caleb chose this over the rule of 24 November, which put a
+person's small report before an urgent issue
+(`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`). Before, the place in the strategist's
 plan came first, so an urgent issue that the plan did not name yet stood
 behind all issues that it named. Issues of the same urgency keep the order
 they had. The Overview and the map use the same rule.

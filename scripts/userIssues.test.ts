@@ -619,11 +619,15 @@ describe('when the cause is not proven yet', () => {
   });
 
   it('takes the most urgent issue first, and no number of waiting fixes holds one back', async () => {
-    const { mostUrgentFirst } = await import('./user-issues-fix.mjs');
+    const { goesFirst, mostUrgentFirst } = await import('./user-issues-fix.mjs');
     const order = [{ issue: 'LAN-1', from: 'back', priority: 4 }, { issue: 'LAN-2', from: 'untried', priority: 0, group: 0 }, { issue: 'LAN-3', from: 'research', priority: 3 }, { issue: 'LAN-4', from: 'research', priority: 2 }, null, { issue: 'LAN-5', from: 'untried', priority: 1 }, { issue: 'LAN-6', from: 'untried', sent: true, priority: 4 }];
-    expect(mostUrgentFirst(order).map((o) => o.issue)).toEqual(['LAN-6', 'LAN-5', 'LAN-4', 'LAN-2', 'LAN-3', 'LAN-1']);
+    // As the Worker sends it: what a person sent first.
+    order.unshift({ issue: 'LAN-7', from: 'untried', sent: true, priority: 0 });
+    expect(mostUrgentFirst(order).map((o) => o.issue)).toEqual(['LAN-5', 'LAN-4', 'LAN-7', 'LAN-2', 'LAN-3', 'LAN-1', 'LAN-6']);
     // A new urgent issue goes before the strategist's plan, which does not name it yet.
-    expect(orderToTake(mostUrgentFirst(order), []).take).toEqual(['LAN-6', 'LAN-5', 'LAN-4']);
+    expect(orderToTake(mostUrgentFirst(order), []).take).toEqual(['LAN-5', 'LAN-4', 'LAN-7']);
+    // Before a film's fault: what can hurt the teams, and a person's report that is not Low.
+    expect(mostUrgentFirst(order).filter(goesFirst).map((o) => o.issue)).toEqual(['LAN-5', 'LAN-4', 'LAN-7']);
     expect(mostUrgentFirst(null)).toEqual([]);
   });
 

@@ -630,17 +630,16 @@ export function orderForClaude(order, flow = FLOW) {
  */
 export const hurtsTeams = (o) => o?.priority === 1 || o?.priority === 2;
 
-/** The rows of the order that go before a film's fault: what a person sent, and what can hurt the teams. */
-export const goesFirst = (o) => isObj(o) && (o.sent === true || hurtsTeams(o));
+/** The rows of the order that go before a film's fault: what can hurt the teams, and what a person sent if its priority is not Low. */
+export const goesFirst = (o) => isObj(o) && (hurtsTeams(o) || (o.sent === true && o.priority !== 4));
 
 /**
- * The order with the most urgent issue first: what a person sent, then the priority (Urgent, High, Medium or none, Low).
- * Issues of the same urgency keep the place the Worker gave them (a failure that came back, the strategist's plan,
- * people). How many fixes wait for a yes never holds an issue back
+ * The order with the most urgent issue first: the priority (Urgent, High, Medium or none, Low). Issues of the same
+ * urgency keep the place the Worker gave them (what a person sent, a failure that came back, the strategist's plan). How many fixes wait for a yes never holds an issue back
  * (docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md).
  */
 export function mostUrgentFirst(order) {
-  const place = (o) => (o.sent === true ? 0 : [1, 2, 4].includes(o.priority) ? o.priority : 3);
+  const place = (o) => ([1, 2, 4].includes(o.priority) ? o.priority : 3);
   return (Array.isArray(order) ? order : []).filter(isObj).sort((a, b) => place(a) - place(b));
 }
 

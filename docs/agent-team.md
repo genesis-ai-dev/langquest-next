@@ -544,8 +544,8 @@ issue that waits for the fix team: the new issues, the plans whose time
 came, the research's, the issues Claude never tried, and once each the
 choices Claude asked a developer for before 2026-11-24 06:00 UTC (`again`)
 (`ops_user_issue_order()`, `orderToTake()` in `scripts/user-issues-fix.mjs`).
-A problem that a person sent from help mode in the app goes before every
-other issue, also when the watch added the report to an issue it filed for
+A problem that a person sent from help mode in the app goes before the
+other issues of its urgency, also when the watch added the report to an issue it filed for
 another kind (`sent`;
 `docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
 An open issue whose failure came back goes before the other issues of its
@@ -556,15 +556,14 @@ merge that did not fix it starts it again
 (`docs/decisions/2026-12-17-prove-once-before-the-merge.md`, amended
 2026-12-21).
 
-The most urgent issue goes first (`mostUrgentFirst()`): what a person sent
-(`sent`), then the issue's priority (Urgent, High, Medium or none, Low). How
-many pull requests wait for a developer never holds an issue back
+The most urgent issue goes first (`mostUrgentFirst()`), by the issue's
+priority: Urgent, High, Medium or none, Low. How many pull requests wait for a developer never holds an issue back
 (`docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md`). A
-fault that a film check found starts after what people sent and what can hurt
-the teams (Urgent or High), at most one in a run (`filmsToTake()`,
+fault that a film check found starts after what can hurt the teams (Urgent or
+High) and what people sent (unless it is Low), at most one in a run (`filmsToTake()`,
 `docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).
-Issues of the same urgency keep the Worker's order: a failure that came back,
-then the strategist's plan, then the most people of one of its kinds in 7
+Issues of the same urgency keep the Worker's order: what a person sent, then a
+failure that came back, then the strategist's plan, then the most people of one of its kinds in 7
 days, then how many kinds point to it, then how many places the research found
 with the same mistake, then times, then the oldest. Each run reads each open
 issue's priority with its state (`ops.user_issue_priorities`), so a developer

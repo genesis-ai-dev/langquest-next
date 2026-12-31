@@ -37,7 +37,7 @@ describe('the runs of the fix team', () => {
   it('puts what an admin asked first, and says why another issue does not go', () => {
     const runs = fixRuns(['LAN-9'], [row(1), row(2, { group: 1 }), row(3, { group: 1 }), row(4), row(5), row(6, { held: true })]);
     expect(Object.fromEntries(runs)).toEqual({ 'LAN-9': 1, 'LAN-1': 1, 'LAN-2': 1, 'LAN-3': 'group', 'LAN-4': 2, 'LAN-5': 2, 'LAN-6': 'group' });
-    expect([...fixRuns(['LAN-9'], [row(1), row(2, { priority: 4 }), row(3, { priority: 1 }), row(4, { sent: true })])]).toEqual([['LAN-9', 1], ['LAN-4', 1], ['LAN-3', 1], ['LAN-1', 2], ['LAN-2', 2]]);
+    expect([...fixRuns(['LAN-9'], [row(1), row(2, { priority: 4 }), row(3, { priority: 1 }), row(4, { sent: true, priority: 2 })])]).toEqual([['LAN-9', 1], ['LAN-3', 1], ['LAN-4', 1], ['LAN-1', 2], ['LAN-2', 2]]);
   });
 
   it('counts only the open pull requests of the fix team', () => {

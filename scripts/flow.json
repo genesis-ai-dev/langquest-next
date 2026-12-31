@@ -709,7 +709,7 @@
       ],
       "note": [
         "What waits here",
-        "The most urgent issue goes first: what an admin asked, what a person reported, then the priority (Urgent, High, Medium, Low). How many fixes wait for a yes does not hold an issue back. At most 0 issues at each start means that Claude writes no fix."
+        "What an admin asked goes first. Then the most urgent issue goes first, by its priority: Urgent, High, Medium, Low. In each priority, what a person reported goes first. How many fixes wait for a yes does not hold an issue back. At most 0 issues at each start means that Claude writes no fix."
       ],
       "where": ".agents/skills/user-issues/SKILL.md"
     },

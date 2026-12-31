@@ -354,7 +354,7 @@ async function file(dir) {
   if (order) order = mostUrgentFirst(orderForClaude(order));
   let handed = [];
   if (order) {
-    // What a person sent and what can hurt the teams, then one fault that a film check found, then the rest of the order.
+    // What can hurt the teams and what a person sent, then one fault that a film check found, then the rest of the order.
     const first = orderToTake(order.filter(goesFirst), noted.fixes);
     noted.fixes.push(...first.take);
     const films = filmsToTake(notes, noted.fixes);
