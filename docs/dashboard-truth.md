@@ -1,6 +1,8 @@
 # How the ops dashboard knows what is true
 
-Kind: reference · Status: in progress (part 3 is built; each part below says its state) · Caleb Koster, with Claude · 2026-12-31
+Kind: reference
+
+Caleb Koster, with Claude, 2026-12-31. The part about pull requests is built; each part below says its state.
 
 What the pages of the ops dashboard say about issues, fixes and pull requests comes from facts that are
 kept once, and from one rule that reads them. The reason and the choices are in
