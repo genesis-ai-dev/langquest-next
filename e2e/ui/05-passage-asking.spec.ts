@@ -308,8 +308,13 @@ test('PASS-041 Your own questions', async ({ browser }) => {
 /** On the ask page: Someone without the app, Make a link, and the link the message then holds. */
 async function makeLink(page: Page): Promise<string> {
   await expect(byId(page, 'primary-action')).toHaveText('Make a link');
-  await byId(page, 'primary-action').click();
-  await expect(byId(page, 'ask-link')).toBeVisible();
+  // A phone that has not pulled the upload's confirmation yet says to try again: the test closes the message and does so.
+  await expect(async () => {
+    const said = button(page, 'Close the message');
+    if (await said.isVisible()) await said.click();
+    if (await byId(page, 'primary-action').textContent() === 'Make a link') await byId(page, 'primary-action').click();
+    await expect(byId(page, 'ask-link')).toBeVisible({ timeout: 4_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(byId(page, 'primary-action')).toHaveText('Share the link');
   return /https?:\/\/\S+\/r\/[A-Za-z0-9_-]{22}/.exec(await byId(page, 'ask-link').innerText())![0];
 }
@@ -376,6 +381,46 @@ test('PASS-074 A link for a back translation is feedback only', async ({ browser
   expect(await makeLink(page)).not.toBe(first);
   all = await screenText(page);
   expect(all).toContain('Feedback only · 7 days');
+});
+
+test('PASS-075 Close a review link that went to the wrong people', async ({ browser }) => {
+  // Why: a link sent to the wrong group played the recording for up to 90 days, and no screen could close it (LAN-687).
+  const [p] = await sparePassages(world(), 1, 63);
+  await recordOn(world(), 'TRANS', p!, { parts: 1, publish: true });
+  const page = await recordAs(browser, world(), 'TRANS', p!);
+  await openTeamRow(page, 'Peer check');
+  await sheet(page).getByRole('button', { name: 'Send to someone else', exact: true }).first().click();
+  await button(page, 'Someone without the app').click();
+  await expect(text(page, 'Open links')).toBeHidden();
+  await page.getByTestId('ask-link-options').locator('visible=true').click();
+  await field(page, 'Who it is for · optional').fill('Kijiji group');
+  const url = await makeLink(page);
+
+  // Whoever has the link can play the recording.
+  const theirs = await browser.newContext();
+  const guest = await theirs.newPage();
+  await guest.goto(url);
+  await expect(guest.getByRole('heading', { name: p!.label })).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+
+  // The sender sees the link among the passage's open links, and closes it.
+  const row = page.getByTestId(/^open-link-/).locator('visible=true');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Kijiji group');
+  await row.getByRole('button', { name: 'Close link', exact: true }).click();
+  await expect(sheet(page)).toContainText('Close this link?');
+  await sheet(page).getByRole('button', { name: 'Close link', exact: true }).click();
+  await toast(page, 'Link closed.');
+  await expect(row).toHaveCount(0);
+  // The message that held it is gone too, so a closed link is not shared.
+  await expect(byId(page, 'ask-link')).toBeHidden();
+  await expect(byId(page, 'primary-action')).toHaveText('Make a link');
+
+  // The link plays nothing now.
+  await guest.reload();
+  await expect(guest.getByRole('heading', { name: 'This link does not work' })).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Play', exact: true })).toHaveCount(0);
+  await theirs.close();
 });
 
 /** COORD's request to record P-Q4 (the fixture's): the roles that may withdraw it, and those that may not. */

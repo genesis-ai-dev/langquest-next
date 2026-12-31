@@ -1070,6 +1070,34 @@ Expected:
 - After "7 days" the link is gone and "Make a link" is back: a link keeps
   the choices it was made with.
 
+### PASS-075 Close a review link that went to the wrong people
+Roles: TRANS, and someone with no account · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- A Luke passage whose Version 1 TRANS published and the server has.
+
+Steps:
+1. As in PASS-042, reach "Someone without the app". Open "More options",
+   type "Kijiji group" in "Who it is for · optional" and tap "Make a link".
+2. In another browser, with no account, open the link.
+3. TRANS: under "Open links", tap "Close link", then "Close link" again.
+4. In the other browser, load the page again.
+
+Expected:
+- Before step 1's link there is no "Open links". After it, one row reads
+  "Kijiji group", with the check, the version and the day it closes.
+- Step 3 asks "Close this link?" first. Then "Link closed." shows, the row
+  and the "Link ready" card are gone, and "Make a link" is back.
+- Step 4: "This link does not work", with nothing to play.
+- Whoever gives out work in the language sees everyone's open links on the
+  passage; anyone else, only their own (unit test).
+- With no connection, the list says that it could not get the links and
+  offers "Try again"; a link that could not be closed stays listed.
+
+Added (2026-12-27, LAN-687).
+
+Resets: none (a spare passage).
+
 ### PASS-043 Who may ask
 Roles: TRANS, REV, TREV, COORD, LADMIN, KEPT, VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (model)
 
