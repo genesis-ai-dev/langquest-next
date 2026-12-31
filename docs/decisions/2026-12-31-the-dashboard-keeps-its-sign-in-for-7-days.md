@@ -3,14 +3,11 @@
 Date: 2026-12-31 · By: Caleb Koster · Status: accepted
 
 Reason: a link to the dashboard still asked Caleb for the password and the
-code after the open tabs began to share their sign-in (2026-12-24). He was
-using a dashboard tab in the same window, so that tab was not asleep. A test
-browser showed the same when the open tab was at `next.langquest.org` and the
-link went to `app.langquest.org`; a tab opened before 2026-12-24 and never
-loaded again would do it too. Which it was is not known. A new tab also
-had to be answered by an open one, and none answers when the browser put it to
-sleep or it was closed. Asked whether the sign-in may stay after the tabs
-close, he chose 7 days.
+code after the open tabs began to share their sign-in (2026-12-24). His open
+tab was at `next.langquest.org` and the link went to `app.langquest.org`, and a
+browser keeps a sign-in per address. A new tab also had to be answered by an
+open one, and none answers when the browser put it to sleep or it was closed.
+Asked whether the sign-in may stay after the tabs close, he chose 7 days.
 
 Decided:
 - **The session is kept in `localStorage`**, one for every tab, once a code
