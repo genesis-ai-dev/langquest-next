@@ -12,6 +12,7 @@ import {
   type AccountKey, type UiWorld
 } from './support';
 import { browserStateFor, signIn } from './fixture';
+import { addNoteWhileSaving, languageLoaded } from './account-helpers';
 import { inviteRole } from './people-helpers';
 import { orgHome, setup } from './setup-helpers';
 import { expectParts } from './06-recording-helpers';
@@ -363,6 +364,43 @@ test('WEB-015 Leaving with work unsent asks first', async ({ browser }) => {
   await expect.poll(() => page.isClosed()).toBe(true);
   expect(asked).toEqual(['beforeunload']);
   await one.context.close();
+});
+
+test('WEB-031 Closing the tab asks first while the browser is still saving a change (LAN-681)', async ({ browser }) => {
+  const w = world();
+  const asked: string[] = [];
+  const { context, page } = await deviceAs(browser, w, 'TRANS');
+  await caughtUp(page, w, 'TRANS');
+  await languageLoaded(page);
+  page.on('dialog', (d) => { asked.push(d.type()); void d.dismiss(); });
+  await addNoteWhileSaving(page, w, 'WEB-031 note still saving');
+  // The screen shows the note, and its write still waits in the browser: nothing is on disk to count yet.
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked).toEqual(['beforeunload']);
+  expect(page.isClosed()).toBe(false);
+  await context.close();
+});
+
+test('WEB-032 "Use it here" waits for a change the first tab is still saving (LAN-681)', async ({ browser }) => {
+  const w = world();
+  const { context, page } = await deviceAs(browser, w, 'TRANS');
+  await caughtUp(page, w, 'TRANS');
+  await languageLoaded(page);
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(text(second, 'LangQuest is open in another tab')).toBeVisible({ timeout: 30_000 });
+  await page.bringToFront();
+  await addNoteWhileSaving(page, w, 'WEB-032 note still saving', { busyMs: 4_000 });
+  await button(second, 'Use it here').click();
+  await waitForApp(second);
+  await expect(text(page, 'LangQuest moved to another tab')).toBeVisible({ timeout: 30_000 });
+  // The note came along: the team gets it from the new tab.
+  const { languageAs } = await import('./sync-helpers');
+  await expect.poll(async () => {
+    const notes = Object.values((await languageAs(w, 'COORD')).getState().notes ?? {});
+    return notes.filter((n) => JSON.stringify(n).includes('WEB-032 note still saving')).length;
+  }, { timeout: 30_000 }).toBe(1);
+  await context.close();
 });
 
 // ---- The address bar and history ----------------------------------------------------------
