@@ -42,7 +42,13 @@ function command(name: string, body: string): void {
 const ADB = `
 now=$(cat "$PHONE/clock")
 if [ -f "$PHONE/forget-at" ] && [ "$now" -ge "$(cat "$PHONE/forget-at")" ]; then rm -f "$PHONE/saved-by" "$PHONE/forget-at"; fi
+low() { cat "$PHONE/low" 2> /dev/null || echo 307; } # MB: Android's own limit, 5% of 6 GB
+free=$(cat "$PHONE/free" 2> /dev/null || echo 5000)
 case "$*" in
+  'shell df -k /data') printf 'Filesystem 1K-blocks Used Available Use%% Mounted\n/dev/block/dm-6 6000000 1 %s 1%% /data\n' $((free * 1024)) ;;
+  'shell settings put global sys_storage_threshold_max_bytes '*) echo $((\${*: -1} / 1048576)) > "$PHONE/low" ;;
+  'shell fallocate -l '*) size=$(echo "$*" | cut -d ' ' -f 4); echo $((free - \${size%M})) > "$PHONE/free" ;;
+  'install helper.apk') [ "$free" -gt "$(low)" ] || { echo 'not enough space'; exit 1; } ;;
   'shell getprop sys.boot_completed') echo 1 ;;
   'shell settings get global wifi_on') if [ -f "$PHONE/saved-by" ]; then echo 1; else echo 0; fi ;;
   'shell settings get global device_provisioned') echo 1 ;;
@@ -74,6 +80,13 @@ describe('the Android emulator of the nightly phone tests', () => {
     const { status, stdout, later } = start();
     expect(stdout).toContain('setup app has set up the phone');
     expect({ status, later }).toEqual({ status: 0, later: 'Active default network: 100' });
+  });
+
+  it('still installs the helper of the flows when its storage is almost full', () => {
+    const script = readFileSync('scripts/ci-android-emulator.sh', 'utf8');
+    const { status, stdout } = spawnSync('bash', ['-c', script, 'ci-android-emulator.sh', '--fill', '200'], { env: { ...env(), PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' });
+    expect({ status, stdout }).toEqual({ status: 0, stdout: 'The phone has 200 MB of storage left\n' });
+    expect(spawnSync(join(bin, 'adb'), ['install', 'helper.apk'], { env: env() }).status).toBe(0);
   });
 
   it('gets a network from the script when the setup app saved none', () => {
