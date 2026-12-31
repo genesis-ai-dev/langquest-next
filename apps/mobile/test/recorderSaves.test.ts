@@ -129,7 +129,7 @@ vi.mock('expo-file-system', () => ({
     readonly uri: string;
     constructor(...parts: string[]) { this.uri = parts.join('/'); }
     get exists() { return fake.files.has(this.uri); }
-    write(bytes: Uint8Array) { fake.files.add(this.uri); fake.spareBytes = bytes.length; }
+    writeSync(bytes: Uint8Array) { fake.files.add(this.uri); fake.spareBytes = bytes.length; }
     delete() { fake.files.delete(this.uri); }
   }
 }));

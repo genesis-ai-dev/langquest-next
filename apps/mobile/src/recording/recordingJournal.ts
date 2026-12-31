@@ -95,7 +95,7 @@ export class RecordingJournal {
     if (!spare) return;
     try {
       if (spare.exists || Paths.availableDiskSpace < SPARE_WHEN_FREE) return;
-      spare.write(new Uint8Array(SPARE_BYTES));
+      spare.writeSync(new Uint8Array(SPARE_BYTES));
     } catch (e) {
       noteExpected('recording journal: spare room', e);
       deleteQuietly(spare.uri);

@@ -162,7 +162,7 @@ vi.mock('expo-file-system', () => ({
     constructor(_dir: string, readonly name: string) {}
     get exists() { return this.name.endsWith('.json') && disk.legacy !== undefined; }
     async text() { return disk.legacy; }
-    write() {}
+    writeSync() {}
   }
 }));
 
