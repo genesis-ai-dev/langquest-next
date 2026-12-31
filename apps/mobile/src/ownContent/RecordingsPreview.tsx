@@ -58,7 +58,7 @@ export function RecordingsPreview(props: { rec: OwnRecordings; assistant: Record
               <>
                 {outs.length === 0 ? <Text style={txt.smMuted}>{t('ownContent.recordings.noneOut')}</Text> : null}
                 {outs.map((g) => (
-                  <View key={g.why} style={{ gap: space.xs }}>
+                  <HelpRow key={g.why} of="ownContent.recordingReason"><View style={{ gap: space.xs }}>
                     <SectionLabel label={`${outReason(g.why)} · ${g.files.length}`} />
                     {g.why === 'has_recording' ? <SmallBtn icon="plus" label={t('ownContent.recordings.addNewest')} help={t('ownContent.recordings.addNewestHelp')} onPress={() => rec.setRules({ ...rec.rules, existing: 'newest' })} /> : null}
                     {g.why === 'many_passages' ? <Text style={txt.smMuted}>{t('ownContent.recordings.cut')}</Text> : null}
@@ -70,7 +70,7 @@ export function RecordingsPreview(props: { rec: OwnRecordings; assistant: Record
                       ))}
                     </Group>
                     <ShowMore remaining={g.files.length - n} step={PAGE} onMore={() => setN(n + PAGE)} />
-                  </View>
+                  </View></HelpRow>
                 ))}
               </>
             ) : (
