@@ -1,6 +1,6 @@
 // One review (REC-10): the screen's body (screens/passage.tsx ReviewDetail).
 import { checkName } from '../flows/kindsModel';
-import { newCommandId, type ReviewView } from '@langquest-next/core';
+import { newCommandId, reviewNotesFor, type PassageNote, type ReviewView } from '@langquest-next/core';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useHardwareBack } from '../ui/useHardwareBack';
@@ -66,8 +66,8 @@ function KeepPage(props: { ctx: Ctx; v: PassageView; review: ReviewView; source:
  * waits while feedback said only aloud cannot be heard on this device, and
  * says why (LAN-317): it is heard before it is set aside.
  */
-function AnswerFooter(props: { ctx: Ctx; review: ReviewView; onFix: () => void; onKeep: () => void }) {
-  const waits = keepWaits(props.review, unheardOf(useClipsReach(props.ctx.language, feedbackSounds(props.review))));
+function AnswerFooter(props: { ctx: Ctx; review: ReviewView; notes: readonly PassageNote[]; onFix: () => void; onKeep: () => void }) {
+  const waits = keepWaits(props.review, unheardOf(useClipsReach(props.ctx.language, feedbackSounds(props.review, props.notes))));
   return (
     <View style={{ gap: space.sm }}>
       <PrimaryBtn label={t('passage.review.recordFix')} icon="mic" help={t('passage.review.recordFixHelp')} onPress={props.onFix} />
@@ -111,10 +111,12 @@ export function ReviewDetailPage({ ctx }: { ctx: Ctx }) {
     return <KeepPage ctx={ctx} v={v} review={review} source={source} onBack={() => setKeepPage(false)} />;
   }
   if (answerable) {
+    // Feedback can be only the notes sent with it (decisions.md 149): they show below, so nothing says it has no words.
+    const notes = reviewNotesFor(p, review.id);
     return (
       <Screen header={<Header title={v.title} onBack={ctx.back} close
         action={<ReportFlag ctx={ctx} target={recordTarget(ctx, 'review', review.id, review.by, unitId)} />} />}
-        footer={<AnswerFooter ctx={ctx} review={review} onFix={() => ctx.go('workspace', { ...params, reviewId: review.id })} onKeep={() => setKeepPage(true)} />}>
+        footer={<AnswerFooter ctx={ctx} review={review} notes={notes} onFix={() => ctx.go('workspace', { ...params, reviewId: review.id })} onKeep={() => setKeepPage(true)} />}>
         <View style={{ alignItems: 'center', gap: space.sm, paddingTop: space.xl }}>
           <View style={styles.amberPill}>
             <Ico name="chat" size={16} color={TINT.amberText} />
@@ -124,7 +126,7 @@ export function ReviewDetailPage({ ctx }: { ctx: Ctx }) {
           <Text style={[txt.h2, { fontWeight: '800' }]}>{source}</Text>
           <Text style={txt.smMuted}>{[when(review.hlc), version ? versionName(p, version) : ''].filter(Boolean).join(' · ')}</Text>
         </View>
-        <Authored ctx={ctx} by={review.by}>
+        {feedbackIsEmpty(review) && notes.length > 0 ? null : <Authored ctx={ctx} by={review.by}>
           <View style={styles.feedbackCard}>
             {review.commentBlobHash ? (
               <ClipPlayer language={ctx.language} hashes={[review.commentBlobHash]} title={t('passage.review.whoseFeedback', { name: source })} tone="amber" bare />
@@ -135,7 +137,7 @@ export function ReviewDetailPage({ ctx }: { ctx: Ctx }) {
             {review.comment ? <Text style={[txt.body, { fontSize: 18, lineHeight: 26 }]}>{t('passage.quote', { text: review.comment })}</Text> : null}
             {feedbackIsEmpty(review) ? <Text style={txt.smMuted}>{t('passage.review.noWords')}</Text> : null}
           </View>
-        </Authored>
+        </Authored>}
         {/* Which part, help or verse it was about (decisions.md 149). */}
         <CheckNotes ctx={ctx} v={v} reviewId={review.id} kindId={review.kindId} onRecordPart={(part) => ctx.go('workspace', { ...params, reviewId: review.id, part })} />
         {answers.length > 0 ? (

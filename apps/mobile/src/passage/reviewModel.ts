@@ -98,9 +98,24 @@ export function feedbackIsEmpty(review: Pick<ReviewView, 'comment' | 'commentBlo
   return !review.comment && !review.commentBlobHash && !review.artifacts?.length;
 }
 
-/** What the feedback says aloud: its voice note, and what the review captured (a retelling, a session's recording). */
-export function feedbackSounds(review: Pick<ReviewView, 'commentBlobHash' | 'artifacts'>): string[] {
+type SaidNote = Pick<PassageNote, 'text' | 'blobHash'>;
+
+/**
+ * What the feedback says aloud: its voice note, and what the review captured (a retelling, a session's recording).
+ * Feedback that is only the notes sent with it says aloud what those notes do, but for the ones that can be read.
+ */
+export function feedbackSounds(review: Pick<ReviewView, 'comment' | 'commentBlobHash' | 'artifacts'>, notes: readonly SaidNote[] = []): string[] {
+  if (feedbackIsEmpty(review)) return notes.flatMap((n) => (n.blobHash && !n.text?.trim() ? [n.blobHash] : []));
   return [...(review.commentBlobHash ? [review.commentBlobHash] : []), ...(review.artifacts ?? []).map((c) => c.hash)];
+}
+
+/** What stands for the feedback in one line: its own words and voice note, else its first note that can be read, else its first note said aloud. */
+export function feedbackLead(review: Pick<ReviewView, 'comment' | 'commentBlobHash'>, notes: readonly SaidNote[]): { text?: string; hash?: string } {
+  if (hasFeedback(review)) return { ...(review.comment ? { text: review.comment } : {}), ...(review.commentBlobHash ? { hash: review.commentBlobHash } : {}) };
+  const text = notes.find((n) => n.text?.trim())?.text;
+  if (text) return { text };
+  const hash = notes.find((n) => n.blobHash)?.blobHash;
+  return hash ? { hash } : {};
 }
 
 /**

@@ -53,6 +53,8 @@ export function reviewSpecs(state: LanguageState, idx: Indexes, r: ReviewSend): 
   const { commandId, text, commentHash, artifacts, people, fixing, outcome } = r;
   const cleanA = r.answers;
   const cleanS = r.skipped;
+  // The notes sent below say what to change, as the screen counts them (capture.ts `readiness`).
+  const noted = r.notes.length > 0;
   let specs: EventSpec[];
   if (!r.logged) {
     specs = c.recordReview({
@@ -60,7 +62,7 @@ export function reviewSpecs(state: LanguageState, idx: Indexes, r: ReviewSend): 
       ...(text ? { comment: text } : {}), ...(commentHash ? { commentBlobHash: commentHash } : {}),
       ...(cleanA ? { answers: cleanA } : {}), ...(cleanS ? { skipped: cleanS } : {}), ...(r.request ? { requestId: r.request.id } : {}),
       ...(people > 0 ? { people } : {}), ...(r.place ? { place: r.place } : {}), ...(artifacts.length ? { artifacts } : {}),
-      ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {})
+      ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {}), noted
     });
   } else {
     // One passage, the one it is about (decision 128): another passage the session covered gets its own review there.
@@ -80,7 +82,7 @@ export function reviewSpecs(state: LanguageState, idx: Indexes, r: ReviewSend): 
         commandId, takeIds: [r.takeId], kindId: r.kindId, outcome: outcome === 'needs_changes' ? 'needs_changes' : 'looks_good', via: 'logged',
         ...(text ? { comment: text } : {}), ...(commentHash ? { commentBlobHash: commentHash } : {}), ...shared,
         ...(artifacts.length ? { artifacts } : {}), ...(req ? { requestId: req.id } : {}),
-        ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {})
+        ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {}), noted
       });
   }
   // Everything noted in this review goes with it, in the same batch, and names it (decisions.md 149).

@@ -246,6 +246,39 @@ test('REV-005 Needs changes, said and typed @p0', async ({ page, browser }) => {
   await trans.context.close();
 });
 
+test('REV-078 A note alone is the feedback: the reviewer sends it and the translator gets it (LAN-731)', async ({ page, browser }) => {
+  const w = world();
+  const label = await untouchedPassage(w);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  // Hold a part, note it, and send with nothing more said.
+  await holdToNote(page, partRow(page, 2));
+  await field(page, 'Or type it').fill('Slow down here');
+  await button(page, 'Add a note').click();
+  await sawToast(page, 'Added to your review.');
+  await primary(page).click();
+  await button(page, 'Needs changes').click();
+  await expect(text(page, '1 note goes with your review')).toBeVisible();
+  await expect(primary(page)).toHaveText('Send feedback');
+  await primary(page).click();
+  await sawToast(page, `Feedback sent to ${TOM}`);
+  await expect(button(page, 'Versions and history')).toBeVisible();
+  await expectSent(page, w);
+  await expectNothingRefused(page, w);
+  // TRANS reads the note on the passage and in "Hear the feedback", which does not say it came with no words.
+  const trans = await device(browser, w, 'TRANS');
+  await openLabel(trans.page, label);
+  await expect(primary(trans.page)).toHaveText('Hear the feedback');
+  await expect(text(trans.page, '“Slow down here”')).toBeVisible();
+  await primary(trans.page).click();
+  await expect(text(trans.page, 'Notes from Peer check')).toBeVisible();
+  await expect(text(trans.page, 'Slow down here')).toBeVisible();
+  await expect(text(trans.page, /^No words with this one/)).toHaveCount(0);
+  await trans.context.close();
+});
+
 test('REV-006 "Send feedback" needs words; text alone is enough', async ({ page }) => {
   await open(page, world(), 'REV');
   await startCheck(page, 'P-Q2');

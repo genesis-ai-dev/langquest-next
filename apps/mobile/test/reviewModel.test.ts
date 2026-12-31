@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  answersSummary, changeNoteText, feedbackIsEmpty, feedbackSounds, gridCell, gridCellLabel, gridColumnNames, gridModel, hasFeedback, keepWaits, notesSummary, responseLine,
+  answersSummary, changeNoteText, feedbackIsEmpty, feedbackLead, feedbackSounds, gridCell, gridCellLabel, gridColumnNames, gridModel, hasFeedback, keepWaits, notesSummary, responseLine,
   revisedVersion, reviewDetailModel, reviewFor, skippedQuestionText, termLabel, termsTiedSummary, versionDetailModel, versionFor
 } from '../src/passage/reviewModel';
 import { gridKindIds } from '../src/passage/recordTextModel';
@@ -88,6 +88,20 @@ describe('one review (reviewModel.ts)', () => {
     expect(keepWaits({ comment: 'Verse 3 is missing' }, 'offline')).toBeNull();
     expect(keepWaits({ comment: '  ' }, 'offline')).toBe('offline');
     expect(keepWaits({}, null)).toBeNull();
+  });
+
+  it('hears and shows feedback that is only the notes sent with it (LAN-731)', () => {
+    const typed = { text: 'Slow down here' };
+    const aloud = { blobHash: 'note' };
+    // Said aloud only: heard before the version is kept (LAN-317). A note that can be read need not be.
+    expect(feedbackSounds({}, [typed, aloud, { ...typed, blobHash: 'both' }])).toEqual(['note']);
+    // With words or a voice note of its own, as before.
+    expect(feedbackSounds({ comment: 'Verse 3' }, [aloud])).toEqual([]);
+    expect(feedbackSounds({ commentBlobHash: 'voice' }, [aloud])).toEqual(['voice']);
+    expect(feedbackLead({ comment: 'Verse 3', commentBlobHash: 'voice' }, [typed])).toEqual({ text: 'Verse 3', hash: 'voice' });
+    expect(feedbackLead({}, [aloud, typed])).toEqual({ text: 'Slow down here' });
+    expect(feedbackLead({}, [aloud])).toEqual({ hash: 'note' });
+    expect(feedbackLead({}, [])).toEqual({});
   });
 
   it('says how the translator answered, and finds the version it led to', () => {

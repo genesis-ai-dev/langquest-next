@@ -92,6 +92,19 @@ describe('commands', () => {
     expect(() => commands(draft()).recordReview({ commandId: 'r', takeIds: ['nope'], kindId: 'peer', outcome: 'looks_good', via: 'app' })).toThrow(CommandError);
   });
 
+  it('recordReview takes needs changes with only notes, and stores nothing about them', () => {
+    // Why: LAN-731: the screen let a reviewer send a note alone, and this refused it.
+    const c = { commandId: 'r', takeIds: ['take2'], kindId: 'peer', outcome: 'needs_changes' as const, via: 'app' as const };
+    const stored = { reviewId: 'review:r:0', takeId: 'take2', kindId: 'peer', outcome: 'needs_changes', via: 'app' };
+    expect(() => commands(submitted()).recordReview(c)).toThrow(/Say what to change/);
+    expect(() => commands(submitted()).recordReview({ ...c, noted: false, comment: ' ' })).toThrow(/Say what to change/);
+    expect(commands(submitted()).recordReview({ ...c, noted: true })[0]!.payload).toEqual(stored);
+    // A note said at a moment goes as a recording with its time; a retelling has none, and says nothing about what to change.
+    const clip = { hash: 'h', durationMs: 1000, format: 'm4a' as const };
+    expect(commands(submitted()).recordReview({ ...c, artifacts: [{ ...clip, atMs: 0 }] })[0]!.payload).toEqual({ ...stored, artifacts: [{ ...clip, atMs: 0 }] });
+    expect(() => commands(submitted()).recordReview({ ...c, artifacts: [clip] })).toThrow(/Say what to change/);
+  });
+
   it('addRecording is idempotent by recordingId', () => {
     const c = { commandId: 'a', unitId: 'luke1', recordingId: 'rec1', kind: 'target' as const, card };
     expect(commands(draft()).addRecording(c)).toEqual([]);

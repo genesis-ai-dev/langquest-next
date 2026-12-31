@@ -199,6 +199,8 @@ export interface Commands {
     people?: number; place?: string; givenBy?: string; requestId?: string; artifacts?: Card[];
     /** Feedback on a back translation, not on the version: its review id (record.ts `of`). */
     of?: string;
+    /** Notes made in the review go with it, in the same batch (decision 149): they say what to change, so no comment is needed. Not stored. */
+    noted?: boolean;
   }): EventSpec[];
   /**
    * Save what a producing kind made (a back translation, REV-5): its cards,
@@ -499,7 +501,9 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     recordReview(c) {
       if (c.takeIds.length === 0) throw refusal('pickVersionHeard');
       for (const t of c.takeIds) if (!state.submissions[t]) throw refusal('onlyPublishedReviewed');
-      if (c.outcome === 'needs_changes' && !c.comment?.trim() && !c.commentBlobHash) throw refusal('sayWhatToChange');
+      // A note made in the review says what to change too, as one said at a moment before notes said what they are on (`atMs`) does.
+      const noted = !!c.noted || !!c.artifacts?.some((a) => a.atMs !== undefined);
+      if (c.outcome === 'needs_changes' && !c.comment?.trim() && !c.commentBlobHash && !noted) throw refusal('sayWhatToChange');
       if (c.of !== undefined) {
         const content = state.kindReviews[c.of];
         if (c.outcome !== 'needs_changes' || c.takeIds.length !== 1 || !content || content.outcome !== 'recorded'
@@ -508,7 +512,7 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
         }
       }
       const next = ids(c.commandId);
-      const { commandId: _c, takeIds, ...rest } = c;
+      const { commandId: _c, takeIds, noted: _n, ...rest } = c;
       return takeIds.map((takeId, i) => ({
         id: next(),
         type: 'v1.ReviewRecorded' as const,

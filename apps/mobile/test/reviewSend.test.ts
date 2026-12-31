@@ -55,6 +55,16 @@ describe('sending a review', () => {
     expect(() => reviewSpecs(state, idx, send({ takeId, outcome: 'needs_changes' }))).toThrow();
   });
 
+  it('sends Needs changes with only a note, in the app or logged afterwards (LAN-731)', () => {
+    for (const logged of [false, true]) {
+      const specs = reviewSpecs(state, idx, send({ takeId, outcome: 'needs_changes', notes: [notes[0]!], logged }));
+      expect(specs.map((x) => x.type)).toEqual(['v1.ReviewRecorded', 'v1.NoteAdded']);
+      const review = specs[0]!.payload as { reviewId: string };
+      expect(review).toEqual({ reviewId: 'review:r1:0', takeId, kindId: 'peer', outcome: 'needs_changes', via: logged ? 'logged' : 'app' });
+      expect(specs[1]!.payload).toMatchObject({ reviewId: review.reviewId, text: 'Verse 3' });
+    }
+  });
+
   it('logs one that already happened with who gave it, and counts people only for a group', () => {
     const one = reviewSpecs(state, idx, send({ takeId, logged: true, givenBy: ' Mary ', people: 4 }))[0]!.payload;
     expect(one).toMatchObject({ via: 'logged', givenBy: 'Mary' });
