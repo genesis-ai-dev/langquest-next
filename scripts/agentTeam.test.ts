@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
-  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate as gateOf, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODELS, filmsMergeAlone, MERGE_TRIES, nextStep, OPEN_HOURS,
+  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate as gateOf, isJpeg, isTest, LABELS, logTail, MERGE_MARK, mergeSaidAt, MODELS, filmsMergeAlone, MERGE_TRIES, nextStep, OPEN_HOURS,
   ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, smallBudgetRaise, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded as reviewNeededOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TEAM_WORKS, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
 import { FLOW } from './flow.mjs';
@@ -309,6 +309,43 @@ describe('the gate', () => {
     expect(saysMerge(['Move the wait.', 'Looks good, merge it.'])).toBe(true);
     expect(saysMerge(['Move the wait before the emerge call.'])).toBe(false);
     expect(saysMerge(undefined)).toBe(false);
+  });
+
+  it('keeps a "merge it" when Claude changed the code after it, once the reviewer finds the same fix in it', () => {
+    const same = { approved: true, again: true, verdict: verdict({ verdict: 'approved' }), vet: { ok: true, why: 'Only one line moved.' }, mode: 'ask' };
+    const kept = gate(all(same));
+    expect(kept).toMatchObject({ merge: true, approved: true, reason: null });
+    expect(kept.why).toContain('Only one line moved.');
+    // After an instruction, on a claimed issue, and over a path that the team never merges on its own: a person said yes to it.
+    const sql = [...CHANGES, { file: 'supabase/migrations/20261231000000_x.sql', lines: 9 }];
+    expect(gate(all({ ...same, instructed: true, claimed: true, changes: sql })).merge).toBe(true);
+    // Nobody read this code yet: no reviewer, a reviewer who finds another fix, or tests that did not run hold it.
+    expect(gate(all({ ...same, vet: null }))).toMatchObject({ merge: false, reason: 'reviewer' });
+    const other = gate(all({ ...same, vet: { ok: false, why: 'The button is gone now.' } }));
+    expect(other).toMatchObject({ merge: false, reason: 'reviewer' });
+    expect(other.why).toContain('The button is gone now.');
+    expect(gate(all({ ...same, checks: { typecheck: 'not run', tests: 'not run' } })).reason).toBe('checks');
+    expect(gate(all({ ...same, checks: { typecheck: 'passed', tests: 'failed' } })).reason).toBe('checks');
+    expect(gate(all({ ...same, checks: { typecheck: 'passed', tests: 'none' } })).merge).toBe(true);
+    expect(gate(all({ ...same, app: false })).reason).toBe('app');
+    // The reviewer reads it, which it does not do for a version the person read themselves.
+    expect(reviewNeeded({ ...all(same), vet: null })).toBe(true);
+    expect(reviewNeeded({ ...all({ ...same, again: false }), vet: null })).toBe(false);
+  });
+
+  it('finds the "merge it" that still stands: a person\'s last one, until they take it back', () => {
+    const at = (hour: number) => `2026-12-22T${String(hour).padStart(2, '0')}:29:49.080362+00:00`;
+    const yes = { at: at(9), text: 'merge it' };
+    expect(mergeSaidAt([yes])).toBe('2026-12-22T09:29:49.080Z');
+    // A question or a change they asked for later does not take it back: the reviewer sees whether the fix differs.
+    expect(mergeSaidAt([{ at: at(11), text: 'Is the delete on another thread?' }, yes])).toBe('2026-12-22T09:29:49.080Z');
+    expect(mergeSaidAt([yes, { at: at(12), text: 'merge it' }])).toBe('2026-12-22T12:29:49.080Z');
+    expect(mergeSaidAt([yes, { at: at(10), text: 'Wait, don\'t merge it yet.' }])).toBeNull();
+    expect(mergeSaidAt([{ at: at(8), text: 'Show me first.' }, yes])).toBe('2026-12-22T09:29:49.080Z');
+    // Only a person's own words.
+    expect(mergeSaidAt([{ ...yes, thread: 'octocat' }, { ...yes, claude: true }])).toBeNull();
+    expect(mergeSaidAt([{ text: 'merge it' }, { at: 'soon', text: 'merge it' }, null])).toBeNull();
+    expect(mergeSaidAt(undefined)).toBeNull();
   });
 
   it('takes two pictures of the screen as the proof of a display fix, in place of a test', () => {

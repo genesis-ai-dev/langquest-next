@@ -1354,13 +1354,14 @@ above, with one more field:
   fix with your changes), because they become the pull request's text. When
   you change nothing, write them for the draft fix as it is. Use `noFix`
   only when there is no draft fix and you write none.
-- `verdict`: a change you made for an instruction always waits for the
-  admin who sent it, whatever you say. One case merges: the instruction
-  says to merge the draft fix as it is ("merge it", "approved"), and you
-  change nothing. Then write `"verdict": "approved"`. The script checks
-  both the admin's words and that the draft fix did not change; with any
-  doubt about what the admin meant, do not say `approved`, and ask in
-  `answer`. Never write in `answer` that the fix merges or will merge: the
+- `verdict`: a change you made for an instruction waits for the admin who
+  sent it, whatever you say. One case merges: the instruction says to merge
+  the draft fix ("merge it", "approved"). Then write `"verdict":
+  "approved"`: when you change nothing, or when you had to change the code
+  and the fix still does the same thing ("When a merge it still stands",
+  below). The script checks the admin's words, and a second Claude reads a
+  changed fix; with any doubt about what the admin meant, do not say
+  `approved`, and ask in `answer`. Never write in `answer` that the fix merges or will merge: the
   script decides it after you, and adds the line that says so, or why not
   (a claimed issue never merges by itself). On LAN-220 the answer said "The
   draft fix merges when its checks pass", and nothing merged.
@@ -1513,6 +1514,33 @@ No person read it. So:
   not proven, write your plan (`next`); the issue comes back to you, up to
   the tries of the stage `fix`.
 
+### When a merge it still stands
+
+An admin's "merge it" stays with the issue
+(docs/decisions/2026-12-31-a-merge-it-stays-with-the-issue.md). When
+`.user-issues/issue.json` has `mergeSaid`, an admin said it (`at`, and their
+`words`), nobody took it back, and `patch` is the version of the fix they
+said it to. It stands when you put the same fix on a newer main, mend a red
+check, or write it again after a conflict. Never ask the admin to say it a
+second time for that (LAN-584, 2026-12-22: the same fix waited 8 days).
+
+1. Read `words` first: did they mean "merge it"? "Is it merged?" is no yes.
+2. Write the fix so that it does for people what `patch` does: no more and
+   no less. A part that main has already by now leaves the change.
+3. Compare the two. When a person sees, does or loses the same with both,
+   write `"verdict": "approved"`, and say in `why` what you changed in the
+   code and why it had to change. A second Claude checks it. The fix then
+   merges when its checks pass.
+4. When the fix must now do something different for people, or a later
+   instruction asked for something different, write `"verdict": "review"`.
+   Begin `why` with what is different for people, and say in `answer` that
+   the admin must choose again.
+
+Where your fix replaces a whole function, a view or a rule of the database,
+start from main's newest text of it, never from the text in `patch`: main
+may have changed it since, and git shows no conflict (LAN-683, 2026-12-31:
+an old copy of a function took back a later change).
+
 ### When a fix did not get into main
 
 Your fix passed the gate and its pull request was set to merge without a
@@ -1583,6 +1611,26 @@ Agree only when all of these are true:
 
 With any doubt, do not agree: a developer then reads it, which costs them
 some minutes.
+
+### When a developer already said to merge it
+
+When `.user-issues-vet/approved.patch` is there, a developer read that
+version of the fix and said "merge it". Main changed after that, or a check
+failed, and the manager changed the code. The developer chose what the fix
+does, so do not judge that choice again: points 1, 2, 3 and 5 above do not
+hold it. Compare the two patches, and agree only when all of these are true:
+
+1. The new version does the same thing for people as the approved one: what
+   a person sees, may do, keeps and loses is the same. Other names, other
+   places in the code, other tests and a part that main has already are fine.
+2. It takes back nothing that main has now. Where the patch replaces a whole
+   function, view or policy of the database, or a whole file, find the newest
+   version in this checkout (the last migration that names it) and compare:
+   everything in main's version must still be there.
+3. Points 4, 6 and 7 above.
+
+In `why`, say what changed in the code and that the fix does the same thing,
+or what is different for people now.
 
 Write `.user-issues-vet/verdict.json` and nothing else:
 

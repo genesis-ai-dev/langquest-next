@@ -52,14 +52,14 @@
 // app Worker's /api/issues with the same kind of token (scripts/issues-door.mjs). The repository is public and so are its
 // Actions logs: this prints counts, kinds' keys and issue ids, never what a
 // person wrote.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { limit } from './flow.mjs';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
 import { isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
-import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, MERGE_TRIES, TEAM_WORKS, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
+import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, mergeSaidAt, MERGE_TRIES, TEAM_WORKS, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
 import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, agentIssueLooked, agentIssuesToAdd, claudeTakes, nightlyNoResult, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
 import { issuesDoor } from './issues-door.mjs';
 import { LINEAR_DAYS, watchIssues } from './user-issues-linear.mjs';
@@ -68,7 +68,7 @@ import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { FILM_STILL, filmStillOf } from './film-still.mjs';
 import { askStrategist, needsPlan, planSummary, RAISED_MARK, raisedComment, toRaise } from './user-issues-plan.mjs';
 import { messagesOf, refusedOf } from './claude-usage.mjs';
-import { branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, filmsToTake, goesFirst, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, fixPullsWaiting, FIX_PULLS_MAX, notesForClaude, orderForClaude, orderWhilePullsWait, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { approvedVersion, branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, filmsToTake, goesFirst, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, fixPullsWaiting, FIX_PULLS_MAX, notesForClaude, orderForClaude, orderWhilePullsWait, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -579,11 +579,15 @@ async function fixContext(dir, id) {
   const askFirst = go && (notes?.askFirst === true || saysAskFirst(told.filter((n) => n.claude !== true).map((n) => n.text)));
   // A developer claimed the issue on the ops dashboard: Claude assists them, and its change never merges by itself.
   const claimed = notes?.claimed === true;
+  // "Merge it" stays with the issue while Claude changes the fix to get it into main: the version the person said yes
+  // to, for the manager and the reviewer to compare with, kept where Claude cannot write (saidPatch).
+  const said = mergeSaidFor(id, dir, told);
+  const saidBy = said ? { mergeSaid: { at: said, words: redact(text(told.find((n) => n.at && Date.parse(n.at) === Date.parse(said))?.text)), patch: join(dir, 'approved.patch') } } : {};
   if (repair) {
     const draft = draftOnto(dir, fixBranch(id));
     const before = draft.applied ? worktreeHash(dir) : null;
-    if (process.env.FIX_NOTES) writeFileSync(process.env.FIX_NOTES, JSON.stringify({ ids: [], repair: { pr: repair.pr, draft: before }, go, byClaude, askFirst, claimed }));
-    writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, repair: { ...repair, draft }, ...(go ? { fixIt: { askFirst, ...(byClaude ? { from: 'look' } : {}) } } : {}), ...(claimed ? { claimed: true } : {}) }, null, 2));
+    if (process.env.FIX_NOTES) writeFileSync(process.env.FIX_NOTES, JSON.stringify({ ids: [], repair: { pr: repair.pr, draft: before }, go, byClaude, askFirst, claimed, mergeSaid: said }));
+    writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, repair: { ...repair, draft }, ...saidBy, ...(go ? { fixIt: { askFirst, ...(byClaude ? { from: 'look' } : {}) } } : {}), ...(claimed ? { claimed: true } : {}) }, null, 2));
     console.log(`${id}: handed to Claude to get PR ${repair.pr} into main (${draft.applied ? 'its change applied' : 'its change does not apply to main'}, ${plural(repair.failures.length, 'failed job')})`);
     return;
   }
@@ -593,12 +597,12 @@ async function fixContext(dir, id) {
     before: (Array.isArray(notes.before) ? notes.before : []).map((n) => ({ at: n.at, text: redact(n.text), answer: n.answer ?? null, ...fromOf(n) })),
     draft: draftOnto(dir, fixBranch(id))
   } : {};
-  if (waiting.length || claimed) {
+  if (waiting.length || claimed || said) {
     // The change as it is before Claude (staged, so `git diff` shows only what Claude adds), to say after
     // it whether Claude changed anything: kept where Claude does not write.
     const before = instructed.draft?.applied ? worktreeHash(dir) : null;
     // Whether the admin's own words can mean "merge it as it is": read here, where Claude cannot write.
-    if (process.env.FIX_NOTES) writeFileSync(process.env.FIX_NOTES, JSON.stringify({ ids: waiting.map((n) => n.id), draft: before, saysMerge: saysMerge(waiting.filter((n) => !text(n.thread) && n.claude !== true).map((n) => n.text)), go, byClaude, person, last, askFirst, claimed }));
+    if (process.env.FIX_NOTES) writeFileSync(process.env.FIX_NOTES, JSON.stringify({ ids: waiting.map((n) => n.id), draft: before, saysMerge: saysMerge(waiting.filter((n) => !text(n.thread) && n.claude !== true).map((n) => n.text)), go, byClaude, person, last, askFirst, claimed, mergeSaid: said }));
   }
   // The manager's last plan, when the cause was not proven yet: Claude goes on from it, with what its probe printed.
   const lastPlan = isObj(notes?.plan) && text(notes.plan.next) ? { next: text(notes.plan.next), steps: text(notes.plan.steps) || null, probe: text(notes.plan.probe) || null, tries: Number(notes.plan.tries) || 1, at: text(notes.plan.at), reads: readsOf(notes.plan.reads) } : null;
@@ -617,7 +621,7 @@ async function fixContext(dir, id) {
   // The work of others that may already fix it: open pull requests and the merges of the last two days
   // (docs/decisions/2026-12-17-prove-once-before-the-merge.md; LAN-508 got a second fix while a thread merged one).
   await othersWork(dir, id);
-  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst, ...(byClaude ? { from: 'look' } : {}) } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}), ...(group ? { group } : {}) }, null, 2));
+  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...saidBy, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst, ...(byClaude ? { from: 'look' } : {}) } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}), ...(group ? { group } : {}) }, null, 2));
   if (choices) console.log(`${id}: with ${plural(choices.lessons.length, 'rule')} learned from the admins' answers, ${plural(choices.answers.length, 'answered instruction')} and ${plural(choices.handled.length, 'issue')} they closed`);
   console.log(`${id}: handed to Claude for a draft fix${waiting.length ? `, with ${plural(waiting.length, 'instruction')} from the ops dashboard${instructed.draft.branch ? ` and its draft fix (${instructed.draft.applied ? 'applied' : 'not applied'})` : ''}` : ''}`);
 }
@@ -680,6 +684,35 @@ function draftOnto(dir, branch) {
   }
 }
 
+/** Where the version a person said to merge is kept, beside FIX_NOTES: outside the checkout, so Claude cannot change it. */
+const saidPatch = () => (process.env.FIX_NOTES ? `${process.env.FIX_NOTES}.approved.patch` : null);
+
+/**
+ * When a person said "merge it" on this issue and it still stands (mergeSaidAt), with the version they said it to in
+ * saidPatch() and in <dir>/approved.patch for Claude to read. Null when nobody did, when that version got into main (a
+ * "merge it" is for one fix), or when it cannot be read: then the fix waits for a developer, as any other.
+ */
+function mergeSaidFor(id, dir, told) {
+  const at = mergeSaidAt(told);
+  const path = saidPatch();
+  if (!at || !path) return null;
+  try {
+    const branch = fixBranch(id);
+    if (!git(['ls-remote', '--heads', 'origin', branch]).trim()) return null;
+    const ref = `refs/remotes/origin/${branch}`;
+    git(['fetch', '-q', '--depth=600', 'origin', `+refs/heads/${branch}:${ref}`]);
+    const patch = approvedVersion(git, ref, at);
+    if (!patch) return null;
+    writeFileSync(path, patch);
+    writeFileSync(join(dir, 'approved.patch'), patch);
+    console.log(`${id}: a person said to merge this fix, and that still stands`);
+    return at;
+  } catch (e) {
+    console.log(`${id}: the version a person said to merge could not be read (${String(e instanceof Error ? e.message : e).split('\n')[0].slice(0, 120)})`);
+    return null;
+  }
+}
+
 /**
  * After Claude: what it changed, as a patch, and its fix.json, checked, in FIX_OUT. Runs nothing
  * of the change. The workflow runs it from a copy made before Claude, with GIT_DIR a copy of the
@@ -728,7 +761,12 @@ function fixPatch(dir) {
   // A verdict that means "no change" with a change, or "approved" without the admin's word, is a change a developer reads.
   if (patch && ['not_a_bug', 'unconfirmed'].includes(fix.verdict)) fix.verdict = 'review';
   // "Merge it as it is": the admin's words say so, the manager's verdict is `approved`, and the draft fix is as it was.
-  const approved = noteIds.length > 0 && notes?.saysMerge === true && fix.verdict === 'approved' && Boolean(patch) && !changed;
+  const asItIs = noteIds.length > 0 && notes?.saysMerge === true && fix.verdict === 'approved' && Boolean(patch) && !changed;
+  // The "merge it" stays when Claude had to change the code (a conflict with main, a red check): the manager says that
+  // the fix still does what the person said yes to, and the reviewer compares the two versions (gate, `again`).
+  const again = !asItIs && changed && fix.verdict === 'approved' && typeof notes?.mergeSaid === 'string' && existsSync(saidPatch() ?? '');
+  if (again) copyFileSync(saidPatch(), join(out, 'approved.patch'));
+  const approved = asItIs || again;
   if (fix.verdict === 'approved' && !approved) fix.verdict = 'review';
   // The changes in Linear the manager chose from the admin's instruction; none in a run with no instruction.
   const linear = noteIds.length > 0 && notes?.person !== false ? fix.linear : [];
@@ -757,8 +795,8 @@ function fixPatch(dir) {
     }
   }
   // `go`, `askFirst` and `claimed` as fixContext read them before Claude: the gate reads them (gateInput).
-  if (noteIds.length || notes?.go === true || notes?.claimed === true) {
-    writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids: noteIds, changed: changed && Boolean(patch), approved, saysMerge: notes?.saysMerge === true, linear, go: notes?.go === true, byClaude: notes?.byClaude === true, person: notes?.person !== false, last: notes?.last === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
+  if (noteIds.length || notes?.go === true || notes?.claimed === true || again) {
+    writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids: noteIds, changed: changed && Boolean(patch), approved, again, saysMerge: notes?.saysMerge === true, linear, go: notes?.go === true, byClaude: notes?.byClaude === true, person: notes?.person !== false, last: notes?.last === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
   }
   // A pull request handed back by the job `follow`: which, and whether Claude changed its change.
   if (Number.isInteger(notes?.repair?.pr)) writeFileSync(join(out, 'repair.json'), JSON.stringify({ pr: notes.repair.pr, changed: Boolean(patch) && notes.repair.draft !== worktreeHash(dir) }));
@@ -1017,6 +1055,24 @@ async function fixOpen(dir, id) {
     return { open: null, merged: null };
   }
 
+  /**
+   * A pull request merges because a person said "merge it": the fix they read (`result` 'answered'), or the same fix
+   * that Claude changed since to get it into main ('changed'). LangQuest's GitHub App marks it ready, so its checks
+   * start, and turns on auto-merge.
+   */
+  async function mergeAsSaid(pr, found, result) {
+    await github('PATCH', `/pulls/${pr.number}`, { body: fixBody(issue, fix, checks, run, team) });
+    const ready = found.draft !== true || (await graphql('mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }', { id: found.node_id }, process.env.PR_TOKEN))?.markPullRequestReadyForReview?.pullRequest?.isDraft === false;
+    if (!ready || !autoMerge(pr.number)) {
+      await tell({ record: waits(pr.number, { reason: 'app', why: 'GitHub did not let the App make the pull request ready and turn on auto-merge.' }), result, pr: pr.number, extra: 'GitHub did not let the workflow merge the draft fix. Mark it Ready for review and merge it on GitHub.' });
+      return;
+    }
+    await label(pr.number, true);
+    await api.comment(issue.id, fixComment(pr, checks, decision));
+    await tell({ record: fixRecord(id, { decision: 'merge', why: decision.why, pr: pr.number }, fix, plan, input.vet, shots), result, pr: pr.number, extra: 'The draft fix merges when its checks pass.' });
+    console.log(`${id}: PR ${pr.number} merges without a person, as an admin said${result === 'changed' ? '; Claude changed the code since then' : ''}`);
+  }
+
   async function openFix() {
     const repairPath = join(dir, 'fix', 'repair.json');
     if (existsSync(repairPath)) return repairOpen({ id, issue, fix, checks, plan, input, decision, shots, run, repair: readJson(repairPath), ownPath, tell });
@@ -1119,25 +1175,13 @@ A fix Claude wrote for the watch for user issues: ${run}
     if (there && !replace) {
       const pr = found ? { number: found.number, url: found.html_url } : null;
       // "Merge it": the draft fix the admin read, as it is, by the admin's own word.
-      if (noteIds.length && notes.approved === true && pr) {
+      if (noteIds.length && notes.approved === true && notes.again !== true && pr) {
         if (!decision.merge) {
           await tell({ record: waits(pr.number), result: 'answered', pr: pr.number, extra: `The draft fix did not merge. ${decision.why}` });
           console.log(`${id}: the admin said to merge PR ${pr.number}, and the gate says it waits (${decision.reason})`);
           return;
         }
-        await github('PATCH', `/pulls/${pr.number}`, { body: fixBody(issue, fix, checks, run, team) });
-        // LangQuest's GitHub App marks it ready, so its checks start, and turns on auto-merge.
-        const ready = found.draft !== true || (await graphql('mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }', { id: found.node_id }, process.env.PR_TOKEN))?.markPullRequestReadyForReview?.pullRequest?.isDraft === false;
-        const merging = ready && autoMerge(pr.number);
-        if (!merging) {
-          await tell({ record: waits(pr.number, { reason: 'app', why: 'GitHub did not let the App make the pull request ready and turn on auto-merge.' }), result: 'answered', pr: pr.number, extra: 'GitHub did not let the workflow merge the draft fix. Mark it Ready for review and merge it on GitHub.' });
-          return;
-        }
-        await label(pr.number, true);
-        await api.comment(issue.id, fixComment(pr, checks, decision));
-        await tell({ record: fixRecord(id, { decision: 'merge', why: decision.why, pr: pr.number }, fix, plan, input.vet, shots), result: 'answered', pr: pr.number, extra: 'The draft fix merges when its checks pass.' });
-        console.log(`${id}: PR ${pr.number} merges without a person, as an admin said`);
-        return;
+        return mergeAsSaid(pr, found, 'answered');
       }
       if (noteIds.length && notes.changed !== true) {
         // The admin said to merge it, and it does not merge: the card says why, whatever Claude wrote (LAN-220).
@@ -1156,7 +1200,10 @@ A fix Claude wrote for the watch for user issues: ${run}
         console.log(`${id}: ${branch} has no open pull request; nothing pushed`);
         return;
       }
-      const patchPath = existsSync(checkedPath) ? checkedPath : ownPath;
+      // The admin's "merge it" stays with the issue: Claude changed the code to get the fix into main, and the fix does
+      // the same thing (gate, `again`). So it merges, with the manager's own patch, as every fix that merges.
+      let stays = decision.merge && decision.approved === true;
+      const patchPath = !stays && existsSync(checkedPath) ? checkedPath : ownPath;
       try {
         // One commit on the branch with the change on main as it is now (onMainNow): the branch's head and main are its parents.
         const ref = `refs/remotes/origin/${branch}`;
@@ -1164,25 +1211,42 @@ A fix Claude wrote for the watch for user issues: ${run}
         git(['apply', '--index', patchPath]);
         const now = onMainNow();
         const commit = git([...author, 'commit-tree', now.tree, '-p', git(['rev-parse', ref]).trim(), '-p', now.main, '-F', '-'], message).trim();
-        git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
+        if (stays) {
+          try {
+            pushAsApp(commit, branch);
+          } catch {
+            stays = false;
+          }
+        }
+        if (!stays) git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
       } catch (e) {
         if (noteIds.length) await tell({ result: 'none', pr: pr.number, extra: 'The workflow could not put the change on the draft fix (see the run).' });
         else await tell({ record: waits(pr.number, { reason: decision.reason ?? 'review', why: `Claude wrote a new fix, and the workflow could not put it on the draft fix (see the run). The draft fix is as it was.` }) });
         throw e;
       }
+      if (stays) return mergeAsSaid(pr, found, 'changed');
       // A change after an instruction waits for the developer who sent it. A new try's change goes on the draft
       // fix the issue has, which a developer reads.
-      const d = person
-        ? (decision.merge ? { reason: 'instruction', why: 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.' } : decision)
+      const d = decision.approved
+        ? { reason: 'app', why: 'A developer said to merge it, and GitHub did not let LangQuest\'s GitHub App push the change, so its checks did not start.' }
+        : person ? (decision.merge ? { reason: 'instruction', why: 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.' } : decision)
         : (decision.merge ? { reason: 'review', why: 'The issue has a draft fix already. Claude put its new change on it, so a developer reads it.' } : decision);
       await github('PATCH', `/pulls/${pr.number}`, { body: fixBody(issue, fix, checks, run, { decision: { merge: false, ...d }, vet: input.vet }) });
       // The built-in token's push starts no checks. A draft's checks run when a person marks it Ready for review.
       const draft = found.draft === true || (await toDraft(found.node_id));
       await label(pr.number, false);
       await api.comment(issue.id, updateComment(pr, checks, person));
-      await tell({ record: waits(pr.number, d), result: 'changed', pr: pr.number, extra: draft ? '' : 'The pull request is not a draft, so its checks did not run on this change. Push to it or open it again to run them.' });
+      // The admin said to merge it, and it does not merge: the card says why, whatever Claude wrote (LAN-220).
+      const why = input.again ? d.why : notMerging(notes);
+      if (why) fix.answer = dropMergeClaims(fix.answer);
+      await tell({ record: waits(pr.number, d), result: 'changed', pr: pr.number, extra: draft ? why : 'The pull request is not a draft, so its checks did not run on this change. Push to it or open it again to run them.' });
       console.log(`${id}: draft fix PR ${pr.number} changed ${person ? 'after an instruction' : 'by a new try'}`);
       return;
+    }
+    // A person closed the pull request they had said to merge: they took it back, so a developer reads the new one.
+    if (decision.approved) {
+      const why = 'A developer said to merge the fix, and its pull request was closed after that. So a developer reads the new one.';
+      Object.assign(decision, { merge: false, approved: false, reason: 'review', why });
     }
     // A new fix. One that merges without a person is the manager's own patch, opened by the App.
     const patchPath = decision.merge || !existsSync(checkedPath) ? ownPath : checkedPath;

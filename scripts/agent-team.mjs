@@ -270,6 +270,23 @@ export const saysMerge = (texts) => (Array.isArray(texts) ? texts : []).some((t)
 const ASK_FIRST_WORDS = /\b(ask me|check with me|wait for (me|my)|(my|your) (ok|okay|yes|input|approval|go)\b|show me|let me (see|look|check|read|review)|before (it |you |this )?(merge|merging|merges|goes in|ships)|(don'?t|do not|never) (auto-?)?merge|not (auto-?)?merge|hold (it|the (fix|change|merge)))/i;
 export const saysAskFirst = (texts) => (Array.isArray(texts) ? texts : []).some((t) => ASK_FIRST_WORDS.test(String(t ?? '')));
 
+/**
+ * When a person last said "merge it" on the issue's card, and did not take it back later ("don't merge", "show me
+ * first"); null when nobody did. It stays with the issue while Claude changes the fix to get it into main
+ * (docs/decisions/2026-12-31-a-merge-it-stays-with-the-issue.md). `notes` are the card's instructions, in any order:
+ * a Claude thread's words and Claude's own hand-over never count. The words only say that it can be so: the manager
+ * reads what the person meant, and the reviewer whether the fix still does what they said yes to.
+ */
+export function mergeSaidAt(notes) {
+  let at = null;
+  const said = (Array.isArray(notes) ? notes : []).filter((n) => isObj(n) && !n.thread && n.claude !== true && Number.isFinite(Date.parse(n.at)));
+  for (const n of said.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    if (saysAskFirst([n.text])) at = null;
+    else if (saysMerge([n.text])) at = new Date(n.at).toISOString();
+  }
+  return at;
+}
+
 /** Why a fix waits on an issue a developer claimed (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
 export const CLAIMED_WHY = 'A developer claimed this issue on the ops dashboard. Claude\'s change is a suggestion: the developer reads it and merges it.';
 
@@ -329,15 +346,17 @@ function holdsOf({ verdict, changes, checks, vet, instructed, go, byClaude, askF
  *                (the flow's rule `film`)
  *   askFirst     the admin asked to see the change before it merges (Fix it's box, the instruction's words, or
  *                the manager's reading of them): the fix waits for the admin
- *   approved     that instruction says to merge the draft fix, the manager's verdict is `approved`, and the
- *                manager left the draft fix as it was
+ *   approved     a developer said to merge the fix ("merge it" on the issue's card), the manager's verdict is
+ *                `approved`, and the manager left the draft fix as it was, or `again`
+ *   again        Claude changed the code after that "merge it": the word stays with the issue while the fix does the
+ *                same thing for people, which the reviewer checks against the version the developer said yes to
  *   claimed      a developer claimed the issue on the ops dashboard: the team assists, and the fix waits for
  *                that developer (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md)
  *   app          the job holds LangQuest's GitHub App's token (it opens the pull request so its checks start)
  *   pictures     { before, after }: the picture job made a picture of the screen without the change and with it
  */
 export function gate(input, flow = FLOW) {
-  const { verdict, changes = [], checks = {}, vet = null, instructed = false, go = false, byClaude = false, askFirst = false, approved = false, claimed = false, app = true, pictures = {} } = input;
+  const { verdict, changes = [], checks = {}, vet = null, instructed = false, go = false, byClaude = false, askFirst = false, approved = false, again = false, claimed = false, app = true, pictures = {} } = input;
   const wait = (reason, why) => ({ merge: false, reason, why: cut(said(why), 600) });
   if (!verdict) return wait('unconfirmed', 'The manager gave no verdict.');
   if (!changes.length) {
@@ -350,7 +369,12 @@ export function gate(input, flow = FLOW) {
   // a draft fix may never change were refused before this, and guardrails still hold the merge.
   if (approved && goesTo(flow, 'yes', 'ok') === 'merge') {
     const stops = holds.find((h) => h.rule === 'app' || (h.reason === 'checks' && [checks.typecheck, checks.tests].includes('failed')));
-    return stops ? wait(stops.reason, stops.why) : { merge: true, approved: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
+    if (stops) return wait(stops.reason, stops.why);
+    if (!again) return { merge: true, approved: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
+    // Nobody read the code as it is now, so its checks must have run and the reviewer must find the same fix in it.
+    if (checks.typecheck !== 'passed' || !['passed', 'none'].includes(checks.tests)) return wait('checks', 'A developer said to merge it. Claude changed the code after that, and typecheck and the tests near the change did not both run and pass.');
+    if (!vet?.ok) return wait('reviewer', `A developer said to merge it. Claude changed the code after that, and the second Claude did not agree that the fix still does the same thing${vet?.why ? `: ${vet.why}` : '.'}`);
+    return { merge: true, approved: true, reason: null, why: `A developer said to merge it on the ops dashboard. Claude changed the code after that, and the fix still does the same thing: ${vet.why}` };
   }
   const isTrue = (rule) => holds.some((h) => h.rule === rule);
   const film = go && byClaude;
@@ -380,7 +404,7 @@ export const filmsMergeAlone = (flow = FLOW) => walk(flow, 'tests', { tests: { g
 /** Whether the reviewer must read the change: only when nothing else holds it, but the flow itself (reason `mode`). */
 export function reviewNeeded(input, flow = FLOW) {
   const before = gate({ ...input, vet: { ok: true, why: '-' }, app: true }, flow);
-  return (before.merge || before.reason === 'mode') && !input.approved;
+  return (before.merge || before.reason === 'mode') && (!input.approved || input.again === true);
 }
 
 // ---- pull requests ---------------------------------------------------------------------------------
@@ -578,7 +602,7 @@ export function gateInput(dir) {
   return {
     pictures,
     verdict: fix ? verdictOf(fix) : null, changes, checks: { typecheck: one(check.typecheck), tests: one(check.tests) },
-    vet: vetRaw ? checkVet(vetRaw) : null, instructed: Array.isArray(notes?.ids) && notes.ids.length > 0, approved: notes?.approved === true,
+    vet: vetRaw ? checkVet(vetRaw) : null, instructed: Array.isArray(notes?.ids) && notes.ids.length > 0, approved: notes?.approved === true, again: notes?.again === true,
     go: notes?.go === true, byClaude: notes?.byClaude === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true
   };
 }
