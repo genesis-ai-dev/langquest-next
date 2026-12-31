@@ -1,6 +1,8 @@
-# Open LINK (a langquestnext:// link) in the app. An iPhone first asks
-# "Open in “LangQuest Next”?", and the box stays over the next flow when no one
-# answers it (iOS 26 simulator, 2026-11-12): the flow says Open.
+# Open LINK (a langquestnext:// link) in the app, and on an iPhone wait until
+# SHOWS (words of the screen the link leads to) is there. An iPhone asks
+# "Open in “LangQuest Next”?" for the first link a new simulator opens, and the
+# box stays over the next flow when no one answers it (iOS 26 simulator,
+# 2026-11-12): the flow says Open.
 appId: com.frontierrnd.langquestnext
 ---
 - openLink: ${LINK}
@@ -17,12 +19,19 @@ appId: com.frontierrnd.langquestnext
             visible: "Open in .*"
           commands:
             - tapOn: "Open"
-            # sleep: after Open, the iPhone gives the app the link only when
-            # SpringBoard is free, and Maestro reading the screen keeps
-            # SpringBoard busy. A flow that looked for the link's screen at
-            # once held the link back for all 30 seconds it looked, and the app
-            # had it 3 seconds after the flow stopped looking (phone-tests run
-            # 167, 2026-12-11; runs 125 and 144 alike). So nothing can be
-            # watched here: the flow waits 5 seconds without reading the
-            # screen, then looks.
-            - evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+            # After Open, the iPhone's own link service holds the link before it
+            # gives it to the app: 0.07, 1.3 and 13.4 seconds for three links
+            # of one run (2026-12-27); a link with no box takes under 0.02. On
+            # 2026-12-22 and 23 a flow that looked for 35 seconds saw no link
+            # (AUTH-035, LAN-582). So look for SHOWS up to 20 times. The link is
+            # never opened again: one that the app loses still fails the flow.
+            - repeat:
+                times: 20
+                while:
+                  notVisible: ${SHOWS}
+                commands:
+                  # sleep: Maestro reading the screen keeps SpringBoard busy,
+                  # which can hold the link back for as long as the flow looks
+                  # (phone-tests run 167, 2026-12-11), so each look is short,
+                  # with 5 seconds before the next that do not read the screen.
+                  - evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"

@@ -77,6 +77,7 @@ tags:
     file: ../common/open-link.yaml
     env:
       LINK: "langquestnext://invite?token=${maestro.copiedText}"
+      SHOWS: "Invite for Ana Test"
 - extendedWaitUntil:
     visible: "Invite for Ana Test"
     timeout: 30000
