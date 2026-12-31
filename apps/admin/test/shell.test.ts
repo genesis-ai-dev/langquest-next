@@ -26,7 +26,8 @@ describe('the menu', () => {
     expect(NAV.filter((g) => g.fold).map((g) => [g.fold, [...g.ids]])).toEqual([['systems', ['jobs', 'database', 'traffic', 'storage', 'access', 'timings']]]);
     // Issues, where the team's issues are kept since they left Linear (docs/decisions/2026-12-21-issues-move-from-linear-into-the-database.md), made it 13.
     // Emails to the team, where each address chooses its emails (docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md), made it 14.
-    expect(NAV.filter((g) => !g.fold).flatMap((g) => [...g.ids]).length).toBe(14);
+    // Agent sessions, the record of the agents that use the app (docs/decisions/2026-12-31-agents-use-the-app-as-people-do.md), made it 15.
+    expect(NAV.filter((g) => !g.fold).flatMap((g) => [...g.ids]).length).toBe(15);
     // What the stores say is on Releases, so no page of its own.
     expect(GROUPS.some((g) => (g.id as string) === 'stores')).toBe(false);
     expect([...GROUPS.find((g) => g.id === 'releases')!.parts]).toEqual(expect.arrayContaining(['googleplay', 'appstore']));
