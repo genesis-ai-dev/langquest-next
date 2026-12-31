@@ -1,4 +1,6 @@
 import type { EventType } from './events';
+import { replyOf } from './passageNotes';
+import type { NoteAnchor } from './record';
 
 /**
  * Language-stream event types that cannot change what the projection pass
@@ -17,8 +19,9 @@ import type { EventType } from './events';
  * - `RecordingAdded` recordings, `BlobStored`/`BlobInvalidated` blobs,
  *   `AudioFormatSet` audioFormats, `CardVerseSet` cardVerses,
  *   `CardCleanUpSet` cardCleanUps
- * - `StudyStepMarked` study marks, which shape a passage's timeline, never
- *   its rows or counts
+ * - `NoteAdded` and `StudyStepMarked` notes and study marks, which shape a
+ *   passage's timeline, never its rows or counts; except a note that answers
+ *   another one, an Inbox row of whoever wrote that note (`answersANote`)
  * - `Material*`, `KeyTerm*`, `Reference*`/`PassageReferenceLinked`/
  *   `ReferencesUsed`, `CheckHelpSet`, `VersionReleased`, `ExternalValueSet`
  *   their own tables, which nothing above reads
@@ -26,8 +29,7 @@ import type { EventType } from './events';
  * Conservative on purpose: when unsure, a type is left out and its events
  * cost a full pass. Left out although they probably cannot matter:
  * `TakeArchived`, `ResponseRecorded` and the review team events. Never
- * listed: `NoteAdded` (a reply is an Inbox row of whoever wrote the note it
- * answers, LAN-727), `Redacted` (it removes something already folded), every
+ * listed: `Redacted` (it removes something already folded), every
  * organization event, and any type added later until someone reads its
  * reducer case and adds it here. `packages/core/test/quiet.test.ts` holds
  * the claim.
@@ -39,6 +41,7 @@ export const eventsThatCannotChangeInbox: ReadonlySet<EventType> = new Set<Event
   'v1.BlobStored',
   'v1.BlobInvalidated',
   'v1.AudioFormatSet',
+  'v1.NoteAdded',
   'v1.StudyStepMarked',
   'v1.MaterialDefined',
   'v1.MaterialFieldSet',
@@ -71,8 +74,21 @@ export const eventsThatCannotChangeReport: ReadonlySet<EventType> = new Set<Even
   [...eventsThatCannotChangeInbox].filter((t) => !['v1.RecordingAdded', 'v1.CardVerseSet', 'v1.BlobStored', 'v1.BlobInvalidated'].includes(t))
 );
 
-/** True when every event is one of `eventsThatCannotChangeReport`: the pass may skip the language's fold. */
-export function onlyEventsThatLeaveTheReport(events: Iterable<{ type: string }>): boolean {
-  for (const e of events) if (!eventsThatCannotChangeReport.has(e.type as EventType)) return false;
+/**
+ * A note that answers another note: the Inbox of whoever wrote that note gets a row for it (LAN-727), though every
+ * other note is quiet. People leave a note at almost every listen, so all notes stay in the quiet set.
+ */
+export function answersANote(e: { type: string; payload?: unknown }): boolean {
+  if (e.type !== 'v1.NoteAdded') return false;
+  const anchor = (e.payload as { anchor?: NoteAnchor } | undefined)?.anchor;
+  return anchor ? replyOf(anchor) !== null : false;
+}
+
+/**
+ * True when every event is one of `eventsThatCannotChangeReport` and none answers a note: the pass may skip the
+ * language's fold.
+ */
+export function onlyEventsThatLeaveTheReport(events: Iterable<{ type: string; payload?: unknown }>): boolean {
+  for (const e of events) if (!eventsThatCannotChangeReport.has(e.type as EventType) || answersANote(e)) return false;
   return true;
 }

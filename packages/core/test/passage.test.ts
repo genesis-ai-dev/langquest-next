@@ -629,8 +629,10 @@ describe('notes on what a check shows (decisions.md 149)', () => {
     p.run('akol', (c) => c.withdrawNote({ commandId: 'w', noteId: 'note:b' }));
     expect(rows('deng')).toEqual([]);
     expect(rows('ayen')).toHaveLength(1);
-    // The server's pass reads a note as news, or it would never write the row (decisions.md 68).
-    expect(onlyEventsThatLeaveTheReport([{ type: 'v1.NoteAdded' }])).toBe(false);
+    // The server's pass reads a reply as news, or it would never write the row; any other note stays quiet (decisions.md 68).
+    const note = (anchor: object) => [{ type: 'v1.NoteAdded', payload: { noteId: 'x', unitId: 'john3', anchor, text: 'A note.' } }];
+    expect(onlyEventsThatLeaveTheReport(note({ kind: 'passage', replyTo: 'note:n' }))).toBe(false);
+    expect(onlyEventsThatLeaveTheReport(note({ kind: 'passage' }))).toBe(true);
   });
 
   it('notes sent with a review are its own: listed with it, not as History entries of their own, and taken back with it', () => {

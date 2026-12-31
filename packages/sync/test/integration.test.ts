@@ -419,18 +419,25 @@ describe.skipIf(!up)('integration: two real users against local Supabase', () =>
       .order('server_seq', { ascending: false }).limit(1);
     expect(Number(snap.data?.[0]?.server_seq)).toBe(1);
 
+    // A reply to a note is an Inbox row of whoever wrote it, so it folds, though a note is quiet (LAN-727).
+    await a.append('v1.NoteAdded', { noteId: 'n2', unitId: 'u1', anchor: { kind: 'verse', verse: '1:1', translation: 'BSB', replyTo: 'n1' }, text: 'An answer.' });
+    await a.sync();
+    expect((await runProjections(service)).languages).toBeGreaterThanOrEqual(1);
+    expect(await markOf()).toBe(3);
+    expect(await inputsSeq()).toBe(3);
+
     await a.append('v1.RecordingAdded', { recordingId: 'r1', unitId: 'u1', kind: 'target', cards: [{ hash: 'h1', durationMs: 10 }] });
     await a.sync();
     const audio = await runProjections(service);
     expect(audio.languages).toBeGreaterThanOrEqual(1);
-    expect(await markOf()).toBe(3);
-    expect(await inputsSeq()).toBe(3);
+    expect(await markOf()).toBe(4);
+    expect(await inputsSeq()).toBe(4);
 
     await a.append('v1.UnitAdded', { unitId: 'u2', parentUnitId: null, kind: 'passage', label: 'P2', order: 'a1' });
     await a.sync();
     const loud = await runProjections(service);
     expect(loud.languages).toBeGreaterThanOrEqual(1);
-    expect(await markOf()).toBe(4);
+    expect(await markOf()).toBe(5);
   });
 
   it('the projection pass leaves a language alone when the organization moved in a way it does not read', async () => {
