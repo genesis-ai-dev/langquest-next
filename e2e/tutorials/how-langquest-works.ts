@@ -339,7 +339,13 @@ export const howLangQuestWorks: Tutorial = {
     },
     {
       screen: 'workspace',
-      atSpeech: 15,
+      // Stopped in the pause after the second part, once the recorder says it listens again. A stop timed to the second
+      // came just after the reader had gone on: that sound was in no part, and showed as tall dark bars (Hindi, 2026-12-31).
+      atSpeech: 11,
+      first: async (page) => {
+        await shows(page, 'live-part-2');
+        await words(page, uiText('recording.recorder.listeningPause')).waitFor({ timeout: 30_000 });
+      },
       part: (page) => id(page, 'record-button'),
       tap: true,
       until: (page) => shows(page, 'live-part-2'),
