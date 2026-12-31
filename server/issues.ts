@@ -15,7 +15,7 @@ export class IssueError extends Error {
   }
 }
 
-/** An issue's state, as ops.user_issues keeps it (migration 20261124200000_user_issue_states_now.sql). */
+/** An issue's state, and the newest pull request it links. */
 export interface IssueState {
   issue: string; state: string; closed: boolean; closedAt: string | null; fixedBy: number | null;
   /** Its title without the watch's "User issue: ", for the ops dashboard's card (migration 20261214170000_user_issue_titles_follow_linear.sql). */

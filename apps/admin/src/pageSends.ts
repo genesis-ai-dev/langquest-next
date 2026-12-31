@@ -52,8 +52,11 @@ button[aria-busy="true"]::before { content: ''; width: 12px; height: 12px; margi
 
 /** Pure: apps/admin/test/sends.test.ts runs these with new Function. */
 export const SEND_LOGIC = String.raw`
-/** The minutes past each hour (UTC) that a job starts: Claude's fix run for the videos, and the watch of user issues. */
-const FIX_RUN_MINUTES = [20, 50], WATCH_MINUTES = [0, 15, 30, 45];
+/**
+ * The minutes past each hour (UTC) by which a job starts at the latest when something waits for it: Claude's fix run for
+ * the videos, and the watch of user issues. Something new starts them at once (apps/web/worker/agentStarts.ts).
+ */
+const FIX_RUN_MINUTES = [0, 15, 30, 45], WATCH_MINUTES = [0, 15, 30, 45];
 /** The next start of a job that starts at these minutes of each hour, after now (ms). */
 function nextRun(now, minutes) {
   const d = new Date(now);

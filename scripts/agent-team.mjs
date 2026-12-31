@@ -505,7 +505,7 @@ export const MERGE_MARK = '<!-- agent-team: merges without a person -->';
  */
 export const APPROVED_MARK = '<!-- agent-team: a developer said to merge it -->';
 
-/** The hidden line of a pull request that merges by itself after a time, when nobody stops it (the flow's stage `day`). The ops dashboard reads it (apps/admin/src/sources/fixes.ts). */
+/** The hidden line of a pull request that merges by itself after a time, when nobody stops it (the flow's stage `day`). The ops dashboard reads it (server/pulls.ts mergesAfter). */
 export const dayMark = (at) => `<!-- agent-team: merges after ${at} -->`;
 const DAY_MARK = /^<!-- agent-team: merges after (\d{4}-\d{2}-\d{2}T[\d:.]+Z) -->$/;
 /** The hidden line of one that had its day: a repair of it on its way into main does not wait again. */
@@ -1023,7 +1023,7 @@ export async function follow() {
   repairs.push(...found.repairs);
   fixes.push(...found.fixes);
   output({ repairs: JSON.stringify(repairs) });
-  if (fixes.length) await call('POST', { sha: git('rev-parse', 'HEAD').trim(), runUrl: runUrl(process.env), looked: [], grew: [], states: [], notes: answers, fixes });
+  if (fixes.length) await call('POST', { sha: git('rev-parse', 'HEAD').trim(), runUrl: runUrl(process.env), looked: [], grew: [], notes: answers, fixes });
   else console.log('no pull request of the team waits for a developer now');
 }
 

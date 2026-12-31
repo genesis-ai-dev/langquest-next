@@ -342,7 +342,8 @@ with one Linear issue keeps its box to tell Claude what to do. The question
 goes as `card-question` with the card's key (`line:<key>[:<subject>]` or
 `page:<section>`), its title and its words as the page shows them, without
 the talk and the record. Names, addresses and words we do not know go as
-`[hidden]` (`docs/production-reads.md`, "What people write"). `card-questions.yml` takes it within 5 minutes:
+`[hidden]` (`docs/production-reads.md`, "What people write"). `card-questions.yml` starts
+at once for it (`docs/dashboard-truth.md`, "What starts an agent"):
 Claude reads the code, production and the logs as agent_reader, and public
 web pages when the answer needs them (the card-questions skill). The page
 reads each card's questions from `/ops/api/questions`
@@ -376,7 +377,7 @@ part's answer as it came, and draws it without the resolved lines, so the
 Overview, the menu's counts and each page agree.
 
 Claude decides whether a resolved problem came back, from what the line
-counts. The workflow `card-questions.yml` (every 5 minutes) asks the app
+counts. The workflow `card-questions.yml` (started when a check is due) asks the app
 Worker's door for the resolves due a check (`GET /api/card-questions?resolves=1`,
 `ops_line_resolves_due()`: open, not found back, last tried more than 3 hours
 ago, at most 20), each with the line's words now (`OpsLines.shown()`).
@@ -523,8 +524,8 @@ without showing it, and once you have the ones you want, run
   `langquest-next` repository; Repository permissions: Actions Read and
   Contents Read; an expiry.
 - **`OPS_RUN_GITHUB_TOKEN`** (not read-only, and on the app's Worker, not
-  this one: a message to Claude starts its run at once,
-  `apps/web/worker/startRun.ts`, and the pull requests are read into the
+  this one: what waits for Claude starts its run at once,
+  `apps/web/worker/agentStarts.ts`, and the pull requests are read into the
   database, `docs/dashboard-truth.md`; without it a message from a card waits
   for the schedule, the chat on the map does not answer, and no pull request
   is kept). github.com > Settings > Developer

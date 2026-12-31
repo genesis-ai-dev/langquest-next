@@ -82,11 +82,11 @@ function stNextUtc(now, hour, minute) {
   const t = new Date(now); t.setUTCHours(hour, minute, 0, 0);
   return t.getTime() > now ? t.getTime() : t.getTime() + 86400000;
 }
-/** When a stage works next: the filming 20:10 UTC, Claude's look 10:00 UTC, a change at :20 and :50, YouTube's day at midnight in California. Null: at any time. */
+/** When a stage works next: the filming 20:10 UTC, Claude's look 10:00 UTC, a change at the quarter of an hour at the latest, YouTube's day at midnight in California. Null: at any time. */
 function stNext(key, now) {
   if (key === 'film') return stNextUtc(now, 20, 10);
   if (key === 'look') return stNextUtc(now, 10, 0);
-  if (key === 'change') { const t = new Date(now); t.setUTCSeconds(0, 0); do t.setUTCMinutes(t.getUTCMinutes() + 1); while (t.getUTCMinutes() % 30 !== 20); return t.getTime(); }
+  if (key === 'change') { const t = new Date(now); t.setUTCSeconds(0, 0); do t.setUTCMinutes(t.getUTCMinutes() + 1); while (t.getUTCMinutes() % 15 !== 0); return t.getTime(); }
   if (key === 'tube') {
     const hour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' });
     const t = new Date(now); t.setUTCMinutes(0, 0, 0);

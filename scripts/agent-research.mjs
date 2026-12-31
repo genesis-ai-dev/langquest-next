@@ -249,7 +249,7 @@ async function report(dir) {
   const day = new Date(team?.run?.startedAt ?? Date.now()).toISOString().slice(0, 10);
   const reportOut = dayReport(team, twins, { day, run: team?.run, session });
   if (research.length || reportOut) {
-    const done = await call('POST', { sha: git(['rev-parse', 'HEAD']), runUrl: run, looked: [], grew: [], states: [], research, ...(reportOut ? { report: reportOut } : {}) });
+    const done = await call('POST', { sha: git(['rev-parse', 'HEAD']), runUrl: run, looked: [], grew: [], research, ...(reportOut ? { report: reportOut } : {}) });
     console.log(`told the Worker: ${done.research ?? 0} items${reportOut ? ', and the day\'s report' : ''}`);
   }
   // Only counts reach this public log: the words go to the Worker and to the issues.

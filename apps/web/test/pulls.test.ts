@@ -46,7 +46,7 @@ describe('what a pull request says of itself', () => {
 });
 
 /** A GitHub and a database that remember what they were asked. */
-function world(pulls: Pull[], known: Known, main = 'm2') {
+function world(pulls: Pull[], known: Known, main = 'm2', events: Record<number, string[]> = {}) {
   const asked: string[] = [], kept: { swept?: boolean; told?: boolean; main?: string; readAt: string; pulls: PullRow[] }[] = [];
   const deps: PullDeps = {
     github: async <T,>(path: string) => {
@@ -54,7 +54,8 @@ function world(pulls: Pull[], known: Known, main = 'm2') {
       const one = /^\/pulls\/(\d+)$/.exec(path)?.[1], state = /state=(open|closed)/.exec(path)?.[1];
       if (path === '/git/ref/heads/main') return { object: { sha: main } } as T;
       if (path.includes('/check-runs')) return { check_runs: [{ name: 'gate', status: 'completed', conclusion: 'success', completed_at: T }] } as T;
-      if (path.includes('/events')) return [{ event: 'auto_merge_enabled', created_at: T }] as T;
+      const of = /^\/issues\/(\d+)\/events/.exec(path)?.[1];
+      if (of) return ['auto_merge_enabled', ...(events[Number(of)] ?? [])].map((event) => ({ event, created_at: T })) as T;
       if (one) {
         const p = pulls.find((x) => x.number === Number(one));
         if (!p) throw new Error('HTTP 404');
@@ -100,6 +101,19 @@ describe('the read of all pull requests', () => {
     expect(kept[0]!.pulls[0]).not.toHaveProperty('conflict');
   });
 
+  it('knows that one in the merge queue merges by itself, though GitHub says that its auto-merge is off', async () => {
+    const known = { sweptAt: '2026-12-31T11:59:00Z', pulls: [1, 2, 3].map((n) => ({ ...knownOf(pull(n)), autoMerge: n < 3 })) };
+    // 1 is in the queue; 2 fell out of it; 3 never had a merge started, so nobody asks about it.
+    const { deps, asked, kept } = world([pull(1), pull(2), pull(3)], known, 'm2', { 1: ['added_to_merge_queue'], 2: ['added_to_merge_queue', 'removed_from_merge_queue'] });
+    await sweepPulls(deps);
+    expect(kept[0]!.pulls.map((p) => [p.number, p.autoMerge, p.checks])).toEqual([[1, true, 'passed'], [2, false, undefined]]);
+    expect(asked.some((a) => a.startsWith('/issues/3/'))).toBe(false);
+    // GitHub's message that the queue took it.
+    const told = world([pull(1)], known, 'm2', { 1: ['added_to_merge_queue'] });
+    await readPulls(told.deps, [1]);
+    expect(told.kept[0]!.pulls[0]).toMatchObject({ autoMerge: true, checks: 'passed' });
+  });
+
   it('keeps nothing when a list did not answer', async () => {
     const { deps, kept } = world([], { sweptAt: null, pulls: [] });
     await expect(sweepPulls({ ...deps, github: async () => { throw new Error('GitHub: HTTP 502'); } })).rejects.toThrow('502');
@@ -111,7 +125,7 @@ describe('the read that a message asks for', () => {
   it('reads that pull request alone, and again when the answer is from before the change', async () => {
     const { deps, asked, kept } = world([pull(7, { updated_at: '2026-12-31T11:00:00Z' })], { sweptAt: T, pulls: [] });
     await readPulls(deps, [7, 7], '2026-12-31T11:00:05Z');
-    expect(asked).toEqual(['/git/ref/heads/main', '/pulls/7', 'wait', '/pulls/7']);
+    expect(asked).toEqual(['/git/ref/heads/main', '/pulls/7', 'wait', '/pulls/7', '/issues/7/events?per_page=100']);
     expect(kept).toMatchObject([{ told: true, pulls: [{ number: 7, conflict: false }] }]);
     expect(kept[0]).not.toHaveProperty('swept');
   });

@@ -270,7 +270,10 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   `read_back_bad`, `only_there`; `docs/blobs.md`, The second copy), the
   repository's pull requests read from GitHub (`github_pulls`, at least every
   five minutes: `read`, `changed`, `unread`; `docs/dashboard-truth.md`), the
-  snapshot purge (`snapshot_purge`: `snapshots`, `rows` and `staged`
+  starts of the agents (`agent_starts`, at least each quarter of an hour:
+  `look`, problems the watch's look found, `started`, `refused`; the same
+  document), the comparison with GitHub each night (`github_compare`: `read`,
+  `corrected`, `differences`), the snapshot purge (`snapshot_purge`: `snapshots`, `rows` and `staged`
   removed, every 10 minutes in the database, `ops.purge_snapshots`, decision
   204), the ops dashboard's totals (`daily_totals`: `hours`, `days` and
   `rows` counted, every 10 minutes in the database, `diag.daily_fill`,
@@ -537,8 +540,10 @@ admin page (`public.feedback_set_status`, service role).
 
 ## The watch for user issues
 
-Nobody has to remember to look (decisions.md 202). Every 15 minutes
-`.github/workflows/user-issues.yml` asks the app's Worker what is new
+Nobody has to remember to look (decisions.md 202). Every 15 minutes the
+app's Worker looks for what is new, and starts
+`.github/workflows/user-issues.yml` when something waits (`docs/dashboard-truth.md`,
+"What starts an agent"). That asks the Worker for the same answer
 (`GET /api/user-issues`, which lets in only that workflow on main by its
 GitHub OIDC token; `apps/web/worker/userIssues.ts`). The database
 (`public.ops_user_issue_watch`, migration `*_user_issues.sql`) groups the
@@ -630,16 +635,16 @@ merge" with what the check found. A developer can also start a check of every
 open item, with no merge: is it still a problem now? (`linear-sync.yml`, mode
 `recheck-all`; docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md,
 docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
-The watch reads that state like any other, below.
+The watch's rows follow that state like any other, below.
 
-**Closed in Linear stays closed.** Every run reads the state of each issue
-the watch filed or commented on (180 days back) and sends what changed. An
-issue closed in Linear (Live, Canceled or Duplicate; not Outage, which says
-a deploy failed) closes its kinds too: they become already fixed, with the
-pull request linked on the issue (the newest) or the merge on main that
-names it, and a problem sent from help mode about it is marked done. An
-issue opened again in Linear is open for the watch again. A fixed kind, by
-Claude or by Linear, comes back only for people who hit it more than a day
+**Closed stays closed.** The issues list (`ops.issues`) says how each issue
+is, and the watch's rows follow it in the same transaction
+(`docs/dashboard-truth.md`, One issues list). An issue that closes (Live,
+Canceled or Duplicate; not Outage, which says a deploy failed) closes its
+kinds too: they become already fixed, with the newest merge on main that is
+for the issue, and a problem sent from help mode about it is marked done. An
+issue opened again is open for the watch again. A fixed kind, by
+Claude or by its issue, comes back only for people who hit it more than a day
 after the fix (time for browsers to reload and phones to take the update),
 at least twice as many as when it was last looked at and at least two. A
 close counts the people from 0 again, so two people bring a closed kind

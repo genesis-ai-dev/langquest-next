@@ -1,5 +1,5 @@
 # The watch for user issues (docs/diagnostics.md "The watch for user issues",
-# decisions.md 202). Every 15 minutes it asks the app's Worker what is new:
+# decisions.md 202). When something waits, it asks the app's Worker what is new:
 # kinds of failure the phones and browsers reported, server jobs in trouble,
 # and problems people sent from help mode. When something is, Claude looks at
 # it with the code at hand, following the user-issues skill
@@ -95,7 +95,9 @@ name: user-issues
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # The app's Worker starts this when something waits (apps/web/worker/agentStarts.ts): within a minute of what is new,
+    # and at the quarter of an hour for what takes its turn. This clock is for the day that the Worker does not.
+    - cron: '8 * * * *'
     # The research team, each Sunday at 13:23 UTC (the `research` job reads this same time).
     - cron: '23 13 * * 0'
   workflow_dispatch:
@@ -206,7 +208,7 @@ jobs:
         continue-on-error: true
         run: node scripts/user-issues.mjs logs .user-issues
       # The same question for the watch's own token, only when it has kinds to judge: while its plan is full Claude
-      # judges none, the kinds come back next run, and the run ends green, not red every 15 minutes.
+      # judges none, the kinds come back next run, and the run ends green, not red each time.
       - name: Is the watch's Claude plan full
         id: lookplan
         if: steps.watch.outputs.look != '0' && env.HAS_CLAUDE_TOKEN == 'true'

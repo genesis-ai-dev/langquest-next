@@ -2,12 +2,34 @@
 
 Kind: reference
 
-Caleb Koster, with Claude, 2026-12-31. The part about pull requests is built; each part below says its state.
+Caleb Koster, with Claude, 2026-12-31. Four parts are built; each part below says its state.
 
 What the pages of the ops dashboard say about issues, fixes and pull requests comes from facts that are
 kept once, and from one rule that reads them. The reason and the choices are in
 [the decision](./decisions/2026-12-31-one-list-and-one-rule-for-the-dashboard.md). What each page shows is in
 [admin.md](./admin.md); the process that the agents follow is in [stage-map.md](./stage-map.md).
+
+## One issues list
+
+State: built.
+
+`ops.issues` says how an issue is: its state, title and priority, and whether it is closed
+(`ops.issue_closed()`: Live, Canceled or Duplicate, never Outage) or in the bin. Nothing else says it on its own.
+
+| What | How it stays true |
+| --- | --- |
+| The watch's kinds (`ops.user_issues`: `issue_state`, `verdict`, `closed_at`, `fixed_by`, `title`) | The trigger `ops.issue_follow` on `ops.issues` writes them in the transaction that changes the issue. A row that is made or written about an issue takes what the list says (`ops.user_issue_as_listed`). |
+| The problems of the tutorial videos (`ops.tutorial_suggestions.issue_closed_at`) | The same trigger. A problem that ended (refused, no change needed, gone) stays ended when somebody opens its issue again. |
+| What the fix team takes next (`ops_user_issue_order`, `_untried`, `_plans_due`, `ops_research_waiting`) | Asks the view `ops.issues_open`, and takes the priority from the list. |
+
+So a close on a card, by an agent or by a merge is on every page at the next read, and a job never sends
+a state. `fixed_by` is the newest merge into main that is for the issue (`branch`, `title` or `fixes`,
+below) since it was last opened again.
+
+No code calls `ops_user_issue_states()` or `ops_user_issue_priorities_done()` any more, and
+`ops.user_issue_priorities` is not read. They stay, with their data, until a person says that they can go.
+
+Tests: `server/oneIssueListSmoke.sql`, `server/userIssuesSmoke.sql`.
 
 ## Pull requests in the database
 
@@ -49,6 +71,11 @@ went, the merge started, the checks failed or passed. Each change is said once.
 | `part` | "Part of LAN-12" in the text | no, the issue needs more |
 | `named` | LAN-12 elsewhere in the text | no, only a mention |
 
+A pull request whose base is not main (a copy onto a release branch) is no issue's fix.
+
+**In the merge queue** GitHub says that a pull request's auto-merge is off, though it merges some minutes
+later. So the read asks GitHub for its events, and `auto_merge` stays true until the queue lets it go.
+
 **The webhook** is set by hand once, by an administrator of the repository
 (https://github.com/genesis-ai-dev/langquest-next/settings/hooks): the address
 `https://app.langquest.org/api/github-events`, the content type `application/json`, no secret (the decision
@@ -60,3 +87,78 @@ each five minutes. When they stop, the dashboard's server jobs say so, as for ev
 Its counts: `read` pull requests kept, `changed` changes, `unread` answers that GitHub did not give.
 
 Tests: `apps/web/test/pulls.test.ts`, `server/pullRequestsSmoke.sql`.
+
+## What starts an agent
+
+State: built.
+
+The agents run as workflows on GitHub. A change starts the one that has the next step, so nothing waits for
+a clock, and a machine starts only when there is work.
+
+```mermaid
+flowchart LR
+  C["A person, a phone, GitHub<br/>or an agent changes something"] --> D[("The database<br/>ops.agent_work()")]
+  W["The app's Worker,<br/>each minute"] -->|"What waits?"| D
+  D -->|"new since the last start"| N["Start now"]
+  D -->|"takes its turn"| Q["Start at the quarter<br/>of an hour"]
+  N --> G["The workflow on GitHub"]
+  Q --> G
+  T["A tap on the dashboard"] --> G
+```
+
+`ops.agent_work()` says what waits, and since when:
+
+| Workflow | Starts at once for | Starts at the quarter for |
+| --- | --- | --- |
+| `user-issues.yml` | a person's message (`message`), a report or an email (`report`, `email`), a failure of a new kind (`failure`), a failed check of the team's own pull request (`repair`), a planned try whose time came (`issue`) | a problem that the watch's look found (`look`), an issue in the order, a video's problem for the team (`film`), a conflict |
+| `tutorial-review.yml`, its changes | an accepted change (`change`), a pull request of one that merged, closed or was checked (`open`), a fix of the app that merged (`film`) | what still waits of these |
+| `card-questions.yml` | a question (`question`), a resolved line whose check is due (`line`) | what still waits of these |
+| `card-pictures.yml` | nothing | a card with no picture for its words (`card`) |
+
+`public.ops_agents_take()` hands over each workflow once and keeps the start in `ops.agent_starts` (30 days),
+with what waited and what GitHub answered. It leaves two minutes between two starts of a workflow, and five
+after GitHub refused one. GitHub runs one of each workflow at a time, and lets one wait.
+
+**The watch's look.** At each quarter the Worker itself looks at the problems of the phones, the server jobs
+and the dashboard's lines, which was the first step of `user-issues.yml`. Only what that look finds starts a
+machine. Its job run is `user_issue_watch`, as before.
+
+**The slow clock.** Each workflow keeps a schedule of its own, for the day that the Worker does not start
+them: `user-issues.yml`, `card-questions.yml` and the changes of `tutorial-review.yml` each hour,
+`card-pictures.yml` each six hours. A run that finds nothing ends in seconds.
+
+**When it stops.** The job run `agent_starts` comes at each quarter at least, with its counts `look`,
+`started` and `refused`. When it is late or GitHub refuses, the dashboard's server jobs say so.
+
+What nothing can tell earlier keeps its clock: the mailbox (`contact-emails.yml`), the reading of the Claude
+plan, the tokens of the sessions, and the jobs of each night.
+
+Tests: `apps/web/test/agentStarts.test.ts`, `server/agentStartsSmoke.sql`.
+
+## The comparison with GitHub each night
+
+State: the comparison is built. The dashboard shows what it finds after the next change.
+
+The reads of the day look only at what is new, so a row that one of them kept wrong would stay wrong. From
+09:30 UTC the app's Worker compares everything once (`server/pullsCompare.ts`, `compareTick` in
+`apps/web/worker/pulls.ts`):
+
+1. It reads each pull request that changed on GitHub in the last 14 days, and each open one.
+2. It compares each with its row: its state, its merge time, whether it is a draft, and its issues. What
+   changed in the last 15 minutes is left to the reads of the day.
+3. It corrects each wrong row, and keeps the difference in `ops.github_differences` until the next night.
+4. The database compares the issues with their pull requests (`ops.issue_pull_differences()`).
+
+| `what` | What does not agree |
+| --- | --- |
+| `pull-missing` | GitHub has a pull request that the records do not have |
+| `pull-state`, `pull-draft` | open, merged, closed or a draft here, and another on GitHub |
+| `pull-issues` | the issues that it is for |
+| `merged-not-moved` | an issue's fix merged 6 hours ago or more, and the issue's state is still from before |
+| `moved-not-merged` | an issue is Verifying or Deploying, and none of its fixes merged |
+| `closed-with-fix` | a pull request is open, and all its issues closed a day ago or more |
+
+`diag.ops_github_differences()` gives them to the dashboard. The job run is `github_compare`, with its counts
+`read`, `corrected` and `differences`.
+
+Tests: `apps/web/test/pullsCompare.test.ts`, `server/githubCompareSmoke.sql`.

@@ -6,7 +6,7 @@ license: MIT
 
 # The watch for user issues
 
-Every 15 minutes a workflow asks the app's Worker what is new among the
+When something waits, a workflow asks the app's Worker what is new among the
 problems people hit (docs/diagnostics.md "The watch for user issues",
 decisions.md 202). When something is, it hands it to you. You read the code,
 decide what each problem is, and write `.user-issues/decisions.json`. The

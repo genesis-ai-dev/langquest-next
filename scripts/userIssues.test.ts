@@ -6,10 +6,10 @@ import ts from 'typescript';
 import {
   API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
   fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, lookedOf, mergesOf,
-  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, filmsToTake, notesToTake, raiseForTeams, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
-  repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
+  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, filmsToTake, notesToTake, raiseForTeams, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, updateComment, when, withEvidence,
+  repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
+  buildReads, closedWithNotes, noteReopenComment, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor, watchIssues
 } from './user-issues.mjs';
 import { againComment, closedSaid, leftOutSaid, linkedPulls, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
@@ -475,20 +475,18 @@ describe("Claude's decisions", () => {
 
 describe('closed in Linear, and the pull requests on main', () => {
   const log = [
-    '2026-11-03T18:55:28+00:00\x1fMerge pull request #314 from genesis-ai-dev/a\x1fWatch for user issues\n\x1e',
-    '2026-11-03T17:09:42+00:00\x1fMerge pull request #312 from genesis-ai-dev/b\x1fBrowsers keep reference audio (LAN-213)\n\x1e',
-    '2026-11-03T16:38:05+00:00\x1fMerge main (PR 312)\x1f\x1e',
-    '2026-10-30T22:50:22+00:00\x1fMerge pull request #295 from genesis-ai-dev/c\x1fPlay all on phone browsers (LAN-2130)\n\x1e'
+    '2026-11-03T18:55:28+00:00\x1fMerge pull request #314 from genesis-ai-dev/a\x1e',
+    '2026-11-03T17:09:42+00:00\x1fMerge pull request #312 from genesis-ai-dev/b\x1e',
+    '2026-11-03T16:38:05+00:00\x1fMerge main (PR 312)\x1e',
+    '2026-10-30T22:50:22+00:00\x1fMerge pull request #295 from genesis-ai-dev/c\x1e'
   ].join('\n');
   const merges = mergesOf(log);
   const live = { name: 'Live', type: 'completed' };
 
-  it('reads each pull request merged into main, when it merged, and the issue each names', () => {
+  it('reads each pull request merged into main, and when it merged', () => {
     expect(merges.at(312)).toBe('2026-11-03T17:09:42.000Z');
     expect(merges.at(295)).toBe('2026-10-30T22:50:22.000Z');
     expect(merges.at(1)).toBeNull();
-    expect(merges.naming('LAN-213')).toBe(312);
-    expect(merges.naming('LAN-21')).toBeNull();
     expect(mergesOf('').at(312)).toBeNull();
   });
 
@@ -498,33 +496,6 @@ describe('closed in Linear, and the pull requests on main', () => {
     expect(isClosed({ name: 'Duplicate', type: 'duplicate' })).toBe(true);
     expect(isClosed({ name: 'Outage', type: 'canceled' })).toBe(false);
     expect(isClosed({ name: 'Deploying', type: 'started' })).toBe(false);
-  });
-
-  it('sends what changed: closed with the pull request Linear links, or the merge naming it, and open again', () => {
-    const known = [
-      { issue: 'LAN-220', state: 'Backlog', closed: false }, { issue: 'LAN-213', state: 'In Progress', closed: false },
-      { issue: 'LAN-221', state: 'Live', closed: true }, { issue: 'LAN-222', state: 'Backlog', closed: false },
-      { issue: 'LAN-223', state: 'Todo', closed: false }, { issue: 'LAN-404', state: 'Todo', closed: false }
-    ];
-    const pr = (n: number) => ({ url: `https://github.com/genesis-ai-dev/langquest-next/pull/${n}` });
-    const issues = [
-      { identifier: 'LAN-220', title: 'User issue: Play all stops, mail a@b.org', state: live, completedAt: '2026-11-03T21:00:00.000Z', canceledAt: null, attachments: [pr(295), pr(312), { url: 'https://github.com/other/repo/pull/999' }] },
-      { identifier: 'LAN-213', state: live, completedAt: '2026-11-03T21:00:00.000Z', canceledAt: null, attachments: [] },
-      { identifier: 'LAN-221', state: { name: 'Todo', type: 'unstarted' }, completedAt: null, canceledAt: null, attachments: [] },
-      { identifier: 'LAN-222', state: { name: 'In Progress', type: 'started' }, completedAt: null, canceledAt: null, attachments: [] },
-      { identifier: 'LAN-223', state: { name: 'Todo', type: 'unstarted' }, completedAt: null, canceledAt: null, attachments: [] }
-    ];
-    const states = statesToSend(known, issues, merges);
-    expect(states).toEqual([
-      { issue: 'LAN-220', state: 'Live', closed: true, closedAt: '2026-11-03T21:00:00.000Z', fixedBy: 312, fixedAt: '2026-11-03T17:09:42.000Z', title: 'Play all stops, mail [address]' },
-      { issue: 'LAN-213', state: 'Live', closed: true, closedAt: '2026-11-03T21:00:00.000Z', fixedBy: 312, fixedAt: '2026-11-03T17:09:42.000Z', title: null },
-      { issue: 'LAN-221', state: 'Todo', closed: false, closedAt: null, fixedBy: null, fixedAt: null, title: null },
-      { issue: 'LAN-222', state: 'In Progress', closed: false, closedAt: null, fixedBy: null, fixedAt: null, title: null }
-    ]);
-    // Closed with no pull request named anywhere: from when it closed.
-    expect(statesToSend([{ issue: 'LAN-9', state: 'Todo', closed: false }], [{ identifier: 'LAN-9', state: { name: 'Canceled', type: 'canceled' }, completedAt: null, canceledAt: '2026-11-02T00:00:00.000Z', attachments: [] }], merges))
-      .toEqual([{ issue: 'LAN-9', state: 'Canceled', closed: true, closedAt: '2026-11-02T00:00:00.000Z', fixedBy: null, fixedAt: '2026-11-02T00:00:00.000Z', title: null }]);
-    expect(() => model.parseLooked({ sha: 'a'.repeat(40), runUrl: RUN, states })).not.toThrow();
   });
 });
 
@@ -660,18 +631,6 @@ describe('when the cause is not proven yet', () => {
     expect(whyInOrder({})).toBe('No priority');
     // A problem a person sent goes first (migration 20261124061500_user_reports.sql), and the why says so.
     expect(whyInOrder({ sent: true, priority: 4, people: 1 })).toBe('A person sent it · Low · 1 person');
-  });
-
-  it('sends the priority of each open issue the watch filed', () => {
-    const open = { name: 'Todo', type: 'unstarted' };
-    const read = [
-      { identifier: 'LAN-1', priority: 2, state: open },
-      { identifier: 'LAN-2', priority: 1, state: { name: 'Live', type: 'completed' } },
-      { identifier: 'LAN-3', priority: 7, state: open },
-      { identifier: 'LAN-4', priority: 0, state: open },
-      { identifier: 'LAN-5', priority: 1, state: open }
-    ];
-    expect(prioritiesToSend([{ issue: 'LAN-1' }, { issue: 'LAN-2' }, { issue: 'LAN-3' }, { issue: 'LAN-4' }], read)).toEqual([{ issue: 'LAN-1', priority: 2 }, { issue: 'LAN-4', priority: 0 }]);
   });
 
   it('hands back the issues whose plan came due while there is room, and says the next step in Linear', () => {
@@ -1432,12 +1391,8 @@ describe('the logs of the moment', () => {
     const watch = { issues: [{ issue: 'LAN-312', state: 'Live', closed: true }, { issue: 'LAN-12', state: 'Todo', closed: false }],
       notes: [{ issue: 'LAN-312', ids: ['a'] }, { issue: 'LAN-12', ids: ['b'] }, { issue: 'LAN-312', ids: ['c'] }, { issue: 'bad', ids: [] }] };
     expect(closedWithNotes(watch)).toEqual(['LAN-312']);
-    expect(closedWithNotes(watch, [openState('LAN-312', 'Todo')])).toEqual([]);
+    expect(closedWithNotes(watch, ['LAN-312'])).toEqual([]);
     expect(closedWithNotes({})).toEqual([]);
-    expect(openState('LAN-312', 'Todo')).toEqual({ issue: 'LAN-312', state: 'Todo', closed: false, closedAt: null, fixedBy: null, fixedAt: null, title: null });
-    expect(openState('LAN-312', '<b>')).toMatchObject({ state: 'Todo' });
-    // The Worker takes it as it takes a state the watch read in Linear.
-    expect(model.parseLooked({ sha: 'a'.repeat(40), runUrl: RUN, looked: [], grew: [], states: [openState('LAN-312', 'Todo')] }).states[0]).toMatchObject({ issue: 'LAN-312', closed: false });
     const c = noteReopenComment(RUN);
     expect(c).toContain('Open again');
     expect(c).toContain(RUN);

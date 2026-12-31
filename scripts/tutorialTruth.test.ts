@@ -33,7 +33,7 @@ describe('how untrue a film on YouTube is', () => {
   it('runs beside the changes, with the Claude token and nothing that writes', () => {
     const yml = readFileSync('.github/workflows/tutorial-review.yml', 'utf8');
     const job = yml.slice(yml.indexOf('\n  truth:\n'), yml.indexOf('\n  films:\n'));
-    expect(job).toContain("if: ${{ github.event.schedule == '20,50 * * * *' || inputs.changes }}");
+    expect(job).toContain("if: ${{ github.event.schedule == '50 * * * *' || inputs.changes }}");
     expect(job).toContain('run: node scripts/tutorial-truth.mjs run');
     expect(job).not.toMatch(/: write(?<!id-token: write)|secrets\.(?!CLAUDE_CODE_OAUTH_TOKEN)/);
     expect(RATINGS_MAX).toBeLessThanOrEqual(50);

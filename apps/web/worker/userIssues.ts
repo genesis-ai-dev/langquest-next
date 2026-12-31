@@ -11,7 +11,8 @@ import type { GithubRun, OidcRule } from './githubOidc';
  * docs/diagnostics.md "The watch for user issues", decisions.md 202):
  * `GET /api/user-issues` is what is new (`ops_user_issue_watch`), `POST` what
  * the workflow did about it (server/userIssues.ts `Looked`, checked, then
- * `ops_user_issues_looked`), including the issues closed or reopened in Linear.
+ * `ops_user_issues_looked`). An issue that closes or opens again needs no word here:
+ * the database brings the watch's rows with it (ops.issue_follow).
  *
  * Only that workflow, run from main, gets in, with the OpenID Connect token
  * GitHub gives the job (githubOidc.ts), as the tutorial review's door does
@@ -94,6 +95,17 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
 
+/** The watch's look and its job run: for the workflow, and for the Worker's own look each quarter of an hour (agentStarts.ts). */
+export async function watchRun(deps: Pick<UserIssuesDeps, 'watch' | 'now'>): Promise<{ watch: Watch | null; run: JobRun; error?: unknown }> {
+  const startedAt = deps.now();
+  try {
+    const watch = await deps.watch();
+    return { watch, run: { job: 'user_issue_watch', startedAt, ms: deps.now() - startedAt, outcome: 'ok', n: { active: watch.active, look: watch.look.length, grew: watch.grew.length, waiting: watch.waiting ?? 0 } } };
+  } catch (error) {
+    return { watch: null, run: { job: 'user_issue_watch', startedAt, ms: deps.now() - startedAt, outcome: 'error', errorClass: errorClassOf(error) }, error };
+  }
+}
+
 export async function handleUserIssues(request: Request, deps: UserIssuesDeps): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'POST') return json(405, { error: 'Only GET and POST are supported.' });
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
@@ -118,17 +130,9 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
       const found = await deps.phone(ask.phone, ask.at);
       return found ? json(200, found) : json(404, { error: 'Not there, or not one the watch hands over.' });
     }
-    let watch: Watch;
-    try {
-      watch = await deps.watch();
-    } catch (e) {
-      await deps.record({ job: 'user_issue_watch', startedAt: started, ms: deps.now() - started, outcome: 'error', errorClass: errorClassOf(e) });
-      throw e;
-    }
-    await deps.record({
-      job: 'user_issue_watch', startedAt: started, ms: deps.now() - started, outcome: 'ok',
-      n: { active: watch.active, look: watch.look.length, grew: watch.grew.length, waiting: watch.waiting ?? 0 }
-    });
+    const { watch, run: look, error } = await watchRun(deps);
+    await deps.record(look);
+    if (!watch) throw error;
     return json(200, watch);
   }
 
@@ -335,7 +339,7 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       return data;
     },
     looked: async (looked) => {
-      const { notes, fixes, research, report, handed, tried, diagrams, plans, priorities, ...rest } = looked;
+      const { notes, fixes, research, report, handed, tried, diagrams, plans, ...rest } = looked;
       const { data, error } = await serviceClient(env).rpc('ops_user_issues_looked', { p: rest });
       if (error) throw new DbError('ops_user_issues_looked', error.code, `ops_user_issues_looked: ${error.message}`);
       // The agent team's record of each fix (docs/agent-team.md). Before its migration is there, the run goes on without it.
@@ -353,9 +357,6 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       // When Claude started on each issue, for the dashboard. Before its migration is there, the run goes on without it.
       const started = tried.length ? await serviceClient(env).rpc('ops_user_issue_tried', { p: { runUrl: looked.runUrl, tried } }) : null;
       if (started?.error) console.error(`ops_user_issue_tried: ${started.error.code ?? 'unknown'}`);
-      // Each open issue's priority in Linear, for the order the fix team takes them. Before its migration is there, the run goes on without it.
-      const ranked = priorities.length ? await serviceClient(env).rpc('ops_user_issue_priorities_done', { p: { runUrl: looked.runUrl, priorities } }) : null;
-      if (ranked?.error) console.error(`ops_user_issue_priorities_done: ${ranked.error.code ?? 'unknown'}`);
       const recorded = { tried: started && !started.error ? Number(started.data) || 0 : 0, fixes: kept && !kept.error ? Number(kept.data) || 0 : 0, ...(found?.data ?? {}) };
       if (!notes.length) return { ...data, ...recorded };
       const done = await serviceClient(env).rpc('ops_user_issue_notes_done', { p: { runUrl: looked.runUrl, notes } });

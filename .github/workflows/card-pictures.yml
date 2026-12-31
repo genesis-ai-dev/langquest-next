@@ -1,8 +1,8 @@
 # The picture on each issue's card of the ops dashboard: what a person sees
 # today, beside what they see with the fix (docs/card-words.md "The picture on a
-# card", docs/decisions/2026-12-31-each-issue-card-has-a-picture.md). Every hour
-# it asks the app's Worker which open cards have no picture for their present
-# words, those that wait for a person first. With none it ends, and no Claude
+# card", docs/decisions/2026-12-31-each-issue-card-has-a-picture.md). When a
+# card waits, it asks the app's Worker which open cards have no picture for their
+# present words, those that wait for a person first. With none it ends, and no Claude
 # starts. Else Claude draws at most 12 (scripts/card-pictures.mjs): one session
 # writes the picture as data, code checks it and draws it in Chrome, and a second
 # session looks at the image and says whether it is true and clear.
@@ -16,7 +16,7 @@
 # the card's own words, without an address or a phone number, and has no tool, no
 # file and no web. It runs as its own user with nothing but the agent team's
 # token (AGENT_TEAM_CLAUDE_TOKEN), billed to the organization's plan. While that
-# plan is full the cards wait for the next hour.
+# plan is full the cards wait for the next run.
 #
 # The words are about people's problems: this public repository's log says only
 # how many cards were drawn.
@@ -24,7 +24,9 @@ name: card-pictures
 
 on:
   schedule:
-    - cron: '37 * * * *'
+    # The app's Worker starts this at a quarter of an hour when a card waits (apps/web/worker/agentStarts.ts). This
+    # clock is for the day that the Worker does not.
+    - cron: '37 */6 * * *'
   workflow_dispatch:
 
 permissions:

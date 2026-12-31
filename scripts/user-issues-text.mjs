@@ -15,7 +15,6 @@ export const LIMITS = { title: 100, summary: 4000, cause: 6000, comment: 3000, n
 const OPS = 'https://app.langquest.org/ops-dashboard';
 export const ISSUE_ID = new RegExp(`^${TEAM_KEY}-[0-9]{1,7}$`);
 /** A pull request of this repository, as Linear links it. */
-const PR_URL = /^https:\/\/github\.com\/genesis-ai-dev\/langquest-next\/pull\/([0-9]{1,8})(?:[/?#].*)?$/;
 
 // ---- what goes into Linear -----------------------------------------------------------------------
 
@@ -146,17 +145,13 @@ export function grewComment(grown, state, run) {
   return [`**More people are hitting this${done ? ` although it is ${state.name}` : ''}.**`, '', ...lines, '', `The watch for user issues: ${run}`].join('\n');
 }
 
-/** A closed issue the watch opened again, as the Worker keeps an issue's state (statesToSend). */
-export const openState = (issue, state) => ({ issue, state: STATE_NAME.test(String(state ?? '')) ? state : 'Todo', closed: false, closedAt: null, fixedBy: null, fixedAt: null, title: null });
-const STATE_NAME = /^[A-Za-z][A-Za-z0-9 ._()-]{0,59}$/;
-
 /** The closed issues an admin's instruction waits on (the watch's notes), which this run did not open again yet. */
 export function closedWithNotes(watch, opened = []) {
   const closed = new Set((Array.isArray(watch?.issues) ? watch.issues : []).filter((i) => isObj(i) && i.closed === true).map((i) => i.issue));
   const out = [];
   for (const n of Array.isArray(watch?.notes) ? watch.notes : []) {
     const id = text(n?.issue);
-    if (ISSUE_ID.test(id) && closed.has(id) && !out.includes(id) && !opened.some((o) => o.issue === id)) out.push(id);
+    if (ISSUE_ID.test(id) && closed.has(id) && !out.includes(id) && !opened.includes(id)) out.push(id);
   }
   return out;
 }
@@ -280,58 +275,27 @@ export function lookedOf(kind, verdict, issue, note = null, extra = {}) {
 
 /**
  * The merges into main the checkout holds (`git log --merges`), newest first:
- * each pull request's number, when it merged, and its message (where a LAN id
- * the pull request names appears).
+ * each pull request's number and when it merged.
  */
 export function mergesOf(log) {
   const out = [];
   for (const entry of String(log).split('\x1e')) {
-    const [at, subject, body = ''] = entry.trim().split('\x1f');
+    const [at, subject] = entry.trim().split('\x1f');
     const pr = /^Merge pull request #([0-9]{1,8}) /.exec(subject ?? '')?.[1];
-    if (pr && at && !Number.isNaN(Date.parse(at))) out.push({ pr: Number(pr), at: new Date(at).toISOString(), text: `${subject}\n${body}` });
+    if (pr && at && !Number.isNaN(Date.parse(at))) out.push({ pr: Number(pr), at: new Date(at).toISOString() });
   }
   return {
     /** When pull request `pr` merged into main, or null when this checkout does not hold it. */
-    at: (pr) => out.find((m) => m.pr === pr)?.at ?? null,
-    /** The newest merged pull request whose message names `issue` (LAN-12). */
-    naming: (issue) => out.find((m) => new RegExp(`\\b${issue}\\b`).test(m.text))?.pr ?? null
+    at: (pr) => out.find((m) => m.pr === pr)?.at ?? null
   };
 }
 
 export function gitMerges() {
   try {
-    return mergesOf(execFileSync('git', ['log', '--merges', '--first-parent', '--format=%cI%x1f%s%x1f%b%x1e', 'HEAD'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+    return mergesOf(execFileSync('git', ['log', '--merges', '--first-parent', '--format=%cI%x1f%s%x1e', 'HEAD'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
   } catch {
     return mergesOf('');
   }
-}
-
-/**
- * Which of the watch's issues changed in Linear since it last read them: each
- * closed one with when it closed and the pull request that fixed it (the
- * newest one Linear links, else the newest merge into main that names it) and
- * when that merged; each open again; each whose state's name changed.
- */
-export function statesToSend(known, issues, merges) {
-  const byId = new Map(issues.map((i) => [i.identifier, i]));
-  const out = [];
-  for (const k of known) {
-    const i = byId.get(k.issue);
-    if (!i) continue;
-    const closed = isClosedState(i.state);
-    if (closed === Boolean(k.closed) && i.state.name === k.state) continue;
-    // Its title in Linear, for the ops dashboard: the team may rename it, and older rows have none.
-    const title = cut(String(i.title ?? '').replace(ISSUE_PREFIX, ''), 200) || null;
-    if (!closed) {
-      out.push({ issue: k.issue, state: i.state.name, closed: false, closedAt: null, fixedBy: null, fixedAt: null, title });
-      continue;
-    }
-    const linked = (i.attachments ?? []).map((a) => Number(PR_URL.exec(a.url ?? '')?.[1])).filter((n) => n > 0);
-    const fixedBy = linked.length ? Math.max(...linked) : merges.naming(k.issue);
-    const closedAt = i.completedAt ?? i.canceledAt ?? null;
-    out.push({ issue: k.issue, state: i.state.name, closed: true, closedAt, fixedBy: fixedBy ?? null, fixedAt: (fixedBy && merges.at(fixedBy)) || closedAt, title });
-  }
-  return out;
 }
 
 /**
@@ -421,18 +385,3 @@ export function agentIssueLooked(issue) {
   };
 }
 
-/**
- * Each open issue's priority in Linear (0 none, 1 Urgent, 2 High, 3 Medium, 4 Low), for the order the fix
- * team takes them (docs/agent-team.md "Which issue Claude takes first"). Sent each run: a developer who
- * changes a priority in Linear changes the order at the next run.
- */
-export function prioritiesToSend(known, issues) {
-  const watched = new Set(known.map((k) => k.issue));
-  const out = [];
-  for (const i of issues) {
-    if (!watched.has(i.identifier) || isClosedState(i.state) || !Number.isInteger(i.priority) || i.priority < 0 || i.priority > 4) continue;
-    if (out.some((o) => o.issue === i.identifier)) continue;
-    out.push({ issue: i.identifier, priority: i.priority });
-  }
-  return out.slice(0, 100);
-}

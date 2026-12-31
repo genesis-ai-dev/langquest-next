@@ -242,7 +242,8 @@ const WEEK_MIN = 7 * 1440;
 /**
  * When each scheduled workflow runs (its `on.schedule` cron, UTC) and how long
  * it takes before it reports, so a line about its latest run knows its next
- * check. A workflow not listed runs on push to main: the fix's own merge runs
+ * check at the latest: the Worker starts four of them earlier when something
+ * waits (apps/web/worker/agentStarts.ts). A workflow not listed runs on push to main: the fix's own merge runs
  * it. One that runs only on its schedule must be here: without its next run, its
  * line counted as "came back" 30 minutes after the fix, days before it ran again
  * (LAN-690). apps/admin/test/fixes.test.ts holds these to the workflow files.
@@ -251,12 +252,12 @@ export const WORKFLOW_RECHECK: Record<string, Recheck> = {
   'guardrails.yml': { daily: ['02:30'], takesMin: 120 },
   'phone-tests.yml': { daily: ['08:30'], takesMin: 150 },
   'tutorials.yml': { daily: ['20:10'], takesMin: 240 },
-  'tutorial-review.yml': { everyMin: 30, takesMin: 20 },
+  'tutorial-review.yml': { everyMin: 60, takesMin: 20 },
   'release-branches.yml': { everyMin: 60, takesMin: 15 },
-  'user-issues.yml': { everyMin: 15, takesMin: 10 },
-  'card-questions.yml': { everyMin: 5, takesMin: 15 },
+  'user-issues.yml': { everyMin: 60, takesMin: 10 },
+  'card-questions.yml': { everyMin: 60, takesMin: 15 },
   'contact-emails.yml': { everyMin: 10, takesMin: 10 },
-  'card-pictures.yml': { everyMin: 60, takesMin: 15 },
+  'card-pictures.yml': { everyMin: 360, takesMin: 15 },
   'claude-plan.yml': { everyMin: 60, takesMin: 10 },
   'claude-sessions.yml': { everyMin: 60, takesMin: 10 },
   'timings.yml': { everyMin: 60, takesMin: 360 },

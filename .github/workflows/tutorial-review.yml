@@ -59,11 +59,11 @@
 # A run is one of two: the look, or the changes (`queue` and what follows it),
 # each in a line of its own, so a look of an hour holds up no change and a
 # change's run never takes the place of a look that waits. The schedule starts
-# both; an admin starts either on the ops dashboard with Run now
+# the look, and the app's Worker the changes when one waits; an admin starts either on the ops dashboard with Run now
 # (docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md).
 name: tutorial-review
 # The dashboard tells the two apart by this name (apps/admin/src/sources/videos.ts reviewRunsOf).
-run-name: ${{ (github.event.schedule == '20,50 * * * *' || inputs.changes) && 'Tutorial changes' || 'Tutorial look' }}
+run-name: ${{ (github.event.schedule == '50 * * * *' || inputs.changes) && 'Tutorial changes' || 'Tutorial look' }}
 
 on:
   schedule:
@@ -71,7 +71,8 @@ on:
     # Pacific, and when the team whose plan it runs on is asleep.
     - cron: '0 10 * * *'
     # The accepted changes: only the fix jobs run.
-    - cron: '20,50 * * * *'
+    # The app's Worker starts them when one waits (apps/web/worker/agentStarts.ts); this clock is for the day that it does not.
+    - cron: '50 * * * *'
   workflow_dispatch:
     inputs:
       changes:
@@ -84,12 +85,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ (github.event.schedule == '20,50 * * * *' || inputs.changes) && 'tutorial-review-changes' || 'tutorial-review-look' }}
+  group: ${{ (github.event.schedule == '50 * * * *' || inputs.changes) && 'tutorial-review-changes' || 'tutorial-review-look' }}
   cancel-in-progress: false
 
 jobs:
   look:
-    if: ${{ !(github.event.schedule == '20,50 * * * *' || inputs.changes) }}
+    if: ${{ !(github.event.schedule == '50 * * * *' || inputs.changes) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -273,7 +274,7 @@ jobs:
   # (only with a Claude token; without one the look says so). Runs nothing of
   # what Claude wrote.
   queue:
-    if: ${{ github.event.schedule == '20,50 * * * *' || inputs.changes }}
+    if: ${{ github.event.schedule == '50 * * * *' || inputs.changes }}
     runs-on: ubuntu-latest
     # Room for Claude to read a few test films' findings, 5 minutes each at most (tutorial-review-test.mjs).
     timeout-minutes: 30
@@ -333,7 +334,7 @@ jobs:
   # plan's token, and says each answer to the Worker by its OpenID Connect token. When it fails, the uploads go on with
   # the numbers they have.
   truth:
-    if: ${{ github.event.schedule == '20,50 * * * *' || inputs.changes }}
+    if: ${{ github.event.schedule == '50 * * * *' || inputs.changes }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:

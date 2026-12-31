@@ -44,7 +44,7 @@ export interface PullRow {
 }
 
 /** What the database already has of an open pull request (public.ops_pulls_known). */
-export interface KnownPull { number: number; updatedAt: string; head: string; conflictMain: string | null }
+export interface KnownPull { number: number; updatedAt: string; head: string; conflictMain: string | null; autoMerge?: boolean }
 export interface Known { sweptAt: string | null; pulls: KnownPull[] }
 
 /** A change that the database saw when it kept a row (public.ops_pulls_keep). */
@@ -138,6 +138,15 @@ export function checksOf(runs: CheckRun[], events: PullEvent[]): Required<Pick<P
   return { checks, checksAt: checksAt ?? null, autoMergeAt: newest('auto_merge_enabled') ?? null };
 }
 
+/**
+ * Whether GitHub's merge queue has it now. From the moment the queue takes a pull request, GitHub says that its
+ * auto-merge is off, though it merges by itself some minutes later; and its `updated_at` stays the same.
+ */
+export function inQueue(events: PullEvent[]): boolean {
+  const [last] = events.filter((e) => e.event === 'added_to_merge_queue' || e.event === 'removed_from_merge_queue').slice(-1);
+  return last?.event === 'added_to_merge_queue';
+}
+
 // ---- reading GitHub ---------------------------------------------------------------------------------
 
 export interface PullDeps {
@@ -170,7 +179,7 @@ async function each<T>(items: readonly T[], run: (item: T) => Promise<void>): Pr
 }
 
 /** The conflict and the checks of open pull requests, each read on its own. One that cannot be read keeps what it had. */
-async function details(deps: PullDeps, rows: Map<number, PullRow>, wantConflict: ReadonlySet<number>, main: string | undefined, answers: Map<number, Pull> = new Map()): Promise<number> {
+async function details(deps: PullDeps, rows: Map<number, PullRow>, wantConflict: ReadonlySet<number>, wantQueue: ReadonlySet<number>, main: string | undefined, answers: Map<number, Pull> = new Map()): Promise<number> {
   let failed = 0;
   const unknown: number[] = [];
   const conflict = async (n: number, answer?: Pull) => {
@@ -182,9 +191,11 @@ async function details(deps: PullDeps, rows: Map<number, PullRow>, wantConflict:
   const quiet = (run: () => Promise<void>) => run().catch(() => { failed++; });
   const open = [...rows.values()].filter((r) => r.state === 'open');
   await each(open.filter((r) => wantConflict.has(r.number)), (r) => quiet(() => conflict(r.number, answers.get(r.number))));
-  await each(open.filter((r) => r.autoMerge), (r) => quiet(async () => {
-    const [runs, events] = [await deps.github<{ check_runs?: CheckRun[] }>(`/commits/${r.head}/check-runs?per_page=100`), await deps.github<PullEvent[]>(`/issues/${r.number}/events?per_page=100`)];
-    Object.assign(r, checksOf(runs.check_runs ?? [], events));
+  await each(open.filter((r) => r.autoMerge || (wantQueue.has(r.number) && !r.draft)), (r) => quiet(async () => {
+    const events = await deps.github<PullEvent[]>(`/issues/${r.number}/events?per_page=100`);
+    if (!r.autoMerge && !inQueue(events)) return;
+    const runs = await deps.github<{ check_runs?: CheckRun[] }>(`/commits/${r.head}/check-runs?per_page=100`);
+    Object.assign(r, { autoMerge: true }, checksOf(runs.check_runs ?? [], events));
   }));
   if (unknown.length) {
     await deps.wait(CONFLICT_WAIT_MS);
@@ -226,9 +237,11 @@ export async function sweepPulls(deps: PullDeps, told = false): Promise<PullsRea
   };
   const changed = new Set([...rows.values()].filter(moved).map((r) => r.number));
   const wantConflict = new Set([...rows.keys()].filter((n) => changed.has(n) || had.get(n)!.conflictMain !== main));
-  const failed = await details(deps, rows, wantConflict, main);
+  // One whose merge had started, and GitHub says that it did not: the queue has it, or it stopped.
+  const stopped = new Set([...rows.values()].filter((r) => !r.autoMerge && had.get(r.number)?.autoMerge).map((r) => r.number));
+  const failed = await details(deps, rows, wantConflict, new Set([...changed, ...stopped]), main);
   // An open one with nothing new is not written again.
-  const news = [...rows.values()].filter((r) => changed.has(r.number) || r.conflict !== undefined || r.checks !== undefined);
+  const news = [...rows.values()].filter((r) => changed.has(r.number) || stopped.has(r.number) || r.conflict !== undefined || r.checks !== undefined);
   const changes = await deps.keep({ readAt, ...(main ? { main } : {}), swept: true, ...(told ? { told } : {}), pulls: news });
   return { read: news.length, changes, failed };
 }
@@ -248,7 +261,7 @@ export async function readPulls(deps: PullDeps, numbers: readonly number[], atLe
     answers.set(n, p);
   });
   const rows = new Map([...answers.values()].map((p) => [p.number, rowOf(p)]));
-  const failed = await details(deps, rows, new Set(rows.keys()), main, answers);
+  const failed = await details(deps, rows, new Set(rows.keys()), new Set(rows.keys()), main, answers);
   const changes = await deps.keep({ readAt, ...(main ? { main } : {}), told: true, pulls: [...rows.values()] });
   return { read: rows.size, changes, failed };
 }

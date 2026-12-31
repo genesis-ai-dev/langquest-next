@@ -59,3 +59,9 @@ token with write added (every ADMIN_* token is read-only, docs/admin.md).
 Reverse if: the runs started by messages use too much of the Frontier plan
 or of GitHub's minutes, or a message starts runs that a schedule would have
 joined. Then start runs at most once each few minutes.
+
+Amended (2026-12-31, Caleb Koster): every change starts the agent that has the next step, not only a
+person's message. The app's Worker asks the database each minute what waits, and starts the workflow with
+the same token (`docs/dashboard-truth.md`, "What starts an agent";
+[the decision](./2026-12-31-one-list-and-one-rule-for-the-dashboard.md)). The schedule of each workflow is
+now slow, and only for the day that the Worker does not start them.
