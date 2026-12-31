@@ -77,7 +77,8 @@ export const removeFromTheRecord: Tutorial = {
     },
     {
       screen: 'inbox_home',
-      part: (page) => page.getByText(/It leaves the record for everyone in the organization/).locator('visible=true').first(),
+      // The warning and the two buttons under it, lit as one: round the words alone the light stood too close to them.
+      part: (page) => [page.getByText(/It leaves the record for everyone in the organization/).locator('visible=true').first(), button(page, 'Remove for everyone'), button(page, 'Cancel')],
       say: 'It leaves the record for everyone in the organization, so it asks first.'
     },
     {
