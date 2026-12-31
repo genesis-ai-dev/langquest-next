@@ -55,7 +55,8 @@ export const moveAPassageAlong: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => id(page, 'team-row-consultant'),
+      // Both rows with a lock, lit as one box.
+      part: (page) => [id(page, 'team-row-consultant'), id(page, 'team-row-final')],
       say: 'Some checks are checkpoints. A passage must pass a checkpoint before the next checks can start. The lock shows you which ones they are.'
     },
     {
