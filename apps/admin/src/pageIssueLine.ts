@@ -142,12 +142,7 @@ function ilOver(list) {
   });
 }
 /** The state the card's pill says now (pageIssues.ts issueWay), or null when the pill says only that the issue is open. */
-function ilWayState(way) {
-  if (!way) return null;
-  if (way.tab === 'closed') return /^(cancell?ed|duplicate)$/i.test(String(way.pill || '')) ? 'canceled' : 'closed';
-  return { 'Waits on you': 'you', 'No fix yet': 'nofix', 'Claude proves the cause': 'proves', 'Claude acts next': 'claude',
-    'Claude looks again': 'claude', 'Merges when checks pass': 'merging', 'Merges by itself': 'merging', 'Merged': 'merged', 'Merged by Claude': 'merged' }[way.pill] || null;
-}
+const ilWayState = (way) => (way && way.why ? (way.why === 'back' ? 'claude' : WAY_WORDS[way.why].bar) : null);
 /**
  * One issue's bar: its parts [{ s, e, st }] (times in ms), when it starts, when it ends (null while open) and how
  * (closed or canceled). steps: the issue's steps from sources/issueLine.ts; r: its row on the User issues page

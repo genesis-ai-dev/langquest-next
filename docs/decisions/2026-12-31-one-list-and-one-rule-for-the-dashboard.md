@@ -49,5 +49,9 @@ and `docs/decisions/2026-12-31-each-waiting-repair-is-checked-each-day.md` keep 
 pull request's text. The fix team still writes them there, and one reader (`server/pulls.ts`) puts them in
 the database.
 
+Amended (2026-12-31, Caleb Koster): a merge moves an issue by the same rule as point 3. The job `deploying`
+of `linear-sync.yml` read the commits alone, so an issue that only the text of its pull request named as
+fixed stayed open, and the first comparison with GitHub found it. "Part of LAN-12" moves nothing.
+
 Reverse if: GitHub's messages often do not come or come late, so that the timer does most of the work; or
 the one rule needs so many exceptions for one page that the page is better with a rule of its own.

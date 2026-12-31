@@ -3,6 +3,7 @@ import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 import { STEPS_LOGIC } from '../src/pageSteps';
+import { WAY_JS } from './ruled';
 
 type Row = Record<string, unknown>;
 interface Entry { at: string; who: string; said: string; sub: string; pr: number | null; run: string | null; look: string; person?: boolean }
@@ -35,6 +36,7 @@ const draw = new Function(`
   ${SEND_SCRIPT}
   ${MERGE_CHECK_LOGIC}
   ${MERGE_CHECK_SCRIPT}
+  ${WAY_JS}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   return { userIssuesHtml, data: (d) => { udata = d; } };

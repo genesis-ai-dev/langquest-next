@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
+import { WAY_JS } from './ruled';
 
 type Row = Record<string, unknown>;
 type Send = { key: string; text: string; at: number; state: 'sending' | 'sent' | 'refused'; error?: string };
@@ -42,6 +43,7 @@ const page = new Function(`
   ${SEND_SCRIPT}
   ${MERGE_CHECK_LOGIC}
   ${MERGE_CHECK_SCRIPT}
+  ${WAY_JS}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   return { SENDS, GONE, adminCard, userIssuesHtml, goneCard, recordHtml, set: (v, u) => { VIDEOS = v; udata = u; } };

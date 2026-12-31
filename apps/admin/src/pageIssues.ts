@@ -201,86 +201,51 @@ function issueSource(keys) {
  * Linear's state Live is what the pipeline sets after the deploy (scripts/linear-sync.mjs).
  */
 const ISSUE_STEPS = [['Found', ''], ['Issue', 'not an issue yet'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge', 'sure'], ['Live', 'the fix is not live yet']];
+/** An issue's pull request as the page read it (sources/fixes.ts), or its number alone while the page did not read it. */
+const prOfWay = (n, prs, state) => (prs || []).find((p) => Number(p.number) === Number(n)) || { number: Number(n), url: '', state };
 /**
- * Where one user issue is: its tab, the words for who acts next, its step
- * ('at' is the step it waits at, counted from 1; one more than the last step
- * when all are done; 0 when the steps do not apply) and its pull request.
- * prs are the pull requests that name a Linear issue (sources/fixes.ts: open
- * ones and those merged in the last 14 days), or null before they are read:
- * then an open issue says only that it is open. fix is the agent team's
- * record of the issue (sources/ops.ts UserIssueFix), when it has one: 'claude'
- * is true for a fix that merges, or merged, without a person.
+ * Where one user issue is, in the words of this page: its tab, the pill for who acts next, and its step ('at' is the
+ * step it waits at, counted from 1; one more than the last step when all are done; 0 when the steps do not apply).
  *
- * An open pull request waits on a person only until its merge started: with auto-merge on, GitHub merges it when its
- * checks pass, whoever wrote it. Caleb Koster, 2026-12-22, on LAN-295: the dots said "Checks run" and "Nothing for you
- * to do now", and the pill, What to do and the timeline said "Waits on you".
+ * The page decides nothing here. The server's one rule says where the issue is and who acts next (r.way,
+ * server/issueWay.ts), and wayWords.ts has the words for each answer. Only three things come from the page itself: a
+ * message sent a moment ago, which the rule has not read (notes); a closed issue whose line shows again (r.back,
+ * pageFixes.ts withLiveLines); and a problem that the page does not show now (r.gone).
  *
- * The pill always says who acts next. That the page does not show the problem now (r.gone, pageFixes.ts goneIssues) is
- * a fact beside it (gone on the way), never a state of its own: Caleb Koster, 2026-12-27, on five issues with the pill
- * "Gone from the page": "The dashboard isn't clear about what action I should take here, if any."
+ * prs: the pull requests that fix an issue (sources/fixes.ts), for their links and titles, or null before they are read.
+ * fix: the agent team's record: 'claude' says that the pull request merges, or merged, without a person.
+ * Also: why, the rule's own word; pr, the pull request; over, the number of one that ended while the issue is open;
+ * later, when it merges by itself; next, when Claude tries again; part, a merged pull request of an open issue.
+ * With no r.way (the rule could not be read) an open issue says only that it is open.
  */
 function issueWay(r, prs, notes, fix) {
-  const naming = r.issue ? (prs || []).filter((p) => (p.issues || []).includes(r.issue)) : [];
-  // The pull request Claude's record names as the fix comes first: another one can name the issue only as an example
-  // (LAN-295, 2026-12-22: the card followed 1383, a change to the cards, while the fix, 1381, was a draft).
-  // Once that one merged and the issue waits on its deploy, an open one that names the issue is another issue's
-  // (LAN-552, 2026-12-27: "Waits on you" for pull request 1360, the draft fix of LAN-551, after its own fix merged).
-  const linearMerged = MERGED_STATES.test(String(r.state || ''));
-  const opened = naming.filter((p) => p.state === 'open' && !(linearMerged && fix && fix.pr && Number(fix.pr) !== Number(p.number)));
-  const open = opened.find((p) => fix && Number(fix.pr) === Number(p.number)) || opened[0] || null;
-  const merged = naming.filter((p) => p.state === 'merged' && p.mergedAt).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt))[0] ||
+  const w = r.way || null;
+  const merged = (r.issue ? (prs || []).filter((p) => p.state === 'merged' && p.mergedAt && (p.issues || []).includes(r.issue)) : []).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt))[0] ||
     (r.fixedBy ? { number: r.fixedBy, url: '', mergedAt: r.fixedAt || null } : null);
-  if (!r.issue) return { tab: 'closed', pill: 'Already fixed', level: 'done', at: 0, pr: merged };
+  if (!r.issue) return { why: 'closed', tab: 'closed', pill: 'Already fixed', level: 'done', at: 0, pr: merged };
   const byClaude = (pr) => !!fixFor(fix, pr) && fix.decision === 'merge';
-  if (r.closedAt) {
-    // Closed in Linear, but its line shows on the page past its check (pageFixes.ts withLiveLines): no fix yet, and Claude looks again.
-    if (r.back) return { tab: 'nofix', pill: 'Claude looks again', level: 'claude', at: 3, pr: null, back: true };
-    const dropped = /^(cancell?ed|duplicate)$/i.test(String(r.state || ''));
-    return { tab: 'closed', pill: dropped ? r.state : 'Closed', level: dropped ? '' : 'done', at: dropped ? 0 : ISSUE_STEPS.length + 1, pr: merged, claude: !dropped && byClaude(merged) };
+  if (w ? w.who === 'done' : r.closedAt) {
+    // Closed, but its line shows on the page past its check: no fix yet, and Claude looks again.
+    if (r.back) return { why: 'back', tab: 'nofix', pill: 'Claude looks again', level: 'claude', at: 3, pr: null, back: true };
+    const dropped = w ? w.why === 'canceled' : /^(cancell?ed|duplicate)$/i.test(String(r.state || ''));
+    return { why: dropped ? 'canceled' : 'closed', tab: 'closed', pill: dropped ? r.state || 'Canceled' : 'Closed', level: dropped ? '' : 'done', at: dropped ? 0 : ISSUE_STEPS.length + 1, pr: merged, claude: !dropped && byClaude(merged) };
   }
-  // An instruction Claude has not answered: Claude acts next, so the issue leaves "Waits on you" (as on Research): that
-  // tab, the menu and the list count only what waits on a person.
-  const asked = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working');
-  const next = (way) => (asked ? { ...way, tab: way.tab === 'you' ? 'nofix' : way.tab, pill: 'Claude acts next', level: 'claude' } : way);
-  const later = !!mergesLater(open, fix);
-  if (open && (byClaude(open) || later || (open.autoMerge && !prStuck(open)))) return next({ tab: 'claude', pill: later ? 'Merges by itself' : 'Merges when checks pass', level: 'claude', at: 4, pr: open, claude: byClaude(open) });
-  // The daily check gave it back to Claude: it is no question until the new version is there (docs/agent-team.md).
-  if (open && open.rewriting) return { tab: 'nofix', pill: 'Claude writes it again', level: 'claude', at: 4, pr: open };
-  if (open) return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: open });
-  // Merged is what Linear says (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md): the fix merged and
-  // waits on its deploy (Deploying, Verifying). A pull request merged so lately that the watch did not read Linear
-  // since counts too. A merged pull request that names an issue Linear still has open was a part of the work.
-  if (linearMerged || (merged && merged.mergedAt && Date.now() - Date.parse(merged.mergedAt) < LINEAR_READ_MS)) {
-    return next({ tab: 'merged', pill: merged && byClaude(merged) ? 'Merged by Claude' : 'Merged', level: 'claude', at: 5, pr: merged, claude: !!merged && byClaude(merged) });
+  const told = toldNow(notes);
+  if (!w) return told ? { why: 'told', ...ruleSays('told'), pr: null } : { why: '', tab: 'open', pill: 'Open', level: '', at: 0, pr: null, part: merged };
+  const why = told ? 'told' : w.why, s = WAY_WORDS[why];
+  const on = (more) => ({ why, ...ruleSays(why), pr: null, ...more });
+  if (w.why === 'deploys' || w.why === 'outage') {
+    const pr = w.pr ? prOfWay(w.pr, prs, 'merged') : merged;
+    return on({ pr, claude: byClaude(pr), ...(why === 'deploys' && byClaude(pr) ? { pill: 'Merged by Claude' } : {}) });
   }
-  const part = merged || null, gone = r.gone ? { gone: true } : {};
-  if (!prs) return next({ tab: 'open', pill: 'Open', level: '', at: 3, pr: null, part });
-  // The cause is not proven yet, and Claude carries out its plan to prove it: Claude acts next, not a developer.
-  if (fixFor(fix, null) && fix.decision === 'none' && planGoing(fix)) return next({ tab: 'nofix', pill: writesAgain(fix) ? 'Claude acts next' : 'Claude proves the cause', level: 'claude', at: 3, pr: null, part, ...gone });
-  // Its pull request is no longer open, the issue is open again, and no run takes it (sources/ops.ts withOver): LAN-423,
-  // 2026-12-31, stood 14 days as "merges when its checks pass". A person says if Claude tries again.
-  if (r.over) return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 3, pr: null, part, over: r.over, ...gone });
-  // The team looked and changed nothing: a developer decides what happens next.
-  if (fixFor(fix, null) && fix.decision === 'none') return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 3, pr: null, part, ...gone });
-  return next({ tab: 'nofix', pill: 'No fix yet', level: '', at: 3, pr: null, part, ...gone });
+  if (w.pr && w.why !== 'over') {
+    const pr = prOfWay(w.pr, prs, 'open');
+    return on({ pr, at: 4, claude: s.tab === 'claude' && byClaude(pr), ...(why === 'day' && w.at ? { later: new Date(w.at * 1000).toISOString() } : {}) });
+  }
+  return on({ part: merged, ...(w.why === 'over' ? { over: w.pr } : {}), ...(w.at ? { next: new Date(w.at * 1000).toISOString() } : {}), ...(r.gone ? { gone: true } : {}) });
 }
-/**
- * Marks each open issue whose fix is a pull request that is no longer open, and that nobody has (row.over), as the
- * server marks the merged ones (sources/ops.ts withOver): GitHub says that this one closed (LAN-629, 2026-12-31: "Fix
- * waits on you" for pull request 1620, which was closed). github: sources/fixes.ts; ud: the User issues part's answer.
- */
-function markOver(rows, fixes, github, ud) {
-  if (!github || !Array.isArray(github.open) || !ud || !Array.isArray(ud.order)) return rows || [];
-  const open = new Set(github.open.map(Number)), line = new Set(ud.order.map((o) => o.issue));
-  return (rows || []).map((r) => {
-    const fix = (r.issue && fixes && fixes[r.issue]) || null, n = fix && Number(fix.pr);
-    if (!n || r.over || r.closedAt || open.has(n) || line.has(r.issue) || planGoing(fix) || MERGED_STATES.test(String(r.state || '')) || /^in (progress|review)$/i.test(String(r.state || ''))) return r;
-    // Merged so lately that the watch did not read it since, or handed to a run after that record.
-    if ((github.prs || []).some((p) => Number(p.number) === n && Date.now() - Date.parse(p.mergedAt || '') < LINEAR_READ_MS)) return r;
-    if (((ud.steps || {})[r.issue] || []).some((s) => (s.kind === 'handed' || s.kind === 'taken') && Date.parse(s.at) > Date.parse(fix.at))) return r;
-    return { ...r, over: n };
-  });
-}
+/** The words of the User issues page for an answer of the rule. */
+const ruleSays = (why) => ({ tab: WAY_WORDS[why].tab, pill: WAY_WORDS[why].pill, level: WAY_WORDS[why].level, at: WAY_WORDS[why].at });
 /** What to do about an issue that is open again after its pull request (way.over): the line, and the button that sends the words. */
 function overNext(n, issue) {
   return { todo: 'Pull request ' + n + ' is not open now, but ' + (issue || 'the issue') + ' is open. Claude does not start again by itself. Tap Try again.',
@@ -291,7 +256,7 @@ function overNext(n, issue) {
  * LAN-698, 2026-12-31), and one that Claude works on now (your message, or a repair it writes again) needs none. The
  * menu, the Overview and each page count with this; a tab counts its cards.
  */
-const waitsOnYou = (w) => w.tab === 'you' && w.level !== 'claude';
+const waitsOnYou = (w) => w.tab === 'you';
 function decisions(ways) {
   const seen = new Set();
   return ways.filter((w) => {
@@ -320,11 +285,6 @@ function goneSaid(r, pr) {
   if (pr && pr.number) return 'The problem is not on this page now. Pull request ' + pr.number + ' still waits, to stop it coming back.';
   return 'The problem is not on this page now, and no pull request fixed it, so it can come back.';
 }
-/** The Linear states of a fix that merged and waits on its deploy (scripts/merge-issues.mjs MERGED_STATES). */
-const MERGED_STATES = /^(deploying|verifying)$/i;
-/** The watch reads Linear each 15 minutes: a merge younger than this may not show in Linear's state on the page yet. */
-const LINEAR_READ_MS = 30 * 60000;
-
 /**
  * The agent team's record, when it is about the pull request the card shows
  * (or about no pull request, on a card without one); else null, so a card
@@ -439,8 +399,8 @@ function noFixSaid(fix) {
   if (fix && fix.reason === 'decision') return '<p class="inext"><b>Claude needs your choice.</b> ' + why + '</p>';
   if (planStopped(fix)) return '<p class="inext"><b>Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries.</b> ' + why + '</p><small class="muted">What Claude needs: ' + esc(fix.plan.next) +
     ' Claude tries again when the problem comes back, when a merge may change it, or when you send an instruction.</small>';
-  if (fix) return '<p class="inext"><b>' + esc(FIX_REASON[fix.reason] || 'Claude changed nothing') + '.</b> ' + why + '</p><small class="muted">Claude tries again at the next run of the watch.</small>';
-  return '<span class="muted">Claude did not look at it yet. It takes it at a next run of the watch.</span>';
+  if (fix) return '<p class="inext"><b>' + esc(FIX_REASON[fix.reason] || 'Claude changed nothing') + '.</b> ' + why + '</p><small class="muted">Claude does not start again by itself. Tell Claude what to do, in the box below.</small>';
+  return '';
 }
 /** The plan as a line of the card: "Next:", what Claude does, when, and the whole plan behind one tap. */
 function planLine(plan) {
@@ -458,10 +418,12 @@ const FIX_REASON = {
 };
 /**
  * What the team decided and why, as parts for the card: 'decision' is [bold words, the rest];
- * 'reasons' are [label, Claude's words], only those it wrote; 'manager' is the model and effort.
+ * 'reasons' are [label, Claude's words], only those it wrote; 'manager' is the model and effort. over: its pull
+ * request ended, but the issue is open (issueWay).
  */
-function fixSaid(fix, merged, later) {
-  const decision = fix.decision === 'merge'
+function fixSaid(fix, merged, later, over) {
+  const decision = over && Number(fix.pr) === Number(over) ? ['Claude wrote this fix. Its pull request is not open now, but the issue is open.', '']
+    : fix.decision === 'merge'
     ? [merged ? 'Claude merged this fix without a person.' : later ? 'This fix ' + mergesSaid(later) + ', without a person.' : 'This fix merges without a person when its checks pass.', '']
     // An instruction's fix: one sentence, not "It follows your instruction. It follows an instruction from the ops dashboard."
     : fix.reason === 'instruction' ? ['Claude wrote the fix that was asked for. It waits for a yes from the person who asked.', '']
@@ -747,7 +709,7 @@ function foldSet(card, open) {
 /** The agent team's record on a card: what was decided, Claude's reasons, and the manager with its run. */
 function fixLine(fix, way) {
   if (!fix) return '';
-  const f = fixSaid(fix, way.tab === 'merged' || way.tab === 'closed', laterOf(fix));
+  const f = fixSaid(fix, way.tab === 'merged' || way.tab === 'closed', way.later, way.over);
   // The decision leads; Claude's reasons wait behind one tap.
   return '<div class="ifix"><p><b>' + esc(f.decision[0]) + '</b>' + (f.decision[1] && f.decision[1] !== f.decision[0] ? ' ' + esc(f.decision[1]) : '') + '</p>' + planLine(fix.plan) +
     (f.reasons.length ? '<details><summary>Details for a developer: the code</summary>' + f.reasons.map((x) => '<p><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</p>').join('') + '</details>' : '') +
@@ -863,7 +825,7 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
   const change = firstSaid(shown && shown.card && shown.card.solution) || (pr && pr.title ? pr.title : '');
   const fix = pr ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', prLink(pr) + (pr.state === 'merged' ? ' merged' + (pr.mergedAt ? ' ' + when(pr.mergedAt) : '') + '.' : '.') + (change ? ' ' + esc(change) : ''), proof && proof.state === 'proven' ? 'good' : '']
     : way.tab === 'closed' ? (r.closedAt ? 'Closed ' + when(r.closedAt) + '.' : '')
-    : planGoing(record) && !writesAgain(record) ? 'No fix yet. Claude proves the cause first.' : 'No fix yet.';
+    : way.why === 'plan' ? 'No fix yet. Claude proves the cause first.' : way.tab === 'open' ? 'The page could not read it.' : 'No fix yet.';
   // Where the issue is now, as dots (pageTrack.ts); What to do says the same.
   const t = r.issue ? trackFor(r.issue, { way, notes, fix: record, firstAt: r.firstAt, closedAt: r.closedAt, state: r.state }) : null;
   const todoArgs = { way, pr, fix: record, notes, issue: r.issue, canMerge, offer: offerOf(r.issue, notes), proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined };
@@ -887,10 +849,15 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
 function readPrs() { return typeof fixData !== 'undefined' && fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs || [] : []; }
 /** The numbers of the pull requests GitHub says are open. */
 function openPrNumbers() { return readPrs().filter((p) => p.state === 'open').map((p) => Number(p.number)); }
-/** When the pull request of a team's record merges by itself after a time (pageFace.ts mergesLater), or ''. */
-function laterOf(fix) { return fix && fix.pr ? mergesLater(readPrs().find((p) => Number(p.number) === Number(fix.pr)), fix) : ''; }
-/** How a fix that merges without a person merges, after the link to its pull request. */
-const mergesAlone = (later) => (later ? mergesSaid(later) + ', without a person.' : 'merges without a person when its checks pass.');
+/** How a fix that merges without a person merges, after the link to its pull request. way: issueWay. */
+const mergesAlone = (way) => (way.why === 'repairs' ? 'cannot merge now. Claude repairs it.' : way.why === 'day' ? (way.later ? mergesSaid(way.later) : 'merges by itself') + ', without a person.' : 'merges without a person when its checks pass.');
+/** Where an issue with no fix is, on its card: Claude's plan to prove the cause, or what Claude wrote, or the rule's own sentence. */
+function noFixYet(way, record) {
+  if (way.over) return esc(overNext(way.over).todo);
+  if ((way.why === 'plan' || way.why === 'writesAgain') && planGoing(record)) return esc(WAY_WORDS[way.why].said.replace(/[.]$/, '') + '. ' + planSaid(record.plan).when + '.');
+  if (['choice', 'noBug', 'stopped'].includes(way.why) && record) return noFixSaid(record);
+  return '<span class="muted">' + esc(WAY_WORDS[way.why].said) + '</span>';
+}
 function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const record = r.issue && fixes ? fixes[r.issue] || null : null;
   const source = issueSource(r.keys);
@@ -903,18 +870,18 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const partSaid = () => way.part ? prLink(way.part) + ' merged as a part of the work. ' + esc(r.issue) + ' is still ' + esc(r.state || 'open') + '.' : '';
   const solution = {
     // The plain words of the fix lead; the pull request's own title, written for a developer, only when Claude wrote none.
-    you: () => pr ? words + prLink(pr) + ' waits on a developer\'s merge.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixSaid(record),
-    claude: () => words + prLink(pr) + ' ' + mergesAlone(mergesLater(pr, record)) + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
+    you: () => pr ? words + prLink(pr) + ' waits on a developer\'s merge.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixYet(way, record),
+    claude: () => words + prLink(pr) + ' ' + mergesAlone(way) + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
     merged: () => words + (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' The issue is ' + esc(r.state || 'open') + '.',
-    nofix: () => pr ? words + prLink(pr) + ' is open, and Claude works on it now.' : planGoing(record) ? (writesAgain(record) ? 'Claude writes the fix again. ' : 'Claude proves the cause first, then writes the fix. ') + esc(planSaid(record.plan).when) + '.' : way.part ? '' : 'No pull request names ' + esc(r.issue) + '. <small class="muted">The page reads open ones, and ones merged in the last 14 days.</small>',
-    open: () => fixData && fixData.state === 'error' ? '<span class="bad">Could not read the pull requests: ' + esc(fixData.error) + '</span>' : '<span class="muted">Reading the pull requests…</span>',
+    nofix: () => pr ? words + prLink(pr) + ' is open, and Claude works on it now.' : way.back ? '' : noFixYet(way, record),
+    open: () => '<span class="bad">The page could not read who acts next on this issue. It reads it again in a minute.</span>',
     closed: () => !r.issue ? (pr && pr.number ? prLink(pr) + ' fixed it before the watch saw it' + (r.fixedAt ? ', ' + when(r.fixedAt) : '') + '.' : 'A change on main fixed it before the watch saw it.')
       : (pr && pr.number ? 'Fixed in ' + prLink(pr) + '. ' : 'No pull request named. ') + 'Closed ' + when(r.closedAt) + '.'
   }[way.tab]();
   const keys = (r.keys || []).slice(0, 3).map((k) => '<code>' + esc(k) + '</code>').join('<br>') + ((r.keys || []).length > 3 ? '<br><small class="muted">and ' + num(r.keys.length - 3) + ' more</small>' : '');
   const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
   const proof = r.issue && !r.closedAt ? fixProof(shown) : null;
-  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', way.tab === 'claude' ? (mergesLater(pr, record) ? 'The fix ' + mergesSaid(pr.mergesAt) : 'The fix merges when its checks pass') : esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', way.tab === 'claude' ? (way.why === 'repairs' ? 'Claude repairs the fix' : way.later ? 'The fix ' + mergesSaid(way.later) : 'The fix merges when its checks pass') : way.tab === 'open' ? '' : esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
   // The watch's first idea of a fix, written before anyone read the code, stands under Claude's own words only when
   // Claude wrote the card (LAN-380 showed a stale "Find why the phone's push registration fails" under a proven cause).
   const fixIdea = r.solution && (r.carded || !record) ? '<small class="muted">' + esc(r.solution) + '</small>' : '';
@@ -922,7 +889,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   // With no pull request and a plan to prove the cause: what Claude does next, and when.
   // The problem is not on the page now (pageFixes.ts goneIssues): said first, so old words under it read as history.
   const gone = r.gone ? '<p class="inext"><b>' + esc(goneSaid(r, pr)) + '</b></p>' : '';
-  const next = gone + (pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + fixIdea
+  const next = gone + (pr && pr.number ? solution : (way.part && !way.over ? '<p class="inext">' + partSaid() + '</p>' : '') + ((way.why === 'plan' || way.why === 'writesAgain') && planGoing(record) ? planLine(record.plan) + fixIdea
     : way.tab === 'you' ? solution + (record && record.why ? '' : fixIdea) : r.solution ? esc(r.solution) : solution));
   const pics = fixPictures(record, r.issue, !!shown, r.issue && diagrams ? diagrams[r.issue] : null);
   const fix = fixLine(shown, way);
@@ -999,7 +966,7 @@ function issueTalk(r, notes, at) {
       return '<p class="said you wait">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + liveHtml(r.issue, n, startedFor('issue:' + r.issue, n)) + '<small></small>';
     }
     const where = n.pr ? ' · ' + outLink(PR_URL + n.pr, 'PR ' + esc(n.pr)) : n.state !== 'answered' && n.state !== 'waiting' && safeLink(n.runUrl) ? ' · ' + outLink(n.runUrl, 'The run') : '';
-    const said = n.state === 'waiting' ? (n.local ? 'Sent. ' : '') + (startedFor('issue:' + r.issue, n) ? STARTS_SAID : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') : noteSaid(n);
+    const said = n.state === 'waiting' && n.claude ? 'Claude takes it when its turn comes.' : n.state === 'waiting' ? (n.local ? 'Sent. ' : '') + (startedFor('issue:' + r.issue, n) ? STARTS_SAID : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') : noteSaid(n);
     const ud = userIssuesData(), by = n.local ? 'You' : noteBy(n, ud && ud.records);
     // The steps Claude took on it (pageSteps.ts), from the instruction to the answer.
     const steps = n.local ? [] : stepsBetween(ud && ud.steps ? ud.steps[r.issue] : [], r.issue, n.at, n.answeredAt);

@@ -881,16 +881,16 @@ lines of its body:
 <!-- agent-team: merges after 2027-01-01T05:00:00.000Z -->
 ```
 
-`mergesAfter` in `sources/fixes.ts` reads it into `FixPr.mergesAt`, for an open
+`mergesAfter` in `server/pulls.ts` reads it (`FixPr.mergesAt`), for an open
 pull request only. Such a change is no question. Its card says what changes and
 when it merges in the viewer's clock, and has one button, Stop it, which sends
 `Stop it. Wait for my yes.` The card is then a question. Each other place that
 says who acts next (`issueNext`, `issueWay`, the dots, the card's timeline)
 says the same: nothing for a person, the time of the merge, and Stop it.
 
-A Yes is offered only when it can work, so `sources/fixes.ts` reads whether
-GitHub can merge each open pull request of the team (the branches
-`user-issue/lan-N`, at most `CONFLICT_READS` = 40), and the newest 12 others.
+A Yes is offered only when it can work, so the database knows of each open pull
+request whether GitHub can merge it (`docs/dashboard-truth.md`, "Pull requests
+in the database").
 
 The map of every part where a problem
 can happen (`apps/admin/src/pageSysMap.ts`,
@@ -1047,7 +1047,8 @@ has a kind from `KINDS` in `apps/admin/src/alertKinds.ts`, which says its
 part and when its check runs again. The watch for user issues ties each line
 to one Linear issue (its own key, or `ops:<kind>[:<subject>]`, handed over by
 the `OpsLines` entrypoint). `GET /ops/api/fixes` (`sources/fixes.ts`) lists
-the pull requests open or merged in the last 14 days that name a `LAN-` id.
+the pull requests open or merged in the last 14 days that are the fix of an
+issue, from the database (`docs/dashboard-truth.md`).
 Under each line the page shows its issue and one state: no Linear issue yet,
 no fix yet, a fix waiting on its merge, a fix merged with the time the line
 should clear (merge, 30 minutes to deploy, the check's window, then its next
@@ -1166,19 +1167,14 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   yet, Fixed by Claude, Merged, Closed, All), then one card for each issue.
   Claimed by you holds each issue the admin claimed that is not closed, in
   whatever other tab it is (`claimedWay`); it shows once the claims are read,
-  and the page never opens on it by itself. `issueWay` places an issue from
-  its Linear state and the pull requests that name it (`/ops/api/fixes`):
-  Found, In Linear, Fix written, Merged, Live. It waits on a person only when
-  a pull request that names it is open and its merge has not started; the
-  card then links that pull request (the one Claude's record names as the
-  fix, when several are open). With auto-merge on, it merges when its checks
-  pass, whoever wrote it. Before the pull requests are read, or when they could not be, an
-  open issue says only Open. An issue that Claude acts on now (a person's
-  message, or a pull request the daily check gave back) is in No fix yet. An
-  open issue whose pull request merged or closed, and that no run has, waits
-  on a person again (`over`: `withOver` in `sources/ops.ts` from the merge
-  step, `markOver` in `pageIssues.ts` from GitHub), and its card asks if
-  Claude must try again. Each card starts folded
+  and the page never opens on it by itself. Where an issue is
+  and who acts next, the one rule says (`server/issueWay.ts`,
+  [dashboard-truth.md](./dashboard-truth.md) "One rule"); the page has a tab, a
+  pill and a step for each of its answers (`apps/admin/src/wayWords.ts`), and
+  adds the title and the link of the pull request that the rule names. It
+  decides one thing on its own: a message that a person sent a moment ago is
+  Claude's turn at once. When the rule could not be read, an open issue says
+  only Open. Each card starts folded
   (`foldCard`, `docs/decisions/2026-12-01-user-issue-cards-start-folded.md`):
   the Linear number, the title with the line under it (the people, when it
   was first seen and the step in words), the product area (`issueSource`) and

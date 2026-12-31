@@ -1,8 +1,8 @@
 /**
  * The numbers of the map of the videos and the issues (docs/stage-map.md, apps/admin/map): which stage each open issue
  * and each video is at now, how they moved in the last 72 hours, what Claude used at each stage, and how the stages did.
- * The database gives facts (diag.ops_stage_map); the rules that turn them into a stage are here, once for now and once
- * for the past. The stages' ids are the map's own (map/today.ts), and test/stageMapSource.test.ts holds them together.
+ * The database gives facts (diag.ops_stage_map). Where an issue is now, the one rule of every page says
+ * (server/issueWay.ts); the rule that turns a kept record into a stage, for the past, is here. The stages' ids are the map's own (map/today.ts), and test/stageMapSource.test.ts holds them together.
  */
 import type { IssueSource, Live } from '../../map/checks';
 import type { Look, MapData, SharedDraft, Version } from '../../map/host';
@@ -13,11 +13,12 @@ import { failed, off, ok, type Section } from '../section';
 import type { FixPr } from './fixes';
 import { waitsOf, type WaitFacts } from './stageWaits';
 import type { Videos } from './videos';
+import { issueWay, isOpen, type IssueFacts, type IssueWay } from '../../../../server/issueWay';
 import { partsOf, type StuckResult, type StuckWarning } from '../../../../server/stuckLook';
 import { SETTING_DEFAULTS, SETTING_STAGE, type SettingKey, type TutorialSettings } from '../../../../server/tutorialStages';
 
-/** One issue as diag.ops_stage_map() gives it. */
-export interface IssueFacts {
+/** What the map draws of an issue (diag.ops_stage_map). Where it is, the one rule says (server/issueWay.ts), from facts of its own. */
+export interface MapIssue {
   n: number;
   state: string;
   type: string;
@@ -27,22 +28,13 @@ export interface IssueFacts {
   title?: string;
   /** The kinds of the watch's keys that belong to it: `feedback` and `email` are words a person sent. */
   kinds?: string[];
-  filed?: boolean;
-  /** An admin told Claude what to do, and Claude did not answer yet. */
-  asked?: boolean;
-  tried?: boolean;
-  /** Claude's research wants the fix team to take it. */
-  research?: boolean;
-  /** Claude planned a next try (`set`), or stopped after its last one (`never`). */
-  next?: 'set' | 'never';
-  decision?: string;
+  /** The pull request of the team's record. */
   pr?: number;
-  film?: { decision?: string; fix?: string; waits?: boolean };
 }
 /** One thing that happened to an issue: `k` is the watch's kind of step, or `state` for a change of its state. */
 export interface IssueStep { at: number; k: string; dec?: string; st?: string }
 export interface StageFacts {
-  issues: IssueFacts[];
+  issues: MapIssue[];
   steps: Record<string, IssueStep[]>;
   used: Record<string, number>;
   did: { tries: number; tried: number; ready: number; nofix: number; back: number };
@@ -53,32 +45,11 @@ export interface StageFacts {
 export interface PlaceFacts { from: number; start?: PlaceRow[] | null; moves?: PlaceRow[] | null }
 type PlaceRow = [tutorial: string, language: string, at: number, places: string];
 
-export const sourceOf = (i: Pick<IssueFacts, 'title' | 'kinds'>): IssueSource =>
+export const sourceOf = (i: Pick<MapIssue, 'title' | 'kinds'>): IssueSource =>
   i.title === 'Tutorial feedback' ? 'film' : i.title === 'Nightly' ? 'night' : i.title === 'Research' ? 'research'
     : i.kinds?.some((k) => k === 'feedback' || k === 'email') ? 'sent' : i.kinds?.length || i.title === 'User issue' ? 'failure' : 'person';
 /** The map's stage where an issue of each source starts. */
 export const SOURCE_STAGE: Record<IssueSource, string> = { film: 'look', night: 's-night', research: 's-research', sent: 's-sent', failure: 's-fail', person: 's-person' };
-
-const DONE = ['completed', 'canceled', 'duplicate'];
-export const isOpen = (i: Pick<IssueFacts, 'type'>) => !DONE.includes(i.type);
-
-/** Where an issue waits now: the first rule that is true. */
-export function stageNow(i: IssueFacts, pr: Pick<FixPr, 'autoMerge' | 'mergesAt'> | undefined): string {
-  if (!isOpen(i)) return i.type === 'completed' ? 'closed' : 'canceled';
-  const film = sourceOf(i) === 'film';
-  if (i.asked) return 'fix';
-  if (pr) return pr.autoMerge ? 'merge' : pr.mergesAt ? 'day' : 'yes';
-  if (i.state === 'Deploying' || i.state === 'Verifying') return 'live';
-  if (film) {
-    const { decision, fix, waits } = i.film ?? {};
-    if (decision === 'accepted' && fix === 'merged') return 'live';
-    return waits || !decision ? 'vperson' : 'change';
-  }
-  if (i.research) return 'fix';
-  if (i.next) return i.next === 'never' ? 'answer' : 'fix';
-  if (i.decision === 'none') return 'answer';
-  return i.filed && !i.tried && !i.decision && i.state !== 'In Progress' ? 'fix' : 'start';
-}
 
 /** Where a step brings an issue; null: the step does not move it. */
 export function stageAfter(step: IssueStep, film: boolean): string | null {
@@ -96,7 +67,7 @@ export function stageAfter(step: IssueStep, film: boolean): string | null {
 export const HOURS = 72;
 
 /** The moves of each issue since `from`, and where it was then. The last move ends where the issue is now. */
-export function issueMoves(issues: readonly IssueFacts[], steps: StageFacts['steps'], now: ReadonlyMap<number, string>, from: number): { n: number; start: string | null; moves: [at: number, from: string, to: string][] }[] {
+export function issueMoves(issues: readonly MapIssue[], steps: StageFacts['steps'], now: ReadonlyMap<number, string>, from: number): { n: number; start: string | null; moves: [at: number, from: string, to: string][] }[] {
   return issues.flatMap((i) => {
     const film = sourceOf(i) === 'film';
     const here = now.get(i.n) ?? '';
@@ -223,13 +194,15 @@ function setOf(settings: TutorialSettings): Pick<Live, 'set'> {
   return keys.length ? { set: Object.fromEntries(keys.map((key) => [SETTING_STAGE[key], { max: settings[key] }])) } : {};
 }
 
-export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Videos | null, places: PlaceFacts | null, nowMs = Date.now(), waits: WaitFacts | null = null): MapData {
+/** `rule`: where each issue is, by its number (rulesOf). An issue that the list does not have any more is not on the map. */
+export function stageMapData(all: StageFacts, rule: ReadonlyMap<number, IssueWay>, prs: readonly FixPr[], videos: Videos | null, places: PlaceFacts | null, nowMs = Date.now(), waits: WaitFacts | null = null): MapData {
+  const f = { ...all, issues: all.issues.filter((i) => rule.has(i.n)) };
   const now = Math.floor(nowMs / 1000), from = Math.max(now - HOURS * 3600, places?.from ?? 0);
   const open = prs.filter((p) => p.state === 'open');
   const issues: Live['issues'] = {};
   const at = new Map<number, string>();
   for (const i of f.issues) {
-    const stage = stageNow(i, open.find((p) => p.issues.includes(`LAN-${i.n}`)));
+    const stage = rule.get(i.n)!.stage;
     at.set(i.n, stage);
     if (isOpen(i)) ((issues[stage] ??= {})[sourceOf(i)] ??= []).push(i.n);
   }
@@ -255,28 +228,31 @@ export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Video
     ...(s ? setOf(s.settings) : {})
   };
   const past = pastOf(places, videos, issueMoves(f.issues, f.steps, at, from), from, now);
-  return { live, past, ...(waits ? { waits: waitsOf(f.issues, at, waits, videos, past, now) } : {}), at: nowMs };
+  return { live, past, ...(waits ? { waits: waitsOf(f.issues, rule, waits, videos, past, now) } : {}), at: nowMs };
 }
 
-export const STAGE_MAP_MIGRATION = 'Needs migration 20261223180000_stage_map.sql on this database.';
+/** The one rule's answer for every issue of the list, open or closed, by its number. */
+export const rulesOf = (facts: readonly IssueFacts[], now = Date.now() / 1000): Map<number, IssueWay> => new Map(facts.map((i) => [i.n, issueWay(i, now)]));
+
+export const STAGE_MAP_MIGRATION = 'Needs migrations 20261223180000_stage_map.sql and 20261231213000_one_issue_list.sql on this database.';
 
 /** `fixes` and `videos` are the page's own reads, which a minute's memory keeps (index.ts); either can fail and the rest still shows. */
 export async function stageMapSection(env: Pick<Env, 'DIAG'>, fixes: Promise<Section>, videos: Promise<Section>): Promise<Section> {
   try {
     const read = withDiag(diagConnection(env), async (query) => ({
       facts: await query<StageFacts>('select diag.ops_stage_map() as v'),
+      issues: await query<IssueFacts[]>('select diag.ops_issue_facts() as v'),
       places: await query<PlaceFacts | null>('select diag.ops_tutorial_places() as v'),
       waits: {
         line: await query<WaitFacts['line']>('select diag.ops_user_issue_line() as v'),
-        order: await query<WaitFacts['order']>('select diag.ops_user_issue_order() as v'),
-        plans: await query<WaitFacts['plans']>('select diag.ops_user_issue_plans() as v')
+        order: await query<WaitFacts['order']>('select diag.ops_user_issue_order() as v')
       }
     }));
     // Claude's last look for stuck work. The map works on a database that does not keep it yet.
     const look = withDiag(diagConnection(env), (query) => query<{ at: number; warnings: (StuckWarning | StuckResult)[] } | null>('select diag.ops_stuck_look() as v'))
       .then((kept): Look | null => kept && { at: kept.at, ...partsOf(kept.warnings) }).catch((e: unknown) => { if (isMissing(e)) return undefined; throw e; });
-    const [{ facts, places, waits }, prs, films, seen] = await Promise.all([read, fixes, videos, look]);
-    return ok({ ...stageMapData(facts, (prs.data as { prs?: FixPr[] } | undefined)?.prs ?? [], films.state === 'ok' ? films.data as Videos : null, places, Date.now(), waits), look: seen }, []);
+    const [{ facts, issues, places, waits }, prs, films, seen] = await Promise.all([read, fixes, videos, look]);
+    return ok({ ...stageMapData(facts, rulesOf(issues), (prs.data as { prs?: FixPr[] } | undefined)?.prs ?? [], films.state === 'ok' ? films.data as Videos : null, places, Date.now(), waits), look: seen }, []);
   } catch (e) {
     return isMissing(e) ? off(STAGE_MAP_MIGRATION) : failed(e instanceof Error ? e.message : String(e));
   }

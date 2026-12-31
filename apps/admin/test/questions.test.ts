@@ -6,6 +6,9 @@ import { page } from '../src/page';
 import { CSS_PARTS, SCRIPT_PARTS } from '../src/pageParts';
 import { OVERVIEW_HTML } from '../src/pageOverview';
 import { QUESTIONS_CSS, QUESTIONS_LOGIC, QUESTIONS_SCRIPT } from '../src/pageQuestions';
+import { WAY_WORDS } from '../src/wayWords';
+import type { Why } from '../../../server/issueWay';
+import { WAY_JS } from './ruled';
 
 interface Pick { text?: string; then: string; close?: string; calls?: Record<string, unknown>[] }
 interface Question {
@@ -13,9 +16,9 @@ interface Question {
   yes: Pick | null; no: Pick | null; ways?: { label: string; small: string; pick: boolean; text: string }[];
 }
 interface Answer { said: string; now: string; note: string; words: string; calls: Record<string, unknown>[] }
-// The functions of the user issues' cards that decide whether Claude still works on it (pageIssues.ts).
-const stubs = `const PLAN_TRIES = 3; const prStuck = (pr) => !!pr && (!!pr.conflict || pr.checks === 'failed');
-  const planGoing = (f) => !!(f && f.plan && f.plan.nextAt); const planStopped = (f) => !!(f && f.plan && !f.plan.nextAt); const writesAgain = () => false;`;
+// The functions of the user issues' cards that these use (pageIssues.ts).
+const stubs = `${WAY_JS} const PLAN_TRIES = 3; const planStopped = (f) => !!(f && f.plan && !f.plan.nextAt);
+  const overNext = (n) => ({ todo: 'Tap Try again.', ask: { label: 'Try again', text: 'Try again: pull request ' + n + ' is not open now, but this issue is open.' } });`;
 const logic = new Function(`${stubs}${FACE_LOGIC}${QUESTIONS_LOGIC}; return { yqAsk, yqVideo, yqAnswer, yqSort, yqWhy, yqNames, yqLead, yqYesNo, yqMerges, yqVerdict, yqState, yqDetail };`)() as {
   yqAsk: (o: Record<string, unknown>) => Question | null;
   yqVideo: (a: Record<string, unknown>, parts: [string, string]) => Question;
@@ -32,7 +35,9 @@ const logic = new Function(`${stubs}${FACE_LOGIC}${QUESTIONS_LOGIC}; return { yq
 };
 const pr = { number: 41, state: 'open', team: true };
 const fix = { decision: 'waits', reason: 'paths', why: 'supabase/migrations/1_a.sql is outside the app\'s screens and logic', pr: 41, at: '2026-12-20T10:00:00Z', card: { solution: 'The recording stays on the phone. A test shows it.' } };
-const ask = (over: Record<string, unknown> = {}) => logic.yqAsk({ issue: 'LAN-1', title: 'A recording stops', href: '#g/userissues/LAN-1', at: '2026-12-01', tab: 'you', pr, fix, proven: true, canMerge: true, offer: '', choice: (c: { label: string }) => `I choose: ${c.label}.`, ...over });
+/** Where the issue is, as its card says it from the one rule (pageIssues.ts issueWay). */
+const say = (why: Why, more: Record<string, unknown> = {}) => ({ why, tab: WAY_WORDS[why].tab, ...more });
+const ask = (over: Record<string, unknown> = {}) => logic.yqAsk({ issue: 'LAN-1', title: 'A recording stops', href: '#g/userissues/LAN-1', at: '2026-12-01', way: say('read'), pr, fix, proven: true, canMerge: true, offer: '', choice: (c: { label: string }) => `I choose: ${c.label}.`, ...over });
 const must = (q: Question | null): Question => { if (!q) throw new Error('no question'); return q; };
 
 describe('Your questions (docs/decisions/2026-12-31-one-list-with-all-the-questions.md)', () => {
@@ -79,7 +84,8 @@ describe('Your questions (docs/decisions/2026-12-31-one-list-with-all-the-questi
     const q = must(ask({ proven: false }));
     expect(q).toMatchObject({ ask: 'Must Claude prove this change first?', why: 'Nothing shows yet that this change works.' });
     expect(saysMerge([q.yes!.text!])).toBe(false);
-    expect(ask({ proven: false, fix: { ...fix, plan: { nextAt: '2026-12-21' } } })).toBeNull();
+    // Claude proves it, or anything else, by itself: no question.
+    for (const why of ['plan', 'writesAgain', 'repairs', 'merges', 'queued', 'told', 'working', 'deploys', 'developer', 'new'] as const) expect(ask({ proven: false, way: say(why) }), why).toBeNull();
     expect(must(ask({ fix: { ...fix, reason: 'checks' }, canMerge: false, proven: false })).yes?.text).toBe('Fix the failed checks of pull request 41.');
   });
 
@@ -93,7 +99,7 @@ describe('Your questions (docs/decisions/2026-12-31-one-list-with-all-the-questi
     expect(research).toMatchObject({ rank: 'high', why: 'The team must pick one.', at: '2026-12-01' });
     expect(research.ways![0]).toEqual({ label: 'Move now', small: 'It takes a day.', pick: true, text: 'I choose: Move now.' });
     // The team acts on the choice: no second question.
-    expect(ask({ pr: null, fix: null, item, note: { state: 'answered', answer: 'Done.' } })).toBeNull();
+    expect(ask({ pr: null, fix: null, item, way: say('queued'), note: { state: 'answered', answer: 'Done.' } })).toBeNull();
     expect(must(ask({ pr: null, fix: { decision: 'none', reason: 'decision', why: 'The old picture is gone. Must the app show the new one?' } })).yes?.text).toBe('Yes. You asked: Must the app show the new one?');
     expect(must(ask({ pr: null, fix: { decision: 'none', reason: 'decision', why: 'Which picture is right?' } })).yes).toBeNull();
     expect(logic.yqYesNo('Is it the old or the new one?')).toBe(false);
@@ -112,17 +118,26 @@ describe('Your questions (docs/decisions/2026-12-31-one-list-with-all-the-questi
     expect(must(ask({ pr: null, offer: 'Hide the old verses.', fix: { decision: 'none', reason: 'cause' } })).yes?.text).toBe('Make this change: Hide the old verses.');
     expect(must(ask({ note: { state: 'answered', answer: 'It is red because it failed. More.' } })).said).toBe('Claude answered you: It is red because it failed.');
     expect(must(ask({ note: { state: 'stopped', text: 'x' } })).said).toBe('Claude did not act on your last message. Answer again.');
+    expect(must(ask({ pr: null, fix: null, way: say('noAnswer') }))).toMatchObject({ ask: 'Must Claude try again?', said: 'Claude stopped before it had an answer.' });
+    expect(must(ask({ pr: null, way: say('over', { over: 41 }) }))).toMatchObject({ ask: 'Must Claude try again?', said: 'Pull request 41 is not open now, but the issue is open.' });
+  });
+
+  it('asks to repair a fix that did not go live, and leaves a video\'s question to its own card', () => {
+    const q = must(ask({ way: say('outage') }));
+    expect(q).toMatchObject({ ask: 'Must Claude repair this?', said: 'The fix merged and did not go live.', pr: null });
+    expect(saysMerge([q.yes!.text!])).toBe(false);
+    expect(ask({ pr: null, fix: null, way: say('video') })).toBeNull();
   });
 
   it('has only the box for a pull request that Claude did not write, and it comes last', () => {
     const q = must(ask({ pr: { number: 9, state: 'open', title: 'A new menu' }, fix: null, proven: undefined, canMerge: false }));
     expect(q).toMatchObject({ yes: null, no: null, rank: 'other', change: 'A new menu' });
     expect(logic.yqState(q)).toBe('Your words');
-    expect(ask({ tab: 'claude' })).toBeNull();
+    expect(ask({ way: say('merges') })).toBeNull();
   });
 
   it('turns a change that a person stopped into a question at once', () => {
-    expect(must(ask({ tab: 'claude', stopped: true, note: { at: '2026-12-30', text: 'Stop it. Wait for my yes.' } }))).toMatchObject({ said: 'Stopped. It waits for your Yes.', at: '2026-12-30', yes: { text: 'merge it' } });
+    expect(must(ask({ way: say('told'), stopped: true, note: { at: '2026-12-30', text: 'Stop it. Wait for my yes.' } }))).toMatchObject({ said: 'Stopped. It waits for your Yes.', at: '2026-12-30', yes: { text: 'merge it' } });
   });
 
   it('answers a video suggestion with the taps of its own card, with the words in them', () => {

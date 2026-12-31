@@ -1,6 +1,5 @@
 import { diagConnection, withDiag, type Query } from '../db';
 import { getJson, off, ok, type Section } from '../section';
-import { namedIssues } from './fixes';
 import { METRICS } from './history';
 import { plainTitle, prSummary } from './prs';
 
@@ -118,6 +117,14 @@ export function whoOf(branch: string, author: Actor | null, mergedBy: Actor | nu
 }
 
 // ---- the issues it names ---------------------------------------------------------------------------
+
+/** An issue's id; the team's key is LAN (scripts/linear-sync.mjs TEAM_KEY). */
+const ISSUE = /\bLAN-\d{1,7}\b/g;
+const MAX_ISSUES = 40;
+/** The issues that a title and a body name, each once. */
+export function namedIssues(...texts: (string | null | undefined)[]): string[] {
+  return [...new Set(texts.flatMap((t) => String(t ?? '').match(ISSUE) ?? []))].slice(0, MAX_ISSUES);
+}
 
 /** Each Linear issue a pull request names: 'p' when its text says it is part of the issue, else 'f' (it fixes it). */
 export function issuesOf(title: string, body: string, branch: string): { id: string; r: 'f' | 'p' }[] {

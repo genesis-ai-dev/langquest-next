@@ -190,11 +190,12 @@ lines join on their way in.
 
 ## The numbers and the replay
 
-`diag.ops_stage_map()` gives facts, one row for each issue. The rules that
-say at which stage an issue is are in `apps/admin/src/sources/stageMap.ts`:
-`stageNow` for now, `stageAfter` for each step of the past. Videos use the
-places the job already writes (`diag.ops_tutorial_places`). When a rule of
-the process changes, change `stageNow`, `stageAfter` and `scripts/flow.json`
+`diag.ops_stage_map()` gives facts, one row for each issue. At which stage an
+issue is now, the one rule says that every page asks (`server/issueWay.ts`,
+[dashboard-truth.md](./dashboard-truth.md) "One rule"); `stageAfter` in
+`apps/admin/src/sources/stageMap.ts` says it for each step of the past. Videos
+use the places the job already writes (`diag.ops_tutorial_places`). When a rule
+of the process changes, change `issueWay`, `stageAfter` and `scripts/flow.json`
 together; `apps/admin/test/stageMapSource.test.ts` holds their stage ids
 together. Issue numbers and counts leave the database, no title and no name.
 

@@ -62,10 +62,11 @@ const TRACK_RUN_MS = 70 * 60000;
 const TRACK_STATE_SAID = { done: 'done', now: 'happens now', wait: 'waits', you: 'waits on you', failed: 'failed', next: 'not yet' };
 /**
  * The message that waits for Claude's answer: the newest of the card's messages, while it is being sent, waits, is
- * worked on, was not sent, or got no answer from two runs (stopped, for 3 days). Null when Claude answered it.
+ * worked on, was not sent, or got no answer from two runs (stopped, for 3 days). Null when Claude answered it. One
+ * that Claude's own look at the films wrote is no person's message: the rule says where that issue is.
  */
 function trackNote(notes, now) {
-  const n = (notes || [])[(notes || []).length - 1];
+  const n = (notes || []).filter((x) => !x.claude).pop();
   if (!n) return null;
   if (n.state === 'stopped') return (now || Date.now()) - Date.parse(n.at) < 3 * 86400000 ? n : null;
   return ['sending', 'refused', 'waiting', 'working'].includes(n.state) ? n : null;
@@ -89,8 +90,6 @@ function trackRan(state, since, now) {
   const long = since && (state === 'now' || state === 'wait') ? howLong(since, now) : '';
   return long ? (state === 'now' ? 'running for ' : 'waiting for ') + long : '';
 }
-/** Whether an open pull request cannot merge as it is: it conflicts with main, or a check failed. */
-const prStuck = (pr) => !!pr && (!!pr.conflict || pr.checks === 'failed');
 /** Whether the run that took a message failed: the run ended without success, or one of its stages failed. */
 function runFailed(got) {
   const run = got && got.run;
@@ -122,13 +121,14 @@ function issueTrack(o) {
   // The fix.
   if (pr) dots.push({ key: 'fix', words: 'Fix written', sub: 'PR ' + pr.number, state: 'done' });
   else if (way.back) dots.push({ key: 'fix', words: 'Claude looks again', sub: 'next run of the watch', state: 'wait' });
-  else if (writesAgain(fix)) dots.push({ key: 'fix', words: 'Fix', sub: 'Claude writes it again when its turn comes', state: 'wait' });
-  else if (planGoing(fix)) dots.push({ key: 'fix', words: 'Claude proves the cause', sub: fix.plan && fix.plan.nextAt ? 'next try ' + trackClock(fix.plan.nextAt, now) : '', state: 'now',
+  else if (way.why === 'writesAgain') dots.push({ key: 'fix', words: 'Fix', sub: 'Claude writes it again when its turn comes', state: 'wait' });
+  else if (way.why === 'plan') dots.push({ key: 'fix', words: 'Claude proves the cause', sub: way.next ? 'next try ' + trackClock(way.next, now) : '', state: 'now',
     // Between two tries nothing runs: when the last one ended, not how long one runs.
-    ran: fix.plan && howLong(fix.plan.at, now) ? 'last try ' + howLong(fix.plan.at, now) + ' ago' : '' });
-  else if (planStopped(fix) || way.tab === 'you') dots.push({ key: 'fix', words: 'Fix', sub: 'Claude needs your answer', state: 'you' });
-  else if (way.tab === 'open') dots.push({ key: 'fix', words: 'Fix', sub: 'reading the pull requests', state: 'next' });
-  else dots.push({ key: 'fix', words: 'Fix', sub: 'Claude writes it when the watch hands it on', state: 'wait' });
+    ran: fix && fix.plan && howLong(fix.plan.at, now) ? 'last try ' + howLong(fix.plan.at, now) + ' ago' : '' });
+  else if (way.tab === 'you') dots.push({ key: 'fix', words: 'Fix', sub: way.why === 'video' ? 'the video needs your answer' : 'Claude needs your answer', state: 'you' });
+  else if (way.why === 'working') dots.push({ key: 'fix', words: 'Fix', sub: 'Claude works on it', state: 'now' });
+  else if (way.why === 'developer' || way.why === 'new' || way.tab === 'open') dots.push({ key: 'fix', words: 'Fix', sub: way.why === 'developer' ? 'a developer has it' : way.why === 'new' ? 'nobody took it yet' : '', state: 'next' });
+  else dots.push({ key: 'fix', words: 'Fix', sub: 'Claude writes it when its turn comes', state: 'wait' });
   // With no open or merged pull request, nobody has decided that something will merge: the row ends at the dot it is at
   // (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
   if (open || merged) trackMerge(dots, o, { pr, way, merged, open, live, now });
@@ -150,26 +150,27 @@ function issueTrack(o) {
       ran: o.got && o.got.run && o.got.run.run ? trackRan('now', o.got.run.run.createdAt, now) : '' });
     else seg.push({ key: 'claude', words: 'Waits for Claude', sub: o.nextWatch || 'at the next run of the watch', state: 'wait', ran: trackRan('wait', n.at, now) });
   }
-  const after = merged || (open && pr.autoMerge && !prStuck(pr)) ? dots.slice(at).map((d) => ({ ...d, state: 'next', ran: '' })) : [];
+  const after = merged || (open && pr.autoMerge && !pr.conflict && pr.checks !== 'failed') ? dots.slice(at).map((d) => ({ ...d, state: 'next', ran: '' })) : [];
   return trackEnd(dots.slice(0, at).concat(seg, after), o.nextWatch);
 }
 /** The dots of a fix that is a pull request: its merge, the checks, merged, live. */
 function trackMerge(dots, o, { pr, way, merged, open, live, now }) {
   // The merge: started (auto-merge on), or waits on a developer, or cannot be done.
-  // A conflict stops a merge that started too. Claude repairs a fix of its own that merges alone (way.claude).
-  if (open && pr.conflict) dots.push({ key: 'merge', words: 'Merge', sub: 'PR ' + pr.number + ' no longer fits the code', state: 'failed', again: !!way.claude });
+  // A conflict stops a merge that started too. Claude repairs a fix of its own that merges alone (the rule's repairs).
+  if (open && pr.conflict) dots.push({ key: 'merge', words: 'Merge', sub: 'PR ' + pr.number + ' no longer fits the code', state: 'failed', again: way.why === 'repairs' });
   else if (merged || (open && pr.autoMerge)) dots.push({ key: 'merge', words: 'Merge started', sub: '', state: 'done' });
-  // It merges by itself after a time (pageFace.ts mergesLater): it waits for that time, never for a person.
-  else if (open && way.tab === 'claude' && mergesLater(pr, o.fix)) { const at = mergesDay(pr.mergesAt, now); dots.push({ key: 'merge', words: 'Merge', sub: at ? 'by itself, ' + at.join(', ') : 'at the next run of the watch', state: 'wait' }); }
-  else if (open && way.tab === 'claude') dots.push({ key: 'merge', words: 'Merge', sub: 'Claude starts it', state: 'wait' });
+  // It merges by itself after a time: it waits for that time, never for a person.
+  else if (open && way.why === 'day') { const at = way.later && mergesDay(way.later, now); dots.push({ key: 'merge', words: 'Merge', sub: at ? 'by itself, ' + at.join(', ') : 'at the next run of the watch', state: 'wait' }); }
+  else if (open && way.tab !== 'you') dots.push({ key: 'merge', words: 'Merge', sub: way.why === 'again' ? 'Claude writes the fix again first' : way.why === 'told' ? '' : 'Claude starts it', state: 'wait' });
   else if (open) dots.push({ key: 'merge', words: 'Merge', sub: pr.draft ? 'draft waits on your yes' : 'waits on your yes', state: 'you' });
   // The checks, before the merge queue merges it.
   if (merged) dots.push({ key: 'checks', words: 'Checks passed', sub: '', state: 'done' });
   else if (open && pr.conflict) dots.push({ key: 'checks', words: 'Checks', sub: '', state: 'next' });
-  else if (open && pr.checks === 'failed') dots.push({ key: 'checks', words: 'Checks failed', sub: 'PR ' + pr.number, state: 'failed', again: !!way.claude });
+  else if (open && pr.checks === 'failed') dots.push({ key: 'checks', words: 'Checks failed', sub: 'PR ' + pr.number, state: 'failed', again: way.why === 'repairs' });
   else if (open && pr.autoMerge) dots.push({ key: 'checks', words: pr.checks === 'passed' ? 'In the merge queue' : 'Checks run', sub: 'on GitHub', state: 'now', ran: trackRan('now', pr.checksAt, now) });
   else dots.push({ key: 'checks', words: 'Checks', sub: '', state: 'next' });
   dots.push({ key: 'merged', words: 'Merged', sub: merged && pr.mergedAt ? dayOf(pr.mergedAt) : '', state: merged ? 'done' : 'next' });
+  if (way.why === 'outage') { dots.push({ key: 'live', words: 'Live', sub: 'it did not go live', state: 'failed' }); return; }
   dots.push({ key: 'live', words: 'Live', sub: live && o.closedAt ? dayOf(o.closedAt) : merged && !live ? 'goes live by itself' : '', state: live ? 'done' : merged ? 'now' : 'next',
     ran: merged && !live ? trackRan('now', pr.mergedAt, now) : '' });
 }

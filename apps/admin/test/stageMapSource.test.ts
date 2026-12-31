@@ -4,14 +4,17 @@ import { Places } from '../map/moves';
 import { SETTING_DEFAULTS } from '../../../server/tutorialStages';
 import { TODAY } from '../map/today';
 import type { FixPr } from '../src/sources/fixes';
-import { agentStage, issueMoves, sourceOf, stageAfter, stageMapData, stageNow, videoMoves, type IssueFacts, type StageFacts } from '../src/sources/stageMap';
+import { agentStage, issueMoves, rulesOf, sourceOf, stageAfter, stageMapData, videoMoves, type MapIssue, type StageFacts } from '../src/sources/stageMap';
+import type { IssueFacts } from '../../../server/issueWay';
 import type { Videos } from '../src/sources/videos';
 
 const NOW = Date.UTC(2026, 11, 23, 17), S = NOW / 1000, H = 3600;
-const issue = (over: Partial<IssueFacts> = {}): IssueFacts => ({ n: 1, state: 'Backlog', type: 'backlog', made: S - 500 * H, ...over });
+const issue = (over: Partial<MapIssue> = {}): MapIssue => ({ n: 1, state: 'Backlog', type: 'backlog', made: S - 500 * H, ...over });
 const facts = (over: Partial<StageFacts> = {}): StageFacts => ({ issues: [], steps: {}, used: {}, did: { tries: 0, tried: 0, ready: 0, nofix: 0, back: 0 }, live: 0, mergeHours: [], ...over });
 const pr = (over: Partial<FixPr>): FixPr => ({ number: 7, title: 'x', url: 'https://github.com/x', state: 'open', mergedAt: null, issues: ['LAN-1'], ...over });
-const STAGES = new Set(TODAY.stages.map((s) => s.id));
+const STAGES = new Set<string>(TODAY.stages.map((s) => s.id));
+/** The one rule over the same issues (server/issueWay.ts); more: what its facts say of an issue that the map does not draw. */
+const rules = (issues: MapIssue[], more: Record<number, Partial<IssueFacts>> = {}) => rulesOf(issues.map(({ pr: _pr, ...i }) => ({ ...i, ...more[i.n] })), S);
 
 describe('where an issue is', () => {
   it('knows where an issue came from', () => {
@@ -22,32 +25,25 @@ describe('where an issue is', () => {
     expect(sourceOf({})).toBe('person');
   });
 
-  it('takes the first rule that is true', () => {
-    expect(stageNow(issue(), undefined)).toBe('start');
-    expect(stageNow(issue({ asked: true }), pr({}))).toBe('fix');
-    expect(stageNow(issue(), pr({}))).toBe('yes');
-    expect(stageNow(issue(), pr({ autoMerge: true }))).toBe('merge');
-    // In its day: it merges by itself later, and then its merge begins.
-    expect(stageNow(issue(), pr({ mergesAt: '2027-01-01T16:00:00.000Z' }))).toBe('day');
-    expect(stageNow(issue(), pr({ mergesAt: '2027-01-01T16:00:00.000Z', autoMerge: true }))).toBe('merge');
-    expect(stageNow(issue({ state: 'Verifying', type: 'started' }), undefined)).toBe('live');
-    expect(stageNow(issue({ title: 'Tutorial feedback', film: {} }), undefined)).toBe('vperson');
-    expect(stageNow(issue({ title: 'Tutorial feedback', film: { decision: 'accepted' } }), undefined)).toBe('change');
-    expect(stageNow(issue({ title: 'Tutorial feedback', film: { decision: 'accepted', waits: true } }), undefined)).toBe('vperson');
-    expect(stageNow(issue({ research: true }), undefined)).toBe('fix');
-    expect(stageNow(issue({ next: 'never' }), undefined)).toBe('answer');
-    expect(stageNow(issue({ next: 'set' }), undefined)).toBe('fix');
-    expect(stageNow(issue({ decision: 'none' }), undefined)).toBe('answer');
-    expect(stageNow(issue({ kinds: ['error'], filed: true }), undefined)).toBe('fix');
-    expect(stageNow(issue({ state: 'Live', type: 'completed' }), undefined)).toBe('closed');
-    expect(stageNow(issue({ state: 'Canceled', type: 'canceled' }), pr({}))).toBe('canceled');
+  // Which stage an issue is at: server/issueWay.test.ts. The map draws that answer, and has each of its stages.
+  it('has every stage that the one rule can say', () => {
+    const pull = { n: 7, state: 'open' as const }, says: Partial<IssueFacts>[] = [{}, { asked: 'person' }, { pulls: [pull] }, { pulls: [{ ...pull, auto: true }] }, { pulls: [{ ...pull, mergesAt: S + H }] }, { state: 'Verifying', type: 'started' },
+      { title: 'Tutorial feedback', film: {} }, { film: { decision: 'accepted' } }, { next: 'never' }, { state: 'Live', type: 'completed' }, { state: 'Canceled', type: 'canceled' }];
+    const got = says.map((more) => rules([issue()], { 1: more }).get(1)!.stage);
+    expect(got).toEqual(['start', 'fix', 'yes', 'merge', 'day', 'live', 'vperson', 'change', 'answer', 'closed', 'canceled']);
+    for (const stage of got) expect(STAGES, stage).toContain(stage);
+  });
+
+  it('leaves out an issue that the list of issues does not have', () => {
+    expect(stageMapData(facts({ issues: [issue(), issue({ n: 2 })] }), rules([issue()]), [], null, null, NOW).live.issues).toEqual({ start: { person: [1] } });
   });
 
   it('gives the page its numbers, only at stages that the map has', () => {
+    const issues = [issue({ kinds: ['error'] }), issue({ n: 2 }), issue({ n: 3, state: 'Live', type: 'completed', pr: 9 })];
     const { live } = stageMapData(facts({
-      issues: [issue({ kinds: ['error'], filed: true }), issue({ n: 2 }), issue({ n: 3, state: 'Live', type: 'completed', pr: 9 })],
+      issues,
       used: { 'fix team': 10.004, 'fix team: web researcher': 2, 'fix reviewer': 1, 'phone tests': 3 }, mergeHours: [1, 2, 60, 80, 400], live: 1, did: { tries: 3, tried: 1, ready: 1, nofix: 2, back: 0 }
-    }), [pr({ number: 9, issues: ['LAN-3'] })], null, null, NOW);
+    }), rules(issues, { 1: { queue: 'new' } }), [pr({ number: 9, issues: ['LAN-3'] })], null, null, NOW);
     expect(live.issues).toEqual({ fix: { failure: [1] }, start: { person: [2] } });
     expect(live.doneFixes).toEqual([3]);
     expect(live.cost).toEqual({ fix: 12, tests: 1 });
@@ -70,7 +66,7 @@ describe('where an issue is', () => {
 describe('the last 72 hours', () => {
   const from = S - 72 * H;
   it('follows an issue from its source to where it is now', () => {
-    const i = issue({ kinds: ['error'], filed: true, made: S - 10 * H });
+    const i = issue({ kinds: ['error'], made: S - 10 * H });
     const steps = { 'LAN-1': [{ at: S - 10 * H + 30, k: 'filed' }, { at: S - 9 * H, k: 'handed' }, { at: S - 8 * H, k: 'fix', dec: 'waits' }, { at: S - 7 * H, k: 'plan' }, { at: S - 6 * H, k: 'fix', dec: 'merge' }] };
     expect(issueMoves([i], steps, new Map([[1, 'live']]), from)).toEqual([{ n: 1, start: null, moves: [[S - 10 * H, 's-fail', 'fix'], [S - 8 * H, 'fix', 'yes'], [S - 6 * H, 'yes', 'live']] }]);
   });
@@ -105,7 +101,7 @@ describe('the last 72 hours', () => {
       videos: [{ tutorial: 'a', language: 'en', title: 'A' }, { tutorial: 'b', language: 'tl', title: 'B' }],
       stages: { codes: ['n', 'yx'], lines: { film: [], look: [], person: [], change: [], test: [], tube: [[1, null]] }, up: { now: [0], old: [], none: [1] }, settings: SETTING_DEFAULTS }
     } as unknown as Videos;
-    const { past, live } = stageMapData(facts({}), [], videos, { from, start: [['a', 'en', from - 5, 'yx'], ['b', 'tl', from - 5, 'fx']], moves: [['a', 'en', S - H, 'n'], ['b', 'tl', S - 2 * H, 'yx']] }, NOW);
+    const { past, live } = stageMapData(facts({}), rules([]), [], videos, { from, start: [['a', 'en', from - 5, 'yx'], ['b', 'tl', from - 5, 'fx']], moves: [['a', 'en', S - H, 'n'], ['b', 'tl', S - 2 * H, 'yx']] }, NOW);
     expect(live.notUp).toMatchObject({ tube: 1, film: 0 });
     expect(live.youtube.none).toBe(1);
     const places = new Places(past!);
@@ -120,12 +116,12 @@ describe('the last 72 hours', () => {
 
   it('ends where the page is now', () => {
     const videos = { videos: [{ tutorial: 'a', language: 'en', title: 'A' }, { tutorial: 'b', language: 'fr', title: 'B' }], stages: { codes: ['ln', 'x'], lines: { film: [], look: [[0, null]], person: [], change: [], test: [], tube: [] }, up: { now: [0], old: [], none: [1] }, settings: SETTING_DEFAULTS } } as unknown as Videos;
-    const { past, live } = stageMapData(facts({ issues: [issue()] }), [], videos, { from, start: [['a', 'en', from - 5, 'fn']], moves: [['a', 'en', S - H, 'yn']] }, NOW);
+    const { past, live } = stageMapData(facts({ issues: [issue()] }), rules([issue()]), [], videos, { from, start: [['a', 'en', from - 5, 'fn']], moves: [['a', 'en', S - H, 'yn']] }, NOW);
     expect(live.videos).toMatchObject({ look: 1, youtube: 1 });
     expect(live.notUp).toMatchObject({ look: 0, tube: 0 });
     expect(live.set).toBeUndefined();
     const more = { ...videos, stages: { ...videos.stages!, settings: { ...SETTING_DEFAULTS, lookFilms: 100, setAt: 'x' } } };
-    expect(stageMapData(facts({}), [], more, null, NOW).live.set).toEqual({ look: { max: 100 } });
+    expect(stageMapData(facts({}), rules([]), [], more, null, NOW).live.set).toEqual({ look: { max: 100 } });
     expect(past!.notUp).toEqual([[1, null]]);
     expect(past!.items).toEqual(['A (en)', 'B (fr)', 'LAN-1']);
     expect(past!.videos).toBe(2);

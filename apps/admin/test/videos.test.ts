@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { causeOf, filmCauses, LANGUAGE_NAMES, nightlyLanguages, refilmSaid, screenName, teachesOf, videoBoard, videosSection, whyText, type FilmRow, type StatusFile, type VideosInput } from '../src/sources/videos';
+import type { IssueWay, Why } from '../../../server/issueWay';
+import { WAY_WORDS } from '../src/wayWords';
 
 // The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
 vi.mock('../../../scripts/flow.json', () => import('../../../scripts/testFlow.json'));
@@ -476,6 +478,26 @@ describe('Fix it: the agent team fixes the app for a suggestion (docs/decisions/
     expect(card(board(waits, [pull(700, at(1), ['LAN-401'])]))).toMatchObject({ who: 'you', app: { stage: 'yours', pr: 640 } });
     // The team made no change, and a person changed it another way.
     expect(card(board(code({ app: asked({ notes: [note({ answeredAt: at(3), result: 'answered', answer: 'The app is right.' })] }) }), [pull(700, at(1))]))).toMatchObject({ who: 'claude', app: { stage: 'merged', pr: 700 } });
+  });
+
+  it('says between the filing and the merge what the issue\'s one rule says, so its two cards never differ (docs/dashboard-truth.md)', () => {
+    const answered = { notes: [note({ takenAt: at(4), answeredAt: at(3), result: 'none', answer: 'Main has it.' })], fix: record({ decision: 'none', reason: 'not_a_bug', pr: null }) };
+    const by = (way: IssueWay | null, app: Record<string, unknown> = answered) => card(videoBoard(input({ feedback: feedback({ suggestions: [code({ app: asked(app) }) as never] }), prs: [], ways: way ? { 'LAN-400': way } : {} }), NOW));
+    // The records alone said "read Claude's answer"; an agent has the issue again since.
+    expect(by({ stage: 'fix', who: 'claude', why: 'queued', queue: 'back' })).toMatchObject({ who: 'claude', app: { stage: 'queued' } });
+    expect(by({ stage: 'fix', who: 'claude', why: 'plan', at: 1 })).toMatchObject({ who: 'claude', app: { stage: 'writing' } });
+    expect(by({ stage: 'answer', who: 'person', why: 'noBug' })).toMatchObject({ who: 'you', app: { stage: 'none', why: 'Main has it.' } });
+    expect(by({ stage: 'answer', who: 'person', why: 'over', pr: 640 })).toMatchObject({ who: 'you', app: { stage: 'none', pr: null, why: 'Its pull request is not open now, but the issue is open.' } });
+    expect(by({ stage: 'yes', who: 'person', why: 'read', pr: 640 }, { fix: record() })).toMatchObject({ who: 'you', app: { stage: 'yours', pr: 640 } });
+    // A person's message says itself where it is; a closed issue asks nobody.
+    expect(by({ stage: 'fix', who: 'claude', why: 'told' }, { notes: [note()] })).toMatchObject({ who: 'claude', app: { stage: 'queued' } });
+    expect(by(null)).toBeUndefined();
+    // Every answer of the rule has a stage where the same one acts.
+    for (const why of Object.keys(WAY_WORDS) as Why[]) {
+      if (why === 'told' || why === 'closed' || why === 'canceled') continue;
+      const who = why === 'developer' || why === 'new' || WAY_WORDS[why].level === 'you' ? 'you' : 'claude';
+      expect([why, by({ stage: 'fix', who: 'claude', why })?.who]).toEqual([why, who]);
+    }
   });
 
   it('follows a fault that Claude\'s look handed over: nobody is asked, in any language, until a choice is left', () => {

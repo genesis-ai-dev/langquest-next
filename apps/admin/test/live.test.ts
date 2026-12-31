@@ -5,6 +5,7 @@ import { LIVE_LOGIC, LIVE_SCRIPT } from '../src/pageLive';
 import { REPORT_LOGIC, REPORT_MARKS_SCRIPT, REPORT_SCRIPT } from '../src/pageReports';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 import { readFileSync } from 'node:fs';
+import { WAY_JS } from './ruled';
 import { pickRun, planOf, runAsk, runStages, stageOf, WORK_STEPS } from '../src/sources/claudeRun';
 
 /** Claude's run live on a card (docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md). */
@@ -203,6 +204,7 @@ describe('the page reads a run from GitHub only while it runs (LAN-327)', () => 
 
 /** The User reports page drawn with the page's helpers as plain stand-ins (as in issues.test.ts). */
 const draw = new Function(`
+  ${WAY_JS}
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = () => '', NOW = '', LAST_WEEK = '', countOf = (n, a, b) => n + ' ' + (n === 1 ? a : b);
   const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';
@@ -212,6 +214,8 @@ const draw = new Function(`
   const document = { addEventListener() {}, getElementById() { return null; } };
   let VIDEOS = null, results = {}, udata = null, fixData = null;
   const userIssuesData = () => udata;
+  // As pageFixes.ts: an issue's row with the one rule's answer.
+  const ruled = (r) => (r && udata && udata.ways && udata.ways[r.issue] ? { ...r, way: udata.ways[r.issue] } : r);
   const claimTag = () => '', claimButton = () => '', closeButton = () => '';
   const mineClaims = () => null;
   // The timeline (pageIssueLine.ts) has tests of its own (issueLine.test.ts): the page shows the cards.
@@ -250,6 +254,9 @@ describe('a report card talks with Claude in place', () => {
     expect(sent).toContain('Claude got your words');
     expect(sent).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude acts next</span>');
     draw.SENDS.clear();
+    // With nothing sent, the card says what the one rule says of its issue (server/issueWay.ts), as its card on User issues.
+    draw.data({ ...issues, notes: {}, ways: { 'LAN-383': { stage: 'answer', who: 'person', why: 'choice' } } });
+    expect(draw.userReportsHtml({ reports: [report], test: 0 })).toContain('<span class="ipill you">Waits on you</span>');
     draw.data(null);
   });
 

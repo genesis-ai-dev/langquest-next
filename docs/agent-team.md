@@ -791,7 +791,7 @@ the same rule). Each run tells the Worker
 every issue it handed over (`tried`, kept in `ops.user_issue_tries`), so an
 issue is not tried twice this way, and the ops dashboard knows when Claude
 started on it. An issue a developer has In Progress or In Review
-is left alone. An issue whose try gave no record comes back only on an
+is left alone, and so is one whose fix is merged (Deploying, Verifying). An issue whose try gave no record comes back only on an
 admin's instruction from its card
 (`docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md`).
 
