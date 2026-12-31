@@ -7,6 +7,7 @@ import {
   waitingInDraft, type JournalEntry, type ResumeDeps, type ResumeResult
 } from './recordingJournalModel';
 import { deleteQuietly } from './deleteQuietly';
+import { onDraftCleared } from '../drafts/clearedDrafts';
 import { noteExpected } from '../diagnostics/report';
 
 /**
@@ -146,3 +147,4 @@ export async function forgetTakes(which: (entries: readonly JournalEntry[]) => r
 export function forgetNotesOf(draftKey: string): Promise<void> {
   return forgetTakes((entries) => waitingInDraft(entries, draftKey));
 }
+onDraftCleared(forgetNotesOf);
