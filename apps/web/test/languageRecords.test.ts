@@ -18,15 +18,23 @@ import type { Grant } from '../worker/agent/tokens';
  */
 
 /** A Durable Object's SQLite as the object sees it, on node:sqlite: at most 100 bound parameters, no BEGIN of its own. */
-function objectSql(): SqlStore & { statements: number } {
+function objectSql(): SqlStore & { statements: number; walked: string[]; count(table: string): number } {
   const db = new DatabaseSync(':memory:');
   const store = {
     statements: 0,
+    /** Statements that walked every kept row of every language, by SQLite's own plan. */
+    walked: [] as string[],
+    /** A table's rows, counted beside the object's own statements. */
+    count: (table: string) => Number(db.prepare(`select count(*) as n from ${table}`).get()!['n']),
     exec(query: string, ...bindings: unknown[]) {
       if (bindings.length > 100) throw new Error(`too many SQL variables: ${bindings.length}`);
       if (/^\s*(begin|commit|rollback)\b/i.test(query)) throw new Error('use transactionSync');
       store.statements += 1;
       const statement = db.prepare(query);
+      if (/^\s*(select|delete|update)\b[^]*\bkept_rows\b/i.test(query)) {
+        const plan = db.prepare(`explain query plan ${query}`).all(...(bindings as never[])).map((r) => String(r['detail']));
+        if (plan.some((step) => /^SCAN (k|kept_rows)\b/.test(step))) store.walked.push(query);
+      }
       const rows = statement.columns().length > 0 ? statement.all(...(bindings as never[])) : (statement.run(...(bindings as never[])), []);
       return { toArray: () => rows as Record<string, unknown>[] };
     },
@@ -160,6 +168,30 @@ describe('a language read as records in the object\'s SQLite (decisions.md 147)'
     expect(moved).toContain('u77');
     await keeper.records('p1');
     expect(pulls).toBe(after + 2);
+  });
+
+  it('lists passages after a reducer change without walking every row the object keeps, while the old copy is deleted (LAN-399)', async () => {
+    const server = new FakeServer();
+    server.serverCut = true;
+    await language(server);
+    server.makeSnapshot('org1', 'p1');
+    const sql = objectSql();
+    const open = () => new LanguageRecordsKeeper(server.transportFor(), 'org1', () => SqliteStore.open(objectSqlDriver(sql)));
+    const query = { filter: {}, include: ['versions' as const], limit: PASSAGES_PAGE_MAX };
+    const before = await passagesFor(grant, 'org1', 'p1', await open().records('p1'), query, sign, received);
+    const kept = sql.count('kept_rows');
+
+    // The object starts again on a build with another reducer: the copy it kept is of the one before.
+    const key = 'snapshot:org1/p1';
+    const old = JSON.parse(sql.exec('select value from meta where key = ?', key).toArray()[0]!['value'] as string) as { reducerVersion: number; serverSeq: number };
+    old.reducerVersion -= 100;
+    sql.exec('update meta set value = ? where key = ?', JSON.stringify(old), key);
+    sql.exec('update meta set value = ? where key = ?', `${old.reducerVersion}:${old.serverSeq}`, 'snapshotSeq:org1/p1');
+    sql.walked.length = 0;
+    expect(await passagesFor(grant, 'org1', 'p1', await open().records('p1'), query, sign, received)).toEqual(before);
+    // The old copy is hidden, then deleted behind the answer.
+    await vi.waitFor(() => { expect(sql.count('kept_hidden')).toBe(0); expect(sql.count('kept_rows')).toBe(kept); }, { timeout: 5_000 });
+    expect(sql.walked).toEqual([]);
   });
 });
 
