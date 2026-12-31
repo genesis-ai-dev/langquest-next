@@ -398,7 +398,8 @@ export class BlobStore {
    * no longer lets phones keep it, or one the sources cache evicts
    * (sources/offline.ts), and on Android a teammate's recording the server
    * confirmed or its person chose not to hold. This person's own recordings
-   * never come through here.
+   * come through here only when they remove offline content by hand, each one
+   * confirmed by the server at its size here (core `removableOf`).
    */
   remove(refs: readonly StoredFile[]): string[] {
     return this.discard(refs);

@@ -4558,7 +4558,8 @@
       "refused": "带警告的红色云：服务器拒绝了某些内容。点按查看是什么，以及该怎么做。",
       "tooOld": "琥珀色带向下箭头的云：这个应用版本太旧，无法下载团队的更改。点按即可更新。",
       "withWaiting": "{{standing}}数字表示有多少项等待上传。",
-      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待上传的内容。"
+      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待上传的内容。",
+      "lowStorage": "琥珀色标记：本设备的空间快用完了。点按可查看占用空间的内容。"
     },
     "stock": {
       "addBible": "让你为这种语言添加一本圣经。",
@@ -4680,6 +4681,32 @@
       "size": "本设备上有 {{size}}",
       "noFiles": "还没有文件",
       "shared": "多个经段共用的文件会计入每个经段的大小，在总数中只计一次。"
+    },
+    "space": {
+      "title": "本设备上占用的空间",
+      "help": "显示其中的内容，以及每一部分占用的空间。",
+      "rest": "不属于某一个经段的文件",
+      "spare": "已保存的经段都不使用的下载内容",
+      "other": "其他文件",
+      "notCounted": "不包括应用本身、其中的文字和历史记录。",
+      "waiting_other": "{{count, number}} 个经段有尚未上传的工作",
+      "remove": "从本设备移除 {{name}}",
+      "removeHelp": "先显示会移除什么，并在移除前询问您。尚未上传的工作始终会保留。",
+      "askTitle": "要从本设备移除 {{name}} 吗？",
+      "askWhat_other": "将移除 {{size}}：{{count, number}} 个经段的录音和参考资料。",
+      "askMaterial": "将移除 {{size}} 的参考资料。",
+      "askNothing": "现在没有可以移除的内容。",
+      "askMore_other": "还有 {{count, number}} 个",
+      "askServer": "服务器保留全部内容。要再次离线播放，请重新下载。",
+      "askStay_other": "{{count, number}} 个经段会留在本设备上，因为其中有尚未上传的工作：{{names}}。",
+      "confirm": "移除 {{size}}",
+      "cancelHelp": "关闭此窗口。不会移除任何内容。",
+      "done": "已从本设备移除 {{size}}。",
+      "low": "存储空间快满了",
+      "free": "本设备剩余 {{size}}",
+      "lowHere": "下面的标记显示哪些内容占用的空间最多。",
+      "lowElsewhere": "LangQuest 的离线内容在这里只占用 {{size}}。要腾出更多空间，请移除照片、视频或其他应用。",
+      "largest": "占用空间最多"
     },
     "web": {
       "title": "如果网络断开",

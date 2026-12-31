@@ -4558,7 +4558,8 @@
       "refused": "Awan merah dengan peringatan: server menolak sesuatu. Ketuk untuk melihat apa, dan apa yang harus dilakukan.",
       "tooOld": "Awan kuning dengan panah ke bawah: aplikasi ini terlalu lama untuk mengunduh perubahan tim Anda. Ketuk untuk memperbaruinya.",
       "withWaiting": "{{standing}} Angkanya menunjukkan berapa banyak yang menunggu diunggah.",
-      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu diunggah."
+      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu diunggah.",
+      "lowStorage": "Tanda kuning: ruang di perangkat ini hampir habis. Ketuk untuk melihat apa yang memakainya."
     },
     "stock": {
       "addBible": "Memungkinkan Anda menambahkan Alkitab untuk bahasa ini.",
@@ -4680,6 +4681,32 @@
       "size": "{{size}} di perangkat ini",
       "noFiles": "Belum ada file",
       "shared": "File yang dipakai beberapa perikop dihitung dalam ukuran setiap perikop, dan sekali saja dalam jumlah total."
+    },
+    "space": {
+      "title": "Ruang yang dipakai di perangkat ini",
+      "help": "Menampilkan isinya dan ruang yang dipakai setiap bagian.",
+      "rest": "File yang bukan milik satu perikop saja",
+      "spare": "Unduhan yang tidak dipakai perikop yang disimpan",
+      "other": "File lain",
+      "notCounted": "Aplikasi, teks, dan riwayatnya tidak dihitung.",
+      "waiting_other": "{{count, number}} perikop punya pekerjaan yang belum diunggah",
+      "remove": "Hapus {{name}} dari perangkat ini",
+      "removeHelp": "Menampilkan apa yang akan dihapus dan bertanya sebelum menghapus. Pekerjaan yang belum diunggah selalu tetap ada.",
+      "askTitle": "Hapus {{name}} dari perangkat ini?",
+      "askWhat_other": "{{size}} akan dihapus: rekaman dan bahan rujukan dari {{count, number}} perikop.",
+      "askMaterial": "{{size}} bahan rujukan akan dihapus.",
+      "askNothing": "Tidak ada yang bisa dihapus sekarang.",
+      "askMore_other": "{{count, number}} lagi",
+      "askServer": "Server menyimpan semuanya. Untuk memutarnya lagi tanpa koneksi, unduh lagi.",
+      "askStay_other": "{{count, number}} perikop tetap di perangkat ini karena punya pekerjaan yang belum diunggah: {{names}}.",
+      "confirm": "Hapus {{size}}",
+      "cancelHelp": "Menutup ini. Tidak ada yang dihapus.",
+      "done": "{{size}} dihapus dari perangkat ini.",
+      "low": "Penyimpanan hampir penuh",
+      "free": "{{size}} kosong di perangkat ini",
+      "lowHere": "Tanda di bawah menunjukkan apa yang memakai ruang paling banyak.",
+      "lowElsewhere": "Konten offline LangQuest hanya memakai {{size}} di sini. Untuk mendapat ruang lebih, hapus foto, video, atau aplikasi lain.",
+      "largest": "Memakai ruang paling banyak"
     },
     "web": {
       "title": "Jika koneksi terputus",

@@ -193,7 +193,8 @@ export function progressOf(lines: { get(unitId: string): PassageGlance }, passag
 }
 
 /** Is an open request this person's to do: addressed to them, or to a team they are on that they did not send it to. */
-const askedOf = (r: RequestView, actorId: string) => r.profileId === actorId || (r.team?.memberIds.includes(actorId) ?? false);
+/** Is this open request to this person, by name or through their team? */
+export const askedOf = (r: RequestView, actorId: string) => r.profileId === actorId || (r.team?.memberIds.includes(actorId) ?? false);
 
 type HighlightKind = 'respond' | 'record' | 'review' | 'produce' | 'draft';
 

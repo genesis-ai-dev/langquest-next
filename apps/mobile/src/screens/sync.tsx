@@ -26,8 +26,11 @@ import { space, TINT } from '../ui/theme';
 import { useLayout } from '../ui/useLayout';
 import { useInstallFile } from '../nearby/useInstallFile';
 import { OFFERS_OFFLINE, syncTitle } from '../sync/offersOffline';
+import { SpaceList } from '../offlineSpace/SpaceList';
+import { formatBytes } from '../i18n/format';
+import { useStorageLow } from '../sync/storageLow';
 import { NoConnectionCard, ReadyForOffline } from '../sync/readyForOffline';
-import { foldsOpenAtFirst, readyLine, refusedLine, refusedRows, refusedWhy, stripLink, uploadsLine } from '../sync/syncScreenModel';
+import { foldsOpenAtFirst, joined, readyLine, refusedLine, refusedRows, refusedWhy, stripLink, uploadsLine } from '../sync/syncScreenModel';
 import { STANDING_COLOR, standingTitle, syncStanding, type SyncStanding } from '../sync/syncStanding';
 import { TransitScene } from '../sync/transitScene';
 import { SentList, WaitingList } from '../sync/uploadLists';
@@ -84,6 +87,8 @@ export function SyncStatus(ctx: Ctx) {
   const ready = readyLine(offlineSummaryNow, install.item, {
     offline, moving: down.moving, rate: rates.down ? speed(rates.down) : null, newer: install.behind && !offline, fill: language.fill
   });
+  // This device is almost out of room: the fold carries the cloud's mark, and says how much is left.
+  const low = useStorageLow();
   const syncNow = async () => {
     setBusy(true);
     // Waits from failures end here, both ways: a person asking to sync means now.
@@ -146,9 +151,11 @@ export function SyncStatus(ctx: Ctx) {
       </Disclosure>
       {/* What to pack before a trip (decisions.md 61): its line says how many kept passages are here and what is still to come. */}
       {OFFERS_OFFLINE ? (
-        <Disclosure testID="sync-ready" icon="onPhone" tone={ready.tone ?? undefined} title={t('offline.card.readyTitle')} summary={ready.line}
+        <Disclosure testID="sync-ready" icon={low === null ? 'onPhone' : 'warning'} tone={low === null ? ready.tone ?? undefined : 'amber'} title={t('offline.card.readyTitle')}
+          summary={low === null ? ready.line : joined(t('offline.space.free', { size: formatBytes(low) }), ready.line)}
           help={t('account.sync.fold.readyHelp')} open={folds.isOpen('ready')} onToggle={() => folds.toggle('ready')}>
-          <ReadyForOffline ctx={ctx} notSent={offlineSummaryNow?.notSent ?? 0} install={install.item} installKeeps={install.keeps} installBehind={install.behind} />
+          <ReadyForOffline ctx={ctx} notSent={offlineSummaryNow?.notSent ?? 0} install={install.item} installKeeps={install.keeps} installBehind={install.behind}
+            space={(onRemoved) => <SpaceList ctx={ctx} low={low} onRemoved={onRemoved} />} />
         </Disclosure>
       ) : <NoConnectionCard offline={offline} />}
       {/* Backup, where staff turned backups on (docs/backups.md): a line saying when the last was saved, not a nudge. */}

@@ -19,6 +19,7 @@ import { Text } from '../ui/text';
 import { OFFERS_OFFLINE, syncTitle } from './offersOffline';
 import { useSignInBlocked } from './useSignInBlocked';
 import { useDownloadsNow } from './useDownloadsNow';
+import { useStorageLow } from './storageLow';
 import { useSyncStatus } from './useSyncStatus';
 import { waitingWords } from './uploadsModel';
 import { useUploadState } from './useUploadState';
@@ -58,11 +59,14 @@ export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; onPr
   const stands = standingTitle(syncStanding(project, signInBlocked));
   const named = project.refusedEvents > 0 ? `${stands}, ${t('account.sync.refusedCount', { n: project.refusedEvents })}` : stands;
   const color = STANDING_COLOR[standing];
+  // This device is almost out of room: a mark of its own, beside whatever else the icon says.
+  const low = useStorageLow() !== null;
   const lap = LAPS[ring.lap]!;
   // The number in the words the Sync screen uses for it, and "Downloading" only while files come down.
-  const label = [named, ...(counts.toUpload > 0 && preview === null ? [waitingWords(work)] : []), ...(down.moving ? [OFFERS_OFFLINE ? t('offline.downloading') : t('offline.downloadingWeb')] : [])].join(', ');
-  const help = counts.toUpload > 0 ? t('help.sync.withWaiting', { standing: standingHelp(standing) })
+  const label = [named, ...(low ? [t('offline.space.low')] : []), ...(counts.toUpload > 0 && preview === null ? [waitingWords(work)] : []), ...(down.moving ? [OFFERS_OFFLINE ? t('offline.downloading') : t('offline.downloadingWeb')] : [])].join(', ');
+  const about = counts.toUpload > 0 ? t('help.sync.withWaiting', { standing: standingHelp(standing) })
     : down.moving ? t('help.sync.withReceiving', { standing: standingHelp(standing) }) : standingHelp(standing);
+  const help = low ? `${about} ${t('help.sync.lowStorage')}` : about;
   const spot = useHelpSpot(label, help, props.onPress);
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={syncTitle()} testID="sync-indicator" hitSlop={4}
@@ -84,6 +88,7 @@ export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; onPr
             white fill hid the cloud; a View is placed (position relative), so the cloud is drawn after the circle again. */}
         <View><Ico name={standingIcon(standing)} size={24} color={standing === 'refused' ? C.red : standing === 'tooOld' ? TINT.amberText : standing === 'offline' ? C.muted : C.primary} /></View>
         <View style={[styles.dot, { backgroundColor: color }]} />
+        {low ? <View testID="sync-low" style={styles.low}><Ico name="warning" size={13} color={TINT.amberText} /></View> : null}
         {ring.count > 0 ? (
           <View style={styles.count}><Text style={styles.countText} maxFontSizeMultiplier={1.5}>{ring.count > 99 ? '99+' : formatNumber(ring.count)}</Text></View>
         ) : null}
@@ -144,6 +149,7 @@ const styles = StyleSheet.create({
   // Its centre on the button's edge at the top right, as the bell's and Share nearby's: 48/2 × (1 − 1/√2) ≈ 7 from each
   // side, less half the dot.
   dot: { position: 'absolute', top: 2, right: 2, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: C.white },
+  low: { position: 'absolute', bottom: -6, left: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: TINT.amber, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.white },
   count: { position: 'absolute', bottom: -6, right: -8, minWidth: 20, minHeight: 20, paddingHorizontal: 4, borderRadius: 10,
     backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.white },
   countText: { color: C.white, fontSize: T.xs, fontWeight: '700', fontVariant: ['tabular-nums'] }

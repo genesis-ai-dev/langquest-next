@@ -21,7 +21,8 @@ import { headerTitle } from './nav-helpers';
 import { act, device, langAs, useRunWorld } from './reviewing-helpers';
 import { languagePage, referenceLibrary, setup } from './setup-helpers';
 import { offerStudyWorld } from './study-helpers';
-import { openSync, toTab } from './sync-helpers';
+import { lastComposed } from './06-recording-helpers';
+import { openSync, recordAndPublish, serverHasAudio, toTab } from './sync-helpers';
 
 const world = useRunWorld('12-offline-content', async (w) => {
   await offerStudyWorld(w);
@@ -196,6 +197,79 @@ test('SYNC-038 Which passages this device keeps, with their sizes: open one, sto
   // The row opens its passage.
   await row.click();
   await expect(page.getByRole('heading', { name: label }).locator('visible=true').first()).toBeVisible();
+  await context.close();
+});
+
+test('SYNC-039 The space used by organization, language, book and passage: remove some, and never work not uploaded', async ({ browser }) => {
+  test.slow();
+  const w = world();
+  const { context, page } = await on(browser, 'TRANS');
+  // Nothing recorded on this device reaches the server for now.
+  let blocked = true;
+  await context.route('**/api/blobs/**', (route) => (blocked && route.request().method() !== 'GET' ? route.abort() : route.fallback()));
+  await recordAndPublish(page, w, 'P-NEW');
+  // TRANS's own passages came down by themselves; two of them, by name.
+  const done = w.passages['P-DONE'];
+  const mine = w.passages['P-NEW'];
+  const lang = `space-lang:${w.orgId}/${w.languages.A.languageId}`;
+  const line = (rest: string) => byId(page, `${lang}${rest}`);
+  const bin = (key: string) => byId(page, `space-remove-${key}`);
+  const luke = '/book:luk';
+  await readyForOffline(page);
+  await expect(text(page, /^Space used on this device · [\d.,]+ (KB|MB)$/)).toBeVisible({ timeout: 60_000 });
+  // The organization is open, its languages under it; each opens in place.
+  await expect(line('')).toContainText('Alpha');
+  await expect(line('')).toContainText("1 passage has work that isn't uploaded yet");
+  await line('').click();
+  await expect(line(luke)).toContainText('Luke');
+  await line(luke).click();
+  await expect(line(`${luke}/${mine.unitId}`)).toContainText(mine.label);
+  // Its files may still be coming down: the list reads them as the fold opens.
+  await expect(async () => {
+    await byId(page, 'sync-ready').click();
+    await byId(page, 'sync-ready').click();
+    await line('').click({ timeout: 10_000 });
+    await line(luke).click({ timeout: 10_000 });
+    await expect(line(`${luke}/${done.unitId}`)).toContainText(/\d (KB|MB)$/, { timeout: 5_000 });
+  }).toPass({ timeout: 120_000 });
+
+  // One passage: what goes is said first, and Cancel removes nothing.
+  const ask = text(page, `Remove ${done.label} from this device?`);
+  const passageBin = bin(`${lang.slice('space-'.length)}${luke}/${done.unitId}`);
+  await passageBin.click();
+  await expect(ask).toBeVisible();
+  await expect(text(page, /^[\d.,]+ (KB|MB) goes: the recordings and reference material of 1 passage\.$/)).toBeVisible();
+  await expect(text(page, 'The server keeps everything. To play it without a connection again, download it again.')).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expect(line(`${luke}/${done.unitId}`)).toBeVisible();
+  await passageBin.click();
+  await button(page, /^Remove [\d.,]+ (KB|MB)$/).click();
+  await expectToast(page, /removed from this device\.$/);
+  await expect(line(`${luke}/${done.unitId}`)).toHaveCount(0);
+  await expect(byId(page, `kept-${done.unitId}`)).toHaveCount(0);
+
+  // The passage whose recordings only this device has: nothing of it goes.
+  await bin(`${lang.slice('space-'.length)}${luke}/${mine.unitId}`).click();
+  await expect(text(page, 'Nothing can be removed now.')).toBeVisible();
+  await expect(button(page, /^Remove [\d.,]+ (KB|MB)$/)).toHaveCount(0);
+  await button(page, 'Cancel').click();
+
+  // The whole organization: everything but that passage, which the sheet names.
+  await bin(`org:${w.orgId}`).click();
+  await expect(text(page, `1 passage stays on this device, because it has work that isn't uploaded yet: ${mine.label}.`)).toBeVisible();
+  await button(page, /^Remove [\d.,]+ (KB|MB)$/).click();
+  await expectToast(page, /removed from this device\.$/);
+  await expect(page.locator(`[data-testid^="${lang}${luke}/"]`)).toHaveCount(1);
+  await expect(line(`${luke}/${mine.unitId}`)).toBeVisible();
+
+  // What was removed does not come back by itself, after a reload either; the recording goes up once it can.
+  await page.reload();
+  await readyForOffline(page);
+  await expect(byId(page, `kept-${mine.unitId}`)).toBeVisible({ timeout: 60_000 });
+  await expect(byId(page, `kept-${done.unitId}`)).toHaveCount(0);
+  blocked = false;
+  await button(page, 'Sync now').click();
+  await expect.poll(async () => serverHasAudio(w, 'TRANS', await lastComposed(page, w, 'P-NEW')), { timeout: 60_000 }).toBe(true);
   await context.close();
 });
 

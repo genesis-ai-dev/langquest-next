@@ -4702,7 +4702,8 @@
       "refused": "Pulang ulap na may babala: may tinanggihan ang server. I-tap para makita kung ano, at kung ano ang gagawin.",
       "tooOld": "Kulay-amber na ulap na may palasong pababa: masyadong luma ang app na ito para i-download ang mga pagbabago ng iyong pangkat. I-tap para i-update ito.",
       "withWaiting": "{{standing}} Ang numero ay kung ilang bagay ang naghihintay na ma-upload.",
-      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga file. Walang naghihintay na ma-upload."
+      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga file. Walang naghihintay na ma-upload.",
+      "lowStorage": "Markang kulay-amber: halos wala nang espasyo ang device na ito. I-tap para makita kung ano ang gumagamit nito."
     },
     "stock": {
       "addBible": "Pinapayagan kang magdagdag ng Bibliya para sa wikang ito.",
@@ -4827,6 +4828,36 @@
       "size": "{{size}} sa device na ito",
       "noFiles": "Wala pang file",
       "shared": "Ang file na ginagamit ng ilang sipi ay binibilang sa laki ng bawat isa, at isang beses lang sa kabuuan."
+    },
+    "space": {
+      "title": "Espasyong ginagamit sa device na ito",
+      "help": "Ipinapakita ang laman nito at ang espasyong ginagamit ng bawat bahagi.",
+      "rest": "Mga file na hindi sa iisang sipi lang",
+      "spare": "Mga download na hindi ginagamit ng anumang naka-save na sipi",
+      "other": "Iba pang file",
+      "notCounted": "Hindi binibilang ang app, ang mga teksto nito at ang history nito.",
+      "waiting_one": "May gawang hindi pa na-upload ang {{count, number}} sipi",
+      "waiting_other": "May gawang hindi pa na-upload ang {{count, number}} sipi",
+      "remove": "Alisin ang {{name}} sa device na ito",
+      "removeHelp": "Ipinapakita kung ano ang aalisin, at nagtatanong muna bago mag-alis. Laging nananatili ang gawang hindi pa na-upload.",
+      "askTitle": "Alisin ang {{name}} sa device na ito?",
+      "askWhat_one": "Aalisin ang {{size}}: ang mga recording at sangguniang materyal ng {{count, number}} sipi.",
+      "askWhat_other": "Aalisin ang {{size}}: ang mga recording at sangguniang materyal ng {{count, number}} sipi.",
+      "askMaterial": "Aalisin ang {{size}} ng sangguniang materyal.",
+      "askNothing": "Walang maaalis ngayon.",
+      "askMore_one": "{{count, number}} pa",
+      "askMore_other": "{{count, number}} pa",
+      "askServer": "Nasa server pa rin ang lahat. Para mapatugtog ulit nang walang koneksyon, i-download ulit.",
+      "askStay_one": "Mananatili ang {{count, number}} sipi sa device na ito, dahil may gawa itong hindi pa na-upload: {{names}}.",
+      "askStay_other": "Mananatili ang {{count, number}} sipi sa device na ito, dahil may gawa ang mga itong hindi pa na-upload: {{names}}.",
+      "confirm": "Alisin ang {{size}}",
+      "cancelHelp": "Isinasara ito. Walang aalisin.",
+      "done": "Inalis ang {{size}} sa device na ito.",
+      "low": "Halos puno na ang storage",
+      "free": "{{size}} ang bakante sa device na ito",
+      "lowHere": "Ipinapakita ng mga marka sa ibaba kung ano ang gumagamit ng pinakamalaking espasyo.",
+      "lowElsewhere": "{{size}} lang ang ginagamit dito ng offline na content ng LangQuest. Para magkaroon ng mas malaking espasyo, mag-alis ng mga larawan, video o ibang app.",
+      "largest": "Gumagamit ng pinakamalaking espasyo"
     },
     "web": {
       "title": "Kung maputol ang koneksiyon",
