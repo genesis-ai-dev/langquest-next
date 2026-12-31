@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { alertId, intervalMinutes, KINDS, lineIssues, mailedLines, settleMinutes, watchKeyOf, watchLines, WATCH_LINES_MAX, WORKFLOW_RECHECK, type AlertKind } from '../src/alertKinds';
@@ -310,8 +310,21 @@ describe('the workflows\' schedules', () => {
         const [h, m] = hm.split(':').map(Number);
         expect(crons.some((c) => Number(c[0]) === m && Number(c[1]) === h && c.slice(2).join(' ') === '* * *'), `${file} ${hm}`).toBe(true);
       }
-      if (r.everyMin) expect(crons.some((c) => c[1] === '*' && step(c[0]!) === r.everyMin), `${file} every ${r.everyMin} min`).toBe(true);
+      // One day of the week at one time is a weekly job.
+      const every = (c: string[]) => (c[1] === '*' ? step(c[0]!) : /^\d+$/.test(c[1]!) && /^\d$/.test(c[4]!) ? 7 * 1440 : null);
+      if (r.everyMin) expect(crons.some((c) => every(c) === r.everyMin), `${file} every ${r.everyMin} min`).toBe(true);
     }
+  });
+
+  it('are known for each workflow that no push starts: its fix is not wrong before it ran again (LAN-690)', () => {
+    const onlyScheduled = readdirSync('.github/workflows').filter((file) => {
+      const text = readFileSync(`.github/workflows/${file}`, 'utf8');
+      return /^ {2}schedule:/m.test(text) && !/^ {2}push:/m.test(text);
+    });
+    expect(onlyScheduled).toContain('video-copies.yml');
+    expect(onlyScheduled.filter((file) => !(file in WORKFLOW_RECHECK))).toEqual([]);
+    // The weekly job of small film copies: a week, its run and the deploy pass before its line can say the fix failed.
+    expect(settleMinutes(WORKFLOW_RECHECK['video-copies.yml']!)).toBeGreaterThan(7 * 1440);
   });
 
   it('reads a job\'s interval as Postgres writes it', () => {
