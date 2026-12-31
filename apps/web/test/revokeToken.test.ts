@@ -66,7 +66,7 @@ async function connected() {
   });
   const deps: AgentDeps = {
     store: supabaseAgentStore(createClient('https://db.test', 'key', { global: { fetch: db.rest }, auth: { persistSession: false } })),
-    profileOf: async (jwt) => (jwt.startsWith('jwt:') ? jwt.slice(4) : null), org: () => org, saveVoiceNote: null, now
+    profileOf: async (jwt) => (jwt.startsWith('jwt:') ? jwt.slice(4) : null), org: () => org, files: null, saveVoiceNote: null, now
   };
   const call = async (method: string, path: string, auth?: string, body?: unknown) => {
     const res = await handleAgentApi(new Request(`https://lq.test/api/v1${path}`, {
