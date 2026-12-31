@@ -221,3 +221,10 @@ app handles and counts (`expected`) keeps its people when its issue closes,
 and comes back only when more people hit it after the fix than before; the
 other families stay as "Back only after the fix" says
 (`docs/decisions/2026-12-04-a-handled-failure-comes-back-only-with-more-people.md`).
+
+Amended (2026-12-31, Caleb Koster): Claude no longer sees the screenshot and
+picture of a problem (the amendment of 2026-11-04): `?media=` and
+`ops_user_issue_media` are gone. A picture shows people's names and work, and
+Claude gets no personal data. It still reads the phone's records, and the
+issue says that a picture is there, for a person to open
+(`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`).

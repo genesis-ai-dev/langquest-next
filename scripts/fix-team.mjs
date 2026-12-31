@@ -76,8 +76,8 @@ function prLines(pr) {
 
 async function watch(issue) {
   const notes = await rows(
-    `select id, at, text, to_jsonb(n)->>'thread' as thread, tries, run_url, answered_at, result, answer, pr, kind, steps, steps_at, offer
-     from ops.user_issue_notes n where issue = $1 order by at desc limit 5`, [issue]);
+    `select id, at, text, thread, tries, run_url, answered_at, result, answer, pr, kind, steps, steps_at, offer
+     from masked.user_issue_notes n where issue = $1 order by at desc limit 5`, [issue]);
   const fix = (await rows(
     `select verdict, decision, pr, model, effort, left(cause, 400) as cause, left(proof, 300) as proof, run_url, at
      from ops.user_issue_fixes where issue = $1`, [issue]))[0];

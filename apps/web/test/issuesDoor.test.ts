@@ -63,7 +63,7 @@ describe('the store deploys on EAS, which have no GitHub token', () => {
     d.deployKey = KEY;
     expect((await handleIssues(deploy(KEY, { op: 'get', issue: 'LAN-1' }), d)).status).toBe(200);
     expect((await handleIssues(deploy(KEY, { op: 'comment', issue: 'LAN-1', body: 'Deploy ios ok' }), d)).status).toBe(200);
-    expect(calls.map((c) => c.name)).toEqual(['ops_issue_get', 'ops_issue_comment_add']);
+    expect(calls.map((c) => c.name)).toEqual(['ops_claude_issue', 'ops_issue_comment_add']);
     expect(JSON.stringify(calls[1]!.args)).toContain('Deploys');
     expect(checked).toEqual([]);
   });
@@ -87,10 +87,10 @@ describe('what a job may ask', () => {
     expect(opCall({ op: 'new', as: 'Claude (research)', issue: { title: 'X', creator: 'Someone else' } }, 'Merges'))
       .toEqual({ name: 'ops_issue_new', args: { p: { title: 'X', creator: 'Claude (research)' } } });
     expect(opCall({ op: 'update', issue: 'lan-5', change: { state: 'Live' } }, 'Merges'))
-      .toEqual({ name: 'ops_issue_update', args: { p_issue: 'LAN-5', p: { state: 'Live' }, p_actor: 'Merges' } });
+      .toEqual({ name: 'ops_claude_issue_update', args: { p_issue: 'LAN-5', p: { state: 'Live' }, p_actor: 'Merges' } });
     expect(opCall({ op: 'comment', issue: '5', body: 'Merged.' }, 'Merges'))
       .toEqual({ name: 'ops_issue_comment_add', args: { p_issue: '5', p_author: 'Merges', p_body: 'Merged.' } });
-    expect(opCall({ op: 'list', filter: { open: true } }, 'Merges')).toEqual({ name: 'ops_issue_list', args: { p: { open: true } } });
+    expect(opCall({ op: 'list', filter: { open: true } }, 'Merges')).toEqual({ name: 'ops_claude_issues', args: { p: { open: true } } });
   });
 
   it('refuses what is not an issue, a link that is not https, and an op it does not know', () => {

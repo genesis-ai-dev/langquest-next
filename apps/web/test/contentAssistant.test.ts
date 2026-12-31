@@ -1,8 +1,9 @@
 // The assistant that writes the rules of an organization's content, and its limit for each day (docs/own-content.md):
 // worker/contentAssistant.ts. The model is a stand-in; the rows are the database's own test (server/contentAssistantSmoke.sql).
 import { ABOUT_LANGQUEST } from '@langquest-next/own-content/about';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { handleContentAssistant, RESERVE_USD, type AssistantDeps } from '../worker/contentAssistant';
+import { handleContentAssistant, RESERVE_USD, withoutContacts, type AssistantDeps } from '../worker/contentAssistant';
 
 const AGAIN = '2026-12-29T00:00:00Z';
 const RULES = {
@@ -54,6 +55,31 @@ describe('the assistant', () => {
     expect(w.ends).toEqual([['run-1', { cost: 0.5, read: 100, wrote: 20, fault: null }]]);
     expect(w.sent[0]).toMatchObject({ url: 'https://model.example/v1/chat/completions', auth: 'Bearer K', body: { model: 'm', provider: { data_collection: 'deny', require_parameters: true } } });
     expect(w.sent[0]!.body.messages.at(-1)!.content).toContain('Admin: Each task is a step.');
+  });
+
+  it('gives the model no email address and no phone number, and leaves the names of files as they are', async () => {
+    const w = world([reply(ANSWER)]);
+    const keep = 'files: 040-001-001.mp3, 01001001.mp3, MAT 1:1-17, 2026-12-31, 1.250, +12, (3) 45 passages, @bcv, a@b';
+    await w.ask({ ...BODY, outline: `${keep}\nWrite to made.up@example.org or +255 (712) 345-678`, said: [{ by: 'admin', text: 'Leave out the page with (0712) 345 678 and नाम@उदाहरण.भारत.' }] });
+    const got = w.sent[0]!.body.messages.at(-1)!.content;
+    expect(got).toContain(`${keep}\nWrite to [hidden] or [hidden]\n`);
+    expect(got).toContain('Admin: Leave out the page with [hidden] and [hidden]');
+    expect(got).toContain('Never put it in a rule.');
+    await fc.assert(fc.asyncProperty(
+      fc.stringMatching(/^[a-z0-9._+-]{1,30}$/), fc.stringMatching(/^[a-z0-9-]{1,20}$/), fc.array(fc.integer({ min: 0, max: 9 }), { minLength: 7, maxLength: 15 }), fc.constantFrom('', ' ', '-', '.', ') ', ' - '),
+      async (local, host, digits, gap) => {
+        const one = world([reply(ANSWER)]);
+        await one.ask({ ...BODY, outline: `see ${local}@${host}.org now`, said: [{ by: 'admin', text: `call +${digits.map((d, i) => (i % 3 === 2 && i < digits.length - 1 ? `${d}${gap}` : d)).join('')} now` }] });
+        const content = one.sent[0]!.body.messages.at(-1)!.content;
+        expect(content).toContain('see [hidden] now');
+        expect(content).toContain('call [hidden] now');
+      }
+    ), { numRuns: 100 });
+    // A long text without a space takes no longer.
+    const start = performance.now();
+    withoutContacts('क'.repeat(45_000));
+    withoutContacts('+1 '.repeat(15_000));
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it('writes the rules of recordings when it is asked about them', async () => {

@@ -21,30 +21,21 @@ Migration `20261121194800_claude_readers.sql` makes them;
 
 | | claude_reader | agent_reader |
 |---|---|---|
-| Who | cloud threads, a laptop | the agent teams (`user-issues.yml`, `card-questions.yml`, `stuck-look.yml` and `app-agents.yml` on main) |
-| Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; feedback and roadmap notes through the views of `masked` |
-| Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault`; people's work (below) | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
-| Typed text | feedback and roadmap notes, whole; emails to contact@langquest.org only through `masked.contact_emails`, as the privacy policy says (never an email's sender, recipients, subject, text or files' names in `ops.contact_emails`) | `masked.feedback`, `masked.roadmap_notes`, `masked.contact_emails`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
-| Statistics | `masked.slow_statements` (every login's statements, from `pg_stat_statements`) and `masked.connections` (what each connection runs and waits on, and which it is blocked by): no IP address, emails and numbers masked in the text | the same |
+| Who | cloud threads, a laptop | the agent teams (`user-issues.yml`, `card-questions.yml`, `linear-sync.yml`, `stuck-look.yml` and `app-agents.yml` on main) |
+| Reads | `public`, `diag`, `ops`, `v2_import`, the views of `masked`, and the report functions of `diag` that answer ids, counts and times | the same tables and views; no report function of `diag` |
+| Never | secrets (sign-in codes, password resets, push tokens, webhook secrets, token hashes, discovery keys; `auth`, `storage`, `vault`), people's work and personal data (both below) | the same |
+| Statistics | `masked.slow_statements` (every login's statements, from `pg_stat_statements`) and `masked.connections` (what each connection runs and waits on, and which it is blocked by): no IP address, and no value a statement carries in quotes | the same |
 | Writes | nothing: no grant to insert, update, delete or truncate anywhere | nothing |
 
 Both: every transaction is read-only unless the session turns that off, each
 statement stops after 15 s, 5 connections at most (the least Hyperdrive keeps for a config), and BYPASSRLS, because
 row level security is written for app users and these logins are none. A
-table made later is readable by claude_reader; a migration that adds a
-secret column revokes it there, and the smoke test fails on a readable column
-whose name looks like a secret or an email until it does.
-
-The agent teams read everything but personal data (a person's name, email,
-phone number, IP address, picture, voice and screenshot) and people's work:
-Caleb chose the first on 2026-11-24, though their logs are public (the
-repository is) and they read what strangers write
-(`docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md`).
-Migration `20261124223000_agent_reader_all_but_personal.sql` makes it so.
+table made later is readable by both; a migration that adds a secret or a
+personal column revokes it from both, and the smoke test fails on a readable
+column whose name looks like one until it does.
 
 Neither login reads people's work: what a translator, reviewer or admin
-typed or made in an organization, only feedback and diagnostics, as the
-privacy policy's section 4 says (Caleb Koster's choice on 2026-12-16, LAN-427;
+typed or made in an organization, as the privacy policy's section 4 says (Caleb Koster's choice on 2026-12-16, LAN-427;
 `docs/decisions/2026-12-16-claude-reads-no-work-of-people.md`). Closed to
 both: `public.events.payload`, `snapshot_units.json`,
 `snapshot_units_staged.json`, `snapshot_chunks.piece`, `snapshots.state`,
@@ -55,9 +46,90 @@ new table that holds work revokes that column from both logins in its own
 migration, and the smoke test fails on a readable column named `payload`,
 `json` or `piece`. A change that opens work to either login changes the
 privacy policy and `docs/play-store-declarations.md` in the same change.
-A table made later is readable by agent_reader too; a migration that adds a
-personal column revokes it there, and the smoke test fails on a readable
-column whose name looks like one.
+
+### No personal data
+
+Claude gets no name, email address, phone number, IP address, picture or voice
+note of a person (Caleb Koster's choice on 2026-12-31;
+`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`, migration
+`20261231051700_claude_gets_no_personal_data.sql`). The columns that hold one,
+and those that hold words a person typed, are closed to both logins. So is
+each `diag` function that would hand one out (`diag.feedback()`,
+`diag.find()`, `diag.ops_orgs()` and others), because a function runs as its
+owner. Read these instead:
+
+| To know | Read | Instead of |
+|---|---|---|
+| what feedback says | `masked.feedback` (`body`, `has_screenshot`, `has_picture`, `has_voice`) | `diag.feedback`, `diag.feedback()` |
+| what an email to us says | `masked.contact_emails` (`subject`, `body`, `file_count`) | `ops.contact_emails` |
+| what people wrote on the roadmap | `masked.roadmap_notes` | `ops.roadmap_notes` |
+| an issue with its text, comments and links | `select masked.issue('LAN-12')` | `ops.issues.description`, `ops.issue_comments` |
+| what an admin told the fix team | `masked.user_issue_notes` | `ops.user_issue_notes.text` |
+| an organization or a language by its name or id | `select * from masked.find('swahili')`; `masked.org_names`, `masked.org_roles`, `masked.languages` | `diag.find()`, `public.org_names` |
+| a library item's name or document | `masked.library_items`, `masked.library_documents` | `public.library_items`, `public.library_documents` |
+| what the v2 import said | `masked.v2_log` | `v2_import.log.message` |
+
+A person is their profile id. Staff read all of it as it is on the ops
+dashboard: when an answer needs a name, give the id and say so.
+
+### What people write
+
+`[hidden]` in an answer is a word Claude may not read. Never guess it, and do
+not write that it was a name: a word spelled wrong, or of a language we have no
+words for, is `[hidden]` too. Two filters of the database put it there, and
+neither login can call them, so no one can ask them whether a name is on file.
+
+- **A person's words** (feedback, an email, a roadmap note, a comment under a
+  video, a quoted line in an issue): `masked.words_out`. It does not look for
+  names, since no list knows them all. A word stays only when it is on our
+  list of ordinary words (`masked.known_words`); everything else goes. The
+  list holds the words that the app's own texts, the tutorials' lines and the
+  docs write in small letters, and everyday words by hand
+  (`scripts/known-words.mjs`, `scripts/known-words-lists.mjs`): no text of a
+  person, and no outside data. A word with a capital stays at the start of a
+  sentence, or when it is ours: a Bible book, a button, a screen, a product.
+  A name that is also a word goes (Grace, Joy) or goes when it has a capital
+  (Hope, Mark). Seven digits or more go, in any script and any style, and so
+  do email addresses, links, @names and IP addresses. The sender's own name,
+  and in feedback the names of the people in their organizations, go even
+  when they are ordinary words.
+- **The team's words, and names of things** (the rest of an issue, an
+  instruction, an organization's name): `masked.names_out`. It takes out email
+  addresses, phone numbers, IP addresses and the names of everyone who has an
+  account. What the team types in the chat of the dashboard's map, and what a
+  draft of the map is called, go through it too (`public.ops_claude_words`,
+  `apps/web/worker/claudeWords.ts`).
+
+What they cannot do:
+
+- A name of someone we do not know that is written just like an ordinary word
+  ("hope" in small letters, a name at the start of a sentence, a name in a
+  script without capitals) can stay.
+- A phone number written like a date, or with words between its digits, can
+  stay.
+- A name of someone with no account can stay in what the team wrote: an issue's
+  title, a comment, an instruction, an organization's name.
+- Thai, Burmese and Chinese are written without spaces between words, so
+  almost all of such a text is `[hidden]`.
+- The assistant for an organization's own content (`docs/own-content.md`) is
+  Claude too. It must see how the files are made, so neither filter fits: the
+  Worker takes out email addresses, and phone numbers with a country or area
+  code, and a name in a file or in the administrator's words stays. The
+  privacy policy says so where it speaks of the assistant.
+
+`scripts/wordsOut.integration.test.ts` holds the first filter to this: it puts
+made-up names, addresses and numbers of five scripts into made-up texts and
+looks for them in what comes out, and it holds sentences of five languages that
+must stay readable. When Claude reads too little, add words: change the lists,
+run `node scripts/known-words.mjs --sql` and put what it prints in a new
+migration. Old rows need no change, since the filter runs at each read.
+
+A migration that adds a column with personal data, or with words a person
+types, revokes it from both logins, and adds it to a view of `masked` when
+Claude needs it. `server/claudeReadersSmoke.sql` fails on a readable column
+whose name looks like one and on a function that is not on its list, and
+`server/personalDataSmoke.sql` sends one made-up person's data through every
+door.
 
 ## The read gate
 
@@ -173,16 +245,18 @@ npm run prod:read -- --logs eas-build-log build=<build id>
 npm run prod:read -- --logs github-job-log job=<job id>
 ```
 
-| Source | What | Worker key | claude_reader | agent_reader |
-|---|---|---|---|---|
-| `worker-builds`, `worker-build-log` | Workers Builds: the build that deploys each Worker on a merge to main, and its log | `ADMIN_CLOUDFLARE_TOKEN` (Workers CI Read) | whole | whole: a build prints code and its own output |
-| `worker-logs` | a Worker's own log lines (Workers Logs), the last 24 hours at most | `ADMIN_CLOUDFLARE_LOGS_TOKEN` (Workers role Metadata Read-Only) | every level, whole lines but for review links' codes | every level; emails, IP addresses, tokens, long values, phone numbers and query strings taken out (`redact`) |
-| `supabase-logs` | Supabase's logs (Logs Explorer SQL): Postgres, sign-in, edge functions, API, storage | `ADMIN_SUPABASE_TOKEN` (Logs Read) | any query, or `postgres-errors` and `http-errors` (the ops dashboard's groups) | the same, each line through `redact` |
-| `eas-builds`, `eas-build-log` | the phone app's EAS builds and a build's log | `ADMIN_EXPO_TOKEN` (robot, Viewer) | whole | whole |
-| `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | whole | whole: the repository is public |
+Both logins get the same lines.
+
+| Source | What | Worker key | What is taken out |
+|---|---|---|---|
+| `worker-builds`, `worker-build-log` | Workers Builds: the build that deploys each Worker on a merge to main, and its log | `ADMIN_CLOUDFLARE_TOKEN` (Workers CI Read) | nothing: a build prints code and its own output |
+| `worker-logs` | a Worker's own log lines (Workers Logs), the last 24 hours at most | `ADMIN_CLOUDFLARE_LOGS_TOKEN` (Workers role Metadata Read-Only) | names of people, emails, IP addresses, phone numbers, tokens, long values and query strings (`redact`) |
+| `supabase-logs` | Supabase's logs (Logs Explorer SQL): Postgres, sign-in, edge functions, API, storage; or `query=postgres-errors` and `http-errors` (the ops dashboard's groups) | `ADMIN_SUPABASE_TOKEN` (Logs Read) | the same, and the values of a query: a row the database refused, a parameter, a text in quotes in a statement |
+| `eas-builds`, `eas-build-log` | the phone app's EAS builds and a build's log | `ADMIN_EXPO_TOKEN` (robot, Viewer) | nothing |
+| `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | nothing: the repository is public |
 
 A review link's code (`/r/<code>`, `/api/v1/links/<code>`) is taken out of
-every answer of this path, for both logins and every source: the code alone
+every answer of this path, whatever the source: the code alone
 opens a translator's recording, which is people's work (`hideLinkCodes` in
 `apps/admin/src/logsShared.ts`). The app's Worker does not write the code
 in its own error line either. Cloudflare's own copy of a request's address
@@ -206,8 +280,10 @@ token keeps its own few grants.
 The same path reads the providers' APIs with the keys the Worker holds for
 the ops dashboard (`apps/admin/src/logsApis.ts`). Only a GET, or a GraphQL
 query and never a mutation. Fields that name or reach a person
-(`authorName`, `email`, `avatar_url` and the like) and emails, IP addresses
-and phone numbers in any text are taken out for both logins. App Store
+(`authorName`, `email`, `avatar_url` and the like), what a person wrote in a
+store (a review, a tester's comment and pictures: read those in the store's
+console) and emails, IP addresses and phone numbers in any text are taken out
+for both logins. App Store
 Connect's lists of people (users, testers) are refused. `{app}`,
 `{package}` and `{account}` in a path, and `$account` or `$appId` in a
 query, are filled in.
@@ -322,12 +398,21 @@ Any one of these stops it:
 ## What is left
 
 - A key that leaks lets its holder read what its login reads until it is
-  rotated or stopped: for `CLAUDE_READ_TOKEN`, names and feedback, not
-  people's work.
-- An agent team's output is public. It reads feedback (what people sent,
-  with emails and numbers taken out); a stranger's text could lead it to
-  repeat that in a public place. A name typed into feedback is not taken
-  out. It no longer reads partners' work (2026-12-16).
+  rotated or stopped: ids, counts, times and the words that are left of what
+  people sent, not names or people's work.
+- An agent team's output is public, and a stranger's text could lead it to
+  repeat what it read there. What it reads has no personal data but what "What
+  they cannot do" above names.
+- A flow's name that an organization typed is in
+  `public.language_report_inputs.inputs`, and an issue's title in
+  `ops.issues.title`: both stay open as they were written, because the agents'
+  own counts read those rows.
+- A read of the logs can cut a value into pieces that no pattern knows (a
+  query that asks for the first half of an email). Nothing stops a query that
+  is written to do that.
+- Claude on a developer's own computer can do what that developer can: with
+  `.env.keys` it could open the dashboard's login. The two logins above are
+  what Claude is given; keep to them there too.
 - A statement can still be heavy for 15 s. Five connections and 60
   statements a minute bound how much of the database it takes.
 - With a direct connection (not through the gate), a session can turn

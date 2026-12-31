@@ -310,16 +310,17 @@ export function cardText(card) {
 }
 
 /**
- * The changes in Linear that put the manager's card on an issue the watch filed: the title, and the card in place
- * of the summary the watch wrote above its facts. An issue a person filed keeps the person's words (null).
+ * The changes that put the manager's card on an issue the watch filed: the title, and the card in place of the
+ * summary the watch wrote above its facts (`top`; the job reads the facts with people's words hidden, so it never
+ * sends them back). An issue a person filed keeps the person's words (null).
  */
 export function cardInLinear(issue, card) {
   const d = String(issue?.description ?? '');
   const at = d.indexOf(WATCH_SAW);
   if (!card || at < 0 || !String(issue?.title ?? '').startsWith(ISSUE_PREFIX)) return null;
-  const out = { description: `${cardText(card)}\n\n${d.slice(at)}` };
+  const out = { top: cardText(card) };
   if (card.title && `${ISSUE_PREFIX}${card.title}` !== issue.title) out.title = `${ISSUE_PREFIX}${card.title}`;
-  return out.description === d && !out.title ? null : out;
+  return out.top === d.slice(0, at).trimEnd() && !out.title ? null : out;
 }
 
 /** check.json from the job with no key: only its fixed words, since the patch's own code ran there. */

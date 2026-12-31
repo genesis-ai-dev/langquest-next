@@ -337,7 +337,8 @@ said once, under the pointer on the Ask Claude button. A card
 with one Linear issue keeps its box to tell Claude what to do. The question
 goes as `card-question` with the card's key (`line:<key>[:<subject>]` or
 `page:<section>`), its title and its words as the page shows them, without
-the talk and the record. `card-questions.yml` takes it within 5 minutes:
+the talk and the record. Names, addresses and words we do not know go as
+`[hidden]` (`docs/production-reads.md`, "What people write"). `card-questions.yml` takes it within 5 minutes:
 Claude reads the code, production and the logs as agent_reader, and public
 web pages when the answer needs them (the card-questions skill). The page
 reads each card's questions from `/ops/api/questions`

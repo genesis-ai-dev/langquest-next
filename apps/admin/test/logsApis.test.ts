@@ -34,7 +34,22 @@ describe('personal data', () => {
       .toEqual({ reviews: [{ authorName: '[hidden]', comments: [{ text: 'ok' }] }], actor: { login: 'bot', avatar_url: '[hidden]' }, email: null });
     expect(maskPersonal('ann@example.org at 203.0.113.9 and 2001:db8:85a3:0:0:8a2e:370:7334, call +255 712 345 678; build 1.2.3 at 10:00:00Z id 0f1e2d3c-4b5a-4968-8776-655443322110'))
       .toBe('[email] at [ip] and [ip], call [number]; build 1.2.3 at 10:00:00Z id 0f1e2d3c-4b5a-4968-8776-655443322110');
+    expect(scrub({ commit: { author: { name: 'Ann Lee', email: 'ann@example.org', date: 'd' } }, workflow: { name: 'guardrails' } }))
+      .toEqual({ commit: { author: { name: '[hidden]', email: '[hidden]', date: 'd' } }, workflow: { name: 'guardrails' } });
     expect(jsonLines({ a: 'x@y.io' }).lines).toEqual(['{', ' "a": "[email]"', '}']);
+  });
+});
+
+describe('what a person wrote in a store', () => {
+  it('hides the words and pictures of a review or a tester\'s report, and keeps its stars, time and phone', () => {
+    expect(scrub({ data: [{ type: 'customerReviews', id: 'r1', attributes: { rating: 2, title: 'Bad', body: 'My name is Ann', reviewerNickname: 'ann', createdDate: 'd', territory: 'USA' } },
+      { type: 'betaFeedbackScreenshotSubmissions', id: 'b1', attributes: { comment: 'Ann here', deviceModel: 'iPhone15,2', screenshots: [{ url: 'https://x/1.png' }] } },
+      { type: 'builds', id: 'v1', attributes: { version: '1093', title: 'Build' } }] }))
+      .toEqual({ data: [{ type: 'customerReviews', id: 'r1', attributes: { rating: 2, title: '[hidden]', body: '[hidden]', reviewerNickname: '[hidden]', createdDate: 'd', territory: 'USA' } },
+        { type: 'betaFeedbackScreenshotSubmissions', id: 'b1', attributes: { comment: '[hidden]', deviceModel: 'iPhone15,2', screenshots: '[hidden]' } },
+        { type: 'builds', id: 'v1', attributes: { version: '1093', title: 'Build' } }] });
+    expect(scrub({ reviews: [{ authorName: 'Ann', comments: [{ userComment: { text: 'I am Ann', originalText: 'x', starRating: 1, device: 'moto' } }, { developerComment: { text: 'Thank you' } }] }] }))
+      .toEqual({ reviews: [{ authorName: '[hidden]', comments: [{ userComment: { text: '[hidden]', originalText: '[hidden]', starRating: 1, device: 'moto' } }, { developerComment: { text: 'Thank you' } }] }] });
   });
 });
 

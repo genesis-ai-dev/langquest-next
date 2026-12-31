@@ -159,6 +159,12 @@ that App Privacy lists it (collected, linked to the user, used for App
 Functionality, not for tracking), as it does for reviews and notes, before the
 first iPhone build with it goes to review.
 
+From 2026-12-31 Claude, which helps the team find and fix problems, gets no
+name, email address, phone number, screenshot, picture or voice note, and in
+people's words each word we do not know is hidden first
+(docs/decisions/2026-12-31-claude-gets-no-personal-data.md). App Privacy asks
+what the app collects, and that stays the same: no answer changes.
+
 Two more kinds of data were in the app before the privacy policy named them
 (LAN-431; the policy names them from 2026-12-12). An organization's admin who
 asks for a blue check types an email address at the organization's website

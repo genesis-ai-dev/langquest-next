@@ -1,9 +1,9 @@
 import { list } from './env';
-import { whoReads, type ReadDeps, type ReadLogin } from './read';
+import { whoReads, type ReadDeps } from './read';
 import { httpErrorsSql, pgErrorsSql } from './sources/supabase';
 import { API_READERS, API_SOURCES, type ApiSource, type ApisEnv } from './logsApis';
 import { githubHeaders, githubRepoUrl } from './sources/githubApi';
-import { getJson, hideLinkCodes, ISO, LOGS_MAX_MINUTES, need, num, redact, Refused, str, tail, upstreamStatus, type LogAnswer } from './logsShared';
+import { getJson, hideLinkCodes, ISO, LOGS_MAX_MINUTES, need, num, PERSONAL_KEYS, redact, Refused, str, tail, upstreamStatus, type LogAnswer } from './logsShared';
 
 export { LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, hideLinkCodes, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
 
@@ -17,17 +17,16 @@ export { LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, hideLinkCodes, maskPersonal, re
  * logins.
  *
  * Both logins read every source, at every level, with any query
- * (docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md).
- * What differs is personal data:
- * - claude_reader (cloud threads, a laptop): log lines whole, but for the
- *   codes of review links.
- * - agent_reader (the agent teams, whose logs are public): every Worker and
- *   Supabase log line with emails, IP addresses, phone numbers, tokens and
- *   long values taken out (`redact`). Build logs stay whole: they print only
- *   code and the build's own output.
- * - the provider APIs (logsApis.ts): personal data taken out for both.
- * No answer, to either login, holds a review link's code, which alone opens a
- * translator's recording (`hideLinkCodes`, in `handleLogs`).
+ * (docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md),
+ * and neither gets personal data
+ * (docs/decisions/2026-12-31-claude-gets-no-personal-data.md):
+ * - every Worker and Supabase log line has names of people, emails, IP
+ *   addresses, phone numbers, the values of a query, tokens and long values
+ *   taken out (`redact`). Build logs stay whole: they print only code and
+ *   the build's own output.
+ * - the provider APIs (logsApis.ts): personal data taken out too.
+ * No answer holds a review link's code, which alone opens a translator's
+ * recording (`hideLinkCodes`, in `handleLogs`).
  */
 
 export const LOGS_PATH = '/ops/api/read/logs';
@@ -130,7 +129,7 @@ interface CfEvent {
   $workers?: { scriptName?: string; outcome?: string; eventType?: string; scriptVersion?: { id?: string } };
 }
 
-async function workerLogs(d: LogsDeps, body: Record<string, unknown>, login: ReadLogin): Promise<LogAnswer> {
+async function workerLogs(d: LogsDeps, body: Record<string, unknown>): Promise<LogAnswer> {
   const token = need(d.env.ADMIN_CLOUDFLARE_LOGS_TOKEN, 'ADMIN_CLOUDFLARE_LOGS_TOKEN', 'Workers Logs');
   const worker = workerName(d, body.worker);
   const minutes = num(body.minutes, 60, LOGS_MAX_MINUTES);
@@ -156,9 +155,10 @@ async function workerLogs(d: LogsDeps, body: Record<string, unknown>, login: Rea
   const lines = (answer.result?.events?.events ?? []).map((e) => {
     const m = e.$metadata ?? {};
     const text = [m.message, m.error].filter(Boolean).join(' | ') || (typeof e.source === 'string' ? e.source : JSON.stringify(e.source ?? ''));
-    const url = login === 'agent_reader' && m.url ? m.url.replace(/\?.*$/, '') : m.url;
+    // A question in an address (?q=...) is what a person typed.
+    const url = m.url?.replace(/\?.*$/, '');
     const line = [e.timestamp ? ISO(e.timestamp) : '', e.$workers?.scriptName ?? m.service ?? '', m.level ?? '', e.$workers?.outcome ?? '', m.statusCode ?? '', url ?? m.trigger ?? '', text].join('\t');
-    return login === 'agent_reader' ? redact(line) : line;
+    return redact(line);
   }).sort();
   return tail(['time\tworker\tlevel\toutcome\tstatus\turl or trigger\tmessage', ...lines], `The last ${minutes} minutes, at most ${limit} events${levels ? `, level ${levels.join(' or ')}` : ''}.`);
 }
@@ -171,7 +171,7 @@ const SUPABASE_QUERIES: Record<string, (column: 'source' | 'source_name') => str
   'http-errors': httpErrorsSql
 };
 
-async function supabaseLogs(d: LogsDeps, body: Record<string, unknown>, login: ReadLogin): Promise<LogAnswer> {
+async function supabaseLogs(d: LogsDeps, body: Record<string, unknown>): Promise<LogAnswer> {
   const token = need(d.env.ADMIN_SUPABASE_TOKEN, 'ADMIN_SUPABASE_TOKEN', 'Supabase logs');
   const ref = list(d.env.SUPABASE_PROJECTS)[0]?.split(':')[0];
   if (!ref) throw new Refused('No Supabase project is set (SUPABASE_PROJECTS).', 503);
@@ -196,8 +196,8 @@ async function supabaseLogs(d: LogsDeps, body: Record<string, unknown>, login: R
     const rows = answer.result ?? [];
     const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))];
     const cell = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).replace(/[\t\n]/g, ' ');
-    const lines = [columns.join('\t'), ...rows.map((r) => columns.map((c) => cell(r[c])).join('\t'))];
-    return tail(login === 'agent_reader' ? lines.map(redact) : lines, `The last ${minutes} minutes.`);
+    const lines = [columns.join('\t'), ...rows.map((r) => columns.map((c) => (PERSONAL_KEYS.test(c) && r[c] !== null ? '[hidden]' : cell(r[c]))).join('\t'))];
+    return tail(lines.map(redact), `The last ${minutes} minutes.`);
   }
   throw new Refused(`Supabase logs: ${last}`);
 }
@@ -258,7 +258,7 @@ async function githubJobLog(d: LogsDeps, body: Record<string, unknown>): Promise
   return tail((await res.text()).split('\n'));
 }
 
-const READERS: Record<LogSource, (d: LogsDeps, body: Record<string, unknown>, login: ReadLogin) => Promise<LogAnswer>> = {
+const READERS: Record<LogSource, (d: LogsDeps, body: Record<string, unknown>) => Promise<LogAnswer>> = {
   ...API_READERS,
   'worker-builds': workerBuilds,
   'worker-build-log': workerBuildLog,
@@ -286,7 +286,7 @@ export async function handleLogs(request: Request, deps: LogsDeps): Promise<Resp
   const started = deps.now();
   const logLine = (outcome: string, lines: number) => deps.log(JSON.stringify({ logs: source, read: reader.login, who: reader.who, outcome, lines, ms: deps.now() - started }));
   try {
-    const answer = await reader_(deps, body, reader.login);
+    const answer = await reader_(deps, body);
     logLine('ok', answer.lines.length);
     return json({ login: reader.login, source, ...answer, lines: answer.lines.map(hideLinkCodes), ...(answer.note ? { note: hideLinkCodes(answer.note) } : {}), ms: deps.now() - started });
   } catch (e) {
