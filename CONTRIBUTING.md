@@ -87,7 +87,8 @@ that fails without a product cause is tagged `@quarantine` with an owner
 Put the issue's ID (`LAN-12`, its number on the ops dashboard's Issues page,
 `docs/issues-plan.md`) in the commit message of work that comes from an
 issue. The pipeline moves that issue to Deploying, then Live or
-Outage (`scripts/linear-sync.mjs`, decisions.md 53). No ID, no status change.
+Outage (`scripts/linear-sync.mjs`, decisions.md 53). It does the same for an
+issue that the merged pull request fixes. No ID, no status change.
 Name there, and in the pull request's title and text, only the issues the
 work fixes or is part of. The ops dashboard shows a pull request as the fix of
 an issue when its title or its branch has the ID, or its text says "Fixes

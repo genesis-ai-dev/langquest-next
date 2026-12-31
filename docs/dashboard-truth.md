@@ -20,7 +20,7 @@ State: built.
 | --- | --- |
 | The watch's kinds (`ops.user_issues`: `issue_state`, `verdict`, `closed_at`, `fixed_by`, `title`) | The trigger `ops.issue_follow` on `ops.issues` writes them in the transaction that changes the issue. A row that is made or written about an issue takes what the list says (`ops.user_issue_as_listed`). |
 | The problems of the tutorial videos (`ops.tutorial_suggestions.issue_closed_at`) | The same trigger. A problem that ended (refused, no change needed, gone) stays ended when somebody opens its issue again. |
-| What the fix team takes next (`ops_user_issue_order`, `_untried`, `_plans_due`, `ops_research_waiting`) | Asks the view `ops.issues_open`, and takes the priority from the list. |
+| What the fix team takes next (`ops_user_issue_order`, `_untried`, `_plans_due`, `ops_research_waiting`) | Asks the view `ops.issues_open`, and takes the priority from the list. It leaves out an issue that a developer has, and one whose fix ships. |
 
 So a close on a card, by an agent or by a merge is on every page at the next read, and a job never sends
 a state. `fixed_by` is the newest merge into main that is for the issue (`branch`, `title` or `fixes`,
@@ -107,6 +107,10 @@ went, the merge started, the checks failed or passed. Each change is said once.
 | `named` | LAN-12 elsewhere in the text | no, only a mention |
 
 A pull request whose base is not main (a copy onto a release branch) is no issue's fix.
+
+A merge moves the issues by the same rule: `scripts/linear-sync.mjs` reads the merged pull request with
+`linksOf` (`server/pulls.ts`), beside the issues that its commits name. Before, only a commit could move one,
+and an issue that only the text of its pull request named stayed open (LAN-537, LAN-746).
 
 **In the merge queue** GitHub says that a pull request's auto-merge is off, though it merges some minutes
 later. So the read asks GitHub for its events, and `auto_merge` stays true until the queue lets it go.

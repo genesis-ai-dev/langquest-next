@@ -1,5 +1,5 @@
-# A push to main moves the issues its commits name (LAN-12) to
-# Deploying, and lists the deploy lanes each waits on. The lanes report back
+# A push to main moves the issues its commits name (LAN-12), and those its
+# merged pull request says it fixes (branch, title, "Fixes LAN-12"), to Deploying, and lists the deploy lanes each waits on. The lanes report back
 # themselves: the EAS workflow for iOS and Android, and guardrails when checks
 # fail. All lanes ok is Live; any failure is Outage (decisions.md 53).
 #
@@ -105,6 +105,7 @@ jobs:
       - name: Move named issues to Deploying
         env:
           BEFORE: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/linear-sync.mjs deploying --from "$BEFORE" --to "$GITHUB_SHA"
 
   # No concurrency group: a waiting run would replace another, and that merge

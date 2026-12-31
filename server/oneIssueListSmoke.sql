@@ -11,6 +11,7 @@ insert into ops.issues (number, title, state, state_type, priority, created_at, 
   (9002, 'Research: A closed one', 'Live', 'completed', 0, now(), now()),
   (9003, 'Research: An open one', 'Backlog', 'backlog', 1, now(), now()),
   (9004, 'Research: A developer has it', 'In Progress', 'started', 1, now(), now()),
+  (9006, 'Research: Its fix ships', 'Deploying', 'started', 1, now(), now()),
   (9005, 'Video: a wrong picture', 'Backlog', 'backlog', 0, now(), now());
 insert into ops.user_issues (key, verdict, issue, issue_url, title) values
   ('error:OneList@x:-', 'filed', 'LAN-9001', 'https://linear.app/x/issue/LAN-9001', 'The recording stops');
@@ -59,11 +60,11 @@ begin
   assert not public.ops_problem_issues_to_close() ? 'LAN-9003', 'so the server does not close the issue that a person opened';
 end $$;
 
--- What the fix team takes next: the research's issues come back at their time too, and never one that closed or that a
--- developer works on.
-insert into ops.user_issue_plans (issue, next, next_at, tries, run_url) select 'LAN-' || n, 'Try once more.', now() - interval '1 hour', 1, 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1' from unnest(array[9002, 9003, 9004]) n;
+-- What the fix team takes next: the research's issues come back at their time too, and never one that closed, that a
+-- developer works on, or whose fix ships.
+insert into ops.user_issue_plans (issue, next, next_at, tries, run_url) select 'LAN-' || n, 'Try once more.', now() - interval '1 hour', 1, 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1' from unnest(array[9002, 9003, 9004, 9006]) n;
 insert into ops.research_items (tag, title, found, why, decision, action, issue, issue_url)
-  select 'smoke-one-list-' || n, 't', 'f', 'w', 'recommend', 'ask', 'LAN-' || n, 'https://linear.app/x/issue/LAN-' || n from unnest(array[9002, 9003, 9004]) n;
+  select 'smoke-one-list-' || n, 't', 'f', 'w', 'recommend', 'ask', 'LAN-' || n, 'https://linear.app/x/issue/LAN-' || n from unnest(array[9002, 9003, 9004, 9006]) n;
 set local role service_role;
 do $$
 declare
