@@ -108,9 +108,9 @@ export function issueWait(i: IssueFacts, stage: string, steps: readonly LineStep
 
 export function waitsOf(issues: readonly IssueFacts[], at: ReadonlyMap<number, string>, facts: WaitFacts, prs: readonly FixPr[], videos: Pick<Videos, 'videos' | 'stages'> | null, past: Past, now: number): Waits {
   const open = issues.filter(isOpen), inFix = open.filter((i) => at.get(i.n) === 'fix');
-  // A fix whose issue is closed waits for no one, as fixPullsWaiting (scripts/user-issues-fix.mjs) counts them.
+  // A fix whose issue is closed waits for no one, and one in its day merges by itself, as fixPullsWaiting (scripts/user-issues-fix.mjs) counts them.
   const closed = new Set(issues.filter((i) => !isOpen(i)).map((i) => `LAN-${i.n}`));
-  const fixesWait = prs.filter((p) => p.state === 'open' && p.team && !(p.issues[0] && closed.has(p.issues[0]))).length;
+  const fixesWait = prs.filter((p) => p.state === 'open' && p.team && !p.mergesAt && !(p.issues[0] && closed.has(p.issues[0]))).length;
   const runs = facts.order && fixRuns(inFix.filter((i) => i.asked).map((i) => `LAN-${i.n}`), facts.order, fixesWait);
   const out: Waits = { issues: {}, videos: {}, ids: [], tries: {}, each: { fix: { n: FLOW_LIMITS.issues } }, fixes: { wait: fixesWait, most: FLOW_LIMITS.waiting },
     flow: flowOf(past, facts.line), days: Math.max(1, (now - past.from) / 86_400) };

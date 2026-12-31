@@ -627,6 +627,9 @@ describe('when the cause is not proven yet', () => {
     // A pull request whose issue is closed waits for no one.
     expect(fixPullsWaiting(pulls, ['LAN-500', 'LAN-510'])).toEqual(Array.from({ length: 9 }, (_, i) => `LAN-${501 + i}`));
     expect(fixPullsWaiting(null)).toEqual([]);
+    // One that merges by itself after its day waits for no one, until a person stops it.
+    const day = { ...pull('user-issue/lan-7'), body: '<!-- agent-team: merges after 2027-01-01T16:00:00.000Z -->\n**This pull request merges by itself**' };
+    expect(fixPullsWaiting([day, { ...day, draft: true }])).toEqual(['LAN-7']);
     const order = [{ issue: 'LAN-1', from: 'untried', sent: true }, { issue: 'LAN-2', from: 'back', sent: false }, { issue: 'LAN-3', from: 'research', priority: 3 }, { issue: 'LAN-4', from: 'research', priority: 2 }, { issue: 'LAN-5', from: 'untried', priority: 0 }];
     expect(orderWhilePullsWait(order, FIX_PULLS_MAX)).toBe(order);
     expect(orderWhilePullsWait(order, FIX_PULLS_MAX + 1).map((o) => o.issue)).toEqual(['LAN-1', 'LAN-4']);
@@ -746,7 +749,7 @@ describe('a draft fix for each new issue', () => {
   });
 
   it('takes Claude\'s summary or its reason for none, cut and without addresses, and only fixed words from the checks', () => {
-    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, lesson: null, offer: null, closeDraft: false, ended: false });
+    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, looks: false, askFirst: false, next: null, card: null, lesson: null, offer: null, closeDraft: false, others: [], onPhone: false, noPhone: '', phonePicture: null, phoneBefore: null, ended: false });
     expect(checkFix({ summary: 'S', askFirst: true }).askFirst).toBe(true);
     // The manager's card (2026-12-04, LAN-381): a title and the four lines, addresses out; none without what is wrong and the fix.
     const card = { title: 'Swahili Bibles missing from More Bibles', context: 'The Kabwa team opens More Bibles. Ask a@b.org', problem: 'The list shows only English Bibles.', known: 'The list reads only the main reference language.', solution: 'Show the Bibles of each team language.' };

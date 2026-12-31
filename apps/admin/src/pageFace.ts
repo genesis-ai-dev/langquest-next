@@ -124,6 +124,7 @@ function issueNext(o) {
   if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return said('Nothing. Claude works on your message now.');
   if (way.tab === 'closed') return said('Nothing. ' + issue + ' is closed.');
   if (way.back) return said('Nothing. Claude looks at it again at the next run of the watch.');
+  if (n && pr.state === 'open' && pr.rewriting) return said('Nothing. The daily check found something in this repair, and Claude writes it again now. Then the new one comes back.');
   // A change Claude offered in its last answer and waits to make (pageIssues.ts offerOf), unless a proven fix is ready to merge
   // (LAN-551, 2026-12-27: the card asked to write a fix again that Claude had offered to close as not needed).
   if (way.tab === 'you' && o.offer && !(n && o.canMerge && o.proven !== false)) return said('Claude offers this: ' + firstSaid(o.offer) + ' Tap Make this change.', { label: 'Make this change', text: ('Make this change: ' + o.offer).slice(0, 2000) });

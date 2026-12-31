@@ -27,6 +27,9 @@ describe('where an issue is', () => {
     expect(stageNow(issue({ asked: true }), pr({}))).toBe('fix');
     expect(stageNow(issue(), pr({}))).toBe('yes');
     expect(stageNow(issue(), pr({ autoMerge: true }))).toBe('merge');
+    // In its day: it merges by itself later, and then its merge begins.
+    expect(stageNow(issue(), pr({ mergesAt: '2027-01-01T16:00:00.000Z' }))).toBe('day');
+    expect(stageNow(issue(), pr({ mergesAt: '2027-01-01T16:00:00.000Z', autoMerge: true }))).toBe('merge');
     expect(stageNow(issue({ state: 'Verifying', type: 'started' }), undefined)).toBe('live');
     expect(stageNow(issue({ title: 'Tutorial feedback', film: {} }), undefined)).toBe('vperson');
     expect(stageNow(issue({ title: 'Tutorial feedback', film: { decision: 'accepted' } }), undefined)).toBe('change');

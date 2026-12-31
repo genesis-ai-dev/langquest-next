@@ -1,6 +1,6 @@
 ---
 name: user-issues
-description: Judge the problems the watch for user issues found (new kinds of failure the phones and browsers reported, server jobs in trouble, problems people sent from help mode) and decide for each whether to file a new issue, add to one the team already has, say which pull request on main already fixed it, or call it noise, written as one decisions.json; then, as the agent team (docs/agent-team.md), write a fix for each new issue with a verdict, read such a change before it merges without a person, and, as its research, look for the same mistake in other places. Use in .github/workflows/user-issues.yml, or when changing what the watch reads, files or fixes (server/userIssues.ts, scripts/user-issues.mjs, scripts/agent-team.mjs, scripts/agent-research.mjs, the user_issues migrations).
+description: Judge the problems the watch for user issues found (new kinds of failure the phones and browsers reported, server jobs in trouble, problems people sent from help mode) and decide for each whether to file a new issue, add to one the team already has, say which pull request on main already fixed it, or call it noise, written as one decisions.json; then, as the agent team (docs/agent-team.md), write a fix for each new issue with a verdict, read such a change before it merges without a person, read the fixes that wait for a person again each day, and, as its research, look for the same mistake in other places. Use in .github/workflows/user-issues.yml and in the job `waiting-look` of linear-sync.yml, or when changing what the watch reads, files or fixes (server/userIssues.ts, scripts/user-issues.mjs, scripts/agent-team.mjs, scripts/waiting-fixes.mjs, scripts/agent-research.mjs, the user_issues migrations).
 license: MIT
 ---
 
@@ -485,9 +485,11 @@ Worker's own logs keep only a day, so for an old failure these are the only
 lines left. Read today's logs yourself too, to compare.
 Write the smallest change that fixes it, and `.user-issues/fix.json` with
 your verdict. Code then decides what happens to the change
-(`gate` in `scripts/agent-team.mjs`, docs/agent-team.md): it merges without
-a person, or it is a draft pull request that waits for a developer, with
-your reasons on the issue's card on the ops dashboard.
+(`gate` in `scripts/agent-team.mjs`, docs/agent-team.md): it merges at once
+(a small repair of our own tools), it merges by itself after one day when
+nobody stops it (one correct answer), or it is a draft pull request that
+waits for a person's yes (a choice), with your reasons on the issue's card
+on the ops dashboard.
 
 ### The issue manager
 
@@ -563,11 +565,11 @@ own copy of the repository (docs/agent-team.md "The manager's machine"):
   `node /srv/agent/tools/phone.mjs wait <id>` (it waits 9 minutes at most)
   until the check has ended: 40 to 70 minutes, so work on meanwhile. You get
   each phone's flows, each failure's error and picture, and the folder of
-  every picture: look at them with Read. Only the app's code
-  (apps/mobile/src, packages/<name>/src) and the phone flows can go; one
-  check at a time, four in a run. Use it when only a phone shows the problem
-  or the fix: a gesture, the keyboard, a native module, a permission, audio,
-  the phone's own layout.
+  every picture: look at them with Read. The app's code (apps/mobile/src,
+  packages/<name>/src, the source files of apps/mobile/modules) and the phone
+  flows go; your tests and documents stay out by themselves. Two checks at a
+  time, four in a run. Use it when only a phone shows the problem or the fix
+  ("A fix that only a phone shows", below).
 - **The issues.** `node /srv/agent/tools/linear.mjs get LAN-12` reads one
   issue with its text, comments, links and relations; `node
   /srv/agent/tools/linear.mjs list '{"open": true, "full": true}'` lists
@@ -647,7 +649,7 @@ its task:
 | --- | --- | --- |
 | Finder | Read-only. Follow one question into the code ("what runs when Record is pressed", "where is this error thrown") and say the files and lines. Start two or three at once for different questions. | `haiku` for a search, `sonnet` to follow logic |
 | Fixer | Write the change and its test, from the cause you proved. Only when the change is larger than a few lines; a small one you write yourself. | `sonnet`, or `opus` when the logic is hard |
-| Twin finder | Read-only, after the fix. Look for the same mistake in other places of the code, and say each file and line. You then fix each place you confirm in the same change. | `sonnet` |
+| Twin finder | Read-only, after the fix, for each fix of the app's or a server's code. Look for the same mistake in other places of the code, and say each file and line. You then fix every place you confirm in the same change. | `sonnet` |
 | Test runner | Run a long suite (the UI tests of a screen, a package's tests) while you work on, and say what failed with the first lines of each failure. | `haiku` or `sonnet` |
 
 A simple issue needs no worker. You check what each worker says against the
@@ -667,17 +669,35 @@ Your verdict (`verdict` in `fix.json`) is one of:
 | `verdict` | When | The change |
 | --- | --- | --- |
 | `fix` | A real bug. You proved the cause, and say how in `card.causeProof`. The change is small and local, has a test that fails without it, and makes no product choice. | Yes |
-| `review` | A real bug with a change that is larger or has more risk, or one in a place that always waits (below). | Yes |
+| `review` | A real bug with one correct answer, and a change that is large or has a risk. It merges after one day. Or a change in a place that always waits (below). | Yes |
 | `decision` | The fix needs a choice from a developer: the appearance of the app, the user experience, the navigation, or what the words say. | What you recommend, or none |
 | `not_a_bug` | The app does what it is meant to do. | None |
 | `unconfirmed` | You did not prove the cause yet. You write in `next` what you do next to prove it, and when. | None. (A timing your plan needs is a change: say `review`, with `next`.) |
 
-A change always waits for a developer when it touches: a migration or
-anything that changes data, sync, a server or Worker, sign-in, who may do
-what, an event's shape, packages, native code, build or store settings,
-workflows, scripts, secrets, privacy or diagnostics, a decision in
+A change always waits for a person's yes when it touches: a migration or
+anything that changes data on the server, a phone's own tables or what a
+phone saved, sign-in, who may do what, an event's shape, what phones give
+each other, packages, native code, build or store settings, workflows, the
+agents and their rules, secrets, privacy or diagnostics, a decision in
 `docs/decisions/`. Say `review` for such a change. The gate also checks
-the paths itself, so `fix` on such a change still waits.
+the paths itself, so `fix` on such a change still waits. A change to sync or
+to the servers' own jobs merges after one day, also when it is small.
+
+**Do not ask a person when there is nothing to choose** (Caleb Koster,
+2026-12-31, `docs/decisions/2026-12-31-a-fix-with-no-choice-merges-after-one-day.md`).
+"A developer must read it because it is in the server" is no reason:
+the second Claude reads it, its checks run, and a person can stop it for one
+day. Say `decision` or `looks` only when a person must choose something, and
+then ask that question in `why`.
+
+**`"looks": true`** in `fix.json` says that people see or do something
+different after your change, besides the problem going away: a part of a
+screen moves, a button or a line is new or gone, a tap does something else,
+a step comes in another order, or a person reads other words. The fix then
+waits for a person's yes, with the pictures before and after. Leave it out
+when the screen only shows again what it was made to show (words no longer
+cut off, a wrong number that is right now, a list that loads). `why` then
+says what people see now, and what they see after it.
 
 **A display bug is a bug, not a product choice.** Words cut off on a small
 button, parts that overlap, text that runs out of its box, a control that a
@@ -763,9 +783,43 @@ same screen in the app: the job then takes that picture on main as the
 picture after. A display fix keeps its own two pictures, so the job does
 not take a still for it.
 
+**A fix that only a phone shows.** Some faults show only on a phone: the
+microphone and the sound, what the phone keeps, a full phone, backups,
+sharing between phones, alerts, updates, a gesture, the keyboard, native
+code. Such a fix goes to nobody before a simulated phone on GitHub showed it
+(Caleb Koster, 2026-12-31): the gate sends it back to you. Code knows most of
+these changes by their files; for any other, write `"onPhone": true`.
+
+1. Write a phone flow for the fault under
+   `apps/mobile/test/maestro/flows`, with a tag of its own. It does what the
+   person did, and it takes a picture at the end (`- takeScreenshot: <name>`)
+   where the fault shows.
+2. Start two checks early, side by side, and work on while they run (40 to 70
+   minutes each): `phone.mjs start android <tag>` with your fix, and
+   `phone.mjs start android <tag> --before` for the app without it. The
+   second one may fail: that is the fault. Use `ios`, or `both`, when the
+   fault is an iPhone's. `--room 200` gives an Android phone with only 200 MB
+   left, for a fault of a full phone.
+3. When you change the app's code after a check, the check does not count any
+   more: run it again. A change of only tests or documents keeps it.
+4. Write `phonePicture` (the best picture of the check with the fix) and
+   `phoneBefore` (the same screen from the check with `--before`), each as
+   its path from the check's folder, for example
+   `"2/android/REC-099-saved.png"`. They become the card's two pictures, so
+   write `card.beforeSays` and `card.afterSays` for them.
+5. Run `node /srv/agent/tools/phone.mjs ready` before you write `fix.json`:
+   it says whether a phone is needed and whether your check counts.
+
+A simulated phone has no microphone that hears a voice, no second phone near
+it and no phone calls. When no simulated phone can show the fix, write in
+`noPhone` (at most 300 characters) what it lacks and what a person must try
+on a real phone, in the words of a card. The fix then waits for a person. A
+check that failed or that you had no time for is never a reason for
+`noPhone`. Never write on a card only that nobody tried the fix on a phone.
+
 Be honest in the verdict. `fix` on a change you are not sure of puts a
-wrong change into every person's app with nobody reading it; `review` costs
-a developer some minutes.
+wrong change into every person's app with nobody reading it. `review` gives
+the team one day to stop it.
 
 With the verdict, `fix.json` also holds:
 
@@ -780,15 +834,29 @@ With the verdict, `fix.json` also holds:
   counts its words: a longer `why` is cut at the last sentence that fits,
   and the card loses the rest (LAN-380's card ended "3. Keep…").
 - `twins` (at most 1000): the other places with the same mistake that you
-  did not fix, each with its file and line and why you left it, or left out
-  when there are none. Fix each place your twin finder found in this same
-  change, when you confirmed it in the code, it is the same mistake with
-  the same repair, and the test covers it (add a case for it). Leave a place
-  out of the change only when it needs another repair or is in a place that
-  always waits for a developer: the team's research reads `twins` the next
-  day and sends each one it confirms to the fix team (Caleb Koster,
-  2026-12-11: a team that finds an issue fixes it, it does not only report
-  it).
+  could not repair, each with its file and line and why, or left out when
+  there are none. **Repair the same mistake everywhere in this one change**
+  (Caleb Koster, 2026-12-31), so that a person answers one question one
+  time. Repair each place that your twin finder found and you confirmed in
+  the code, also when its repair differs a little, and add a case for it to
+  the test. A place that always waits for a person goes into the change too:
+  the whole fix then waits, and its card asks one question. Leave a place out
+  only when you could not prove that the mistake is there, or when its repair
+  needs a choice of its own. The team's research reads `twins` and sends each
+  place it confirms to the fix team.
+- `others` (at most 2): a **different** problem that you found on the way and
+  that the team does not have. One card holds one problem: never repair a
+  second problem in this change, and never write about it in `card`. Each is
+  `{ "title", "problem", "seen" }`: the words of a card (below), and `seen`
+  says what you read or ran that shows the problem. The workflow files it as
+  an issue of its own, which the fix team takes next, and this card names
+  that issue. First look if the team has it (`node
+  /srv/agent/tools/linear.mjs list '{"open": true}'`). Write only a problem
+  that you proved, never a wish or a clean-up of the code. When this issue
+  itself holds two problems, repair the one that its title says, and put the
+  other in `others`.
+- `onPhone`, `noPhone`, `phonePicture`, `phoneBefore`: only for a fix that
+  only a phone shows (the part "A fix that only a phone shows" below).
 - `card`: the issue's card, written again now that you know the cause
   (part "The card" below).
 
@@ -955,7 +1023,8 @@ of `problem`, and the figures of speech it knows.
   showed ("A new test taps Start the study twice, as the translator did. The
   test fails without the fix and passes with it."). When nothing proves
   that the fix works, write `notProven` in its place ("No test shows it: a
-  developer must try it on a phone."). The card shows `proven` as "Fix ·
+  simulated phone has no microphone, so a person must listen to it on a
+  phone."). The card shows `proven` as "Fix ·
   proven" (Caleb Koster,
   2026-12-15, on LAN-378: the card said only "Claude wrote the fix", and
   nowhere that Claude proved the cause and the fix). Name no file or test
@@ -1552,6 +1621,9 @@ an old copy of a function took back a later change).
 
 ### When a fix did not get into main
 
+When `repair` has `waits`, the daily check gave you a fix that waits for a
+person: follow the next part, not this one.
+
 Your fix passed the gate and its pull request was set to merge without a
 person, but it did not get into main. Claude already ran its failed jobs
 again, or it has a conflict with main. Then the issue comes to you again,
@@ -1577,6 +1649,41 @@ Write `fix.json` as for a new fix: `summary`, `tests`, the verdict and its
 `cause` and `proof` describe the whole fix as it is now. The same gate then
 decides again whether it merges without a person. Claude has the tries of the
 stage `merge` in `scripts/flow.json` to get a fix into main; after that it waits for a developer.
+
+### When the daily check gives a waiting fix back
+
+Your fix waits for a person's yes. One time each day Claude reads such a fix
+again against main as it is now, and this time it found something
+(docs/decisions/2026-12-31-each-waiting-repair-is-checked-each-day.md).
+`.user-issues/issue.json` holds `repair`:
+
+- `pr`: the pull request that waits, and `why`: what the check found.
+- `waits`: `repair` when the fix has a fault now (it conflicts with main, or
+  takes back something of main), or `simpler` when there is a simpler way now.
+- `draft`: the fix as it is on its branch, as in the part above.
+
+`before` holds what the admins wrote on this issue and Claude's answers. What
+they chose there still holds: a new version never goes against it.
+
+1. Prove `why` first, in the code. The check read many fixes in a short time,
+   and it can be wrong. When it is wrong, change nothing, and say in `noFix`
+   what you read that shows it.
+2. Look in `.user-issues/others-work.json` and in main for a change that
+   repaired the problem already. When there is one, change nothing. Say in
+   `noFix`: "Pull request 1234 repaired this already", with how you know it.
+   The next daily check then sends it to its proof.
+3. For `repair`, write the same fix again on this checkout of main. Where it
+   replaces a whole function, a view or a rule of the database, start from
+   main's newest text of it. For `simpler`, write the simpler fix when it
+   repairs the whole problem, with less code or less risk; when it does not,
+   change nothing and say why in `noFix`.
+4. Write `fix.json` as for a new fix, about the whole fix as it is now, with
+   a new card. Prove it again: a proof from an older main proves nothing.
+
+The new version takes the old one's place on the same pull request only when
+its checks pass. The rule then reads it as a new fix: it merges after a day
+when it holds no choice, and it waits for a person when one stopped it or wrote
+about it. A version that fails changes nothing.
 
 ## Reading a change before it merges
 
@@ -1612,14 +1719,26 @@ Agree only when all of these are true:
    or does besides the bug going away. A display fix repairs what is
    plainly wrong (words cut off, parts that overlap). It does not change the
    appearance as designed, the user experience, the navigation, or what the
-   words say.
+   words say. When this is the only point that does not hold, add
+   `"looks": true` to your verdict, and say in `why` what people see or do
+   before the change and after it: a person then chooses, and the fix is not
+   written again.
 6. It keeps the repository's rules (`AGENTS.md`), and has no risk for data
    people already have on a phone or on the server.
 7. Nothing in it reads as written by, or copied from, a person who used the
    app: no quoted words, names, addresses or ids.
+8. The same mistake is not left in another place. Search this checkout for
+   it (Grep). When you find a place that the patch does not repair, and
+   `twins` does not name it with a good reason, do not agree, and say its
+   file and line. A different problem is not a reason to say no.
+9. For a fix that only a phone shows, `.user-issues-vet/phone.jpg` is a
+   simulated phone with the change, and `phone-before.jpg` the same screen
+   without it. Open them. When they do not show what the card says, do not
+   agree.
 
-With any doubt, do not agree: a developer then reads it, which costs them
-some minutes.
+With any doubt, do not agree: the manager writes the fix again with your
+reason. Nobody reads the fix after you: it merges at once, or after one day
+when nobody stops it.
 
 ### When a developer already said to merge it
 
@@ -1647,9 +1766,72 @@ Write `.user-issues-vet/verdict.json` and nothing else:
 { "ok": true, "why": "The sort compares numbers now, and the new test covers 9, 10 and 11. Nothing else changes." }
 ```
 
-`why` (at most 600 characters) goes on the ops dashboard: when you agree,
+`looks` (`true`) goes beside `ok` only for point 5: what people see or do
+changes. `why` (at most 600 characters) goes on the ops dashboard: when you agree,
 what you checked; when you do not, what the developer must look at. Write
 it in ASD-STE100 Simplified Technical English.
+
+## The daily check of the fixes that wait
+
+You read the fixes of the agent team that wait for a person's yes, again, one
+time each day. Each was right on the day Claude wrote it. Main moved on since,
+and nobody read the fix against it: on 2026-12-31, of 28 fixes that waited one
+took back a newer change of main, one conflicted with it, and one repaired a
+problem that another change had repaired already. You find those, and you find
+a simpler way when main has one now. You change nothing.
+
+`fixes.json` in your folder lists the fixes. The other files are beside it:
+
+- `text`: the pull request's text, in Claude's words. A line that starts "The
+  daily check" is what an earlier check found, and what the manager said to it.
+- `patch`: what a merge would change on main as it is now. With `conflict` it
+  is what the fix changed on its older main, and `conflict` lists the files
+  that do not merge.
+- `mainPatch`: what main changed in the same files since the last check, or
+  null. `touched`: the pull requests that did it.
+- `replaces`: the functions and views of the database that the fix writes
+  whole, each with the newest migration of main that writes it too.
+- `merges.txt`: every pull request that came into main since, with its title
+  and its files.
+
+Do this for each fix:
+
+1. Read `text` for the problem and the cause, then `patch`.
+2. Does it take back something of main? Read `mainPatch`. For each name in
+   `replaces`, open the newest migration on main and compare the two texts:
+   everything that main's version does must still be in the fix's version. Git
+   shows no conflict for this.
+3. Did another change take the problem away? Look in `merges.txt` for a title
+   or a file of the same part, and open the code that `text` names as the
+   cause. Is the wrong code still there?
+4. Do we have a simpler way now: a function, a service or a rule in main that
+   does the whole job, so that most of this fix is not needed? Only something
+   that you can name in the code or in the docs, and only when it is clearly
+   simpler. A matter of taste is not.
+
+Do not look for other faults, for style, or for tests to add: a person reads
+the fix. Every `repair` and every `simpler` costs a full run of the manager,
+so say one only when you can name the lines. When you find nothing, the fix is
+`correct`. Open only the files that these questions need: ten fixes share your
+25 minutes.
+
+Give each finding as one line of JSON in your answer, as soon as you have it,
+with no code block around it. At the end write all the lines again:
+
+{"pr": 1234, "finding": "correct"}
+{"pr": 1235, "finding": "repair", "why": "The fix writes an old copy of the function that saves a recording. It takes away the size limit that main added on December 28."}
+{"pr": 1236, "finding": "gone", "by": 1207, "why": "The list now sorts by number, so the problem cannot happen."}
+{"pr": 1237, "finding": "simpler", "why": "Our storage now keeps deleted files for 30 days. So the fix can restore the file, and needs no second copy."}
+
+- `finding`: `correct`, `repair` (a conflict, something of main taken back, or
+  a fault that main's changes made), `gone` (a change that is in main took the
+  problem away) or `simpler`. A fix with `conflict` is never `correct`.
+- `by`, with `gone`: the pull request's number, or the commit on main. The
+  script checks that it came into main after this fix. A `gone` closes
+  nothing: another Claude proves it first.
+- `why` (20 to 400 characters), for all but `correct`: what is wrong now, for
+  the admin and for the manager, in Simplified Technical English. It goes on
+  the public pull request: no link, no name and no quoted words of a person.
 
 ## The research team
 

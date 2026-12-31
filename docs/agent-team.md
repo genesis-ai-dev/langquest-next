@@ -24,8 +24,11 @@ flowchart TD
     S --> R
     R --> G{"Gate<br/>scripts/agent-team.mjs<br/>code, not an agent"}
   end
-  G -->|every part of the rule holds<br/>and the mode is on| A["Pull request that merges without a person<br/>guardrails, then the merge queue"]
-  G -->|anything else| D["Draft pull request, or no change:<br/>waits for a developer"]
+  G -->|"small, and only our own tools,<br/>or a fault that a film shows"| A["Pull request that merges without a person<br/>guardrails, then the merge queue"]
+  G -->|only one correct answer| Y["Pull request that waits one day<br/>a person can stop it"]
+  Y -->|nobody stopped it| A
+  Y -->|Stop it| D
+  G -->|"a choice, or a place<br/>that always waits"| D["Draft pull request, or no change:<br/>waits for a person's yes"]
   A --> O["Ops dashboard, User issues:<br/>the record of each fix"]
   D --> O
   O -->|"Tell Claude what to do"| M
@@ -53,6 +56,7 @@ flowchart TD
 | Pictures | job `picture` | none: Playwright in the UI suite's local stack | run the manager's steps to a screen on main, then on main with the patch, and keep one picture each time | hold a secret, write a cache, show a person's work (the world is the suite's fixture world) |
 | Reviewer | job `vet` | `opus` | read the change and the checkout, look at the two pictures, write `verdict.json` | see the issue or what a person wrote, change the patch |
 | Gate | job `open` | none: `gate()` in `scripts/agent-team.mjs` | open the pull request, turn on its merge | be changed by a fix (`FIX_REFUSED`) |
+| Daily reader | job `waiting-look` of `.github/workflows/linear-sync.yml`, one time each day, one session for up to 10 fixes | `opus`, effort `medium` | read the fixes that wait for a person, what main changed since, and the code; say of each whether it is still right ("The daily check of the fixes that wait" below) | use a shell or the network, write a file, see the issue or what a person wrote, change or close anything |
 | Card artist | `.github/workflows/card-pictures.yml`, as the Linux user `painter`, one session per card | `opus` | read the words of one card and write its drawing as data ("The drawing on each card" below) | use any tool, read a file, see a report, the code or the network |
 | Picture judge | the same job, a session of its own | `opus` | look at the drawing's image and the card's words, and say yes or what is wrong | the same; change the drawing |
 | Twins lead | job `research`, one time each week, its own session (`scripts/research-run.mjs twins`) | `opus` | read the team's own words, each fix's change and the code, plan the scouts, check their places, write `report.json` | change code, see what a person wrote, run a shell, reach the network |
@@ -60,32 +64,50 @@ flowchart TD
 
 The skill `.agents/skills/user-issues/SKILL.md` holds each agent's
 instructions ("Choosing the issue's manager", "The issue manager", "Reading
-a change before it merges", "The research team").
+a change before it merges", "The daily check of the fixes that wait", "The
+research team").
 
-The manager fixes each place its twin finder found with the same mistake in
-the same change, when it confirmed the place and the repair is the same. It
-lists only the other places in `twins`, which the research reads the next
-Sunday (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
+One card holds one problem, repaired everywhere: the manager fixes each place
+with the same mistake in the same change, and the reviewer looks for one left
+behind. `twins` names only a place it could not repair, which the research
+reads the next Sunday. A different problem goes in `others`, and the job
+`open` files it as an issue of its own (`scripts/user-issues-others.mjs`,
+`docs/decisions/2026-12-31-one-card-one-problem-repaired-everywhere.md`).
+
+A fix that only a phone shows (`PHONE_ONLY` in `scripts/phone-change.mjs`, or
+`onPhone`) passes the check "Is the fix good?" only when a simulated phone
+showed the app's code as it is in the change, with a picture before the fix
+and after it (`scripts/phone-seen.mjs`). With `noPhone` it waits for a person
+(`docs/decisions/2026-12-31-a-simulated-phone-shows-a-phone-fix-first.md`).
 
 ## The rule
 
-A fix merges without a person only when **all** of these are true. The gate
-checks each one in code.
+A fix that passes its checks goes one of three ways
+(`docs/decisions/2026-12-31-a-fix-with-no-choice-merges-after-one-day.md`).
+The approved flow holds the rules in its check "May it merge with no person?",
+and the gate finds in code which of them are true (`holdsOf`, `gate()`).
 
-1. The approved flow lets it: no rule of its check "May it merge with no
-   person?" sends it to a person ("The approved flow", below).
-2. The manager's verdict is `fix`: a real bug, its cause proven, no product
-   choice.
-3. The manager named the cause and the test that proves it, and the change
+| The fix | What happens |
+| --- | --- |
+| Holds a choice, or touches what always waits (below) | It waits for a person's yes |
+| Has only one correct answer | It merges by itself after 24 hours. A person can stop it on its card |
+| Is small, and changes only our own tools: the ops dashboard, the tests, the scripts of the videos, the help documents (`OWN_PATHS`) | It merges at once |
+| Repairs a fault that a film check or Fix it named | It merges at once (below) |
+
+For the last three, **all** of these are true. The gate checks each one.
+
+1. The manager's verdict is `fix`, or `review` for a change that is large or
+   has a risk: a real bug, its cause proven, no product choice. `review`
+   always takes the day.
+2. The manager named the cause and the test that proves it, and the change
    holds a test. For a display fix the proof is two pictures in place of
    the test (below).
-4. The change stays in `apps/mobile/src`, `apps/admin/src`,
-   `packages/core/src`, tests in `apps/*/test` and `packages/*/test`, and what
-   a fix of a screen must change with it: the web app's UI tests in
-   `e2e/ui` (a numbered test or its helpers, never the files that every UI
-   test runs on, nor the sign-in and account helpers), their list in
-   `docs/ui-test-suite`, and a raise of at most 1,000 bytes of the web app's
-   size limit (`pathRefusal()`; `docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`).
+3. Neither the manager nor the reviewer says that people see or do something
+   different after it, besides the fault going away (`looks`), and it changes
+   no words of the app (`changesWords`).
+4. The change stays in the places that may (`pathRefusal()`). What sends,
+   keeps or serves the teams' work (`DAY_PATHS`: sync, a phone's storage, the
+   servers' own jobs) always takes the day.
 5. Typecheck and the tests nearest the change ran and passed (for a display
    fix: typecheck passed and no test failed).
 6. The reviewer agrees.
@@ -106,14 +128,37 @@ checks each one in code.
 There is no limit on the size of a change and none on how many merge in a
 day (Caleb Koster, 2026-11-19: such numbers are arbitrary).
 
-A change **always waits for a developer** when it touches: a migration or
-anything that changes data; sync; a server or Worker; sign-in and accounts;
-who may do what; an event's shape; packages; native code; build and store
-settings; workflows; scripts; secrets; agent instructions; privacy and
-diagnostics; store answers; `docs/decisions/`. `MERGE_PATHS` and
-`MERGE_REFUSED` in `scripts/agent-team.mjs` are the list. So does a fix that
-needs a product choice, and one whose cause is not proven yet (then the
-manager carries out a plan to prove it: below).
+A change **always waits for a person's yes** when it touches: a migration or
+anything that changes data on the server; a phone's own tables, or what a
+phone saved (`KEPT_LINES`); sign-in and accounts; who may do what; an event's
+shape; what phones give each other; packages; native code; build and store
+settings; workflows; the agents, their scripts and their instructions;
+secrets; privacy and diagnostics; store answers; `docs/decisions/`.
+`MERGE_PATHS`, `DAY_PATHS`, `OWN_PATHS` and `MERGE_REFUSED` in
+`scripts/agent-team.mjs` are the list, and a place that none of them names
+waits too. So does a fix that needs a product choice, and one whose cause is
+not proven yet (then the manager carries out a plan to prove it: below).
+
+### The day
+
+A fix that merges after its day opens as a pull request with its checks, as
+LangQuest's GitHub App, but with auto-merge off. The time it merges is a
+hidden line at the top of its body (`<!-- agent-team: merges after ... -->`,
+`dayOf`), which the ops dashboard reads. The job `follow` looks each 15
+minutes (`dayStep`):
+
+- The day is over and nobody stopped it: the job turns on auto-merge.
+- A person tapped **Stop it** on the card (the message "Stop it. Wait for my
+  yes."), or wrote words like "show me first": the pull request becomes a
+  draft that waits for a yes. "Merge it" on the card then merges it.
+- Another message waits on the card, or the Worker does not answer: nothing
+  merges in this run. The issue's manager reads the message first.
+- A check fails or main conflicts: Claude repairs it, as below. A version with
+  other code starts a new day, so a person always has the full day to stop
+  what merges. One whose day was over merges when its checks pass.
+
+A pull request in its day does not count as one that waits for a developer
+(`fixPullsWaiting`), so it does not stop new fixes.
 
 ### Display fixes
 
@@ -124,7 +169,7 @@ dev."
 
 | The fix | What happens |
 | --- | --- |
-| Repairs what is plainly wrong on a screen: words cut off, parts that overlap, text out of its box | It can merge without a person |
+| Repairs what is plainly wrong on a screen: words cut off, parts that overlap, text out of its box | It can merge without a person, after its day |
 | Changes the appearance as designed, the user experience, the navigation, or what the words say | It waits for a developer |
 
 A change that waits for a developer still comes as the change the manager
@@ -157,10 +202,10 @@ app, and the video fix run hands one over itself when it finds that the cause
 of a change a person accepted is in the app
 (`docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md`).
 Its instructions are kept with `go`. The admin's word is the yes for that one
-fix: rules 1 and 7 do not hold it, and every other rule still does. So it
-merges with no person only when it changes app screens
-or words, the dashboard, the core and tests, its cause is proven and it does
-only what was asked, a test or the two pictures prove it, and the checks and
+fix: rule 7 does not hold it, nor does rule 3 for the words of the app, and
+every other rule still does. So it merges with no person only when it changes
+app screens or words, the dashboard, the core and tests, its cause is proven
+and it does only what was asked, a test or the two pictures prove it, and the checks and
 the reviewer pass. It waits for the admin when they ticked "Ask me before it
 merges", when an instruction on the card asks that in words (`saysAskFirst`),
 or when the manager says `askFirst` in `fix.json`. A repair of such a fix
@@ -178,7 +223,8 @@ instruction on its issue is Claude's own (`ops.user_issue_notes.claude`).
 | --- | --- |
 | A plain fault: a part covers another, words are cut off, a shape is wrong, the code joins words wrongly | The team fixes the app. The fix merges with no person on the same rule as after Fix it, while the approved flow says so ("The approved flow") |
 | A choice about appearance, user experience, navigation or meaning | The team writes the change it recommends. It waits on the card with a Merge button |
-| Something the rule never merges alone (sync, the server, the database, sign-in) | It waits for a developer |
+| Sync, a phone's storage, the servers' own jobs, or a large change | It merges after its day |
+| Something the rule never merges alone (the database, sign-in, permissions, privacy) | It waits for a developer |
 
 It differs from an admin's instruction in three ways. The team takes at most
 one in a run, after what people sent (`FILM_FAULTS_MAX`). The team tries it
@@ -248,8 +294,9 @@ agents"; `docs/decisions/2026-12-24-the-approved-flow-runs-the-agents.md`).
 
 | To get this | Change this in the flow |
 | --- | --- |
-| Each fix waits for a developer, as now | "May it merge with no person?" sends all other work to "a person looks" |
-| A fix that passes the rule merges with no person | The same check sends all other work to "it merges alone" |
+| Each fix waits for a developer | "May it merge with no person?" sends all other work to "a person looks" |
+| A fix that passes the rule merges after one day, as now | The same check sends all other work to "It waits one day" |
+| Fixes wait a longer or a shorter time before they merge | The time limit of "It waits one day" |
 | The team writes no fix, and the watch still files issues | "Claude finds the cause and writes the fix": at most 0 issues at each start |
 | A fault that a film check found waits for a developer too | Move its rule in "May it merge with no person?" to "a person looks" |
 | More or fewer tries, minutes, fixes at a time, or fixes that may wait | The settings of that stage |
@@ -459,6 +506,70 @@ flowchart TD
   needs a change waits for a developer at once.
 - At most 2 pull requests a run go back to the manager; they do not take
   the room of new issues (`FIX_MAX`).
+
+## The daily check of the fixes that wait
+
+A fix can wait for a person's yes for days, and main moves on. On 2026-12-31,
+3 of 28 fixes that waited had a fault that only showed when somebody read them
+again. So Claude reads each one again, one time each day, at 10:40 UTC
+(`docs/decisions/2026-12-31-each-waiting-repair-is-checked-each-day.md`). Not
+after each merge: that would use much more of the Claude plan.
+
+```mermaid
+flowchart TD
+  L["Job waiting, each day, code only:<br/>the pull requests that wait,<br/>what main changed since the last check"] --> Q{"What does code see?"}
+  Q -->|"nothing new on main"| N["Nothing. No Claude"]
+  Q -->|"a conflict with main"| R
+  Q -->|"its issue was repaired<br/>by another pull request"| X["The pull request closes,<br/>and says which one"]
+  Q -->|"main changed"| C["Job waiting-look:<br/>Claude reads up to 10 fixes<br/>in one session"]
+  C -->|correct| N2["Only a hidden line"]
+  C -->|"repair: a fault now"| R["Job follow: back to<br/>the issue's manager"]
+  C -->|"simpler: a better way now"| R
+  C -->|"gone: another change<br/>took the problem away"| P["Job prove: a proof<br/>closes the issue, or not"]
+  R --> V{"Does the new<br/>version pass?"}
+  V -->|yes| W["The same pull request, new code.<br/>It waits for a person, or for its day"]
+  V -->|no| K["The fix stays as it was,<br/>and the card says why"]
+  P -->|proven, next day| X
+```
+
+- **Which ones.** Each open pull request on a branch `user-issue/<issue>` that
+  is a draft, or that merges by itself only after its time. One that a person
+  said to merge is the work of the job `follow` (above).
+- **Code first** (`scripts/waiting-fixes.mjs list`). It reads the issue's
+  state, asks git whether the fix still merges, and lists what came into main
+  since the last check. A merge that only repairs the lines of a tutorial film
+  does not count. When nothing else changed for a fix, no Claude reads it. A
+  conflict is a `repair` with no Claude.
+- **One session reads them together**: up to 10 fixes, a second session only
+  above that, 3 at most, 25 minutes each. While the Claude plan is full nothing
+  is read, and the fixes come back the next day. A fix whose finding is missing
+  or does not pass the check in code comes back too.
+- **The record** is in the pull request's text: a line that a person reads
+  ("The daily check, 2026-12-31 (a fault): ..."), and a hidden one,
+  `<!-- agent-team: checked <time> <main's commit> <finding> -->`, with which
+  the next check starts. A `correct` fix gets only the hidden one.
+- **`repair` and `simpler`** go back to the issue's manager at the next run of
+  `follow` (`handFound`), in the room that the pull requests on their way to
+  main leave (`REPAIR_MAX`), one time for each check
+  (`<!-- agent-team: again 1 <time> -->`). Not while a developer holds the
+  issue, and not while a person's message waits: that goes first. The manager
+  gets what the admins wrote on the issue before.
+- **The new version** goes on the same pull request, and the rule reads it as a
+  new fix: with no choice in it, it merges after a day. One that a person
+  stopped or wrote about on its card stays a draft and waits for their yes,
+  except by the rule of a "merge it" that still stands. A version that fails its checks, or that the reviewer refuses, never
+  takes the old one's place: the fix stays as it was, and the card and the pull
+  request say what happened. After the tries of the stage `fix` in all, Claude
+  writes that fix no more, and the card asks a person to read it.
+- **`gone` closes nothing by itself.** Code checks that the change it names came
+  into main after the fix. Then the job `prove` proves it as any merge that may
+  have fixed an issue. When the issue is done that way, the next daily check
+  closes the pull request and names the one that repaired the problem.
+- **A fix that would merge by itself after its time** stops first when the
+  check found anything (`stopFound`): it becomes a draft, and the card says why.
+- Each finding that needs work is a step on the issue's card. By hand: run the
+  workflow `linear-sync` with the mode `waiting`, and with `try` it only prints
+  what it would do.
 
 ## When the cause is not proven yet
 
@@ -878,10 +989,11 @@ starts, in this order:
 6. The web researcher's door on `127.0.0.1:47617`.
    The phone helper on `127.0.0.1:47618` (`scripts/agent-phones.mjs`, as
    root, with the job's `actions: write` token): `phone.mjs start
-   <android|ios|both> [tags]` puts the manager's change (the app's code and
-   the phone flows only) into `phone-tests.yml` on main, and `phone.mjs wait
-   <id>` gives back each phone's flows, errors and pictures, in
-   `/srv/agent/phones/<id>`. The issues read on `127.0.0.1:47619`
+   <android|ios|both> [tags] [--room <MB>] [--before]` puts the manager's
+   change (the app's code and the phone flows only) into `phone-tests.yml` on
+   main, `phone.mjs wait <id>` gives back each phone's flows, errors and
+   pictures, in `/srv/agent/phones/<id>`, and `phone.mjs ready` says whether
+   the gate will want more. The issues read on `127.0.0.1:47619`
    (`scripts/agent-linear.mjs`, as root, with the job's OIDC token request):
    `linear.mjs get LAN-12` or `linear.mjs list '<filters>'`, never a change,
    with each name, address and number, and each word of a person that we do not
@@ -928,7 +1040,7 @@ Every Claude session of the agents leaves one annotation titled
 docs/decisions/2026-12-16-each-claude-run-notes-its-tokens.md): the agent
 (`fix team`, `merge proofs`, `watch`, `strategist`, `research team`,
 `card answers`, `fix reviewer`, `tutorial review`, `release copies`,
-`phone tests`, `plan reading`, `card pictures`, and each manager's `web researcher`), its
+`phone tests`, `plan reading`, `card pictures`, `waiting fixes`, and each manager's `web researcher`), its
 task (a LAN id, the items a proof took, a pull request), and Claude Code's
 own count: input, output, cache read and cache write tokens per model, the
 list price, the turns, and the plan's share of the week at the session's
@@ -957,8 +1069,9 @@ docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
   developer's plan. Make it with `claude setup-token` while signed in to
   that account. Set it with `npm run env:update -- production
   AGENT_TEAM_CLAUDE_TOKEN`, then `npm run secrets -- production`. The jobs
-  `fix`, `vet` and `research` use it, and so does
-  `.github/workflows/card-pictures.yml`. **Without it the team does nothing**:
+  `fix`, `vet` and `research` use it, and so do
+  `.github/workflows/card-pictures.yml` and the daily check of the fixes that
+  wait (`linear-sync.yml`). **Without it the team does nothing**:
   no fix is written, an admin's instruction waits on its card, no
   research runs and no card gets a drawing. The watch still judges and files each problem, with its
   own token (`CLAUDE_CODE_OAUTH_TOKEN`), as before the team.
@@ -991,6 +1104,10 @@ docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
   again with no key, and the gate reads only its words.
 - The gate reads the manager's own patch, never the copy that came back from
   the job where its code ran.
+- The daily check's Claude reads, and nothing more: its job may only read the
+  repository and holds no key besides Claude's. Its findings go through code
+  (`cleanFindings`) in another job, which holds the right to write and runs no
+  Claude, and no finding merges or closes anything by itself.
 - The two pictures come from a job where the change's code ran, so they are
   evidence for the reviewer, who also reads the change itself; a file counts
   only when it is a JPEG of a sane size.

@@ -270,7 +270,8 @@ function yqRead() {
     const at = pr ? mergesLater(pr, o.fix) : '';
     if (at && (!goes || (stop && sending))) { later.push({ id: o.issue, issue: o.issue, title: o.title, href: o.href, pr: pr.number, fix: o.fix, change: firstSaid(o.fix && o.fix.card && o.fix.card.solution) || pr.title || '', at, stopping: sending }); done.add(o.issue); return; }
     const stopped = goes && stop && !sending && !!pr;
-    if (goes && !stopped) { done.add(o.issue); return; }
+    // Claude acts now: on the person's last message, or on what the daily check found.
+    if ((goes && !stopped) || (pr && pr.rewriting)) { done.add(o.issue); return; }
     const shown = fixFor(o.fix, pr), proof = pr ? fixProof(shown) : null;
     const q = yqAsk({ ...o, pr, fix: shown || (pr ? null : o.fix), note, stopped, proven: pr && shown ? !!(proof && proof.state === 'proven') : undefined, canMerge: !!pr && (!!o.merge || !!mergeButton(o.issue, shown, notes)), offer: offerOf(o.issue, notes), choice: choiceText });
     if (q) { rows.push(q.issue && o.sid ? { ...q, sid: o.sid } : q); done.add(o.issue); }
