@@ -33,7 +33,8 @@ projection schedule beside it. Later changes are new migrations as before.
   `language not listed yet`), `validate_payload` (which hands the event to
   its family's `_validate_payload_<family>`, `docs/events.md`), then, under the stream's
   lock, the id again (a resend still in flight when the first check ran is
-  a duplicate too: `concurrentAppendSmoke.sql`), the entity id, and the
+  a duplicate too: `concurrentAppendSmoke.sql`), a library item's kind
+  (an event may not name another: `docs/library.md`), the entity id, and the
   next seq. The
   organization's creator may bootstrap it while it has no members
   (`OrgCreated`, `RoleDefined`, their own org-scope `MemberAdded`).
