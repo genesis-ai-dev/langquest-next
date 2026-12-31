@@ -62,3 +62,12 @@ LAN issue opens that page too. 53 (where the states live),
 `2026-11-26-the-live-check-decides-and-linear-follows` keep their choices with
 the issues in the database in place of Linear; `2026-12-02-one-linear-key-from-the-production-file`
 is superseded.
+
+Amended (2026-12-31, LAN-587 fix by the agent team): it merges only with a
+developer's yes. `ISSUES_DEPLOY_KEY` no longer reads and changes any issue.
+EAS, an outside service, holds the key, and a leaked one could read every
+issue and rewrite any title, state or summary under any name. The key now
+does only what a store deploy's report needs: it reads the state and the
+release lines of the issues in Deploying, adds a line on how a lane went, and
+moves such an issue to Live or Outage, always as Deploys
+(`apps/web/worker/issuesDoor.ts`).

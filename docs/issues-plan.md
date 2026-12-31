@@ -122,7 +122,10 @@ Every writer moved at once, so the two places never hand out the same number:
   `id-token: write`; a sandboxed Claude gets only reads, through `scripts/agent-linear.mjs`
   (`get LAN-12`, `list '<json>'`).
 - The store deploys on EAS have no GitHub token. They send `Authorization: Deploy
-  <ISSUES_DEPLOY_KEY>`, which may only read, comment and change an issue. The key is in the
+  <ISSUES_DEPLOY_KEY>`. An outside service holds that key, so the door lets it do only what a
+  lane's report needs (`deployReport`): read the state and the release lines of the issues in
+  Deploying, add a line on how a lane went to one, and move one to Live or Outage, always as
+  Deploys. It gets no title, text or other comment, and no other issue. The key is in the
   production file; `npm run secrets` gives it to the app's Worker and to EAS.
 - The dashboard's buttons and the tutorial comments job call the doors from the app's Worker
   (`server/issues.ts`).
