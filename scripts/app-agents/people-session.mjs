@@ -53,14 +53,14 @@ export const lastStep = (trail) => Math.max(0, ...(trail ?? []).map((s) => s.n))
  * The session may run the phone tool and open the JPEGs of its own phone, and nothing else: the phone's trail.jsonl
  * holds names that a sighted person cannot see. Resolves the session as the lead reads it (sessionText), without `true`.
  */
-export async function useTheApp({ phones, phone, id, person, me, wish, news, out, group, minutes, maxSteps = MAX_STEPS, model = 'sonnet', effort = 'low', run = claudeSession }) {
+export async function useTheApp({ phones, phone, id, person, me, wish, news, word, out, group, minutes, maxSteps = MAX_STEPS, model = 'sonnet', effort = 'low', run = claudeSession }) {
   const from = lastStep(await phones.trail(phone));
   await phones.control(phone, 'reset-end').catch(() => {});
   // Who has no account yet knows an address and a secret word of their own, as a person does.
   const mine = me ?? phones.world.people?.[phone];
   const pictures = join(dirname(phones.cli), phone);
   const done = await run({ agent: `app-agents-${group}`, label: id, model, effort, minutes, system: personSystem({ life: person.life, reads: person.reads, cli: phones.cli, maxSteps }),
-    prompt: personPrompt({ wish, news, me: mine && !mine.id ? mine : null }),
+    prompt: personPrompt({ wish, news, word, me: mine && !mine.id ? mine : null }),
     tools: [`Bash(node ${phones.cli}:*)`, `Read(/${pictures}/**/*.jpg)`], cwd: sessionDir(out, id), addDirs: [pictures], env: { PHONE_URL: phones.url, PHONE_KEY: phones.people[phone].key } });
   const typed = (s) => (mine?.password && s.target ? { ...s, target: s.target.replaceAll(mine.password, '•••') } : s);
   const steps = stepsOf(await phones.trail(phone), out, from).map(typed), end = steps.findLast((s) => s.ended);

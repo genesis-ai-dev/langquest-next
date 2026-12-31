@@ -72,7 +72,7 @@ async function passagesOf(key, accounts, name) {
   return out;
 }
 
-/** What is true now in both organizations. A language that nobody may read any more is left out, not the rest. */
+/** What is true now in both organizations, and how many the server holds. A language that nobody may read any more is left out, not the rest. */
 async function facts() {
   const [one, two] = await Promise.all([orgFacts('org', ['ADMIN', 'COORD', 'LADMIN'], world.orgName), orgFacts('org2', ['OWNER2', 'ADMIN'], world.org2Name)]);
   const by = await names([...one.members, ...two.members].map((m) => m.id));
@@ -85,7 +85,9 @@ async function facts() {
   const { data: links } = await service().from('review_links').select('unit_id, kind_id').in('org_id', [world.languages.A.orgId, world.languages.C.orgId]);
   const units = Object.fromEntries(Object.entries(world.passages).map(([k, p]) => [p.unitId, k]));
   for (const l of links ?? []) { const p = passages[units[l.unit_id]]; if (p) p.links = [...(p.links ?? []), l.kind_id]; }
-  return { passages, languages: [...one.languages, ...two.languages], members: [...one.members, ...two.members].map(({ id, ...m }) => ({ name: name(id), ...m })) };
+  const { count, error } = await service().from('org_names').select('org_id', { count: 'exact', head: true });
+  if (error) throw new Error(`organizations: ${error.message}`);
+  return { organizations: count ?? 0, passages, languages: [...one.languages, ...two.languages], members: [...one.members, ...two.members].map(({ id, ...m }) => ({ name: name(id), ...m })) };
 }
 
 /** An invite as the Invite screen makes one: the link a teammate would send in a message. */

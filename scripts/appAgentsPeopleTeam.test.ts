@@ -8,6 +8,8 @@ import { cameTrue, namesOf, planProblems, readPlan, readyTurns, repairOf, SIZES,
 import { earlierSituations, makePlan } from './app-agents/full-team-planner.mjs';
 import { earlierRuns, itemsOf, slowerSteps, slowFinding, WALK } from './app-agents/full-team-speed.mjs';
 import { FEATURES, usedBefore } from './app-agents/people-features.mjs';
+import { personPrompt } from './app-agents/people-prompts.mjs';
+import { activityText, MORE, overLimit, supervisor } from './app-agents/people-supervisor.mjs';
 
 // Group 2 of the agents that use the app (docs/app-agents.md): the rules that code holds on a story that a planner
 // invents, the order of the turns, what is true after each one, and when the app counts as slower.
@@ -204,6 +206,80 @@ describe('the speed', () => {
   });
 });
 
+describe('the supervisor', () => {
+  const plan = readPlan(spareRaw(true))!;
+  const facts = (organizations = 2, languages = 3, members = 9) => ({ organizations, languages: Array(languages).fill({}), members: Array(members).fill({}), passages: {} });
+  const session = (turn = '1', person = 'amina') => ({ id: `turn-${turn}-${person}`, turn, week: 1, person, who: person, wish: 'Tell it.', news: null, steps: [{ n: 1, action: 'type', target: '3. field ← "Buy my goats"', screen: 'Record' }], answer: { did: 'Amina wrote it.' } });
+  const watch = (answers: unknown[], more: Json = {}) => {
+    const asked: string[] = [];
+    const run = async (o: { prompt: string; tools: string[] }) => { sessionArgs({ ...o, label: 'x' } as never); asked.push(o.prompt); const a = answers.shift(); return { ok: true, text: a === undefined ? '' : JSON.stringify(a), minutes: 0.2, used: { usd: 0.1 } }; };
+    return { asked, w: supervisor({ plan, start: facts(), out: folder(), run, log: quiet, ...more } as never) };
+  };
+
+  it('reads all that a person wrote, and lets the work go on', async () => {
+    const { w, asked } = watch([{ verdict: 'go', why: 'Amina told the story.', counts: true }]);
+    expect(await w.read(session(), facts(), facts(2, 4))).toMatchObject({ verdict: 'go' });
+    expect(asked[0]).toContain('Buy my goats');
+    expect(asked[0]).toContain('languages: 3 before, 4 now');
+    expect([w.stopped, w.leftOut(), w.word('amina')]).toEqual([null, [], '']);
+    expect(w.record()).toMatchObject({ who: 'Supervisor', ended: 'done', did: 'It read 1 turn, and all could go on.' });
+  });
+
+  it('says a word to a person before the next turn, and never shows the way in the app', async () => {
+    const { w, asked } = watch([
+      { verdict: 'correct', why: 'Amina wrote about goats.', counts: false, tell: [{ who: 'amina', words: 'Write only about the story.' }, { who: 'nobody', words: 'x' }] },
+      { verdict: 'correct', why: 'Samuel did it too.', tell: [{ who: 'samuel', words: 'Open My Work and publish it.' }] }
+    ]);
+    await w.read(session(), facts(), facts());
+    await w.read(session('2', 'samuel'), facts(), facts());
+    expect(w.word('amina')).toBe('Write only about the story.');
+    expect(w.word('samuel')).not.toContain('My Work');
+    expect(asked[1]).toContain('Amina wrote about goats.');
+    expect(w.leftOut()).toEqual(['turn-1-amina']);
+    expect(personPrompt({ wish: 'Go on.', word: w.word('amina') })).toMatch(/^Before you start, from the one who leads this trial: Write only/);
+    expect((w.record() as { did: string }).did).toContain('It corrected Amina after turn 1');
+  });
+
+  it('stops the run, ends the phones in use, and reads no more', async () => {
+    let ended = 0;
+    const { w, asked } = watch([{ verdict: 'stop', why: 'Amina insulted Samuel.', counts: false }], { onStop: () => { ended++; } });
+    await w.read(session(), facts(), facts());
+    expect(await w.read(session('2', 'samuel'), facts(), facts())).toMatchObject({ verdict: 'stop' });
+    expect([w.stopped, ended, asked.length]).toEqual(['Amina insulted Samuel.', 1, 1]);
+    expect(w.leftOut()).toEqual(['turn-1-amina', 'turn-2-samuel']);
+    expect(w.record()).toMatchObject({ ended: 'stopped' });
+    const played = await playTurns(readPlan(spareRaw(false)), { turn: async (t: { id: string }) => ({ turn: t.id }), stopped: () => true, log: quiet });
+    expect(played).toEqual([]);
+  });
+
+  it('is stopped by code, and asks no Claude, when the team makes too much or nobody can say what it made', async () => {
+    expect(MORE.organizations).toBe(0);
+    expect(overLimit(facts(), facts(3))).toContain('organizations');
+    expect(overLimit(facts(), facts(2, 9, 21))).toBeNull();
+    expect(overLimit(facts(), facts(2, 10))).toContain('languages');
+    for (const after of [facts(3), null]) {
+      const { w, asked } = watch([{ verdict: 'go' }]);
+      expect(await w.read(session(), facts(), after)).toMatchObject({ verdict: 'stop' });
+      expect(asked).toEqual([]);
+    }
+    // With no look at the start, what was there before the first turn counts.
+    const { w } = watch([{ verdict: 'go', why: '' }], { start: null });
+    expect(await w.read(session(), facts(), facts())).toMatchObject({ verdict: 'go' });
+  });
+
+  it('stops the run when it gives no answer twice, for then nothing has gone through it', async () => {
+    const { w, asked } = watch([{ verdict: 'fine' }]);
+    expect(await w.read(session(), facts(), facts())).toMatchObject({ verdict: 'stop' });
+    expect(asked).toHaveLength(2);
+    expect(await watch([]).w.read({ ...session(), steps: [] }, facts(), facts())).toMatchObject({ verdict: 'go' });
+  });
+
+  it('shows the lead why turns were not played', () => {
+    expect(storyText(plan, ['2'], 'Amina insulted Samuel.')).toContain('as the supervisor stopped the run (Amina insulted Samuel.): 2');
+    expect(activityText(session(), facts(), facts())).toContain('nothing of this kind');
+  });
+});
+
 describe('a run of the full team', () => {
   it('writes its files also when no turn could be played', async () => {
     const out = folder();
@@ -212,7 +288,7 @@ describe('a run of the full team', () => {
     const { sessions } = await fullTeam({ out, small: true, earlier: null, plan: readPlan(spareRaw(true)), startPhones: async () => phones, run, log: quiet });
     expect(sessions.map((s: { ended: string }) => s.ended)).toEqual(['failed', 'failed']);
     const file = JSON.parse(readFileSync(join(out, 'findings.json'), 'utf8'));
-    expect(file.ran.map((r: { who: string }) => r.who)).toEqual(['Amina, translator', 'Samuel, reviewer']);
+    expect(file.ran.map((r: { who: string }) => r.who)).toEqual(['Supervisor', 'Amina, translator', 'Samuel, reviewer']);
     expect(file.situation.length).toBeLessThanOrEqual(600);
     expect(JSON.parse(readFileSync(join(out, 'features.json'), 'utf8')).planned).toContain('record-passage');
     expect(SIZES.full.orgs).toBe(2);

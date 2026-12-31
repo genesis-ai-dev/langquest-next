@@ -20,7 +20,7 @@ import type { TestState } from '../ui/support';
 import { appWords, catalog, closedWords, screenChecks, type Check, type Words } from './phone-checks';
 import { installEyes, type Eyes, type Look, type Spot } from './phone-eyes';
 import { filesFor } from './phone-files';
-import { errorsShown, lineFor, listOf, parseCommand, partsRead, screenName, type Command, type Line, type Reads } from './phone-words';
+import { errorsShown, lineFor, listOf, notWritten, parseCommand, partsRead, screenName, type Command, type Line, type Reads } from './phone-words';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -257,6 +257,8 @@ class Phone {
       }
       case 'type': case 'paste': {
         if (cmd.do === 'paste' && !this.said.length) return { wrong: 'The phone has copied nothing.' };
+        const not = cmd.do === 'type' ? notWritten(cmd.text) : null;
+        if (not) return { wrong: not };
         if (item && item.kind !== 'field') return { wrong: `Number ${target!.n} is not a field.` };
         if (item) {
           const at = await finger();
@@ -433,6 +435,7 @@ class Phone {
       case 'close-app': await this.closeApp(); return true;
       case 'open-app': await this.openApp(); return true;
       case 'reset-end': this.ended = false; return true;
+      case 'end': this.ended = true; return true;
       case 'link': {
         const link = String(args['link'] ?? '');
         if (args['open']) { this.message = null; await this.openLink(link); } else this.message = { link, from: String(args['from'] ?? 'your team'), words: String(args['words'] ?? 'Here is a link for you.') };

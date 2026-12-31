@@ -73,9 +73,9 @@ After "end", answer with one JSON object and nothing else. Write in English, in 
 "worst" holds the 1 to 3 moments that cost you the most, and is empty when nothing went wrong. Do not invent a problem: "it was easy" is a good answer.`;
 }
 
-/** What the person wants now. `news` is what a teammate said, or nothing. `me` is a new person's own address. */
-export const personPrompt = ({ wish, news = '', me = null }) =>
-  `${news ? `${news}\n\n` : ''}${wish}\n\n${me ? `If the phone asks: your email address is ${me.email}, and your secret word for new things is ${me.password}.\n\n` : ''}You have the phone in your hand, and the app is open. Look at it first.`;
+/** What the person wants now. `news` is what a teammate said, `word` what the trial's supervisor said, or nothing. `me` is a new person's own address. */
+export const personPrompt = ({ wish, news = '', word = '', me = null }) =>
+  `${word ? `Before you start, from the one who leads this trial: ${word}\n\n` : ''}${news ? `${news}\n\n` : ''}${wish}\n\n${me ? `If the phone asks: your email address is ${me.email}, and your secret word for new things is ${me.password}.\n\n` : ''}You have the phone in your hand, and the app is open. Look at it first.`;
 
 const line = (v, max = 220) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 

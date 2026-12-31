@@ -54,6 +54,8 @@ It is the web build standing in for a phone (`e2e/asPhone.ts`).
 - `back` closes a sheet, else presses the screen's own Back or ✕, else goes to the screen before. At the first screen it
   does nothing.
 - The microphone hears a tone in bursts: 1.5 seconds on, 2.5 off. Nobody speaks words, so no agent can judge a sound.
+- It does not write an email address that somebody could have (one that ends in `@example.test` is right), a telephone
+  number, the address of a page outside the app, or more than 1,000 letters at one time.
 - A link out of the app, a video from the web and a folder to upload are answered with "not possible here". A file the app
   asks for is a small invented one.
 - The local library has no Bible, so a passage says "No text for this passage", and no FIA guide but one. That is the

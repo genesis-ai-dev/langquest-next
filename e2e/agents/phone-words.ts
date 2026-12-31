@@ -73,6 +73,22 @@ export function parseCommand(args: readonly string[]): Command | { wrong: string
   }
 }
 
+/** The most a person writes at one time, and the addresses that nobody has (RFC 2606). */
+const LONGEST = 1_000;
+const INVENTED = /(^|[.@])(example\.(com|org|net)|example|test|invalid|localhost)$/i;
+
+/**
+ * Why a phone does not write these words, or null when it does. What an agent writes stays on this machine, but the
+ * record of it is public (docs/app-agents.md): so no address or number that could be a real person's, and no page.
+ */
+export function notWritten(text: string): string | null {
+  if (text.length > LONGEST) return `That is too long for this phone: at most ${LONGEST} letters at one time.`;
+  if ((text.match(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[^\s<>"'(),;:]+/g) ?? []).some((a) => !INVENTED.test(a.replace(/[.!?]+$/, '')))) return 'This phone writes only invented email addresses: end it in @example.test.';
+  if ((text.match(/\+?\d[\d\s().-]{7,}\d/g) ?? []).some((n) => n.replace(/\D/g, '').length >= 9)) return 'This phone writes no telephone numbers. Leave it out.';
+  if ((text.match(/(?:https?:\/\/|www\.)[^\s/:"<>]+/gi) ?? []).some((u) => !/(^|\/|\.)(localhost|127\.0\.0\.1|langquest\.org)$/i.test(u) && !INVENTED.test(u))) return 'This phone writes no addresses of pages outside the app. Leave it out.';
+  return null;
+}
+
 /** Whether a person reads this block of words. */
 export function canRead(words: string, reads: Reads): boolean {
   if (reads === 'all' || !/\p{L}/u.test(words)) return true;

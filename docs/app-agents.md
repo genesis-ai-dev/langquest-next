@@ -40,6 +40,36 @@ phone or a reviewer who is online once a week. Code refuses more than two
 organizations, and the second look asks of each finding whether it could happen
 to a real team. The problem makers' situations keep the same rule.
 
+## The supervisor
+
+What the full team does goes through a supervisor
+(`scripts/app-agents/people-supervisor.mjs`): a Claude that acts nobody, uses no
+tool and reads each turn, with all the words that the person wrote, before a turn
+that needs it starts.
+
+| It says | When | What happens |
+| --- | --- | --- |
+| Go | Nearly always. A mistake, a wrong answer or a person who gives up is what the trial looks for | The work goes on |
+| Correct | An agent leaves its person: a joke, nonsense, a real name, things that nobody asked for, a turn to the other organization that the story does not give | The person hears one or two sentences before the next turn, never how the app works |
+| Stop | Insults, the same again after a correction, or work so spoiled that no real team could be in it | No turn starts, and the phones in use do nothing more |
+
+It can also say that a turn does not count: then no finding comes from it. Code
+stops the run without asking when the team makes an organization, more than 6
+languages or more than 12 members, when the local server does not say what the
+team has now, and when the supervisor gives no answer twice. Its verdicts are in
+`supervisor.json`, and it has a line of its own on the page Agent sessions
+(Stopped = it stopped the run).
+
+The supervisor is the second line. What the agents can reach is closed by code,
+which it cannot open: the stack is made for the run, with invented people and no
+key of production; the phones' browser reaches only this machine; emails stay in
+the local mail catcher; a phone does not write an email address that somebody
+could have, a telephone number or a page outside the app
+(`notWritten` in `e2e/agents/phone-words.ts`); and a plan with more than two
+organizations is refused. The new people each have a server's world of their own
+and one turn, so nobody works on with what they left. The problem makers write
+tests, which run in a room with no network.
+
 ## What a finding is
 
 Each group writes `findings.json` in its folder; `scripts/app-agents/findings.mjs`

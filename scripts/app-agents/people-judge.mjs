@@ -168,10 +168,11 @@ const notesOf = (sessions) => (f) => [...new Set(f.moments.map((m) => m.session)
 /**
  * Reads the sessions and writes `<out>/findings.json`. `sessions` are { id, who, wish, phone, ended, true, minutes, steps,
  * answer, detour, after, person }. `situation` says what they were in, for the ops dashboard, and `extra` is more that code found, said to the lead. `ready` are findings that code made itself
- * (a screen that became slower): they skip the lead, not the count. Also writes `judge.json`: what fell, and why.
+ * (a screen that became slower): they skip the lead, not the count. No finding comes from the sessions in `leftOut`, and
+ * `more` are records of who acted nobody (the supervisor). Also writes `judge.json`: what fell, and why.
  */
-export async function judge({ group, out, sessions, situation = null, extra = '', ready = [], run = claudeSession, log = console.log, minutes = LEAD.minutes, look = secondLooks, small = false }) {
-  const seen = sessions.filter((s) => s.steps.length);
+export async function judge({ group, out, sessions, situation = null, extra = '', ready = [], leftOut = [], more = [], run = claudeSession, log = console.log, minutes = LEAD.minutes, look = secondLooks, small = false }) {
+  const seen = sessions.filter((s) => s.steps.length && !leftOut.includes(s.id));
   let proposed = [], usd = 0, lead = null;
   if (seen.length) {
     lead = await run({ agent: `app-agents-${group}`, label: 'lead', model: LEAD.model, effort: small ? 'medium' : LEAD.effort, minutes, system: leadSystem({ max: MAX_PROPOSED }),
@@ -193,7 +194,7 @@ export async function judge({ group, out, sessions, situation = null, extra = ''
   }
   const kept = [...ready, ...stood].filter((f) => !HIDDEN.test(JSON.stringify([f.title, f.problem, f.shows, f.change, f.steps]))).sort((a, b) => a.priority - b.priority).slice(0, MAX_FINDINGS);
   const findings = kept.map(({ title, problem, shows, change, priority, seen: n, steps, pictures, proof }) => ({ title, problem, shows, change, priority, seen: n, steps, pictures, proof: proof ?? { kind: 'pictures', file: null, command: null } }));
-  const ran = recordsOf(sessions, { said: saidOf(lead?.text), led: kept.map((f) => (f.moments ?? []).map((m) => m.session)) });
+  const ran = [...more, ...recordsOf(sessions, { said: saidOf(lead?.text), led: kept.map((f) => (f.moments ?? []).map((m) => m.session)) })];
   writeFileSync(join(out, 'findings.json'), `${JSON.stringify({ group, situation: situation && !HIDDEN.test(situation) ? cut(situation, 600) : null, ran, findings }, null, 2)}\n`);
   writeFileSync(join(out, 'judge.json'), `${JSON.stringify({ lead: lead ? { ok: lead.ok, minutes: lead.minutes, said: proposed.length ? undefined : words(lead.text, 1500) } : null, looked: looked.filter(({ look: l }) => !HIDDEN.test(JSON.stringify([l.why, l.code]))).map(({ finding, look: l }) => ({ title: finding.title, stands: l.stands, why: l.why, code: l.code, pictures: finding.pictures })) }, null, 2)}\n`);
   log(`${findings.length} finding${findings.length === 1 ? '' : 's'} stood after the second look.`);

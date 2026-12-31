@@ -48,7 +48,7 @@ export async function startPhones({ out, port, names, people }) {
     people: Object.fromEntries(Object.entries(ready.keys).map(([id, key]) => [id, { key }])),
     /**
      * 'offline', 'online', 'close-app' (as a phone that kills the app), 'open-app', 'reset-end' (the same person may
-     * start again), and 'link' with { link, from, words, open }: a link someone sent, opened at once with `open: true`.
+     * start again), 'end' (this phone does nothing more until then), and 'link' with { link, from, words, open }: a link someone sent, opened at once with `open: true`.
      */
     async control(id, op, args = {}) {
       const res = await fetch(`${ready.url}/control`, { method: 'POST', headers: { 'x-phone-key': ready.control }, body: JSON.stringify({ id, op, args }) });

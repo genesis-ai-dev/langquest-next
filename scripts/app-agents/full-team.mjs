@@ -3,8 +3,8 @@
 // the people in them and four weeks of their work (full-team-planner.mjs), other than the runs before and with the parts
 // of the app that those used least. Then each person's agent takes its turns on a phone of its own, in one made-up world:
 // what one person leaves, the next one needs. After each turn code reads the local server, and looks at the phone of the
-// person whom it should reach. The app's speed is measured too (full-team-speed.mjs). Then one lead, a second look, and
-// at most three findings.
+// person whom it should reach; a supervisor reads the turn before any that needs it starts (people-supervisor.mjs). The
+// app's speed is measured too (full-team-speed.mjs). Then one lead, a second look, and at most three findings.
 //
 //   node scripts/app-agents/full-team.mjs <out-dir>
 //        --plan <file>       play the plan in this file, and ask no planner
@@ -22,6 +22,7 @@ import { randomBytes } from 'node:crypto';
 import { usedBefore, usedIn } from './people-features.mjs';
 import { judge, outDir } from './people-judge.mjs';
 import { appAnswers, askServer, endedOf, useTheApp, withWorldFile } from './people-session.mjs';
+import { supervisor } from './people-supervisor.mjs';
 import { cameTrue, namesOf, planProblems, readPlan, readyTurns, repairOf } from './full-team-plan.mjs';
 import { earlierSituations, makePlan } from './full-team-planner.mjs';
 import { earlierRuns, itemsOf, measure, phoneDo, slowerSteps, slowFinding } from './full-team-speed.mjs';
@@ -91,11 +92,13 @@ async function reached({ phones, plan, turn, out }) {
   } catch (e) { return `the look at ${person.name}'s phone did not work (${first(e)}).`; }
 }
 
-/** One turn: the phone, the message, the person, and what is true after it. Never rejects. */
-async function oneTurn({ turn, plan, phones, world, file, out, links, minutes, maxSteps, run, log }) {
+/** One turn: the phone, the message, the person, what is true after it, and the supervisor's look. Never rejects. */
+async function oneTurn({ turn, plan, phones, world, file, out, links, watch, minutes, maxSteps, run, log }) {
   const person = plan.people.find((p) => p.id === turn.who), phone = person.shares ?? person.id, id = `turn-${turn.id}-${person.id}`;
   const base = { id, person: person.id, turn: turn.id, week: turn.week, who: `${person.name}, ${ROLES[person.account]}`, wish: turn.wish, news: turn.news || null, features: turn.features };
   const notes = [];
+  let session = null, before = null, read = false;
+  const facts = () => askServer(file, 'facts').catch(() => askServer(file, 'facts'));
   try {
     await phones.control(phone, 'online').catch(() => {});
     await takeUp(phones, phone);
@@ -114,58 +117,65 @@ async function oneTurn({ turn, plan, phones, world, file, out, links, minutes, m
       await sleep(6_000);
       await phones.control(phone, 'offline');
     }
-    const before = await askServer(file, 'facts');
+    before = await facts();
     const look = { life: `Your name is ${person.name}. ${person.life}`, reads: person.reads, size: person.phone, locale: person.speaks, who: base.who };
     // Two people can share a phone. The second one has an address of their own.
     const me = person.account === 'new' && person.shares ? { email: `${person.id}-${world.run ?? 'team'}@example.test`, password: `quiet-river-${randomBytes(2).toString('hex')}` } : undefined;
-    const session = await useTheApp({ phones, phone, id, person: look, me, wish: turn.wish, news: turn.message ? '' : turn.news, out, group: GROUP, minutes, maxSteps, run });
+    session = await useTheApp({ phones, phone, id, person: look, me, wish: turn.wish, news: turn.message ? '' : turn.news, word: watch.word(person.id), out, group: GROUP, minutes, maxSteps, run });
     if (turn.offline) await phones.control(phone, 'online');
     const link = linkIn(session.steps);
     if (link) links.set(turn.id, link);
 
     // The app sends in the background: what the person left on the phone gets a moment to arrive.
-    let truth = null, there = true;
+    let truth = null, there = true, now = null;
     for (let i = 0; turn.leaves && i < 6 && !truth; i++) {
       if (i) await sleep(5_000);
-      truth = cameTrue(turn, plan, await askServer(file, 'facts'), before);
+      now = await facts();
+      truth = cameTrue(turn, plan, now, before);
     }
-    if (turn.leaves && !truth) {
+    // Before code does or looks at anything more: what the person did goes through the supervisor.
+    const seen = await watch.read({ ...session, ...base }, before, now ?? await facts().catch(() => null));
+    read = true;
+    if (seen.verdict !== 'go') notes.push(`the supervisor said ${seen.verdict}: ${seen.why}`);
+    if (turn.leaves && !truth && !watch.stopped) {
       const mend = repairOf(turn, plan);
       there = Boolean(mend) && await askServer(file, 'do', mend).then(() => true, () => false);
       if (mend) {
         notes.push(there ? `after this turn code did "${turn.leaves.kind}" for ${person.name}, so that the next person had work.` : `code could not do "${turn.leaves.kind}" for ${person.name} either.`);
       }
     }
-    if (turn.reaches && there) notes.push(await reached({ phones, plan, turn, out }));
+    if (turn.reaches && there && !watch.stopped) notes.push(await reached({ phones, plan, turn, out }));
     const ended = endedOf({ ok: session.ok, timedOut: session.timedOut, answer: session.answer, truth, steps: session.steps });
     log(`${id}: ${ended}, ${session.steps.length} steps, ${session.minutes} minutes`);
     return { ...session, ...base, true: truth, ended, after: notes.join(' ') };
   } catch (e) {
     log(`${id}: did not run (${first(e)})`);
+    // What a person did goes through the supervisor also when something broke after it.
+    if (session && !read) await watch.read({ ...session, ...base }, before, await facts().catch(() => null));
     await phones.control(phone, 'online').catch(() => {});
     return { ...base, phone: '', locale: person.speaks, minutes: 0, steps: [], answer: null, ok: false, true: null, ended: 'failed', after: notes.join(' '), usd: 0 };
   }
 }
 
-/** Plays the turns: each when the turns it needs have ended and its phone is free. Resolves the sessions, in the plan's order. */
-export async function playTurns(plan, { turn: play, until = Infinity, now = Date.now, log = console.log }) {
+/** Plays the turns: each when the turns it needs have ended and its phone is free, and none once `stopped` says so. Resolves the sessions, in the plan's order. */
+export async function playTurns(plan, { turn: play, until = Infinity, stopped = () => false, now = Date.now, log = console.log }) {
   const ended = new Set(), busy = new Map(), done = [];
   for (;;) {
-    const ready = now() < until ? readyTurns(plan, ended, new Set(busy.keys())) : [];
+    const ready = now() < until && !stopped() ? readyTurns(plan, ended, new Set(busy.keys())) : [];
     for (const t of ready.slice(0, SIDE_BY_SIDE - busy.size)) busy.set(t.id, play(t).then((s) => { done.push(s); busy.delete(t.id); ended.add(t.id); }));
     if (!busy.size) break;
     await Promise.race(busy.values());
   }
   const left = plan.turns.length - done.length;
-  if (left) log(`${left} turns had no time left.`);
+  if (left) log(`${left} turns ${stopped() ? 'did not start, as the supervisor stopped the run' : 'had no time left'}.`);
   const order = plan.turns.map((t) => t.id);
   return done.sort((a, b) => order.indexOf(a.turn) - order.indexOf(b.turn));
 }
 
 /** What the lead hears of the whole story, before the turns. */
-export const storyText = (plan, left) => `The situation that a planner invented for this run: ${plan.situation}
+export const storyText = (plan, left, stopped = null) => `The situation that a planner invented for this run: ${plan.situation}
 Why a real team could be in it: ${plan.possible}
-The turns, with those each one needed: ${plan.turns.map((t) => `${t.id} (week ${t.week}, ${t.who}${t.after.length ? `, after ${t.after.join(' and ')}` : ''}${t.offline ? ', without internet' : ''})`).join('; ')}.${left.length ? ` Not played, as the time was over: ${left.join(', ')}.` : ''}
+The turns, with those each one needed: ${plan.turns.map((t) => `${t.id} (week ${t.week}, ${t.who}${t.after.length ? `, after ${t.after.join(' and ')}` : ''}${t.offline ? ', without internet' : ''})`).join('; ')}.${left.length ? ` Not played, as ${stopped ? `the supervisor stopped the run (${stopped})` : 'the time was over'}: ${left.join(', ')}.` : ''}
 Each session begins with the app opened afresh. A turn that asks for something that an earlier turn did not leave is not a fault of the app. Beeps stand for voices.`;
 
 export async function fullTeam({ out, port = Number(process.env.UI_PORT || 8787), small = Boolean(process.env.APP_AGENTS_SMALL), earlier = process.env.APP_AGENTS_EARLIER || null, plan: given = null, only = null, minutes, startPhones, run, log = console.log, withJudge = true }) {
@@ -177,7 +187,7 @@ export async function fullTeam({ out, port = Number(process.env.UI_PORT || 8787)
   log(`Full team: ${plan.people.length} people, ${plan.turns.length} turns (plan by the ${by}).`);
 
   const phones = await startPhones({ out: join(out, 'pictures'), port, names: namesOf(plan), people: phonesOf(plan) });
-  let sessions = [], slow = [];
+  let sessions = [], slow = [], watch = null;
   try {
     // The speed first: the world is the same each week only as long as nobody has worked in it.
     try {
@@ -190,26 +200,32 @@ export async function fullTeam({ out, port = Number(process.env.UI_PORT || 8787)
     } catch (e) { log(`The speed was not measured (${first(e)}).`); }
 
     const links = new Map(), maxSteps = small ? 24 : MAX_STEPS;
-    sessions = await withWorldFile(phones.world, (file) => playTurns(plan, {
-      until: started + START_UNTIL_MS, log,
-      turn: (turn) => oneTurn({ turn, plan, phones, world: phones.world, file, out, links, minutes: minutes ?? (small ? 6 : 11), maxSteps, run, log })
-    }));
+    sessions = await withWorldFile(phones.world, async (file) => {
+      const start = await askServer(file, 'facts').catch(() => null);
+      // A stop ends the phones that are in use too, so that nobody works on.
+      watch = supervisor({ plan, start, out, run, log, onStop: () => Promise.all(plan.people.map((p) => phones.control(p.id, 'end').catch(() => {}))) });
+      return playTurns(plan, {
+        until: started + START_UNTIL_MS, stopped: () => Boolean(watch.stopped), log,
+        turn: (turn) => oneTurn({ turn, plan, phones, world: phones.world, file, out, links, watch, minutes: minutes ?? (small ? 6 : 11), maxSteps, run, log })
+      });
+    });
   } finally { await phones.stop().catch(() => {}); }
 
   writeFileSync(join(out, 'sessions.json'), `${JSON.stringify(sessions)}\n`);
   const planned = [...new Set(plan.turns.flatMap((t) => t.features))], used = [...new Set(sessions.flatMap((s) => usedIn(s.steps, s.locale)))];
   writeFileSync(join(out, 'features.json'), `${JSON.stringify({ at: new Date().toISOString(), situation: plan.situation, planned, used }, null, 1)}\n`);
   log(`${planned.length} features planned, ${used.length} used.`);
-  usd += sessions.reduce((n, s) => n + s.usd, 0);
+  usd += sessions.reduce((n, s) => n + s.usd, 0) + watch.usd;
+  const record = watch.record(), leftOut = watch.leftOut();
   if (!withJudge) return { sessions, usd };
-  const judged = await judgeTeam({ out, plan, sessions, slow, small, run, log });
+  const judged = await judgeTeam({ out, plan, sessions, slow, small, stopped: watch.stopped, leftOut, more: [record], run, log });
   log(`About US$${(usd + judged.usd).toFixed(2)} at list price, ${Math.round((Date.now() - started) / 60_000)} minutes.`);
   return { sessions, ...judged, usd: usd + judged.usd };
 }
 
-function judgeTeam({ out, plan, sessions, slow, small, run, log }) {
+function judgeTeam({ out, plan, sessions, slow, small, stopped = null, leftOut = [], more = [], run, log }) {
   const left = plan.turns.map((t) => t.id).filter((id) => !sessions.some((s) => s.turn === id));
-  return judge({ group: GROUP, out, sessions, situation: plan.situation, extra: storyText(plan, left), ready: [slowFinding(slow)].filter(Boolean), run, log, small });
+  return judge({ group: GROUP, out, sessions, situation: plan.situation, extra: storyText(plan, left, stopped), leftOut, more, ready: [slowFinding(slow)].filter(Boolean), run, log, small });
 }
 
 if (process.argv[1]?.endsWith('full-team.mjs')) {

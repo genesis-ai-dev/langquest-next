@@ -40,6 +40,17 @@ Decided:
   organizations; and the second look drops a finding that no real team could
   meet. "Several projects" are several languages: there is nothing else below an
   organization (decision 63).
+- **A supervisor reads each turn of the full team before the work goes on.**
+  Caleb Koster: "there should be a supervisor agent making sure things aren't
+  getting out of hand. Activities should go through it I think. In case they
+  start sharing garbage content with other organizations or whatnot." Real
+  organizations are out of reach by code (the next point), so the supervisor
+  watches what code cannot judge: nonsense, insults, things that nobody asked
+  for. It lets the work go on, says a word to a person, or stops the run, and
+  with no answer from it nothing more starts. It does not correct a mistake with
+  the app: that is what the agents look for. It reads turns and not each touch,
+  because a look at each touch would cost more than the agents themselves, and
+  what a turn leaves stays in a server that the run throws away.
 - **Invented people on a server made for the run.** No agent has an account in
   production. The group that follows real teams reads counts, versions and
   dates, sees a letter in place of the team's name, runs no shell and no web,

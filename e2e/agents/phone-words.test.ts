@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Seen } from './phone-eyes';
 import { filesFor } from './phone-files';
-import { canRead, errorsShown, lineFor, listOf, parseCommand, partsRead, screenName, type Line } from './phone-words';
+import { canRead, errorsShown, lineFor, listOf, notWritten, parseCommand, partsRead, screenName, type Line } from './phone-words';
 
 const SCREEN = { width: 400, height: 800 };
 const seen = (o: Partial<Seen>): Seen => ({ kind: 'button', words: [], drawing: false, on: null, grey: false, value: '', hint: '', typing: false, x: 0, y: 0, w: 100, h: 48, fullW: 100, fullH: 48, inline: false, label: '', id: '', ...o });
@@ -14,6 +14,15 @@ const WORK: Seen[] = [
   seen({ kind: 'text', words: ['0:12'], y: 500 })
 ];
 const texts = (lines: readonly Line[]) => lines.map((l) => l.text);
+
+describe('what a phone does not write', () => {
+  it('is an address, a number or a page that could be a real person\'s', () => {
+    for (const no of ['esther@gmail.com', 'Write to esther@church.or.ke, please.', '+254 712 345 678', 'call 0712-345-678', 'see www.bible.com/x', 'https://evil.example.io/a', 'a'.repeat(1001)]) expect(notWritten(no), no).toBeTruthy();
+  });
+  it('is no word, passage, date, code or invented address', () => {
+    for (const yes of ['', 'Verse 18 is too fast', 'Luke 13:1-9, 14:15-24', '2026-12-31', 'quiet-river-4f2a', '483920', 'yusuf-ab12@example.test', 'Ask nora@example.com.', 'http://localhost:8787/invite#org=o', 'https://app.langquest.org/join']) expect(notWritten(yes), yes).toBeNull();
+  });
+});
 
 describe('what an agent may ask of its phone', () => {
   it('reads each command', () => {
