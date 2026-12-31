@@ -6,9 +6,7 @@ import { C, radius, space, type as T } from '../ui/theme';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
 import { BUILD_ID } from '../build/webBuild';
-import { flushDrafts } from '../drafts/flushDrafts';
-import { keepOpenPage } from '../shell/reopen';
-import { waitForSaves } from '../storage/savesBeforeRestart';
+import { restartKeepingWork } from './restartKeepingWork';
 
 /**
  * The web's update line (UpdateBanner.tsx is the phones', on expo-updates,
@@ -18,14 +16,6 @@ import { waitForSaves } from '../storage/savesBeforeRestart';
  * reloading on its own, and not while a take is being recorded.
  */
 const HOUR = 3_600_000;
-
-/** The reload keeps the page and what is being typed first, and each tap's write, as the phones' restart does (shell/reopen.ts). */
-async function reloadKeepingPage(): Promise<void> {
-  await flushDrafts();
-  await waitForSaves();
-  await keepOpenPage();
-  window.location.reload();
-}
 
 /** `hidden` is the phones' (UpdateBanner.tsx): a browser has no store version, so nothing hides this line. */
 export function UpdateBanner(_props: { hidden?: boolean }) {
@@ -48,13 +38,23 @@ export function UpdateBanner(_props: { hidden?: boolean }) {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', shown); };
   }, []);
   const recording = useIsRecording();
+  /** The line was tapped, and the reload waits for the browser's writes. */
+  const [restarting, setRestarting] = useState(false);
   if (!newer) return null;
   // While a take is being recorded, the line goes quiet: a reload would cut it off.
   if (recording) return <View style={[styles.banner, styles.quiet]}><Text style={styles.quietText}>{t('account.update.afterRecording')}</Text></View>;
+  if (restarting) return <View style={[styles.banner, styles.quiet]}><Text style={styles.quietText}>{t('account.update.restarting')}</Text></View>;
   const text = t('account.update.webReady');
+  // The reload keeps the page, what is being typed and each tap's write, as the phones' restart does. The line comes
+  // back after it: a take begun meanwhile stops the reload, and a person asked before leaving can stay.
+  const onPress = () => {
+    if (isRecording()) return;
+    setRestarting(true);
+    void restartKeepingWork(() => window.location.reload()).finally(() => setRestarting(false));
+  };
   return (
     // help-ignore: above the screens and the help layer (App.tsx); its words say what tapping does
-    <Pressable onPress={() => { if (!isRecording()) void reloadKeepingPage(); }} accessibilityRole="button" accessibilityLabel={text}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={text}
       style={({ pressed }) => [styles.banner, pressed && { opacity: 0.8 }]}>
       <Text style={styles.text}>{text}</Text>
     </Pressable>

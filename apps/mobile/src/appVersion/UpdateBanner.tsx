@@ -1,5 +1,5 @@
 import * as Updates from 'expo-updates';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -10,9 +10,7 @@ import { lookForUpdate } from './updatesHeld';
 import { useUpdateDownload } from './useUpdateDownload';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
-import { flushDrafts } from '../drafts/flushDrafts';
-import { keepOpenPage } from '../shell/reopen';
-import { waitForSaves } from '../storage/savesBeforeRestart';
+import { restartKeepingWork } from './restartKeepingWork';
 
 /**
  * One line at the top of the app saying where an OTA update has got to, and
@@ -27,6 +25,8 @@ import { waitForSaves } from '../storage/savesBeforeRestart';
  *
  * While a take is being recorded or saved, the ready line goes quiet and
  * restarts nothing: a restart would cut the take off (UI audit, finding 26).
+ * From the tap until the restart the line says it restarts; a take begun in
+ * that time stops the restart, and the update stays ready (LAN-729).
  *
  * While a bar for a newer store version shows (`hidden`, `showsUpdateLine`), this line waits
  * under it, until the person updates from the store: one bar about updates at a time. Its looks
@@ -46,7 +46,10 @@ import { waitForSaves } from '../storage/savesBeforeRestart';
 export function UpdateBanner(props: { hidden?: boolean }) {
   const u = Updates.useUpdates();
   const share = useUpdateDownload(u.isDownloading && !props.hidden, u.availableUpdate?.manifest);
-  const status = updateStatus({ ...u, downloadShare: share });
+  const recording = useIsRecording();
+  /** The line was tapped, and the restart waits for the phone's writes. */
+  const [restarting, setRestarting] = useState(false);
+  const status = updateStatus({ ...u, isRestarting: u.isRestarting || (restarting && !recording), downloadShare: share });
   const pending = u.isUpdatePending;
   // Each failure counted once: expo-updates hands the same error over again, a new object, on every
   // change of its state (a download's progress, the next check starting).
@@ -73,17 +76,15 @@ export function UpdateBanner(props: { hidden?: boolean }) {
     return () => sub.remove();
   }, [check, pending]);
 
-  const recording = useIsRecording();
   // The restart keeps the page and what is being typed first, so the app comes back where the person was (shell/reopen.ts),
   // and waits for the writes of a tap just before it, which the screen already shows (LAN-458).
   const onPress = useCallback(() => {
     if (status?.action !== 'restart' || isRecording()) return;
-    void (async () => {
-      await flushDrafts();
-      await waitForSaves();
-      await keepOpenPage();
-      await Updates.reloadAsync();
-    })().catch((e: unknown) => noteExpected('update reload', e));
+    setRestarting(true);
+    void restartKeepingWork(() => Updates.reloadAsync()).then(
+      (restarted) => { if (!restarted) setRestarting(false); },
+      (e: unknown) => { setRestarting(false); noteExpected('update reload', e); }
+    );
   }, [status?.action]);
 
   if (!status || props.hidden) return null;
