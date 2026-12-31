@@ -1,7 +1,7 @@
 // "Ask someone to record or check", for coordinators: nobody has been asked
 // to record Luke 12:35-48. Daniel asks Grace, with a word of direction. Then
 // he asks for the Peer check of another passage: its team, one person, or
-// someone without the app, who gets a link.
+// someone without the app, who gets a link that can be closed again.
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
@@ -112,6 +112,13 @@ export const askSomeone: Tutorial = {
       tap: true,
       until: (page) => id(page, 'ask-link').waitFor({ timeout: 30_000 }),
       stay: 2.5
+    },
+    // The open links come from the server once the link is made, under it on the same screen (passage/OpenLinks.tsx).
+    {
+      screen: 'ask_someone',
+      part: (page) => page.getByTestId(/^open-link-/).locator('visible=true').first().getByRole('button', { name: 'Close link', exact: true }),
+      say: 'If you sent the link to the wrong person, tap Close link. Then it no longer plays the recording.',
+      stay: 1.5
     }
   ]
 };
