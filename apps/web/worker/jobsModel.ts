@@ -381,8 +381,12 @@ export function jobEnv(key: JobKey, s: JobSettings): { env: Record<string, strin
     NODE_OPTIONS: `--max-old-space-size=${HEAP_LIMIT_MB}`
   };
   if (key === 'projection' || key === 'fold-canary') return { env };
-  // The reconciliation lists R2 through the Worker.
-  if (key === 'blob-reconcile') return s.API_URL ? { env: { ...env, API_URL: s.API_URL } } : { refuse: 'blob reconcile: API_URL not set on the Worker' };
+  // The reconciliation lists R2 through the Worker, and takes a file R2 lost from Backblaze. Until a person applies
+  // that key it still runs, and asks phones at once.
+  if (key === 'blob-reconcile') {
+    if (!s.API_URL) return { refuse: 'blob reconcile: API_URL not set on the Worker' };
+    return { env: { ...env, API_URL: s.API_URL, ...(s.SECOND_COPY_B2_KEY ? { SECOND_COPY_B2_KEY: s.SECOND_COPY_B2_KEY } : {}) } };
+  }
   // Publishing reads the videos from the Worker and needs the OAuth client to use a channel's refresh token.
   // Until the client is in .env.production it stays off, as the import does before its switch.
   if (key === 'tutorial-publish') {
