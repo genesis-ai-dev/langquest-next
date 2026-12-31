@@ -37,7 +37,8 @@
  "A green dot on the cloud means you are connected, and your work is sent as you go.": "จุดสีเขียวบนก้อนเมฆหมายความว่าคุณเชื่อมต่อแล้ว และงานของคุณจะถูกส่งไปในขณะที่คุณทำ",
  "The bell has your updates: checks asked of you, feedback, and news from your team.": "กระดิ่งมีการอัปเดตของคุณ: การตรวจที่ขอให้คุณทำ ความคิดเห็น และข่าวสารจากทีมของคุณ",
  "Tap Map.": "แตะแผนผัง",
- "The map shows every book, and how far each one has come. Tap a book to see its passages.": "แผนผังจะแสดงหนังสือทุกเล่ม และความคืบหน้าของแต่ละเล่ม แตะที่หนังสือเพื่อดูตอนต่างๆ",
+ "To see the progress of all the translations in your language, tap Map.": "เพื่อดูความคืบหน้าของการแปลทั้งหมดในภาษาของคุณ แตะแผนผัง",
+ "The map shows every book, and how far each one has come. Tap a book to see its passages.":"แผนผังจะแสดงหนังสือทุกเล่ม และความคืบหน้าของแต่ละเล่ม แตะที่หนังสือเพื่อดูตอนต่างๆ",
  "Or type a passage to find it.": "หรือพิมพ์ตอนเพื่อค้นหา",
  "Tap Me.": "แตะฉัน",
  "Me has your name, what this phone keeps for when there is no internet, and your settings.": "ฉันมีชื่อของคุณ สิ่งที่โทรศัพท์เครื่องนี้เก็บไว้สำหรับตอนที่ไม่มีอินเทอร์เน็ต และการตั้งค่าของคุณ",
@@ -564,5 +565,6 @@
  "That is the path of a passage in Lumari. In your language, your team chooses the checks. Four videos show each part, step by step. These videos are linked in the description below.": "นั่นคือเส้นทางของตอนพระคัมภีร์ในลูมาริ ในภาษาของคุณ ทีมของคุณเลือกการตรวจเอง วิดีโอสี่เรื่องจะแสดงแต่ละส่วนทีละขั้นตอน ลิงก์ของวิดีโอเหล่านี้อยู่ในคำอธิบายด้านล่าง",
  "If you lead the work, and your organization is not in LangQuest yet, start a new one. The video 'Start an organization' shows how. That video is linked in the description below.": "ถ้าคุณเป็นผู้นำงาน และองค์กรของคุณยังไม่อยู่ใน LangQuest ให้เริ่มองค์กรใหม่ วิดีโอ \"เริ่มองค์กร\" จะแสดงวิธีทำ วิดีโอนั้นมีลิงก์อยู่ในคำอธิบายด้านล่าง",
  "Now you are ready. The video 'Record a passage' shows how to translate. The video 'Do a check' shows how to check. Both videos are linked in the description below.": "ตอนนี้คุณพร้อมแล้ว วิดีโอ \"อัดเสียงตอนหนึ่ง\" จะแสดงวิธีแปล วิดีโอ \"ตรวจงาน\" จะแสดงวิธีตรวจ วิดีโอทั้งสองแบบมีลิงก์อยู่ในคำอธิบายด้านล่าง",
- "When every part is recorded, tap Done to finish this version and send it to its next check. The video 'Finish and ask for a check' shows how. That video is linked in the description below.": "เมื่ออัดเสียงครบทุกช่วงแล้ว แตะเสร็จเพื่อจบเวอร์ชันนี้และส่งไปตรวจขั้นต่อไป วิดีโอ \"ทำให้เสร็จและขอให้ตรวจ\" จะแสดงวิธีทำ ลิงก์ของวิดีโอนั้นอยู่ในคำอธิบายด้านล่าง"
+ "When every part is recorded, tap Done to finish this version and send it to its next check. The video 'Finish and ask for a check' shows how. That video is linked in the description below.": "เมื่ออัดเสียงครบทุกช่วงแล้ว แตะเสร็จเพื่อจบเวอร์ชันนี้และส่งไปตรวจขั้นต่อไป วิดีโอ \"ทำให้เสร็จและขอให้ตรวจ\" จะแสดงวิธีทำ ลิงก์ของวิดีโอนั้นอยู่ในคำอธิบายด้านล่าง",
+ "Part 2: Join with an invite": "ส่วนที่ 2: เข้าร่วมด้วยคำ\u2060เชิญ"
 }

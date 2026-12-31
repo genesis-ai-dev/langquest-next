@@ -5,7 +5,7 @@
  * docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md changed
  * them): one screen that says what to act on. Four numbers of today against
  * their usual range; what the dashboard itself could not read, as one row;
- * your list for today (pageDay.ts);
+ * the first of your questions, with the way to all of them (pageQuestions.ts);
  * then the rows by who acts (Needs you, You decide, On its way, Watching),
  * most urgent first. A page whose work is a list of its own (User issues,
  * Research, Tutorial videos) is one row of You decide with how many of its
@@ -18,7 +18,7 @@
  * pageFixes.ts; everything shown is escaped.
  */
 
-import { DAY_HTML } from './pageDay';
+import { QUESTIONS_FEW_HTML } from './pageQuestions';
 
 /** The Overview's look, inside page.ts's style element. */
 export const OVERVIEW_CSS = String.raw`
@@ -80,7 +80,7 @@ export const OVERVIEW_HTML = String.raw`
     <div id="start" hidden>
       <section class="stiles" id="start-tiles" aria-label="Today"></section>
       <div class="alerts own" id="start-own" aria-label="What the dashboard itself could not do" hidden></div>
-      ${DAY_HTML}
+      ${QUESTIONS_FEW_HTML}
       <section class="sblock" aria-labelledby="ov-attention">
         <div class="sh"><h2 id="ov-attention">Needs you</h2><span class="cnt need" id="ov-need-n" hidden></span><span class="sp"></span></div>
         <div class="alerts" id="start-you"></div>
@@ -121,17 +121,20 @@ const RUN_ENDED = /ended before it wrote its verdict/;
  * issue where Claude stopped or asks a question, and those where Claude's run ended with no verdict. ways: each issue with its way (pageIssues.ts issueWay) and the agent team's record.
  */
 function issuesYou(ways) {
-  const out = { read: [], stopped: [], ended: [] };
+  const out = { read: [], fixes: 0, stopped: [], ended: [] };
   for (const w of ways) {
-    if (w.way.tab !== 'you') continue;
+    // One that Claude works on now needs no answer (pageIssues.ts waitsOnYou).
+    if (w.way.tab !== 'you' || w.way.level === 'claude') continue;
     (w.way.pr ? out.read : w.fix && RUN_ENDED.test(w.fix.why || '') ? out.ended : out.stopped).push(w.row);
   }
+  // One pull request can fix several issues: it is one fix to read (pageIssues.ts decisions).
+  out.fixes = new Set(ways.filter((w) => w.way.tab === 'you' && w.way.level !== 'claude' && w.way.pr).map((w) => Number(w.way.pr.number))).size;
   return out;
 }
-/** issuesYou in a few words: "5 fixes to read · 4 where Claude stopped". */
+/** issuesYou in a few words: "5 fixes to read, for 9 issues · 4 where Claude stopped". */
 function issuesYouSaid(y) {
   const n = (list, one, many) => list.length ? list.length + ' ' + (list.length === 1 ? one : many) : '';
-  return [n(y.read, 'fix to read', 'fixes to read'), n(y.stopped, 'where Claude stopped', 'where Claude stopped'),
+  return [y.fixes ? y.fixes + (y.fixes === 1 ? ' fix to read' : ' fixes to read') + (y.read.length > y.fixes ? ', for ' + y.read.length + ' issues' : '') : '', n(y.stopped, 'where Claude stopped', 'where Claude stopped'),
     n(y.ended, 'where Claude\'s run ended with no answer', 'where Claude\'s run ended with no answer')].filter(Boolean).join(' · ');
 }
 
@@ -242,11 +245,11 @@ function wayItems(plan, work, store, now) {
   if (line.length) {
     const next = nextRunAt(now), rest = line.length - take.length, ordered = take.some((i) => i.whyFirst);
     out.push({ at: next, who: 'claude', when: [whenOf(next, now)[0], 'next run, about'],
-      title: 'Claude tries a fix for ' + (take.length === 1 ? '1 problem' : take.length + ' problems, ' + (ordered ? 'the most important first' : 'one after the other')),
+      title: 'Claude tries a fix for ' + (take.length === 1 ? '1 problem' : take.length + ' problems, ' + (ordered ? 'the most urgent first' : 'one after the other')),
       said: ordered ? '<span class="order">' + take.map((i) => '<span><b>' + i.place + '.</b> ' + issueLink(i) + (i.title ? ' ' + esc(i.title) : '') + '<small>' + esc(i.whyFirst) + '</small></span>').join('') + '</span>'
         : take.map(issueLink).join(' · ') + ', the oldest first. New problems the watch finds go first.',
       from: (rest > 0 ? num(rest) + ' more ' + (rest === 1 ? 'waits' : 'wait') + ' in line, ' + FIX_ROOM + ' in each run. ' : '') +
-        (ordered ? 'Your instructions on a card go first. Then the order is: the priority of the issue, people, kinds of failure, places with the same mistake, times, and the oldest.' : rest > 0 ? 'Claude has not tried ' + (rest === 1 ? 'it' : 'them') + ' yet.' : ''),
+        (ordered ? 'Your instructions on a card go first. Then the order is the priority of the issue: Urgent, High, Medium, Low. In each priority, what a person sent goes first.' : rest > 0 ? 'Claude has not tried ' + (rest === 1 ? 'it' : 'them') + ' yet.' : ''),
       href: take[0].issue ? cardHref('userissues', take[0].issue) : '#g/userissues' });
   }
   // The cause is not proven yet: Claude goes on with its plan at the time it chose (docs/agent-team.md "When the cause is not proven yet").
@@ -257,8 +260,10 @@ function wayItems(plan, work, store, now) {
       said: esc(CLAUDE_WORK.proving) + (i.why ? ' ' + esc(i.why) : ''), from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
   }
   for (const i of work.filter((w) => w.state === 'merging')) {
-    out.push({ at: now + 1, who: 'check', when: ['Soon', 'when checks pass'], title: i.title || i.issue || 'An issue',
-      said: esc(CLAUDE_WORK.merging) + ' ' + prOut(i.pr) + '.', from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
+    // After a time, when no person stops it (sources/fixes.ts mergesAt).
+    const later = laterOf({ pr: i.pr, decision: 'merge' }), at = later ? Math.max(Date.parse(later), nextRunAt(now)) : now + 1;
+    out.push({ at, who: later ? 'claude' : 'check', when: later ? whenOf(at, now) : ['Soon', 'when checks pass'], title: i.title || i.issue || 'An issue',
+      said: esc(later ? 'Claude wrote a fix. It merges by itself.' : CLAUDE_WORK.merging) + ' ' + prOut(i.pr) + '.', from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
   }
   for (const r of plan.way) {
     for (const a of r.alerts) {
@@ -288,7 +293,7 @@ const foldRows = (rows) => rows.length <= OV_ROWS + 1 ? rows.join('') : rows.sli
 
 /** Each user issue with its way on the User issues page (pageIssues.ts issueWay) and the agent team's record: what issuesYou reads. */
 function issueWays() {
-  const d = okData(results, 'userissues');
+  const d = countedIssues();
   if (!d) return null;
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
   const claims = mineClaims();
@@ -321,7 +326,7 @@ let startQueued = false;
 function renderStart() {
   if (startQueued) return;
   startQueued = true;
-  requestAnimationFrame(() => { startQueued = false; drawNav(); drawStart(); if (!$('mapv').hidden) drawSysMap(); });
+  requestAnimationFrame(() => { startQueued = false; drawNav(); drawStart(); drawQuestions(); if (!$('mapv').hidden) drawSysMap(); });
 }
 
 /**
@@ -361,7 +366,7 @@ function drawStart() {
   const plan = overviewPlan();
   const waiting = startPlan(SECTIONS, results, LEVELS).waiting.length;
   const now = Date.now();
-  const work = claudeWork(userIssuesData(), now);
+  const work = claudeWork(countedIssues(), now);
   const store = storeWaits(results.pipeline && results.pipeline.state === 'ok' ? results.pipeline.data : null);
   const way = wayItems(plan, work, store, now);
   const claude = planOf(results, now);
@@ -396,6 +401,8 @@ function drawStart() {
   // You decide: a row for each page's own list, then a row for each part's lines.
   const ways = issueWays();
   const lists = plan.lists.map((l) => {
+    // The page's own count, which knows what GitHub says now: the part's line was counted before that.
+    if (l.g.id === 'research') return listRow(l.g, l.n, l.n + (l.n === 1 ? ' research item waits for a developer' : ' research items wait for a developer'));
     if (l.g.id !== 'userissues' || !ways) return listRow(l.g, l.n, l.said);
     const y = issuesYou(ways);
     // A run that ended with no verdict is a run that failed: one tap asks Claude to try each again.
@@ -409,7 +416,7 @@ function drawStart() {
   const chips = plan.watch.flatMap((r) => r.alerts.map((a) => '<a class="chip watch" href="' + esc(cardHref(r.group, lineCardId(a))) + '">' + esc(lineWords(a.text).title.replace(/\.$/, '')) + '<small>' + esc(titleOf(r.group)) + '</small></a>'));
   if (claude.level === 'watch') chips.unshift('<a class="chip watch" href="#g/access">Frontier Claude plan: ' + esc(claude.said.replace(/\.$/, '')) + '<small>Keys and access</small></a>');
   redraw($('start-watch'), chips.join('') || none('Nothing to watch.'));
-  drawDay();
+  drawFewQuestions();
   drawResolved();
   drawTiles();
 }

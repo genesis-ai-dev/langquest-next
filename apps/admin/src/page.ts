@@ -1,7 +1,7 @@
 /**
  * The page: one HTML document, no build step, like the app Worker's
  * /connect (apps/web/worker/agent/connectPage.ts). It signs in with
- * Supabase from the browser, keeps the session in its open tabs only
+ * Supabase from the browser, keeps the session in that browser for 7 days
  * (server/dashboardSession.ts), and loads each section from /ops/api/* on its own, so a slow
  * or unconfigured source never holds up the rest. Everything it shows comes
  * from the API as data and is escaped before it reaches the page.
@@ -12,6 +12,7 @@ import { QUEUE_SOURCE } from './pageLists';
 import { START_HTML } from './pageStart';
 import { ICONS, SHELL_HTML } from './pageShell';
 import { OVERVIEW_HTML } from './pageOverview';
+import { QUESTIONS_HTML } from './pageQuestions';
 import { HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { MINE_HTML } from './pageMine';
 import { ASK_HTML } from './pageAsk';
@@ -70,6 +71,7 @@ ${SHELL_HTML}
   </form>
   <div id="board" hidden>
 ${OVERVIEW_HTML}
+${QUESTIONS_HTML}
 ${START_HTML}
     <section class="card" id="attention">
       <div class="head"><h2>Needs attention</h2><span class="pill wait" id="attention-pill">Checking…</span></div>
@@ -159,7 +161,7 @@ async function auth(grant, body) {
   return s;
 }
 
-// ---- one sign-in for the open tabs, renewed once at a time (server/dashboardSession.ts) ----
+// ---- one sign-in for all the tabs, renewed once at a time (server/dashboardSession.ts) ----
 ${SESSION_LOGIC}
 /** Another tab's sign-in arrived while this one asked for it. */
 function signedInElsewhere() { if (!$('signin').hidden || !$('mfa').hidden) { $('password').value = ''; start(); } }

@@ -62,6 +62,12 @@ on:
         description: "The name of a fix team's check (its issue), or empty"
         required: false
         default: ''
+      # A phone that is almost full, as a translator's is after many recordings. Not on the iPhone: a simulator
+      # uses the storage of the Mac it runs on.
+      room:
+        description: "Android: fill the phone until this many MB are left (100 to 4000), or empty"
+        required: false
+        default: ''
   # A change to the phone tests themselves runs the smoke flows on both phones.
   # Not a copy onto a release branch (decisions.md 155): that branch ships none
   # of these files, and 22 of the 34 such runs in a week of 2026-12 were copies.
@@ -147,7 +153,8 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           node scripts/maestro-build.mjs --platform android --build-only --abi x86_64
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
+        # Never what a fix team's change was built with: every later run reads it.
+        if: github.ref == 'refs/heads/main' && !inputs.change && steps.gradle.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.gradle/caches
@@ -186,6 +193,11 @@ jobs:
           adb install -r "${{ steps.build.outputs.app }}"
           mkdir -p "$RESULTS"
           printf '{"device":"Pixel 6","os":"Android %s"}\n' "$(adb shell getprop ro.build.version.release | tr -d '\r')" > "$RESULTS/device.json"
+      - name: Fill the phone's storage
+        if: inputs.room
+        env:
+          ROOM: ${{ inputs.room }}
+        run: bash scripts/ci-android-emulator.sh --fill "$ROOM"
       - name: The phone flows
         id: flows
         run: npm run test:ui:phone -- --platform android --device emulator-5554 --label nightly ${FLOW_TAGS:+--tags "$FLOW_TAGS"}

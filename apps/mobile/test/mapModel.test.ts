@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import fc from 'fast-check';
 import { encodeHlc, foldOrg, type AnyEvent, type LanguageProgress, type PassageState } from '@langquest-next/core';
 import {
   joinListBook,
-  agoWords, bookEntries, bookRowWords, chapterRows, chapterTiles, chaptersAreWhole, clusterView, filterEntries, funnelLayers, funnelRows, homeSummary, inFilter, isOutline,
+  agoWords, bookEntries, bookRowWords, chapterRows, chapterTiles, chaptersAreWhole, clusterView, filterEntries, funnelLayers, funnelRows, funnelWidths, homeSummary, inFilter, isOutline,
   mapSearch, mapShelf, openState, OTHER, searchLanguages, stageRamp, statusTotals, summarizeBooks, tileLabel,
   type BookSummary, type Entry, type StatusLanguage
 } from '../src/map/mapModel';
@@ -91,6 +92,33 @@ describe('the progress overview', () => {
   it('keeps ties in flow order', () => {
     const rows = funnelRows(prog({ total: 4, recorded: 4, done: 4, steps: [{ name: 'S', cleared: 4, checkpoint: false }] }), undefined, 'g');
     expect(funnelLayers(rows).map((r) => r.i)).toEqual([0, 1, 2]);
+  });
+
+  describe('the funnel\'s widths', () => {
+    const layers = (...ns: number[]) => ns.map((n) => ({ n }));
+
+    it('shows every stage where a few passages of many are recorded', () => {
+      // Why: 6 of 613 recorded gave bars all of the least width, and Done's green covered the rest.
+      expect(funnelWidths(layers(6, 3, 2, 1, 1), 613, 300)).toEqual([32, 26, 20, 14, 14]);
+    });
+
+    it('is each stage\'s share where the shares can be told apart', () => {
+      expect(funnelWidths(layers(8, 5, 2), 10, 300)).toEqual([240, 150, 60]);
+      expect(funnelWidths(layers(4, 4), 4, 300)).toEqual([300, 300]);
+    });
+
+    it('stays on the track, longest first, a longer stage always past a shorter one', () => {
+      expect(funnelWidths(layers(613, 612, 611), 613, 300)).toEqual([300, 294, 288]);
+      fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 2000 }), { minLength: 1, maxLength: 8 }), fc.integer({ min: 200, max: 1200 }), (ns, width) => {
+        const l = layers(...[...ns].sort((a, b) => b - a));
+        const w = funnelWidths(l, Math.max(...ns), width);
+        w.forEach((x, i) => {
+          expect(x).toBeGreaterThan(0);
+          expect(x).toBeLessThanOrEqual(width);
+          if (i > 0) expect(w[i - 1]! - x).toBeGreaterThanOrEqual(l[i - 1]!.n === l[i]!.n ? 0 : 6 - 1e-9);
+        });
+      }));
+    });
   });
 
   describe('clusters', () => {

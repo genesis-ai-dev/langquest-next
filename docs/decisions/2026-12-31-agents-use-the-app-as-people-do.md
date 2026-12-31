@@ -75,3 +75,9 @@ real teams.
 Reverse if: in 8 weeks fewer than one in three findings leads to a merged fix or
 a decision of a developer, or real people stop at places where the agents did
 not.
+
+Amended (2026-12-31, Caleb Koster): the group that follows real teams skips an
+organization whose own name says that it is a test. The first run asked our staff
+to write to the admin of "a real team" that never recorded (LAN-724), and the
+team was a partner's test organization. Six of 36 organizations with people were
+tests by name.

@@ -1,6 +1,8 @@
 // Why: the web's update line and a new app language also wait up to 5 seconds for writes before they restart the app,
 // and a recording begun in that time was cut off (LAN-729; the phones' line is updateRestartWhileRecording.test.ts).
-const fake = vi.hoisted(() => ({ R: null as unknown as typeof import('./fakeReact'), chosen: [] as unknown[], reloads: 0 }));
+const fake = vi.hoisted(() => ({ R: null as unknown as typeof import('./fakeReact'), chosen: [] as unknown[], reloads: 0,
+  /** The help audio this phone holds in another language, what was removed of it, and what happens while it is removed. */
+  oldAudio: [] as { language: string; bytes: number }[], removed: [] as string[], onRemove: () => {} }));
 
 vi.mock('react', async () => { fake.R = await import('./fakeReact'); return fake.R.fakeReact; });
 const jsx = vi.hoisted(() => {
@@ -20,11 +22,15 @@ vi.mock('../src/build/webBuild', () => ({ BUILD_ID: 'this-build' }));
 vi.mock('../src/ui/text', () => ({ Text: 'Text' }));
 vi.mock('../src/ui/theme', () => ({ C: {}, radius: {}, space: {}, target: {}, type: {} }));
 vi.mock('../src/ui/textStyles', () => ({ txt: {} }));
-vi.mock('../src/ui/kit', () => ({ Ico: 'Ico', Row: 'Row', Sheet: 'Sheet' }));
+vi.mock('../src/ui/kit', () => ({ GhostBtn: 'GhostBtn', Ico: 'Ico', PrimaryBtn: 'PrimaryBtn', Row: 'Row', Sheet: 'Sheet' }));
+vi.mock('../src/helpMode/helpAudio', () => ({
+  helpAudioNotIn: () => fake.oldAudio,
+  removeHelpAudio: async (languages: string[]) => { fake.removed.push(...languages); if (languages.length > 0) fake.onRemove(); }
+}));
 vi.mock('../src/helpMode/helpBadge', () => ({ HelpBadge: 'HelpBadge' }));
 vi.mock('../src/helpMode/useHelpMode', () => ({ useHelpSpot: () => ({}) }));
 vi.mock('../src/i18n', () => ({
-  t: (key: string) => key, currentLanguage: () => 'en', languageInfo: (code: string) => ({ name: code, approved: true }),
+  t: (key: string) => key, currentLanguage: () => 'en', currentLocale: () => 'en', languageInfo: (code: string) => ({ name: code, approved: true }),
   UI_LANGUAGES: [{ code: 'en', name: 'English', approved: true }, { code: 'fr', name: 'Français', approved: true }]
 }));
 vi.mock('../src/i18n/coreText', () => ({ commandErrorText: () => 'refused' }));
@@ -50,6 +56,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   fake.chosen.length = 0;
   fake.reloads = 0;
+  fake.oldAudio = [];
+  fake.removed.length = 0;
+  fake.onRemove = () => {};
   vi.stubGlobal('fetch', async () => ({ json: async () => ({ build: 'a-newer-build' }) }));
   vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => {}, removeEventListener: () => {} });
   vi.stubGlobal('window', { location: { reload: () => { fake.reloads += 1; } } });
@@ -102,7 +111,13 @@ describe('a new app language', () => {
     };
     return {
       changing: () => findElement(shown.result(), 'Row') === null,
-      pick: async (name: string) => { (rows(shown.result()).find((r) => r.props['label'] === name)!.props['onPress'] as () => void)(); await vi.advanceTimersByTimeAsync(50); }
+      pick: async (name: string) => { (rows(shown.result()).find((r) => r.props['label'] === name)!.props['onPress'] as () => void)(); await vi.advanceTimersByTimeAsync(50); },
+      /** The question about the old help audio: its red button, which removes it and changes the language. */
+      remove: async () => {
+        const footer = (shown.result() as unknown as { props: { footer: unknown } }).props.footer;
+        (findElement(footer, 'PrimaryBtn')!.props.onPress as () => void)();
+        await vi.advanceTimersByTimeAsync(50);
+      }
     };
   }
 
@@ -127,5 +142,31 @@ describe('a new app language', () => {
     stopped();
     await s.pick('Français');
     expect(fake.chosen).toEqual(['fr']);
+  });
+
+  it('keeps the old help audio too when a recording stops the change', async () => {
+    fake.oldAudio = [{ language: 'en', bytes: 35 * 1024 ** 2 }];
+    const land = slowWrites();
+    const s = await sheet();
+    await s.pick('Français');
+    await s.remove();
+    const stopped = startActivity();
+    await land();
+    expect({ removed: fake.removed, chosen: fake.chosen }).toEqual({ removed: [], chosen: [] });
+    stopped();
+    await s.pick('Français');
+    await s.remove();
+    expect({ removed: fake.removed, chosen: fake.chosen }).toEqual({ removed: ['en'], chosen: ['fr'] });
+  });
+
+  it('is not changed when the recording begins while the old help audio is removed', async () => {
+    fake.oldAudio = [{ language: 'en', bytes: 35 * 1024 ** 2 }];
+    let stopped = () => {};
+    fake.onRemove = () => { stopped = startActivity(); };
+    const s = await sheet();
+    await s.pick('Français');
+    await s.remove();
+    expect({ removed: fake.removed, chosen: fake.chosen }).toEqual({ removed: ['en'], chosen: [] });
+    stopped();
   });
 });

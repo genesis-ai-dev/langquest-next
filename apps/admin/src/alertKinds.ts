@@ -212,6 +212,8 @@ export const KINDS = {
   'user-issues-open': { part: 'userissues', title: 'User issues are open', recheck: LIVE, person: true },
   'user-issues-waiting': { part: 'userissues', title: 'Problems wait for the watch for user issues', recheck: { everyMin: 15 }, person: true },
   'user-issue-watch-failed': { part: 'userissues', title: 'The watch for user issues failed', recheck: { everyMin: 15 } },
+  // Facts of the dashboard that do not agree (sources/ops.ts numberFaults): the fix team repairs the page.
+  'dashboard-numbers': { part: 'userissues', title: 'The dashboard shows wrong facts', recheck: LIVE },
   // Each research item has its Linear issue already (scripts/agent-research.mjs files it): a person acts on these two.
   'research-security-hole': { part: 'research', title: 'A serious security hole waits for a fix', recheck: LIVE, person: true },
   'research-waits': { part: 'research', title: 'Research items wait for a developer', recheck: LIVE, person: true },
@@ -226,6 +228,7 @@ export const KINDS = {
   'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
   'timings-stalled': { part: 'timings', title: 'Verse timing jobs wait, but nothing is timed', recheck: { everyMin: 60 } },
   'timings-jobs-failed': { part: 'timings', title: 'Many verse timing jobs ended with an error in a day', recheck: LIVE },
+  'help-recordings-late': { part: 'helprecordings', title: 'The weekly job that records new help words is late', recheck: { everyMin: 7 * 1440, takesMin: 60 } },
 
   // ---- The page itself ----
   'unreadable': { part: '', title: 'A part could not be read', recheck: LIVE, unread: true }
@@ -233,11 +236,16 @@ export const KINDS = {
 
 export type AlertKey = keyof typeof KINDS;
 
+/** The minutes between two runs of a weekly job. */
+const WEEK_MIN = 7 * 1440;
+
 /**
  * When each scheduled workflow runs (its `on.schedule` cron, UTC) and how long
  * it takes before it reports, so a line about its latest run knows its next
  * check. A workflow not listed runs on push to main: the fix's own merge runs
- * it. apps/admin/test/fixes.test.ts holds these to the workflow files.
+ * it. One that runs only on its schedule must be here: without its next run, its
+ * line counted as "came back" 30 minutes after the fix, days before it ran again
+ * (LAN-690). apps/admin/test/fixes.test.ts holds these to the workflow files.
  */
 export const WORKFLOW_RECHECK: Record<string, Recheck> = {
   'guardrails.yml': { daily: ['02:30'], takesMin: 120 },
@@ -245,7 +253,17 @@ export const WORKFLOW_RECHECK: Record<string, Recheck> = {
   'tutorials.yml': { daily: ['20:10'], takesMin: 240 },
   'tutorial-review.yml': { everyMin: 30, takesMin: 20 },
   'release-branches.yml': { everyMin: 60, takesMin: 15 },
-  'user-issues.yml': { everyMin: 15, takesMin: 10 }
+  'user-issues.yml': { everyMin: 15, takesMin: 10 },
+  'card-questions.yml': { everyMin: 5, takesMin: 15 },
+  'contact-emails.yml': { everyMin: 10, takesMin: 10 },
+  'card-pictures.yml': { everyMin: 60, takesMin: 15 },
+  'claude-plan.yml': { everyMin: 60, takesMin: 10 },
+  'claude-sessions.yml': { everyMin: 60, takesMin: 10 },
+  'timings.yml': { everyMin: 60, takesMin: 360 },
+  'stuck-look.yml': { daily: ['12:40'], takesMin: 30 },
+  'app-agents.yml': { everyMin: WEEK_MIN, takesMin: 240 },
+  'help-recordings.yml': { everyMin: WEEK_MIN, takesMin: 240 },
+  'video-copies.yml': { everyMin: WEEK_MIN, takesMin: 120 }
 };
 
 /** A line's name: its kind, and its subject after a colon. */

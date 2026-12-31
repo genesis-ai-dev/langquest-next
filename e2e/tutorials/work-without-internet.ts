@@ -161,16 +161,18 @@ export const workWithoutInternet: Tutorial = {
       // By its first word only: in some languages the number follows the noun, and Arabic says one passage in words.
       part: (page) => cloud(page, /^Offline/),
       say: 'The number on the cloud shows how much of your work waits to be uploaded.',
-      stay: 0
+      stay: 0,
+      // The internet comes back, and the video leaves out the wait, so the next line starts on a green dot. The dot is
+      // grey until the phone's live channel is up, and the cloud says Live alone only once nothing waits to upload.
+      offCamera: async (page) => {
+        await page.context().setOffline(false);
+        await cloud(page, /^Live$/).waitFor({ timeout: 60_000 });
+      }
     },
     {
-      // Back online as the line starts, so the number goes while it is said; the cloud then says Live with no number.
       screen: 'workspace',
-      first: (page) => page.context().setOffline(false),
       part: (page) => cloud(page, /^(Offline|Connected|Live)/),
       say: 'When you are back online, the app uploads everything by itself, so that others on your team can see your work. You do not need to do anything.',
-      // The cloud must say nothing waits, not only stop saying offline: in between the number is still there.
-      until: (page) => cloud(page, /^Live$/).waitFor({ timeout: 60_000 }),
       stay: 2.5
     }
   ]

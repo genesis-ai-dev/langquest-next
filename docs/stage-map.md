@@ -231,7 +231,7 @@ from records the page already read. The fix team's next runs come from the
 order the team keeps and the limits of the approved flow (`fixRuns`);
 `apps/admin/test/stageWaits.test.ts` holds it to `orderToTake` of
 `scripts/user-issues-fix.mjs`. An issue that no run takes says why: its group
-goes first, it has a set time, or too many fixes wait for a yes. "<" before a
+goes first, or it has a set time. "<" before a
 time means that no record says when the issue came to the stage, so it is that
 long at most.
 

@@ -77,6 +77,15 @@ export function watchIssues(door) {
       await door.relate(issueId, of, 'duplicate');
       await this.setState(issueId, 'Duplicate').catch(() => {});
     },
+    /** The open issue of the team with this title (any case), or null. */
+    async openByTitle(title) {
+      const [i] = await door.list({ title, open: true, limit: 1 });
+      return i ? { identifier: i.issue, url: issueUrl(i.issue) } : null;
+    },
+    /** Ties two issues together, so that each names the other. */
+    async relate(issueId, other) {
+      await door.relate(issueId, other, 'related');
+    },
     /** Opens a closed issue again: the team's first not-started state (Todo). Returns the state's name. */
     async reopen(issueId) {
       if (!(await door.update(issueId, { state: 'Todo' }))) throw missing(issueId);

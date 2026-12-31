@@ -474,8 +474,9 @@ describe('the cards', () => {
     expect(open).toContain('data-uinote="LAN-9">Send to Claude</button>');
     expect(open).toContain('placeholder="Send another message…"');
     expect(open).not.toContain('Make this change');
-    // An instruction that waits: Claude acts next, in the tab the issue is in.
-    expect(open).toContain('data-tab="you"');
+    // An instruction that waits: Claude acts next, so it no longer waits on you.
+    expect(open).toContain('data-tab="nofix"');
+    expect(open).toContain('is open, and Claude works on it now.');
     expect(open).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude acts next</span>');
     // A closed issue keeps what was said, and takes more: sending opens it again in Linear
     // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).

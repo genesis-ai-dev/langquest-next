@@ -105,9 +105,9 @@ begin
        'claude_sessions.job_name', 'cursors.name', 'issue_state_names.name', 'flow_limits.name', 'map_drafts.name', 'map_versions.name',
        -- our own address (contact@langquest.org), and an issue's labels
        'contact_mailboxes.mailbox', 'contact_emails.mailbox', 'issues.labels', 'issue_events.added_labels', 'issue_events.removed_labels',
-       -- what Claude and the team wrote about the work: an issue's title, a rule the agents learned, Claude's answers,
+       -- what Claude and the team wrote about the work: an issue's title, a pull request's (public on GitHub), a rule the agents learned, Claude's answers,
        -- a tutorial's title and what to change in it
-       'issues.title', 'issue_events.from_title', 'issue_events.to_title', 'research_items.title', 'agent_lessons.text', 'agent_lessons.note', 'card_questions.answer', 'user_issue_notes.answer',
+       'issues.title', 'pull_requests.title', 'issue_events.from_title', 'issue_events.to_title', 'research_items.title', 'agent_lessons.text', 'agent_lessons.note', 'card_questions.answer', 'user_issue_notes.answer',
        'tutorial_videos.title', 'tutorial_videos.description', 'youtube_channels.title', 'tutorial_inputs.reply_done', 'tutorial_inputs.reply_done_by',
        'tutorial_suggestions.title', 'tutorial_suggestions.detail', 'tutorial_suggestions.fix_note', 'tutorial_suggestions.pictures', 'tutorial_suggestions.after_pictures', 'tutorial_suggestions.answers',
        -- how many Claude tokens an agent's session used: a count, not a key (migration 20261217063000_claude_sessions.sql)

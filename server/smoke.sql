@@ -186,6 +186,13 @@ do $$ declare n int; begin
   if public.record_blob('org1', 'L1', 'zzz', 7) then raise exception 'record_blob must be idempotent'; end if;
   select count(*) into n from public.events e where e.stream_id = 'L1' and e.type = 'v1.BlobInvalidated';
   if n <> 1 then raise exception 'expected one BlobInvalidated, got %', n; end if;
+  -- A file found gone and sent again is confirmed again, once each time (LAN-683): the size and hash are the same.
+  perform public.invalidate_blob('org1', 'L1', 'zzz', 'not in the bucket');
+  if not public.record_blob('org1', 'L1', 'zzz', 7) then raise exception 'a file sent again after it was lost must be confirmed again'; end if;
+  if public.record_blob('org1', 'L1', 'zzz', 7) then raise exception 'record_blob must be idempotent after an invalidation too'; end if;
+  if (select e.type from public.events e where e.stream_id = 'L1' and e.payload->>'hash' = 'zzz' order by e.hlc desc limit 1) <> 'v1.BlobStored' then
+    raise exception 'the latest word on a file sent again must be that it is stored';
+  end if;
 end $$;
 
 -- 5d. Malformed payloads are refused at the door (the log cannot be edited later).

@@ -61,9 +61,12 @@ describe('job runner', () => {
     expect(JOBS['blob-reconcile']).toMatchObject({ job: 'blob_reconcile', entrypoint: ['node', 'reconcile.mjs'], timeLimitMs: 120 * 60_000 });
   });
 
-  it('hands the canary the database alone and the reconciliation the Worker\'s address too, refusing without it', () => {
+  it('hands the canary the database alone and the reconciliation the Worker\'s address and Backblaze\'s key too, refusing without the address', () => {
     expect(jobEnv('fold-canary', v2)).toEqual({ env: { ...db, LANGQUEST_JOB: 'fold-canary', NODE_OPTIONS: '--max-old-space-size=3072' } });
-    expect(jobEnv('blob-reconcile', v2)).toEqual({ env: { ...db, LANGQUEST_JOB: 'blob-reconcile', NODE_OPTIONS: '--max-old-space-size=3072', API_URL: 'https://next.langquest.org' } });
+    const check = { ...db, LANGQUEST_JOB: 'blob-reconcile', NODE_OPTIONS: '--max-old-space-size=3072', API_URL: 'https://next.langquest.org' };
+    expect(jobEnv('blob-reconcile', v2)).toEqual({ env: { ...check, SECOND_COPY_B2_KEY: 'id:b2' } });
+    // Why: the nightly check of R2 must not wait for the second copy's key. Without it the job runs, and asks Backblaze for nothing.
+    expect(jobEnv('blob-reconcile', { ...v2, SECOND_COPY_B2_KEY: undefined })).toEqual({ env: check });
     expect(jobEnv('blob-reconcile', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
   });
 
@@ -91,10 +94,10 @@ describe('job runner', () => {
     });
     expect(jobEnv('second-copy', { ...v2, SECOND_COPY_B2_KEY: undefined })).toEqual({ skip: 'disabled' });
     expect(jobEnv('second-copy', { ...v2, API_URL: undefined })).toEqual({ refuse: expect.stringContaining('API_URL') });
-    // No other job gets Backblaze's key.
+    // Only the nightly check of R2 gets Backblaze's key beside it.
     for (const key of Object.keys(JOBS) as (keyof typeof JOBS)[]) {
       const got = jobEnv(key, v2);
-      if (key !== 'second-copy') expect('env' in got && Object.keys(got.env)).not.toContain('SECOND_COPY_B2_KEY');
+      if (key !== 'second-copy' && key !== 'blob-reconcile') expect('env' in got && Object.keys(got.env)).not.toContain('SECOND_COPY_B2_KEY');
     }
   });
 

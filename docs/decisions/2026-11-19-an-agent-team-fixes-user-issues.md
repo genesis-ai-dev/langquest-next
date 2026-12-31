@@ -1,6 +1,6 @@
 # An agent team fixes user issues, and a rule in code says which fixes merge without a person
 
-Date: 2026-11-19 · By: Caleb Koster · Status: accepted
+Date: 2026-11-19 · By: Caleb Koster · Status: partly superseded by 2026-12-31-a-fix-with-no-choice-merges-after-one-day
 
 Reason: more than 30 pull requests were open because every one waited for a
 developer to merge it by hand, and many were left behind. Decision 202's

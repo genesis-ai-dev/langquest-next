@@ -155,34 +155,58 @@ export function ListLine(props: { children: ReactNode; right?: ReactNode; onPres
 
 // ---- report blocks -----------------------------------------------------------------
 
-/** Recorded and done as two labelled bars with counts. */
-export function ProgressPair(props: { total: number; recorded: number; done: number }) {
-  const { total, recorded, done } = props;
+/**
+ * Recorded and done as two labelled bars with counts. The words are never cut
+ * or broken. In a `narrow` place (a table's column) they stand over the bar,
+ * which keeps the whole width however long they are.
+ */
+export function ProgressPair(props: { total: number; recorded: number; done: number; narrow?: boolean }) {
+  const { total, recorded, done, narrow } = props;
   return (
     <View style={{ gap: space.xs }}>
-      {([['recorded', t('reports.progress.recorded'), recorded, 'brand'], ['done', t('reports.progress.done'), done, 'green']] as const).map(([key, label, n, tone]) => (
-        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Text style={[txt.xs, { width: 64 }]}>{label}</Text>
-          <View style={{ flex: 1 }}><Bar value={percent(n, total)} tone={tone} label={t('reports.progress.bar', { label, share: formatPercent(percent(n, total)) })} /></View>
-          <Text style={[txt.xs, { minWidth: 84, textAlign: 'right' }]}>{partOf(n, total)}</Text>
-        </View>
-      ))}
+      {([['recorded', t('reports.progress.recorded'), recorded, 'brand'], ['done', t('reports.progress.done'), done, 'green']] as const).map(([key, label, n, tone]) => {
+        const bar = <Bar value={percent(n, total)} tone={tone} label={t('reports.progress.bar', { label, share: formatPercent(percent(n, total)) })} />;
+        return narrow ? (
+          <View key={key}>
+            <View style={styles.wordsOverBar}>
+              <Text style={txt.xs}>{label}</Text>
+              <Text style={txt.xs}>{partOf(n, total)}</Text>
+            </View>
+            {bar}
+          </View>
+        ) : (
+          <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <Text style={[txt.xs, { minWidth: 96, flexShrink: 0 }]}>{label}</Text>
+            <View style={{ flex: 1 }}>{bar}</View>
+            <Text style={[txt.xs, { minWidth: 84, flexShrink: 0, textAlign: 'right' }]}>{partOf(n, total)}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/** Gospels, New Testament and Old Testament recorded, as three small bars. */
+/**
+ * Gospels, New Testament and Old Testament recorded, as three small bars. The
+ * short names and the percents are columns as wide as the longest of the
+ * language showing ("G", "B. Tipan"), so none breaks and the bars line up.
+ */
 export function CoverageMini(props: { coverage: Coverage; name: string }) {
+  const scopes = [['gospels', 'brand'], ['nt', 'green'], ['ot', 'amber']] as const;
   return (
-    <View style={{ gap: 4 }}>
-      {([['gospels', 'brand'], ['nt', 'green'], ['ot', 'amber']] as const).map(([s, tone]) => (
-        <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-          <Text style={[txt.xs, { width: 24 }]} accessibilityLabel={scopeLabel(s)}>{scopeShort(s)}</Text>
-          <View style={{ flex: 1 }}><Bar value={props.coverage[s]} tone={tone} height={6}
-            label={t('reports.coverage.miniBar', { name: props.name, scope: scopeLabel(s), share: formatPercent(props.coverage[s]) })} /></View>
-          <Text style={[txt.xs, { width: 48, textAlign: 'right' }]}>{pctText(props.coverage[s])}</Text>
-        </View>
-      ))}
+    <View style={{ flexDirection: 'row', gap: space.xs }}>
+      <View style={[styles.miniColumn, { minWidth: 24 }]}>
+        {scopes.map(([s]) => <Text key={s} style={txt.xs} accessibilityLabel={scopeLabel(s)}>{scopeShort(s)}</Text>)}
+      </View>
+      <View style={[styles.miniColumn, { flex: 1, justifyContent: 'space-around' }]}>
+        {scopes.map(([s, tone]) => (
+          <Bar key={s} value={props.coverage[s]} tone={tone} height={6}
+            label={t('reports.coverage.miniBar', { name: props.name, scope: scopeLabel(s), share: formatPercent(props.coverage[s]) })} />
+        ))}
+      </View>
+      <View style={[styles.miniColumn, { minWidth: 32 }]}>
+        {scopes.map(([s]) => <Text key={s} style={[txt.xs, { textAlign: 'right' }]}>{pctText(props.coverage[s])}</Text>)}
+      </View>
     </View>
   );
 }
@@ -275,5 +299,7 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   swatch: { width: 14, height: 14, borderRadius: 3 },
+  miniColumn: { gap: 4, flexShrink: 0 },
+  wordsOverBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.sm },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border }
 });

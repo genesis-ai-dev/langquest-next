@@ -164,7 +164,8 @@ export const thePathOfAPassage: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => button(page, /^1\. Record/),
-      say: 'She studies the passage first. Then she records it in her own language, one part at a time. LangQuest keeps the parts as a draft.'
+      // No study guide fits this passage: the screen says so and Record is step 1, so the line names no studying.
+      say: 'She records it in her own language, one part at a time. LangQuest keeps the parts as a draft.'
     },
     back,
     open('Luke 15:11–32', 'This passage is recorded.'),

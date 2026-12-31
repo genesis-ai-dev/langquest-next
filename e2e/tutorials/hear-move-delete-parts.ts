@@ -55,8 +55,12 @@ export const hearMoveDeleteParts: Tutorial = {
     },
     {
       screen: 'workspace',
+      part: (page) => partRow(page, 4),
+      say: 'In this example, part four is a mistake, and you do not need it.'
+    },
+    {
+      screen: 'workspace',
       part: (page) => button(page, 'Play Part 4'),
-      say: 'In this example, part four is a mistake, and you do not need it.',
       tap: true,
       stay: 2.4
     },

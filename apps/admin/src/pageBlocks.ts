@@ -235,7 +235,7 @@ function nearbyView(d) {
 /** Each server job in plain words; its code name stays in its help and in All the details. */
 const JOB_WORDS = {
   account_delete: 'Delete accounts people asked to delete', blob_reconcile: 'Nightly check of recordings against the log', daily_totals: 'Daily totals for the charts',
-  fold_canary: 'Nightly check that saved copies are right', issues_copy: 'Copy the Linear issues into the database (ended on 2026-12-22)', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard', ops_growth: 'Count new people and who stays',
+  fold_canary: 'Nightly check that saved copies are right', github_pulls: 'Read the pull requests on GitHub', issues_copy: 'Copy the Linear issues into the database (ended on 2026-12-22)', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard', ops_growth: 'Count new people and who stays',
   projection: 'Bring each language up to date', projection_large: 'Bring the large languages up to date', push_delivery: 'Send phone notifications',
   second_copy: 'Copy new recordings to Backblaze', snapshot: 'Make the downloads for each language', snapshot_purge: 'Remove old downloads', tutorial_comments: 'Read comments on the tutorial videos',
   tutorial_intake: 'Take in new tutorial films', tutorial_publish: 'Put tutorial videos on YouTube', tutorial_review: 'Claude’s look at the tutorial videos',
@@ -252,9 +252,27 @@ function serverJobState(j, now) {
   if (now && now.running) return ['run', 'Runs now'];
   return ['ok', 'In order'];
 }
+/**
+ * The state of the phone notifications, from what arrived and not from the runs: a run with nothing to send is in
+ * order, so every notification of a week failed while the page said In order (2026-12-31). sends: diag.ops_push. null
+ * when nothing failed since the last that arrived, and before migration 20261231200000_dashboard_numbers.sql.
+ */
+function pushSendsState(sends) {
+  const failed = Number((sends && sends.failedSince) || 0);
+  if (!failed) return null;
+  const since = sends.lastArrivedAt ? ' The newest that arrived is of ' + dayOf(sends.lastArrivedAt) + '.' : '';
+  const quiet = Date.parse(sends.lastSentAt || '') <= Date.parse(sends.lastFailedAt || '');
+  return [quiet ? 'warn' : 'bad', (failed === 1 ? 'The last notification' : 'The last ' + failed + ' notifications') + ' did not arrive.' + since +
+    (quiet ? ' None went after ' + dayOf(sends.lastFailedAt) + ', so no send shows yet that a repair works.' : '')];
+}
+/** Jobs the team ended: no run is what is wanted (issues_copy, "Stopped" in red for 9 days). */
+const ENDED_JOBS = new Set(['issues_copy']);
 const STATE_RANK = { bad: 0, warn: 1, run: 2, ok: 3 };
-function jobRows(jobs, now) {
-  return (jobs || []).map((j) => ({ j, name: jobWords(j.job), state: serverJobState(j, (now || {})[j.job]) }))
+function jobRows(jobs, now, sends) {
+  return (jobs || []).map((j) => {
+    const state = ENDED_JOBS.has(j.job) ? ['ok', 'Ended, as planned'] : serverJobState(j, (now || {})[j.job]);
+    return { j, name: jobWords(j.job), state: (j.job === 'push_delivery' && state[0] !== 'bad' && pushSendsState(sends)) || state };
+  })
     .sort((a, b) => STATE_RANK[a.state[0]] - STATE_RANK[b.state[0]] || a.name.localeCompare(b.name));
 }
 
@@ -421,12 +439,12 @@ document.addEventListener('click', (e) => {
 
 // ---- User issues -----------------------------------------------------------------------------
 function issueCounts() {
-  const d = okData(results, 'userissues');
+  const d = countedIssues();
   if (!d) return null;
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
   const claims = mineClaims();
   const ways = (d.issues || []).map((r) => claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims));
-  return { d, count: issueTabs(ways, null).count };
+  return { d, count: issueTabs(ways, null, unlistedIssues(d)).count, you: decisions(ways) };
 }
 PAGE_BLOCKS.userissues = () => {
   const c = issueCounts();
@@ -436,26 +454,27 @@ PAGE_BLOCKS.userissues = () => {
 function reportsData() { return okData(results, 'userreports'); }
 // Each open problem a person sent is a row that needs a person: the menu, the sentence and the page count them.
 PAGE_NEED.userreports = () => { const d = reportsData(); return d ? reportsOpen(d.reports) : 0; };
-PAGE_YOU.userissues = () => { const c = issueCounts(); return c ? c.count.you || 0 : null; };
+PAGE_YOU.userissues = () => { const c = issueCounts(); return c ? c.you : null; };
 PAGE_SAY.userissues = () => {
   const c = issueCounts();
   if (!c) return null;
   // What waits on you is the page's count (PAGE_YOU), said once after this.
-  return (c.d.open ? countOf(c.d.open, 'problem is', 'problems are') + ' open.' : 'No problem is open.') + (c.d.last ? ' The watch last looked ' + ago(c.d.last.at) + '.' : '');
+  const open = c.count.all - c.count.closed;
+  return (open ? countOf(open, 'problem is', 'problems are') + ' open.' : 'No problem is open.') + (c.d.last ? ' The watch last looked ' + ago(c.d.last.at) + '.' : '');
 };
 
 // ---- Research --------------------------------------------------------------------------------
 function researchCounts() {
-  const d = okData(results, 'research');
+  const d = researchNow();
   if (!d) return null;
-  const ways = (d.items || []).map((i) => researchWay(i, i.issue && d.fixes ? d.fixes[i.issue] : null, i.issue && d.notes ? d.notes[i.issue] : null));
-  return { d, count: researchTabs(ways, null).count, rep: researchReport(d.reports, null) };
+  const ways = (d.items || []).map((i) => { const fix = i.issue && d.fixes ? d.fixes[i.issue] : null; return researchWay(i, fix, i.issue && d.notes ? d.notes[i.issue] : null, laterOf(fix)); });
+  return { d, count: researchTabs(ways, null, d.unlisted).count, you: decisions(ways), rep: researchReport(d.reports, null) };
 }
 PAGE_BLOCKS.research = () => {
   const c = researchCounts();
   return c && c.d.items && c.d.items.length ? tabStrip('Where the findings are, 90 days', 'rtab', RESEARCH_TABS, c.count, 'you') : '';
 };
-PAGE_YOU.research = () => { const c = researchCounts(); return c ? c.count.you || 0 : null; };
+PAGE_YOU.research = () => { const c = researchCounts(); return c ? c.you : null; };
 PAGE_SAY.research = () => {
   const c = researchCounts();
   if (!c) return null;
@@ -525,7 +544,7 @@ PAGE_BLOCKS.jobs = () => {
   if (!d || !(d.jobs || []).length) return '';
   const c = okData(results, 'container');
   const now = c ? Object.fromEntries((c.jobs || []).map((j) => [j.job, j])) : {};
-  return block('Each job, last 2 days', 0, '', '<div class="jrows">' + jobRows(d.jobs, now).map((r) =>
+  return block('Each job, last 2 days', 0, '', '<div class="jrows">' + jobRows(d.jobs, now, (okData(results, 'push') || {}).sends).map((r) =>
     '<div class="jrow"><span class="jdot ' + r.state[0] + '" aria-hidden="true"></span><span class="jname"><b data-help="' + esc('Code name: ' + r.j.job + (r.j.runs_on ? ', runs on ' + r.j.runs_on : '') + '.') + '">' + esc(r.name) + '</b>' +
     '<small>' + esc(r.state[1]) + (r.j.last_at ? ' · last run ' + esc(ago(r.j.last_at)) : '') + '</small></span>' +
     '<span class="jnum"><b>' + num(r.j.runs) + '</b> runs' + (r.j.failures ? ' · <span class="bad">' + num(r.j.failures) + ' failed</span>' : '') + '</span></div>').join('') + '</div>');

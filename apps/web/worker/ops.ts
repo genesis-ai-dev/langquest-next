@@ -12,6 +12,25 @@ export function isOpsPath(pathname: string): boolean {
   return pathname === '/ops-dashboard' || pathname.startsWith('/ops-dashboard/') || pathname.startsWith('/ops/api/');
 }
 
+/** Where the dashboard and the timing samples live. */
+const DASHBOARD_HOST = 'app.langquest.org';
+
+/**
+ * `next.` serves the same pages, but a browser keeps a sign-in per address:
+ * someone signed in at one address who opened a link to the other had to sign
+ * in again. So a page that signs in with the dashboard's sign-in sends its
+ * reader from `next.` to `app.`; the browser keeps what is after the #. The
+ * API is not sent on, because a redirect drops the token (docs/cloudflare.md
+ * step 12), and neither is a page's script.
+ */
+export function toDashboardHost(request: Request): Response | null {
+  const url = new URL(request.url);
+  const page = url.pathname === '/timings-review' || (isOpsPath(url.pathname) && !url.pathname.startsWith('/ops/api/') && !url.pathname.endsWith('.js'));
+  if (url.hostname !== 'next.langquest.org' || !page || (request.method !== 'GET' && request.method !== 'HEAD')) return null;
+  url.hostname = DASHBOARD_HOST;
+  return new Response(null, { status: 302, headers: { location: url.toString(), 'cache-control': 'no-store' } });
+}
+
 const plain = (text: string) => new Response(text, {
   status: 503,
   headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }

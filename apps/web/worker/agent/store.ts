@@ -166,11 +166,15 @@ export function supabaseAgentStore(service: SupabaseClient): AgentStore {
     },
     async revokeToken(id, profileId) {
       const at = new Date().toISOString();
+      // The review links it shared close first (decisions.md 72): these are separate requests, and a token that is
+      // revoked cannot be revoked again, so links left open by a failure after it would stay open until they expire.
+      // `created_by` is the token's person, so nobody closes the links of a token that is not theirs.
+      must('review_links revoke with token', await service.from('review_links').update({ revoked_at: at })
+        .eq('token_id', id).eq('created_by', profileId).is('revoked_at', null));
       const data = must('api_tokens revoke', await service.from('api_tokens').update({ revoked_at: at })
         .eq('id', id).eq('profile_id', profileId).is('revoked_at', null).select('id'));
       if ((data as Row[]).length === 0) return false;
-      // The review links it shared close with it (decisions.md 75), and its webhooks stop (101).
-      must('review_links revoke with token', await service.from('review_links').update({ revoked_at: at }).eq('token_id', id).is('revoked_at', null));
+      // Its webhooks stop after it (101): when this fails, the next look (dispatch.ts) stops those of a revoked token.
       must('api_webhooks stop with token', await service.from('api_webhooks').update({ disabled_at: at, disabled_reason: 'token_revoked' }).eq('token_id', id).is('disabled_at', null));
       return true;
     },

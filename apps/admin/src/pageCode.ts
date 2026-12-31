@@ -33,9 +33,10 @@ const JOB_SAID = {
   'phone-uploads.yml': ['Test of thousands of uploads', 'Sends a pile of waiting recordings from an Android phone, when someone starts it'],
   'release-branches.yml': ['Fixes to older store builds', 'Copies fixes to the builds in the stores'],
   'release-copy-conflict.yml': ['Copy conflicts', 'Asks for help when a fix does not copy'],
-  'linear-sync.yml': ['Issue links', 'Moves the issues that a merge names or fixes'],
+  'linear-sync.yml': ['Issue links', 'Moves the issues that a merge names or fixes, and reads the fixes that wait again each day'],
   'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey'],
   'timings.yml': ['Verse timings for Bible audio', 'Makes verse timings for Bible Brain audio that has none'],
+  'help-recordings.yml': ['Recordings of new help words', 'Records the new words of the ? help in each app language each Sunday'],
   'video-copies.yml': ['Video copies for phones', 'Makes small phone copies of the dictionary videos each Monday'],
   'app-agents.yml': ['Agents that use the app', 'Agents act as new people and as a team, follow real teams by counts, and invent hard situations, each Saturday'],
   'agent-sandbox.yml': ['Fix team machine check', 'Checks the walls of the fix team\'s machine when a change touches them']
