@@ -507,3 +507,24 @@ Expected:
 - Step 1: the day in "Figures as of" is in the app's language ("27 Dis,
   2026" in Hausa), never in English ("Dec 27, 2026").
 - Step 2: each day's heading is too ("Lahadi, Dis 27").
+
+### RPT-024 Short labels, counts and bars stay whole
+Roles: COORD · Priority: P2 · Platforms: Web (1280 px, 768 px) · Run: Auto
+
+Preconditions:
+- Each app language in turn.
+- Alpha has as many passages as the largest languages in use (5,284 of
+  5,984 recorded).
+
+Steps:
+1. Reports, "Languages": look at Alpha's row in the table.
+2. Tap "Alpha" and look at "Books".
+
+Expected:
+- Step 1: under "Scripture recorded" the short names of the Gospels, the
+  New Testament and the Old Testament are each on one line, and their bars
+  line up. Under "Passages" the words and the counts stand over their bars,
+  each on one line. No bar is shorter than 40 px, and nothing leaves its
+  column.
+- Step 2: "Recorded" and "Done" are each on one line beside their bars
+  ("Vimerekodiwa" and "Vimekamilika" in Swahili).
