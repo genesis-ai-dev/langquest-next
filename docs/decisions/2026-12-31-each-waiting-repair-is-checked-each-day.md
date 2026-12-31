@@ -44,3 +44,8 @@ of a function that takes a change back, and a problem that is gone.
 
 Reverse if: for a month the check finds nothing that a person would have missed,
 or it sends good fixes back to be written again more often than bad ones.
+
+Amended (2026-12-31, Caleb Koster): the line in the pull request stays, since the
+fix team writes it there, but nobody else reads it. One reader puts it in the
+database (`ops.pull_requests`, `server/pulls.ts`), and the dashboard reads that:
+[the ops dashboard keeps each fact once](./2026-12-31-one-list-and-one-rule-for-the-dashboard.md).

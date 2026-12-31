@@ -51,6 +51,7 @@ import { ownTimingsOf, timingJobsDeps } from './timingJobs';
 import { timingReviewRpc } from './timingReview';
 import { keepVideoPlaces } from './tutorialPlaces';
 import { userIssuesDeps } from './userIssues';
+import { GITHUB_EVENTS_PATH, githubEventsDeps, handleGithubEvents, pullsTick } from './pulls';
 
 export { OrgSnapshot } from './orgSnapshot';
 export { JobRunner } from './jobs';
@@ -165,7 +166,8 @@ export default {
   // The Worker's crons (wrangler.jsonc). The job tick, every five minutes,
   // starts the server's heavy jobs in their container (jobs.ts, decisions.md
   // 141): the projection pass each time, the v2 import every 15 minutes. The
-  // import tick, every minute, builds organizations' imports (importTurn). The
+  // import tick, every minute, builds organizations' imports (importTurn) and
+  // reads the repository's pull requests when it is time (pulls.ts). The
   // other, every ten, publishes verse timings asked for LangQuest's own
   // sources (worker/timings.ts), looks at published imports' sources for what
   // is new, deletes expired device grants and backup uploads past their week,
@@ -184,6 +186,8 @@ export default {
     if (event.cron === IMPORT_TICK) {
       const sink = jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
       ctx.waitUntil(importTurn(env).then((run) => (run ? sink(run) : undefined)));
+      // The repository's pull requests, for a message of GitHub that got lost (pulls.ts).
+      ctx.waitUntil(pullsTick(env, event.scheduledTime).then((run) => (run ? sink(run) : undefined)));
       flushTally(env, ctx);
       return;
     }
@@ -371,6 +375,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
       secret: env.WEBHOOK_POKE_SECRET,
       wake: (orgId) => ctx.waitUntil(env.ORG_SNAPSHOTS.get(env.ORG_SNAPSHOTS.idFromName(orgId)).webhookPoke(orgId))
     });
+  }
+  // GitHub says that a pull request or main changed (pulls.ts); the Worker then reads it from GitHub itself.
+  if (url.pathname === GITHUB_EVENTS_PATH) {
+    return handleGithubEvents(request, githubEventsDeps(env, (p) => ctx.waitUntil(p), jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY)));
   }
   // Verified here against the project's signing keys when it has
   // asymmetric ones (the keys are fetched once and cached); otherwise

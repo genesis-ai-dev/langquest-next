@@ -55,12 +55,12 @@ export async function timeRequest(
 }
 
 /**
- * The doors only the team's own GitHub workflows use, each with the job's OIDC token: the watch for user
+ * The doors only the team's own GitHub workflows use, each with the job's OIDC token, and GitHub's webhook: the watch for user
  * issues, questions from the ops dashboard's cards, the tutorial review and the filming. The watch's read and
  * the cards' check of resolved lines wait for the whole ops dashboard (apps/admin/src/lines.ts), 7 to 20 s
  * since 2026-11-17; timed with people's requests in `other`, they made it look slow (LAN-328).
  */
-const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/card-pictures', '/api/stuck-look', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions', '/api/agent-runs', '/api/help-recordings', '/api/backup-files', '/api/contact-emails'];
+const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/card-pictures', '/api/stuck-look', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions', '/api/agent-runs', '/api/help-recordings', '/api/backup-files', '/api/contact-emails', '/api/github-events'];
 
 /** Which kind of request this is; null for what is not counted (the web app and its files). */
 export function routeClass(method: string, path: string): RouteClass | null {

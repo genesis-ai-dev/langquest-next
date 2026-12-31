@@ -524,8 +524,10 @@ without showing it, and once you have the ones you want, run
   Contents Read; an expiry.
 - **`OPS_RUN_GITHUB_TOKEN`** (not read-only, and on the app's Worker, not
   this one: a message to Claude starts its run at once,
-  `apps/web/worker/startRun.ts`; without it a message from a card waits for
-  the schedule, and the chat on the map does not answer). github.com > Settings > Developer
+  `apps/web/worker/startRun.ts`, and the pull requests are read into the
+  database, `docs/dashboard-truth.md`; without it a message from a card waits
+  for the schedule, the chat on the map does not answer, and no pull request
+  is kept). github.com > Settings > Developer
   settings > Fine-grained tokens > Generate. Resource owner
   `genesis-ai-dev`; only the `langquest-next` repository; Repository
   permissions: Actions Read and write, nothing else; an expiry. Then
