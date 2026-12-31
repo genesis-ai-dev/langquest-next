@@ -121,17 +121,20 @@ const RUN_ENDED = /ended before it wrote its verdict/;
  * issue where Claude stopped or asks a question, and those where Claude's run ended with no verdict. ways: each issue with its way (pageIssues.ts issueWay) and the agent team's record.
  */
 function issuesYou(ways) {
-  const out = { read: [], stopped: [], ended: [] };
+  const out = { read: [], fixes: 0, stopped: [], ended: [] };
   for (const w of ways) {
-    if (w.way.tab !== 'you') continue;
+    // One that Claude works on now needs no answer (pageIssues.ts waitsOnYou).
+    if (w.way.tab !== 'you' || w.way.level === 'claude') continue;
     (w.way.pr ? out.read : w.fix && RUN_ENDED.test(w.fix.why || '') ? out.ended : out.stopped).push(w.row);
   }
+  // One pull request can fix several issues: it is one fix to read (pageIssues.ts decisions).
+  out.fixes = new Set(ways.filter((w) => w.way.tab === 'you' && w.way.level !== 'claude' && w.way.pr).map((w) => Number(w.way.pr.number))).size;
   return out;
 }
-/** issuesYou in a few words: "5 fixes to read · 4 where Claude stopped". */
+/** issuesYou in a few words: "5 fixes to read, for 9 issues · 4 where Claude stopped". */
 function issuesYouSaid(y) {
   const n = (list, one, many) => list.length ? list.length + ' ' + (list.length === 1 ? one : many) : '';
-  return [n(y.read, 'fix to read', 'fixes to read'), n(y.stopped, 'where Claude stopped', 'where Claude stopped'),
+  return [y.fixes ? y.fixes + (y.fixes === 1 ? ' fix to read' : ' fixes to read') + (y.read.length > y.fixes ? ', for ' + y.read.length + ' issues' : '') : '', n(y.stopped, 'where Claude stopped', 'where Claude stopped'),
     n(y.ended, 'where Claude\'s run ended with no answer', 'where Claude\'s run ended with no answer')].filter(Boolean).join(' · ');
 }
 
@@ -290,7 +293,7 @@ const foldRows = (rows) => rows.length <= OV_ROWS + 1 ? rows.join('') : rows.sli
 
 /** Each user issue with its way on the User issues page (pageIssues.ts issueWay) and the agent team's record: what issuesYou reads. */
 function issueWays() {
-  const d = okData(results, 'userissues');
+  const d = countedIssues();
   if (!d) return null;
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
   const claims = mineClaims();
@@ -363,7 +366,7 @@ function drawStart() {
   const plan = overviewPlan();
   const waiting = startPlan(SECTIONS, results, LEVELS).waiting.length;
   const now = Date.now();
-  const work = claudeWork(userIssuesData(), now);
+  const work = claudeWork(countedIssues(), now);
   const store = storeWaits(results.pipeline && results.pipeline.state === 'ok' ? results.pipeline.data : null);
   const way = wayItems(plan, work, store, now);
   const claude = planOf(results, now);
@@ -398,6 +401,8 @@ function drawStart() {
   // You decide: a row for each page's own list, then a row for each part's lines.
   const ways = issueWays();
   const lists = plan.lists.map((l) => {
+    // The page's own count, which knows what GitHub says now: the part's line was counted before that.
+    if (l.g.id === 'research') return listRow(l.g, l.n, l.n + (l.n === 1 ? ' research item waits for a developer' : ' research items wait for a developer'));
     if (l.g.id !== 'userissues' || !ways) return listRow(l.g, l.n, l.said);
     const y = issuesYou(ways);
     // A run that ended with no verdict is a run that failed: one tap asks Claude to try each again.
