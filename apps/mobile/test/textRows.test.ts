@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { SqlDriver } from '@langquest-next/sync';
-import { SqliteSoundRows } from '../src/audio/soundRows';
+import { SqliteTextRows } from '../src/storage/textRows';
 
 /** node:sqlite driver, the test twin of the expo-sqlite driver in apps/mobile, with transactions. */
 function nodeDriver(): SqlDriver {
@@ -17,21 +17,21 @@ function nodeDriver(): SqlDriver {
   return driver;
 }
 
-// What a phone worked out about recordings' sound, out of the store its drafts are saved in.
-describe('the rows about recordings\' sound', () => {
+// What a phone keeps out of the store its drafts are saved in: recordings' bars and loudness, Bible Brain's answers.
+describe('the rows of a table of text by key', () => {
   it('keeps a row per key, the latest one', async () => {
     const driver = nodeDriver();
-    const rows = await SqliteSoundRows.open(driver);
+    const rows = await SqliteTextRows.open(driver, 'sound_rows');
     expect(await rows.get('bars:v1:a')).toBeNull();
     await rows.keep('bars:v1:a', '012');
     await rows.keep('bars:v1:a', '0vv');
     await rows.keep('loudness:v1:a', '{}');
-    expect(await (await SqliteSoundRows.open(driver)).get('bars:v1:a')).toBe('0vv');
+    expect(await (await SqliteTextRows.open(driver, 'sound_rows')).get('bars:v1:a')).toBe('0vv');
     expect(await rows.get('loudness:v1:a')).toBe('{}');
   });
 
   it('takes the older copies, however many, without writing over one kept since', async () => {
-    const rows = await SqliteSoundRows.open(nodeDriver());
+    const rows = await SqliteTextRows.open(nodeDriver(), 'sound_rows');
     await rows.keep('bars:v1:7', 'new');
     await rows.moveIn(Array.from({ length: 950 }, (_, i) => [`bars:v1:${i}`, `old${i}`] as const));
     expect(await rows.get('bars:v1:7')).toBe('new');
@@ -40,9 +40,11 @@ describe('the rows about recordings\' sound', () => {
 
   it('remembers that the older copies have all been moved', async () => {
     const driver = nodeDriver();
-    const rows = await SqliteSoundRows.open(driver);
+    const rows = await SqliteTextRows.open(driver, 'sound_rows');
     expect(await rows.allMoved()).toBe(false);
     await rows.noteAllMoved();
-    expect(await (await SqliteSoundRows.open(driver)).allMoved()).toBe(true);
+    expect(await (await SqliteTextRows.open(driver, 'sound_rows')).allMoved()).toBe(true);
+    await rows.keep('bars:v1:a', '012');
+    expect(await rows.keys()).toEqual(['bars:v1:a']);
   });
 });

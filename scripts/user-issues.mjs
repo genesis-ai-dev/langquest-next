@@ -11,9 +11,7 @@
 //   node scripts/user-issues.mjs thread-note <dir>
 //                                              a developer's Claude thread's note (NOTE_ISSUE, NOTE_TEXT), from a run
 //                                              it dispatched (scripts/fix-team.mjs note), to the Worker
-//   node scripts/user-issues.mjs fetch <dir>   first tells the Worker which of its issues closed or opened again
-//                                              (with the pull request that fixed each, when named);
-//                                              then what is new (watch.json), with what came with it in
+//   node scripts/user-issues.mjs fetch <dir>   what is new (watch.json), with what came with it in
 //                                              <dir>/evidence (its phones' records, never a picture a
 //                                              person sent), the team's issues (linear.json), and the issues
 //                                              other agents filed that the watch does not know yet (others.json);
@@ -59,23 +57,25 @@ import { fileURLToPath } from 'node:url';
 import { limit } from './flow.mjs';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
 import { isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
-import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, mergeSaidAt, MERGE_TRIES, TEAM_WORKS, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
-import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, agentIssueLooked, agentIssuesToAdd, claudeTakes, nightlyNoResult, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
+import { DAY_HOURS, dayEnd, dayOf, ENDED, gate, gateInput, github as githubAs, graphql, markReady, saidWhen, waitedItsDay, LABELS, MERGE_MARK, mergeSaidAt, MERGE_TRIES, TEAM_WORKS, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
+import { LIMITS, backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, agentIssueLooked, agentIssuesToAdd, claudeTakes, nightlyNoResult, noteReopenComment, plural, redact, text } from './user-issues-text.mjs';
 import { issuesDoor } from './issues-door.mjs';
 import { LINEAR_DAYS, watchIssues } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { FILM_STILL, filmStillOf } from './film-still.mjs';
+import { fileOthers, othersSaid } from './user-issues-others.mjs';
+import { checksIn, PHONE_SAID, phonePicture, phonesSaw, pictureChecks } from './phone-seen.mjs';
 import { askStrategist, needsPlan, planSummary, RAISED_MARK, raisedComment, toRaise } from './user-issues-plan.mjs';
 import { messagesOf, refusedOf } from './claude-usage.mjs';
-import { approvedVersion, branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, filmsToTake, goesFirst, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, fixPullsWaiting, FIX_PULLS_MAX, notesForClaude, orderForClaude, orderWhilePullsWait, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { approvedVersion, branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, filmsToTake, goesFirst, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, mostUrgentFirst, notesForClaude, orderForClaude, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
-export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
+export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, redact, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
 export { LINEAR_DAYS, statusFor, watchIssues } from './user-issues-linear.mjs';
 export { API, AUDIENCE, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, phoneFacts, PHONES_PER_KIND, privateOf, quotedBySomeone, withEvidence } from './user-issues-evidence.mjs';
 export { askOf, BUILD_LINE, buildReads, kindLogs, LOGS_BATCH, LOGS_DAY, LOGS_KINDS, LOGS_MINUTES, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs } from './user-issues-logs.mjs';
-export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, FILM_FAULTS_MAX, filmsToTake, goesFirst, hurtsTeams, notesToTake, notesForClaude, notMerging, OPEN_AGAIN, orderToTake, orderForClaude, orderWhilePullsWait, fixPullsWaiting, FIX_PULLS_MAX, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
+export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, FILM_FAULTS_MAX, filmsToTake, goesFirst, hurtsTeams, notesToTake, notesForClaude, notMerging, OPEN_AGAIN, orderToTake, orderForClaude, mostUrgentFirst, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
 
 export { oldPathsOf, pathsOf };
 
@@ -87,29 +87,6 @@ async function captureLogs(dir) {
   const got = await saveLogs(dir, watch);
   writeFileSync(path, JSON.stringify(got.watch, null, 2));
   output({ logs: got.saved, back: got.watch.logsBack ?? 0 });
-}
-
-/**
- * How many of the fix team's pull requests wait (fixPullsWaiting), read with the job's own read-only token: those
- * whose issue is still open. When the issues cannot be read, each open pull request counts.
- * 0 when GitHub cannot say: a failed read never stops the fix team.
- */
-async function fixPullsOpen(api) {
-  try {
-    let pulls = [];
-    for (let page = 1; page <= 5; page += 1) {
-      const got = await githubAs('GET', `/pulls?state=open&per_page=100&page=${page}`);
-      if (got.status !== 200 || !Array.isArray(got.json)) throw new Error(`GitHub answered ${got.status}`);
-      pulls = pulls.concat(got.json);
-      if (got.json.length < 100) break;
-    }
-    const closed = await api.states(fixPullsWaiting(pulls)).then((read) => read.filter((i) => isClosedState(i.state)).map((i) => i.identifier)).catch(() => []);
-    if (closed.length) console.log(`${closed.join(', ')}: closed, so the open pull request of its fix does not count as one that waits`);
-    return fixPullsWaiting(pulls, closed).length;
-  } catch (e) {
-    console.log(`::warning::could not count the fix pull requests that wait (${e instanceof Error ? e.message : e}); new fixes start as before`);
-    return 0;
-  }
 }
 
 /** The team's issues, through the door for the jobs (scripts/issues-door.mjs): the job needs `id-token: write`. */
@@ -128,23 +105,8 @@ const headSha = () => execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'ut
 
 async function fetchWatch(dir) {
   mkdirSync(dir, { recursive: true });
+  // What it says about each issue is what the issues list says at this moment (ops.issue_follow in the database).
   let watch = await call('GET');
-  // Issues closed are closed for the watch before anything is looked at, so a fixed
-  // problem is neither commented on as grown nor handed to Claude.
-  if (watch.issues?.length) {
-    // The issues in the order too: the research's have no kind of the watch's, and their priority says which go first.
-    const waits = (Array.isArray(watch.order) ? watch.order : []).filter((o) => !watch.issues.some((i) => i.issue === o.issue));
-    const read = [...(await linearClient().states(watch.issues.map((i) => i.issue))), ...(waits.length ? await linearClient().states(waits.map((o) => o.issue)) : [])];
-    const states = statesToSend(watch.issues, read, gitMerges());
-    // Each open issue's priority, for the order the fix team takes them (docs/agent-team.md "Which issue Claude takes first").
-    const priorities = prioritiesToSend([...watch.issues, ...waits], read);
-    if (states.length || priorities.length) {
-      const done = await call('POST', { sha: headSha(), runUrl: runUrl(process.env), looked: [], grew: [], states, priorities });
-      for (const s of states) console.log(`${s.issue} is ${s.state}: ${s.closed ? `closed for the watch${s.fixedBy ? `, fixed by PR ${s.fixedBy}` : ''}` : 'open'}`);
-      console.log(`told the Worker: ${done.closed} closed, ${done.reopened} open again`);
-      watch = await call('GET');
-    }
-  }
   if (watch.look.length) watch = { ...watch, look: withEvidence(watch.look, await fetchEvidence(dir, evidencePlan(watch.look))) };
   writeFileSync(join(dir, 'watch.json'), JSON.stringify(watch, null, 2));
   const busy = watch.look.length > 0 || watch.grew.length > 0;
@@ -207,7 +169,6 @@ async function file(dir) {
   const merges = plan.fixed.length ? gitMerges() : null;
   // Every issue this run filed; they wait in the order with the others (orderToTake).
   const fixes = [];
-  const priorities = [];
   const plans = {};
   const diagrams = [];
 
@@ -226,7 +187,6 @@ async function file(dir) {
       }
       for (const k of kinds) looked.push(lookedOf(k, 'filed', issue, null, { title: f.title, context: f.context, problem: f.problem, known: f.known, solution: f.solution }));
       fixes.push(issue.identifier);
-      priorities.push({ issue: issue.identifier, priority: f.priority });
       plans[issue.identifier] = f.manager;
       if (f.steps) diagrams.push({ issue: issue.identifier, steps: f.steps });
       console.log(`filed ${issue.identifier}, priority ${f.priority}: ${f.keys.join(', ')}`);
@@ -249,9 +209,8 @@ async function file(dir) {
       // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
       const reopen = isClosedState(issue.state);
       if (reopen) {
-        const state = openState(issue.identifier, await api.reopen(issue.id));
-        // The Worker takes each issue's state once.
-        if (!opened.some((o) => o.issue === state.issue)) opened.push(state);
+        await api.reopen(issue.id);
+        opened.push(issue.identifier);
       }
       for (const kind of kinds) looked.push(lookedOf(kind, 'known', issue, null, { context: k.context, problem: k.problem, known: k.known, solution: k.solution }));
       console.log(`known ${issue.identifier}${reopen ? ', reopened' : ''}: ${k.keys.join(', ')}`);
@@ -328,7 +287,8 @@ async function file(dir) {
     try {
       const issue = await api.issue(id);
       if (!issue || !isClosedState(issue.state)) continue;
-      opened.push(openState(issue.identifier, await api.reopen(issue.id)));
+      await api.reopen(issue.id);
+      opened.push(issue.identifier);
       const film = watch.notes.some((n) => n.issue === id && n.claude === true);
       await api.comment(issue.id, noteReopenComment(run, film));
       console.log(`reopened ${id}: ${film ? 'Claude\'s look at the tutorial films' : 'an admin\'s instruction'} from the ops dashboard waits on it`);
@@ -337,8 +297,6 @@ async function file(dir) {
     }
   }
   // An admin's instruction goes first (docs/agent-team.md "Which issue Claude takes first").
-  const waitingPulls = off ? 0 : await fixPullsOpen(api);
-  const pullsFull = waitingPulls > FIX_PULLS_MAX;
   const notes = notesForClaude(watch.notes);
   const noted = off ? { fixes: [], taken: [] } : notesToTake(notes, []);
   // The issues other agents filed that the watch does not know yet: each a kind of its own, filed under its issue, so
@@ -360,8 +318,8 @@ async function file(dir) {
     }
   }
   // What was done goes back first, also when some of it failed, so it is not done twice: then the new issues are in the order.
-  if (looked.length || grew.length || opened.length || noted.taken.length || diagrams.length || priorities.length) {
-    const done = await call('POST', { sha: headSha(), runUrl: run, looked, grew, states: opened, notes: noted.taken.map((n) => ({ id: n, taken: true })), diagrams, priorities });
+  if (looked.length || grew.length || noted.taken.length || diagrams.length) {
+    const done = await call('POST', { sha: headSha(), runUrl: run, looked, grew, notes: noted.taken.map((n) => ({ id: n, taken: true })), diagrams });
     console.log(`told the Worker: ${done.looked} kinds looked at, ${done.grew} grown${noted.taken.length ? `, ${done.taken ?? 0} instructions taken` : ''}`);
   }
   // Then every issue that waits for the fix team, the most important first: the new ones, the plans whose
@@ -374,19 +332,17 @@ async function file(dir) {
       return null;
     });
   }
-  // While more than FIX_PULLS_MAX of the team's fixes wait for a developer, no new fix starts but what a person sent and
-  // what can hurt the teams: the instructions above and the pull requests `follow` hands back go on (Caleb Koster, 2026-12-21, 2026-12-26).
-  if (pullsFull) console.log(`${waitingPulls} fix pull requests wait for a developer (more than ${FIX_PULLS_MAX}): no new fix starts but what a person sent and what can hurt the teams`);
-  // Who takes it, Claude or a person: the approved flow's check `who`.
-  if (order) order = orderWhilePullsWait(orderForClaude(order), waitingPulls);
+  // Who takes it, Claude or a person: the approved flow's check `who`. The most urgent goes first, however many fixes wait for a yes
+  // (docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md).
+  if (order) order = mostUrgentFirst(orderForClaude(order));
   let handed = [];
   if (order) {
-    // What a person sent and what can hurt the teams, then one fault that a film check found, then the rest of the order.
+    // What can hurt the teams and what a person sent, then one fault that a film check found, then the rest of the order.
     const first = orderToTake(order.filter(goesFirst), noted.fixes);
     noted.fixes.push(...first.take);
-    const films = filmsToTake(notes, noted.fixes, waitingPulls);
+    const films = filmsToTake(notes, noted.fixes);
     if (films.taken.length) {
-      await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: films.taken.map((n) => ({ id: n, taken: true })) });
+      await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], notes: films.taken.map((n) => ({ id: n, taken: true })) });
       noted.fixes.splice(0, noted.fixes.length, ...films.fixes);
     }
     const rest = orderToTake(order, noted.fixes);
@@ -396,7 +352,7 @@ async function file(dir) {
       const o = order.find((x) => x.issue === id);
       console.log(`${id}: number ${order.indexOf(o) + 1} of ${order.length} in the order (${o.from}): ${whyInOrder(o)}`);
     }
-  } else if (!off && !pullsFull) {
+  } else if (!off) {
     // Before the order's migration is there, or when it could not be read: as before, the new issues first,
     // then the instructions, the plans whose time came, the research's and the issues never tried, each the oldest first.
     const start = claudeTakes({ watch: true }) ? fixes.slice(0, FIX_MAX) : [];
@@ -412,11 +368,11 @@ async function file(dir) {
   // for a change (docs/agent-team.md "When a fix does not get into main"). They have room of their own.
   const repairs = off ? [] : repairsOf(process.env.REPAIRS).filter((id) => !noted.fixes.includes(id));
   noted.fixes.unshift(...repairs);
-  if (repairs.length) console.log(`${repairs.join(', ')}: back to the fix team, since the pull request did not get into main`);
+  if (repairs.length) console.log(`${repairs.join(', ')}: back to the fix team, since the pull request did not get into main or the daily check found something in it`);
   // Every issue the fix jobs get this run, so the dashboard knows when Claude started on it.
   const tried = noted.fixes.slice(0, 10);
   if (handed.length || tried.length) {
-    await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: [], handed, tried });
+    await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], notes: [], handed, tried });
     console.log(`told the Worker: ${tried.join(', ')} handed to the fix team${handed.length ? `, ${handed.join(', ')} from the research` : ''}`);
   }
   // The new issues Claude writes a draft fix for, and the issues with an instruction, in the jobs after this one.
@@ -557,7 +513,7 @@ async function fixContext(dir, id) {
   // A pull request of the team that did not get into main, handed back by the job `follow`: Claude starts
   // from its change, with why and the failed jobs' logs. An admin's instructions wait for the next run.
   const repairPath = process.env.FIX_REPAIR ? join(process.env.FIX_REPAIR, `${id}.json`) : '';
-  const repair = repairPath && existsSync(repairPath) && readFileSync(repairPath).length < 200_000 ? repairOf((() => { try { return readJson(repairPath); } catch { return null; } })(), id) : null;
+  let repair = repairPath && existsSync(repairPath) && readFileSync(repairPath).length < 200_000 ? repairOf((() => { try { return readJson(repairPath); } catch { return null; } })(), id) : null;
   // What an admin told Claude to do with it from the ops dashboard, and the draft fix it has, to start from.
   const notes = await ask(`?notes=${id}`).catch((e) => {
     console.log(`${id}: no instructions read (${String(e instanceof Error ? e.message : e).slice(0, 80)})`);
@@ -565,6 +521,10 @@ async function fixContext(dir, id) {
   });
   const waiting = Array.isArray(notes?.waiting) ? notes.waiting.filter((n) => isObj(n) && NOTE_ID.test(text(n.id)) && text(n.text).trim()) : [];
   const told = [...waiting, ...(Array.isArray(notes?.before) ? notes.before : [])].filter(isObj);
+  // The daily check's finding on a fix that waits: a person's new message goes first, and without the people's words
+  // on the issue Claude does not write the fix again (scripts/waiting-fixes.mjs).
+  if (repair?.waits && !notes) throw new Error('the messages on the issue were not read, so the fix that waits is not written again');
+  if (repair?.waits && waiting.length) repair = null;
   // Fix it on a tutorial video's card: the admin's word is the yes, unless they asked to see the change first.
   // Read here, where Claude cannot write (docs/agent-team.md).
   const go = told.some((n) => n.go === true);
@@ -574,8 +534,10 @@ async function fixContext(dir, id) {
   const person = waiting.some((n) => n.claude !== true);
   // Claude's hand-over is taken up to TRIES times (ops._note_tries): on the last one it gets its answer, whatever comes.
   const last = !person && waiting.some((n) => Number(n.tries) >= TRIES);
-  // Only a person's words can ask to wait: Claude's own hand-over quotes a problem, which may say anything.
-  const askFirst = go && (notes?.askFirst === true || saysAskFirst(told.filter((n) => n.claude !== true).map((n) => n.text)));
+  // Only a person's words can ask to wait: Claude's own hand-over quotes a problem, which may say anything. A fix that
+  // waits and that a person wrote about never starts its day with a new version: they tapped Stop it, or it does what they said.
+  const people = told.filter((n) => n.claude !== true).map((n) => n.text);
+  const askFirst = notes?.askFirst === true || saysAskFirst(people) || (Boolean(repair?.waits) && people.length > 0);
   // A developer claimed the issue on the ops dashboard: Claude assists them, and its change never merges by itself.
   const claimed = notes?.claimed === true;
   // "Merge it" stays with the issue while Claude changes the fix to get it into main: the version the person said yes
@@ -585,9 +547,14 @@ async function fixContext(dir, id) {
   if (repair) {
     const draft = draftOnto(dir, fixBranch(id));
     const before = draft.applied ? worktreeHash(dir) : null;
-    if (process.env.FIX_NOTES) writeFileSync(process.env.FIX_NOTES, JSON.stringify({ ids: [], repair: { pr: repair.pr, draft: before }, go, byClaude, askFirst, claimed, mergeSaid: said }));
-    writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, repair: { ...repair, draft }, ...saidBy, ...(go ? { fixIt: { askFirst, ...(byClaude ? { from: 'look' } : {}) } } : {}), ...(claimed ? { claimed: true } : {}) }, null, 2));
-    console.log(`${id}: handed to Claude to get PR ${repair.pr} into main (${draft.applied ? 'its change applied' : 'its change does not apply to main'}, ${plural(repair.failures.length, 'failed job')})`);
+    // A fix that waits is written again as a new one is: with what the admins said on it before, how they decide, and
+    // the work of others, which may have repaired it already.
+    const choices = repair.waits ? choicesOf(notes.choices) : null;
+    const waits = repair.waits ? { before: (Array.isArray(notes.before) ? notes.before : []).map((n) => ({ at: n.at, text: redact(n.text), answer: n.answer ?? null, ...fromOf(n) })), ...(choices ? { choices } : {}) } : {};
+    if (repair.waits) await othersWork(dir, id);
+    if (process.env.FIX_NOTES) writeFileSync(process.env.FIX_NOTES, JSON.stringify({ ids: [], repair: { pr: repair.pr, draft: before, ...(repair.waits ? { waits: repair.waits } : {}) }, go, byClaude, askFirst, claimed, mergeSaid: said }));
+    writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, repair: { ...repair, draft }, ...waits, ...saidBy, ...(go ? { fixIt: { askFirst, ...(byClaude ? { from: 'look' } : {}) } } : {}), ...(claimed ? { claimed: true } : {}) }, null, 2));
+    console.log(`${id}: handed to Claude to ${repair.waits ? 'write the fix that waits again,' : 'get'} PR ${repair.pr}${repair.waits ? '' : ' into main'} (${draft.applied ? 'its change applied' : 'its change does not apply to main'}, ${plural(repair.failures.length, 'failed job')})`);
     return;
   }
   const instructed = waiting.length ? {
@@ -746,13 +713,13 @@ function fixPatch(dir) {
   // This repository is public: a change or fix.json that carries what was sent is not kept.
   const privPath = process.env.FIX_PRIVATE;
   const priv = privPath && existsSync(privPath) ? readJson(privPath) : null;
-  if (priv && leaks([patch, fix.summary, fix.tests, fix.noFix, fix.answer, fix.offer, fix.cause, fix.proof, fix.why, fix.twins, fix.next?.do, fix.next?.steps, ...(fix.next?.reads ?? []), ...Object.values(fix.card ?? {})].join('\n'), priv)) {
+  if (priv && leaks([patch, fix.summary, fix.tests, fix.noFix, fix.answer, fix.offer, fix.cause, fix.proof, fix.why, fix.twins, fix.noPhone, ...fix.others.flatMap((o) => [o.title, o.problem, o.seen]), fix.next?.do, fix.next?.steps, ...(fix.next?.reads ?? []), ...Object.values(fix.card ?? {})].join('\n'), priv)) {
     fix.noFix = 'Claude\'s change carried part of what was sent (the person\'s words or an id), and this repository is public, so it was not kept.';
     fix.summary = '';
     fix.tests = '';
     fix.answer = '';
     fix.offer = null;
-    Object.assign(fix, { verdict: 'review', cause: '', proof: '', why: '', twins: '', next: null, card: null });
+    Object.assign(fix, { verdict: 'review', cause: '', proof: '', why: '', twins: '', noPhone: '', others: [], phonePicture: null, phoneBefore: null, next: null, card: null });
     patch = '';
   }
   // The same for each change in Linear with words of Claude's (a title, a comment): one that carries what was sent is dropped.
@@ -793,12 +760,24 @@ function fixPatch(dir) {
       writeFileSync(join(out, 'probe.json'), JSON.stringify({ at: fix.next.probeAt }));
     }
   }
+  // What the simulated phones showed of this very change, and the two pictures the manager chose (phone-seen.mjs).
+  const phones = process.env.FIX_PHONES;
+  if (phones && patch && !fix.noFix) {
+    const tries = checksIn(phones);
+    const saw = phonesSaw(patch, tries);
+    writeFileSync(join(out, PHONE_SAID.json), JSON.stringify(saw));
+    const from = pictureChecks(tries, saw.seen);
+    for (const [name, chosen, ids] of [[PHONE_SAID.picture, fix.phonePicture, from.picture], [PHONE_SAID.before, fix.phoneBefore, from.before]]) {
+      const bytes = phonePicture(phones, chosen, ids, PICTURES.maxBytes);
+      if (bytes) writeFileSync(join(out, name), bytes);
+    }
+  }
   // `go`, `askFirst` and `claimed` as fixContext read them before Claude: the gate reads them (gateInput).
   if (noteIds.length || notes?.go === true || notes?.claimed === true || again) {
     writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids: noteIds, changed: changed && Boolean(patch), approved, again, saysMerge: notes?.saysMerge === true, linear, go: notes?.go === true, byClaude: notes?.byClaude === true, person: notes?.person !== false, last: notes?.last === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
   }
   // A pull request handed back by the job `follow`: which, and whether Claude changed its change.
-  if (Number.isInteger(notes?.repair?.pr)) writeFileSync(join(out, 'repair.json'), JSON.stringify({ pr: notes.repair.pr, changed: Boolean(patch) && notes.repair.draft !== worktreeHash(dir) }));
+  if (Number.isInteger(notes?.repair?.pr)) writeFileSync(join(out, 'repair.json'), JSON.stringify({ pr: notes.repair.pr, changed: Boolean(patch) && notes.repair.draft !== worktreeHash(dir), ...(notes.repair.waits ? { waits: notes.repair.waits } : {}) }));
   // The manager's model and effort, as the workflow set them for this job.
   writeFileSync(join(out, 'plan.json'), JSON.stringify(planOf({ model: process.env.FIX_MODEL, effort: process.env.FIX_EFFORT })));
   writeFileSync(join(out, 'fix.json'), JSON.stringify(fix, null, 2));
@@ -847,6 +826,8 @@ function leaveResult(out, noFix) {
   if (ids.length || notes?.go === true || notes?.claimed === true) {
     writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids, changed: false, approved: false, saysMerge: notes?.saysMerge === true, linear: [], go: notes?.go === true, byClaude: notes?.byClaude === true, person: notes?.person !== false, last: notes?.last === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
   }
+  // A fix that waits, given back by the daily check: it stays as it was.
+  if (Number.isInteger(notes?.repair?.pr) && notes.repair.waits) writeFileSync(join(out, 'repair.json'), JSON.stringify({ pr: notes.repair.pr, changed: false, waits: notes.repair.waits }));
   writeFileSync(join(out, 'plan.json'), JSON.stringify(planOf({ model: process.env.FIX_MODEL, effort: process.env.FIX_EFFORT })));
   writeFileSync(join(out, 'fix.json'), JSON.stringify({ ...checkFix({ ended: true }), ended: false, noFix }, null, 2));
   return ids;
@@ -966,16 +947,30 @@ async function fixOpen(dir, id) {
   const changes = person ? linearChanges(notes?.linear) : [];
   if (changes.length) fix.answer = await linearAsked(api, issue, changes, fix.answer);
   const input = gateInput(dir);
-  const shots = { before: pictureOf(join(dir, 'picture', PICTURES.before)), after: pictureOf(join(dir, 'picture', PICTURES.after)) };
+  // The card shows a fix for phones on the phone, and any other as the picture job made it in a browser.
+  const phoneShot = pictureOf(join(dir, 'fix', PHONE_SAID.picture));
+  const browser = { before: pictureOf(join(dir, 'picture', PICTURES.before)), after: pictureOf(join(dir, 'picture', PICTURES.after)) };
+  const shots = phoneShot ? { before: pictureOf(join(dir, 'fix', PHONE_SAID.before)) ?? browser.before, after: phoneShot } : browser;
   const decision = gate({ ...input, app: Boolean(process.env.PR_TOKEN) });
-  const team = { decision, vet: input.vet };
-  // The manager knows the cause now: its card replaces the watch's first words in Linear, as on the dashboard.
-  const carded = fix.ended ? null : cardInLinear(issue, fix.card);
-  if (carded) {
+  if (decision.day) decision.at = dayEnd();
+  const team = { decision, vet: input.vet, phone: input.phone };
+  // A different problem that Claude found on the way gets a card of its own (one card, one problem), and this card says so.
+  const others = await fileOthers(api, issue, fix.others, run);
+  if (others.length && fix.card) fix.card.also = cut([fix.card.also, othersSaid(others)].filter(Boolean).join(' '), LIMITS.line);
+  // A pull request the job `follow` gave back: one that did not get into main, or (`waits`) one that waits for a person
+  // and in which the daily check found something.
+  const repairPath = join(dir, 'fix', 'repair.json');
+  const repair = existsSync(repairPath) ? readJson(repairPath) : null;
+  // The manager knows the cause now: its card replaces the watch's first words in Linear, as on the dashboard. For a
+  // fix that waits, only when its new version takes the old one's place (dailyRepair).
+  const putCard = async () => {
+    const carded = fix.ended ? null : cardInLinear(issue, fix.card);
+    if (!carded) return;
     await api.update(issue.id, carded).then(() => console.log(`${id}: the manager's card is on the issue in Linear`))
       .catch((e) => console.log(`${id}: Linear did not take the manager's card (${String(e instanceof Error ? e.message : e).slice(0, 200)})`));
     if (carded.title) issue.title = carded.title;
-  }
+  };
+  if (!repair?.waits) await putCard();
   /** One message to the Worker: the record of the fix, and Claude's answer to the instructions. */
   // What the manager's probe printed on main (the job `check` ran it), for its next try.
   const probePath = join(dir, 'check', 'probe.txt');
@@ -990,7 +985,7 @@ async function fixOpen(dir, id) {
     if (!record && !answers.length) return;
     // Each record also says what Claude does next when the cause is not proven yet, or removes the old plan.
     const plans = record ? [planRecord(id, planFix ?? fix, probeText, record.reason)] : [];
-    const done = await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: answers, fixes: record ? [record] : [], plans });
+    const done = await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], notes: answers, fixes: record ? [record] : [], plans });
     told = true;
     console.log(`${id}: told the Worker${record ? ` the fix ${record.decision === 'merge' ? 'merges without a person' : record.decision === 'waits' ? `waits (${record.reason})` : `has no change (${record.reason})`}` : ''}${answers.length ? `${record ? ' and' : ''} Claude's answer to ${plural(done.answered ?? 0, 'instruction')} (${result})` : ''}`);
   };
@@ -1061,7 +1056,7 @@ async function fixOpen(dir, id) {
    */
   async function mergeAsSaid(pr, found, result) {
     await github('PATCH', `/pulls/${pr.number}`, { body: fixBody(issue, fix, checks, run, team) });
-    const ready = found.draft !== true || (await graphql('mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }', { id: found.node_id }, process.env.PR_TOKEN))?.markPullRequestReadyForReview?.pullRequest?.isDraft === false;
+    const ready = found.draft !== true || (await markReady(found.node_id, process.env.PR_TOKEN));
     if (!ready || !autoMerge(pr.number)) {
       await tell({ record: waits(pr.number, { reason: 'app', why: 'GitHub did not let the App make the pull request ready and turn on auto-merge.' }), result, pr: pr.number, extra: 'GitHub did not let the workflow merge the draft fix. Mark it Ready for review and merge it on GitHub.' });
       return;
@@ -1072,9 +1067,60 @@ async function fixOpen(dir, id) {
     console.log(`${id}: PR ${pr.number} merges without a person, as an admin said${result === 'changed' ? '; Claude changed the code since then' : ''}`);
   }
 
+  /**
+   * A fix that waits for a person and that the daily check gave back to its manager (scripts/waiting-fixes.mjs): its new
+   * version takes the old one's place only when it passes. Otherwise the change, the card and the pull request stay as
+   * they were, and say in a person's words what happened. Null when this run is no such repair; `done` when nothing
+   * more happens; else what openFix needs to put the new version on the draft, where it waits again.
+   */
+  async function dailyRepair() {
+    // When the fix job stopped before it could say so, the pull request says whether the daily check gave it back.
+    const stopped = !existsSync(fixPath) || [LOST_NOFIX, NO_START_NOFIX].includes(fix.noFix);
+    if (repair ? !repair.waits : !stopped || noteIds.length) return null;
+    const { againOf, handedOf, notBetter, waitsRecord, withAgain, withOutcome } = await import('./waiting-fixes.mjs');
+    const open = await github('GET', `/pulls?head=${REPO.split('/')[0]}:${fixBranch(id)}&state=open&per_page=1`);
+    const p = Array.isArray(open?.json) ? open.json[0] : null;
+    const check = p?.draft === true ? handedOf(p.body) : null;
+    if (!check) {
+      if (!repair) return null;
+      console.log(`${id}: PR ${repair.pr} is not a draft that the daily check gave back; nothing done`);
+      return { done: true };
+    }
+    // Whatever fails from here on, the fix that waits is still there: its card never says that it is lost.
+    told = true;
+    const again = againOf(p.body);
+    if (fix.noFix === NO_START_NOFIX) {
+      await github('PATCH', `/pulls/${p.number}`, { body: withAgain(p.body, { count: Math.max(0, again.count - 1), at: null }) });
+      console.log(`${id}: the Claude plan refused the run before it did any work; no try is counted, and the check's finding is given back again`);
+      return { done: true };
+    }
+    let refusal = null;
+    if (!fix.noFix && existsSync(ownPath)) {
+      try {
+        fixPaths(ownPath);
+      } catch (e) {
+        refusal = String(e instanceof Error ? e.message : e).split('\n')[0].replace(/^refused the draft fix: /, '');
+      }
+    }
+    const why = fix.noFix === LOST_NOFIX ? 'The system lost Claude\'s work.' : notBetter({ fix, patched: existsSync(ownPath), changed: repair?.changed === true, refusal, decision });
+    if (!why) {
+      await putCard();
+      return { check, body: (text) => withAgain(text, again) };
+    }
+    await github('PATCH', `/pulls/${p.number}`, { body: withOutcome(p.body, cut(`${redact(why)} The fix is as it was.`.replace(/\s+/g, ' '), 600)) });
+    const said = cut(`The daily check found: ${check.why} Claude tried to write the fix again (try ${again.count} of ${TRIES}), and the fix is as it was. ${redact(why)}`.replace(/\s+/g, ' '), 600);
+    await api.comment(issue.id, [`**Claude did not change the draft fix** ([PR ${p.number}](${p.html_url})). ${said}`, '', `The watch for user issues: ${run}`].join('\n')).catch(() => console.log(`${id}: Linear did not take the comment`));
+    await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], notes: [], fixes: [waitsRecord(id, p.number, said)] });
+    console.log(`${id}: PR ${p.number} waits as it was: the new version did not take its place`);
+    return { done: true };
+  }
+
   async function openFix() {
-    const repairPath = join(dir, 'fix', 'repair.json');
-    if (existsSync(repairPath)) return repairOpen({ id, issue, fix, checks, plan, input, decision, shots, run, repair: readJson(repairPath), ownPath, tell });
+    if (repair && !repair.waits) return repairOpen({ id, issue, fix, checks, plan, input, decision, shots, run, repair, ownPath, tell });
+    const daily = await dailyRepair();
+    if (daily?.done) return;
+    // A new version of a fix that waited gets its day, also when a new fix like it would merge at once.
+    if (daily && decision.merge && !decision.approved && DAY_HOURS) Object.assign(decision, { merge: false, day: true, at: dayEnd() });
 
     let reason = fix.noFix || (existsSync(ownPath) ? null : 'Its patch is missing.');
     if (!reason) {
@@ -1141,7 +1187,7 @@ async function fixOpen(dir, id) {
     }
     // A new fix that a check, its proof or the reviewer stopped: Claude writes it again with the reasons, up to
     // TRIES tries, before it waits for a developer (retryOf; Caleb Koster, 2026-12-11). No pull request yet.
-    if (!person && !decision.merge && RETRY_REASONS.includes(decision.reason)) {
+    if (!person && !daily && !decision.merge && !decision.day && RETRY_REASONS.includes(decision.reason)) {
       const last = await call('GET', undefined, `?notes=${id}`).then((n) => n?.plan ?? null).catch(() => null);
       const tryNo = fixTryOf(last);
       const again = film && !retake ? null : retryOf({ decision, verdict: input.verdict, claimed: input.claimed, tryNo });
@@ -1202,7 +1248,9 @@ A fix Claude wrote for the watch for user issues: ${run}
       // The admin's "merge it" stays with the issue: Claude changed the code to get the fix into main, and the fix does
       // the same thing (gate, `again`). So it merges, with the manager's own patch, as every fix that merges.
       let stays = decision.merge && decision.approved === true;
-      const patchPath = !stays && existsSync(checkedPath) ? checkedPath : ownPath;
+      // A new version of a fix that waits, with no choice in it any more: its day starts, as for a new fix.
+      let day = !person && decision.day === true;
+      const patchPath = !stays && !day && existsSync(checkedPath) ? checkedPath : ownPath;
       try {
         // One commit on the branch with the change on main as it is now (onMainNow): the branch's head and main are its parents.
         const ref = `refs/remotes/origin/${branch}`;
@@ -1210,36 +1258,47 @@ A fix Claude wrote for the watch for user issues: ${run}
         git(['apply', '--index', patchPath]);
         const now = onMainNow();
         const commit = git([...author, 'commit-tree', now.tree, '-p', git(['rev-parse', ref]).trim(), '-p', now.main, '-F', '-'], message).trim();
-        if (stays) {
+        if (stays || day) {
           try {
             pushAsApp(commit, branch);
           } catch {
-            stays = false;
+            stays = day = false;
           }
         }
-        if (!stays) git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
+        if (!stays && !day) git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
       } catch (e) {
         if (noteIds.length) await tell({ result: 'none', pr: pr.number, extra: 'The workflow could not put the change on the draft fix (see the run).' });
         else await tell({ record: waits(pr.number, { reason: decision.reason ?? 'review', why: `Claude wrote a new fix, and the workflow could not put it on the draft fix (see the run). The draft fix is as it was.` }) });
         throw e;
       }
       if (stays) return mergeAsSaid(pr, found, 'changed');
+      if (day && (found.draft !== true || (await markReady(found.node_id, process.env.PR_TOKEN)))) {
+        const body = fixBody(issue, fix, checks, run, team);
+        await github('PATCH', `/pulls/${pr.number}`, { body: daily ? daily.body(body) : body });
+        await label(pr.number, true);
+        await api.comment(issue.id, fixComment(pr, checks, decision));
+        await tell({ record: fixRecord(id, { decision: 'merge', why: dayWhy(decision), pr: pr.number }, fix, plan, input.vet, shots), result: 'changed', pr: pr.number });
+        console.log(`${id}: PR ${pr.number} has a new version; it merges after ${decision.at} when nobody stops it`);
+        return;
+      }
       // A change after an instruction waits for the developer who sent it. A new try's change goes on the draft
       // fix the issue has, which a developer reads.
       const d = decision.approved
         ? { reason: 'app', why: 'A developer said to merge it, and GitHub did not let LangQuest\'s GitHub App push the change, so its checks did not start.' }
         : person ? (decision.merge ? { reason: 'instruction', why: 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.' } : decision)
-        : (decision.merge ? { reason: 'review', why: 'The issue has a draft fix already. Claude put its new change on it, so a developer reads it.' } : decision);
-      await github('PATCH', `/pulls/${pr.number}`, { body: fixBody(issue, fix, checks, run, { decision: { merge: false, ...d }, vet: input.vet }) });
+        : daily ? { reason: decision.merge || decision.day ? 'review' : decision.reason, why: cut(`${decision.why ? `${decision.why} ` : ''}The daily check found: ${daily.check.why} Claude wrote the fix again on today's main, so read the new version.`, 600) }
+        : (decision.merge || decision.day ? { reason: 'review', why: 'The issue has a draft fix already. Claude put its new change on it, so a developer reads it.' } : decision);
+      const body = fixBody(issue, fix, checks, run, { decision: { merge: false, ...d }, vet: input.vet, phone: input.phone });
+      await github('PATCH', `/pulls/${pr.number}`, { body: daily ? daily.body(body) : body });
       // The built-in token's push starts no checks. A draft's checks run when a person marks it Ready for review.
       const draft = found.draft === true || (await toDraft(found.node_id));
       await label(pr.number, false);
-      await api.comment(issue.id, updateComment(pr, checks, person));
+      await api.comment(issue.id, updateComment(pr, checks, person, Boolean(daily)));
       // The admin said to merge it, and it does not merge: the card says why, whatever Claude wrote (LAN-220).
       const why = input.again ? d.why : notMerging(notes);
       if (why) fix.answer = dropMergeClaims(fix.answer);
       await tell({ record: waits(pr.number, d), result: 'changed', pr: pr.number, extra: draft ? why : 'The pull request is not a draft, so its checks did not run on this change. Push to it or open it again to run them.' });
-      console.log(`${id}: draft fix PR ${pr.number} changed ${person ? 'after an instruction' : 'by a new try'}`);
+      console.log(`${id}: draft fix PR ${pr.number} changed ${person ? 'after an instruction' : daily ? 'after the daily check' : 'by a new try'}`);
       return;
     }
     // A person closed the pull request they had said to merge: they took it back, so a developer reads the new one.
@@ -1247,12 +1306,13 @@ A fix Claude wrote for the watch for user issues: ${run}
       const why = 'A developer said to merge the fix, and its pull request was closed after that. So a developer reads the new one.';
       Object.assign(decision, { merge: false, approved: false, reason: 'review', why });
     }
-    // A new fix. One that merges without a person is the manager's own patch, opened by the App.
-    const patchPath = decision.merge || !existsSync(checkedPath) ? ownPath : checkedPath;
+    // A new fix. One that merges without a person, now or after its day, is the manager's own patch, opened by the App.
+    const alone = decision.merge || decision.day === true;
+    const patchPath = alone || !existsSync(checkedPath) ? ownPath : checkedPath;
     git(['checkout', '-b', branch]);
     git(['apply', '--index', patchPath]);
     git(['push', '-q', 'origin', `${replace ? '+' : ''}${newFixCommit(message)}:refs/heads/${branch}`]);
-    const made = await github('POST', '/pulls', { title, head: branch, base: 'main', body: fixBody(issue, fix, checks, run, team), draft: !decision.merge }, decision.merge ? process.env.PR_TOKEN : undefined);
+    const made = await github('POST', '/pulls', { title, head: branch, base: 'main', body: fixBody(issue, fix, checks, run, team), draft: !alone }, alone ? process.env.PR_TOKEN : undefined);
     if (made.status !== 201) {
       console.log(`::error title=Needs you%3A pull requests from Actions::GitHub answered ${made.status} (${String(made.json.message ?? '').slice(0, 200)}) to the fix for ${id}; the branch ${branch} is pushed. ${decision.merge ? 'LangQuest\'s GitHub App needs Pull requests write on this repository.' : 'Turn on "Allow GitHub Actions to create and approve pull requests" with npm run github:rules -- --apply.'}`);
       await api.comment(issue.id, branchComment(branch, run));
@@ -1267,15 +1327,18 @@ A fix Claude wrote for the watch for user issues: ${run}
       // Without auto-merge nothing merges it: it waits, as a draft, and says so.
       final = { merge: false, reason: 'app', why: 'GitHub did not turn on auto-merge for the pull request.' };
       await toDraft(made.json.node_id, process.env.PR_TOKEN);
-      await github('PATCH', `/pulls/${pr.number}`, { body: fixBody(issue, fix, checks, run, { decision: final, vet: input.vet }) });
+      await github('PATCH', `/pulls/${pr.number}`, { body: fixBody(issue, fix, checks, run, { decision: final, vet: input.vet, phone: input.phone }) });
     }
-    await label(pr.number, final.merge);
-    await api.attach(issue.id, pr.url, `PR ${pr.number}: ${final.merge ? 'fix' : 'draft fix'} by Claude`);
+    await label(pr.number, final.merge || final.day === true);
+    await api.attach(issue.id, pr.url, `PR ${pr.number}: ${final.merge || final.day ? 'fix' : 'draft fix'} by Claude`);
     await api.comment(issue.id, fixComment(pr, checks, final));
-    await tell({ record: final.merge ? fixRecord(id, { decision: 'merge', why: final.why, pr: pr.number }, fix, plan, input.vet, shots) : waits(pr.number, final), result: 'changed', pr: pr.number });
-    console.log(`${id}: PR ${pr.number} ${final.merge ? 'merges without a person' : `waits for a developer (${final.reason})`}`);
+    await tell({ record: final.merge || final.day ? fixRecord(id, { decision: 'merge', why: final.day ? dayWhy(final) : final.why, pr: pr.number }, fix, plan, input.vet, shots) : waits(pr.number, final), result: 'changed', pr: pr.number });
+    console.log(`${id}: PR ${pr.number} ${final.merge ? 'merges without a person' : final.day ? `merges after ${final.at} when nobody stops it` : `waits for a developer (${final.reason})`}`);
   }
 }
+
+/** Why, on the card of a fix that merges after its day. */
+const dayWhy = (decision) => `It merges by itself after ${saidWhen(decision.at)} when nobody stops it. ${decision.why}`;
 
 /**
  * A push as LangQuest's GitHub App, so the pull request's checks start (a push by the built-in token
@@ -1302,14 +1365,16 @@ async function repairOpen({ id, issue, fix, checks, plan, input, decision, shots
   const branch = fixBranch(id);
   const got = Number.isInteger(repair?.pr) ? await github('GET', `/pulls/${repair.pr}`) : { status: 0 };
   const p = got.status === 200 ? got.json : null;
-  if (!p || p.state !== 'open' || p.draft || p.head?.ref !== branch || !String(p.body ?? '').includes(MERGE_MARK)) {
+  if (!p || p.state !== 'open' || p.draft || p.head?.ref !== branch || !(String(p.body ?? '').includes(MERGE_MARK) || dayOf(p.body))) {
     console.log(`${id}: PR ${repair?.pr} is not open as a pull request that merges without a person; nothing done`);
     return;
   }
+  // It had its day already, so the repair merges now.
+  if (decision.day && waitedItsDay(p.body)) decision = { merge: true, waited: true, reason: null, why: `Nobody stopped it in its day. ${decision.why}` };
   const tries = triesOf(p.body);
   const waitsNow = async (why, pushed = false) => {
     const all = `Claude tried ${plural(tries.count, 'time')} of ${MERGE_TRIES} to get it into main. ${why}`;
-    const body = withTry(fixBody(issue, fix, checks, run, { decision: { merge: false, reason: 'stalled', why: all }, vet: input.vet }), tries);
+    const body = withTry(fixBody(issue, fix, checks, run, { decision: { merge: false, reason: 'stalled', why: all }, vet: input.vet, phone: input.phone }), tries);
     // A draft with the labels of one that waits; then the body says why, in full.
     if (!(await toWaiting(p, all))) console.log(`::warning::PR ${p.number}: GitHub did not make it a draft`);
     await github('PATCH', `/pulls/${p.number}`, { body });
@@ -1338,10 +1403,10 @@ Claude changed the fix to get it into main, try ${tries.count} (the watch for us
   const author = ['-c', `user.name=${FIX_BOT.name}`, '-c', `user.email=${FIX_BOT.email}`];
   const now = onMainNow();
   const commit = git([...author, 'commit-tree', now.tree, '-p', git(['rev-parse', ref]).trim(), '-p', now.main, '-F', '-'], message).trim();
-  if (!decision.merge || !process.env.PR_TOKEN) {
+  if (!(decision.merge || decision.day) || !process.env.PR_TOKEN) {
     // The developer reads the change Claude made, on the draft.
     git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
-    return waitsNow(decision.merge ? 'The job has no token of LangQuest\'s GitHub App.' : decision.why, true);
+    return waitsNow(decision.merge || decision.day ? 'The job has no token of LangQuest\'s GitHub App.' : decision.why, true);
   }
   try {
     pushAsApp(commit, branch);
@@ -1349,10 +1414,11 @@ Claude changed the fix to get it into main, try ${tries.count} (the watch for us
     git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
     return waitsNow('GitHub did not let LangQuest\'s GitHub App push the change, so its checks did not start.', true);
   }
-  await github('PATCH', `/pulls/${p.number}`, { body: withTry(fixBody(issue, fix, checks, run, { decision, vet: input.vet }), tries) });
-  if (!autoMerge(p.number)) return waitsNow('GitHub did not turn on auto-merge again.', true);
-  await tell({ record: fixRecord(id, { decision: 'merge', why: `Claude changed the fix to get it into main (try ${tries.count} of ${MERGE_TRIES}). ${decision.why}`, pr: p.number }, fix, plan, input.vet, shots) });
-  console.log(`${id}: PR ${p.number} changed (try ${tries.count}); it merges without a person when its checks pass`);
+  await github('PATCH', `/pulls/${p.number}`, { body: withTry(fixBody(issue, fix, checks, run, { decision, vet: input.vet, phone: input.phone }), tries) });
+  // A new version starts a new day, so a person always has the full time to stop what merges.
+  if (decision.merge && !autoMerge(p.number)) return waitsNow('GitHub did not turn on auto-merge again.', true);
+  await tell({ record: fixRecord(id, { decision: 'merge', why: `Claude changed the fix to get it into main (try ${tries.count} of ${MERGE_TRIES}). ${decision.day ? dayWhy(decision) : decision.why}`, pr: p.number }, fix, plan, input.vet, shots) });
+  console.log(`${id}: PR ${p.number} changed (try ${tries.count}); it merges without a person ${decision.day ? `after ${decision.at}` : 'when its checks pass'}`);
 }
 
 /** Who wrote a note: an admin on the dashboard, or a developer's Claude thread with the login that dispatched it. */

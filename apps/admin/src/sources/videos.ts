@@ -431,10 +431,12 @@ export const APP_NEXT: Record<AppStage, string> = {
   checks: `The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to ${FLOW_LIMITS.tries} times. Then Claude asks you here. Nothing waits on you.`,
   yours: 'Merge it, or tell Claude what to change. Nothing happens until you answer.',
   none: 'Read Claude\'s answer. Tell Claude what to do instead, or leave the issue for a person. Nothing happens until you answer.',
-  merged: 'The fix is in main. Claude\'s next fix run, within 30 minutes, films the video again. Nothing waits on you.',
+  merged: 'The fix is in main. Claude\'s next fix run films the video again. Nothing waits on you.',
   filming: 'The film run films the video again now. The new film goes to YouTube by itself. Nothing waits on you.',
   filmed: 'Done: the new film is in. This card goes away a day after the film.'
 };
+/** The same for a fix that merges by itself after a time (sources/fixes.ts mergesAt), which a person can stop. */
+export const APP_LATER = 'The fix merges by itself at the time that Your questions shows. To keep it, tap Stop it there. Nothing waits on you.';
 /** Why a fix in the app waits on the admin, from the agent team's record (its reason, as the gate says it). */
 function appWhy(app: AppFix, stage: AppStage): string | null {
   if (stage === 'none') return app.notes.find((n) => n.answer)?.answer ?? app.fix?.why ?? 'Claude\'s agent team made no change.';
@@ -766,7 +768,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         ...where, ...pictures, ...(link ? { link } : {}),
         app: { issue: s.issue, stage: app.stage, pr: app.pr, summary: fixed?.summary ?? null, answer: s.app!.notes.find((n) => n.answer)?.answer ?? null, why,
           before: !!fixed?.before, after: !!fixed?.beforeAfter, askFirst: !!s.app!.askFirst, ...(s.app!.byClaude ? { byClaude: true } : {}) },
-        next: (why && app.stage === 'yours' ? `${why} ` : '') + APP_NEXT[app.stage] });
+        next: (why && app.stage === 'yours' ? `${why} ` : '') + (app.stage === 'checks' && input.prs?.some((p) => p.number === app.pr && p.mergesAt) ? APP_LATER : APP_NEXT[app.stage]) });
     }
     const fix = s.fix;
     // A change that failed and a pull request of its own fixed later: it says so, for a day, and waits on nobody.
@@ -790,7 +792,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         next: s.waits?.why ?? stopped.youCan, ...where, ...(s.tutorial ? { instruct: `Claude could not make the change "${s.title}" (${stopped.label}: ${fix.note ?? 'no reason given'}).`.slice(0, 2000), ...(s.waits ? {} : { retry: `Try this change again: ${s.title}. ${s.detail}`.slice(0, 2000) }) } : {}) });
     }
     if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, Claude films the change as a test. The pull request merges itself when that film and its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
-    if (s.decision === 'accepted' && !fix && s.tutorial && claudeMakes(s)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
+    if (s.decision === 'accepted' && !fix && s.tutorial && claudeMakes(s)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
     if (fix && s.tutorial) changes.push({ asked: (s.kind === 'instruction' ? null : s.decidedAt) ?? s.madeAt, at: fix.at, tutorial: s.tutorial, language: s.language ?? 'en', video: title(s.tutorial), change: s.kind === 'instruction' ? s.detail : s.title,
       by: s.kind === 'instruction' ? 'instruction' : s.clear ? 'claude' : 'admin', state: fix.state, pr: fixedBy?.pr ?? fix.pr, link: fixedBy ? pr(fixedBy.pr) : fix.pr ? pr(fix.pr) : fix.run, note: fix.state === 'failed' ? stoppedSaid(stoppedOf(fix.note)) : fix.note,
       pictures: s.pictures ?? [], after: s.after ?? [], ...(fixedBy ? { fixedBy } : {}) });

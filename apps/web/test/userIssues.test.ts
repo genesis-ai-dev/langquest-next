@@ -65,7 +65,7 @@ describe('what the workflow sends back', () => {
     const lines = { context: 'A person saves a recording.', problem: 'The recording is gone.', known: 'The phone saw the save start.', solution: '' };
     expect(parseLooked(looked({ looked: [{ ...looked().looked[0], ...lines }] as Looked['looked'] })).looked[0]).toMatchObject({ ...lines, solution: null });
     expect(l.grew).toEqual([{ key: 'transfer:down:source:failOther', people: 6, count: 40 }]);
-    expect(parseLooked({ sha: SHA, runUrl: `${RUN}/attempts/2` })).toEqual({ sha: SHA, runUrl: `${RUN}/attempts/2`, looked: [], grew: [], states: [], notes: [], fixes: [], research: [], handed: [], tried: [], diagrams: [], plans: [], priorities: [], report: null });
+    expect(parseLooked({ sha: SHA, runUrl: `${RUN}/attempts/2` })).toEqual({ sha: SHA, runUrl: `${RUN}/attempts/2`, looked: [], grew: [], notes: [], fixes: [], research: [], handed: [], tried: [], diagrams: [], plans: [], report: null });
   });
 
   it('takes what the manager does next on an issue whose cause it did not prove yet, and refuses odd hours or an address', () => {
@@ -77,24 +77,15 @@ describe('what the workflow sends back', () => {
     for (const reads of [['delete from x'], ['--logs x; rm -rf /'], Array(7).fill('select 1'), ['select \'a@b.org\''], ['select ' + 'x'.repeat(1500)], 'select 1'])
       expect(() => parseLooked({ sha: SHA, runUrl: RUN, plans: [{ ...plans[0], reads }] }), JSON.stringify(reads).slice(0, 40)).toThrow(LookedError);
     expect(() => parseLooked({ sha: SHA, runUrl: RUN, plans: [{ ...plans[0], inHours: 500 }] })).toThrow(LookedError);
-    expect(parseLooked({ sha: SHA, runUrl: RUN, priorities: [{ issue: 'LAN-9', priority: 1 }, { issue: 'LAN-8', priority: 0 }] }).priorities).toEqual([{ issue: 'LAN-9', priority: 1 }, { issue: 'LAN-8', priority: 0 }]);
-    expect(() => parseLooked({ sha: SHA, runUrl: RUN, priorities: [{ issue: 'LAN-9', priority: 5 }] })).toThrow(LookedError);
-    expect(() => parseLooked({ sha: SHA, runUrl: RUN, priorities: [{ issue: 'LAN-9', priority: 1 }, { issue: 'LAN-9', priority: 2 }] })).toThrow(LookedError);
     expect(() => parseLooked({ sha: SHA, runUrl: RUN, plans: [{ ...plans[0], next: 'Ask a@b.org' }] })).toThrow(LookedError);
     expect(() => parseLooked({ sha: SHA, runUrl: RUN, plans: [plans[0], plans[0]] })).toThrow(LookedError);
   });
 
-  it('takes a kind already fixed by a pull request, with or without the issue that closed, and issues that closed or opened again in Linear', () => {
+  it('takes a kind already fixed by a pull request, with or without the issue that closed', () => {
     const fixed = { key: 'audio:playFail', verdict: 'fixed', issue: null, issueUrl: null, people: 0, count: 8, note: 'Fixed by PR 295.', title: 'Play all stops after a few parts', fixedBy: 295, fixedAt: '2026-10-30T22:50:22.000Z' };
     const closedKind = { ...fixed, key: 'transfer:down:source:failOther', issue: 'LAN-220', issueUrl: 'https://linear.app/frontierrandd/issue/LAN-220/x', people: 2, fixedBy: 312 };
-    const states = [
-      { issue: 'LAN-220', state: 'Live', closed: true, closedAt: '2026-11-03T21:00:00.000Z', fixedBy: 312, fixedAt: '2026-11-03T17:09:42.000Z', title: 'Play all stops' },
-      { issue: 'LAN-221', state: 'Todo', closed: false, closedAt: null, fixedBy: null, fixedAt: null, title: null },
-      { issue: 'LAN-222', state: 'Canceled', closed: true, closedAt: '2026-11-03T21:00:00.000Z', fixedBy: null, fixedAt: null, title: null }
-    ];
-    const l = parseLooked(looked({ looked: [fixed, closedKind] as Looked['looked'], grew: [], states }));
+    const l = parseLooked(looked({ looked: [fixed, closedKind] as Looked['looked'], grew: [] }));
     expect(l.looked.map((x) => [x.verdict, x.issue, x.fixedBy, x.title])).toEqual([['fixed', null, 295, 'Play all stops after a few parts'], ['fixed', 'LAN-220', 312, 'Play all stops after a few parts']]);
-    expect(l.states).toEqual(states);
   });
 
   it('takes the instructions a run started on, and what it did with each', () => {
@@ -148,11 +139,6 @@ describe('what the workflow sends back', () => {
       [one({ problem: 'Ask me@example.com.' }), 'looked[0].problem: at most 300 characters, no address'],
       [one({ solution: 7 }), 'looked[0].solution: at most 300 characters, no address'],
       [one({ known: 'x'.repeat(301) }), 'looked[0].known: at most 300 characters, no address'],
-      [looked({ states: [{ issue: 'LAN-1', state: 'Live', closed: 'yes' }] as unknown as Looked['states'] }), 'states[0].closed: true or false'],
-      [looked({ states: [{ issue: 'LAN-1', state: 'Todo', closed: false, closedAt: '2026-11-03T17:09:42Z' }] as unknown as Looked['states'] }), 'states[0]: an open issue has no closedAt or fix'],
-      [looked({ states: [{ issue: 'LAN-1', state: 'Live', closed: true }, { issue: 'LAN-1', state: 'Live', closed: true }] as unknown as Looked['states'] }), 'states[1].issue: a Linear issue (LAN-12), once'],
-      [looked({ states: [{ issue: 'LAN-1', state: '<b>', closed: true }] as unknown as Looked['states'] }), "states[0].state: a Linear state's name"],
-      [looked({ states: [{ issue: 'LAN-1', state: 'Live', closed: true, title: 'Mail a@b.org' }] as unknown as Looked['states'] }), 'states[0].title: at most 200 characters, no address'],
       [one({ note: 'ask someone@example.com' }), 'looked[0].note: at most 500 characters, no address'],
       [one({ note: 'x'.repeat(501) }), 'looked[0].note: at most 500 characters, no address'],
       [one({ people: -1 }), 'looked[0].people: a whole number'],

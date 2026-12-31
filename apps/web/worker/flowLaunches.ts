@@ -12,16 +12,16 @@ import type { FlowDoorDeps } from './flowDoor';
 import { FlowRun, flowQuestionOf, launchFor, questionForClaude, type FlowMove, type FlowQuestion, type FlowWorld } from './flowLaunch';
 import { actionDeps, type ActionDeps } from './opsActions';
 import { tutorialSettings } from './tutorialFilmedDeps';
+import { startByTap } from './agentStarts';
 import { RUN_REPO, startRun, type RunStart } from './startRun';
 
 export type FlowAnswer = { ok: true; launch: ReturnType<typeof launchFor> } | { ok: false; status: number; error: string };
 
 /** One move, with the same call as the button on the issue's card, and in the log of actions under the same name. */
-export async function moveIssue(deps: Pick<ActionDeps, 'instructIssue' | 'closeIssue' | 'keepIssueStates' | 'record' | 'now'>, move: FlowMove, by: string): Promise<{ ok: boolean; said: string }> {
+export async function moveIssue(deps: Pick<ActionDeps, 'instructIssue' | 'closeIssue' | 'record'>, move: FlowMove, by: string): Promise<{ ok: boolean; said: string }> {
   const note = (action: string, ok: boolean, detail: string) => deps.record({ profileId: by, action, target: move.issue, result: ok ? 'ok' : 'refused', detail: `flow:${detail}`.slice(0, 80) });
   if (move.does === 'closes') {
     const state = await deps.closeIssue(move.issue, 'canceled');
-    if (state) await deps.keepIssueStates([{ issue: move.issue, state, closed: true, closedAt: new Date(deps.now()).toISOString(), fixedBy: null }]);
     await note('issue_close', !!state, state ?? 'not_set_up');
     return state ? { ok: true, said: 'closed' } : { ok: false, said: 'It is still open. Close it on its card.' };
   }
@@ -52,7 +52,7 @@ export class FlowLaunches extends DurableObject<Env> {
   private readonly run: FlowRun;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    const start = (workflow: 'user-issues.yml' | 'tutorial-review.yml', inputs?: Record<string, string>) => startRun(env.OPS_RUN_GITHUB_TOKEN, workflow, fetch, inputs);
+    const start = (workflow: 'user-issues.yml' | 'tutorial-review.yml', inputs?: Record<string, string>) => startByTap(env, workflow, inputs);
     this.run = new FlowRun({ get: (key) => ctx.storage.get(key), put: (entries) => ctx.storage.put(entries), setAlarm: (at) => ctx.storage.setAlarm(at) }, {
       running: (approved as { launch?: string }).launch,
       pull: (pr, sha) => pullNow(env.OPS_RUN_GITHUB_TOKEN, pr, sha),

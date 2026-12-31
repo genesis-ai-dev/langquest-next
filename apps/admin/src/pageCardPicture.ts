@@ -26,7 +26,7 @@ export const PICTURE_CSS = String.raw`
 .dw-pair figcaption { font-size: 15px; font-weight: 600; line-height: 1.4; text-wrap: pretty; }
 .dw-scene { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 200px; padding-top: 6px; font-size: 14px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
 .dw-scene svg { fill: currentColor; display: block; }
-.dw-in { flex: 0 1 158px; min-width: 0; } .dw-in.dw-who { flex-basis: 110px; } .dw-in.dw-talk { flex-basis: 140px; } .dw-in.dw-ar { flex: 0 0 62px; }
+.dw-in { flex: 0 1 158px; min-width: 0; } .dw-in.dw-who { flex-basis: 110px; } .dw-in.dw-talk { flex-basis: 140px; } .dw-in.dw-ar { flex: 0 0 62px; min-width: min-content; }
 .dw-ph, .dw-pc, .dw-box { position: relative; background: var(--dwdev); }
 .dw-ph { min-height: 176px; border: 3px solid var(--dwedge); border-radius: 22px; padding: 22px 9px 10px; }
 .dw-ph::before { content: ""; position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 5px; border-radius: 3px; background: var(--dwedge); }
@@ -52,7 +52,7 @@ export const PICTURE_CSS = String.raw`
 .dw-mark { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; background: #0a7a54; } .dw-mark.no { background: #c22d18; } .dw-mark svg { width: 15px; height: 15px; }
 .dw-in > * > .dw-mark { position: absolute; right: -8px; top: -12px; width: 30px; height: 30px; } .dw-in > * > .dw-mark svg { width: 19px; height: 19px; }
 .dw-who { text-align: center; } .dw-man { position: relative; color: var(--dwman); } .dw-man > svg { width: 60px; margin: 0 auto 4px; } .dw-in > .dw-man > .dw-mark { right: calc(50% - 44px); top: -4px; } .dw-who .dw-wave { justify-content: center; }
-.dw-arrow { text-align: center; font-size: 13px; line-height: 1.2; color: var(--dwsoft); } .dw-arrow svg { width: 44px; max-width: 100%; margin: 4px auto 0; }
+.dw-arrow { overflow-wrap: break-word; text-align: center; font-size: 13px; line-height: 1.2; color: var(--dwsoft); } .dw-arrow svg { width: 44px; max-width: 100%; margin: 4px auto 0; }
 .dw-arrow.back svg { transform: scaleX(-1); } .dw-arrow.heavy svg { width: 58px; color: var(--dwbad); } .dw-arrow.slow { color: var(--dwwarn); }
 .dw-arrow.cut svg > path { opacity: .4; } .dw-arrow .x { color: var(--dwbad); }
 .dw-says { padding: 11px; border: 2px solid var(--dwline); border-radius: 14px 14px 14px 2px; background: var(--dwdev); line-height: 1.35; }

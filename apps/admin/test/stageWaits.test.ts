@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIX_MAX, FIX_PULLS_MAX, fixPullsWaiting, orderToTake, orderWhilePullsWait } from '../../../scripts/user-issues-fix.mjs';
+import { FIX_MAX, mostUrgentFirst, orderToTake } from '../../../scripts/user-issues-fix.mjs';
 import { FLOW_LIMITS } from '../../../server/flow';
 import type { Waits } from '../map/host';
 import { alarmsOf, bandOf, inOrder, rowsOf, runsOf, shareBand, trafficOf, type Row } from '../map/stuck';
@@ -18,8 +18,8 @@ const step = (hoursAgo: number, k: string, over: Partial<LineStep> = {}): LineSt
 const row = (n: number, over: Partial<OrderRow> = {}): OrderRow => ({ issue: `LAN-${n}`, ...over });
 
 describe('the runs of the fix team', () => {
-  it('has the limits of the fix team itself', () => {
-    expect([FLOW_LIMITS.issues, FLOW_LIMITS.waiting]).toEqual([FIX_MAX, FIX_PULLS_MAX]);
+  it('has the limit of the fix team itself', () => {
+    expect(FLOW_LIMITS.issues).toBe(FIX_MAX);
   });
 
   it('gives the next run the same issues as the fix team takes', () => {
@@ -29,24 +29,21 @@ describe('the runs of the fix team', () => {
       [row(1, { held: true }), row(2, { sent: true }), row(3), row(4, { sent: true }), row(5, { priority: 2 }), row(6, { priority: 3 })]
     ];
     for (const order of orders) {
-      for (const wait of [0, FIX_PULLS_MAX, FIX_PULLS_MAX + 1]) {
-        const { take } = orderToTake(orderWhilePullsWait(order, wait), []);
-        expect([...fixRuns([], order, wait)].filter(([, run]) => run === 1).map(([id]) => id)).toEqual(take);
-      }
+      const { take } = orderToTake(mostUrgentFirst(order), []);
+      expect([...fixRuns([], order)].filter(([, run]) => run === 1).map(([id]) => id)).toEqual(take);
     }
   });
 
   it('puts what an admin asked first, and says why another issue does not go', () => {
-    const runs = fixRuns(['LAN-9'], [row(1), row(2, { group: 1 }), row(3, { group: 1 }), row(4), row(5), row(6, { held: true })], 0);
+    const runs = fixRuns(['LAN-9'], [row(1), row(2, { group: 1 }), row(3, { group: 1 }), row(4), row(5), row(6, { held: true })]);
     expect(Object.fromEntries(runs)).toEqual({ 'LAN-9': 1, 'LAN-1': 1, 'LAN-2': 1, 'LAN-3': 'group', 'LAN-4': 2, 'LAN-5': 2, 'LAN-6': 'group' });
-    expect(Object.fromEntries(fixRuns(['LAN-9'], [row(1), row(2, { sent: true })], 11))).toEqual({ 'LAN-9': 1, 'LAN-2': 1, 'LAN-1': 'fixes' });
+    expect([...fixRuns(['LAN-9'], [row(1), row(2, { priority: 4 }), row(3, { priority: 1 }), row(4, { sent: true, priority: 2 })])]).toEqual([['LAN-9', 1], ['LAN-3', 1], ['LAN-4', 1], ['LAN-1', 2], ['LAN-2', 2]]);
   });
 
   it('counts only the open pull requests of the fix team', () => {
     const pull = (number: number, ref: string, merged = false) => ({ number, title: `Fix LAN-${number}`, html_url: '', state: merged ? 'closed' : 'open', merged_at: merged ? new Date(NOW).toISOString() : null, updated_at: '', body: '', head: { ref } });
     const pulls = [pull(1, 'user-issue/lan-1'), pull(2, 'claude/other'), pull(3, 'user-issue/lan-3', true)];
     expect(fixPrs(pulls, NOW).filter((p) => p.team).map((p) => p.number)).toEqual([1]);
-    expect(fixPullsWaiting(pulls)).toEqual(['LAN-1']);
   });
 });
 
@@ -106,12 +103,10 @@ describe('what waits at each stage', () => {
 
   it('says how many go in the next runs, and what stops the others', () => {
     const said = (stage: string, issues: number[], w = waits!, clock = '') => runsOf(stage, rowsOf(stage, issues, w), w, clock);
-    expect(said('fix', [1, 2, 3, 4])).toEqual({ counts: [[1, 'Claude works on now'], [1, 'in the next run'], [1, 'at a set time']], stopped: '' });
+    expect(said('fix', [1, 2, 3, 4])).toEqual({ counts: [[1, 'Claude works on now'], [1, 'in the next run'], [1, 'at a set time']] });
     expect(said('look', [], waits!, 'tomorrow 3:00 AM').counts).toEqual([[1, 'in the next run, tomorrow 3:00 AM'], [2, 'runs for all, one a day']]);
     expect(said('tube', []).counts).toEqual([[1, 'about in the next run']]);
     expect(said('yes', [1]).counts).toEqual([]);
-    const full: Waits = { ...waits!, issues: { 1: { made: 0, since: 0, tries: 0, held: 'fixes' } }, fixes: { wait: 14, most: 10 } };
-    expect(said('fix', [1], full)).toEqual({ counts: [[1, 'stopped']], stopped: '14 fixes wait for a yes, and the limit is 10. Until then, Claude starts only what a person sent or asked, and issues with priority Urgent or High.' });
   });
 });
 
@@ -137,7 +132,7 @@ describe('"Show throughput"', () => {
 
   it('names each stage to look at once, the worst first, and says why', () => {
     const rows = (n: number, days: number, tries = 0): Row[] => Array.from({ length: n }, (_, i) => ({ key: `issue ${i + 1}`, issue: i + 1, since: S - days * DAY, tries, run: null }));
-    const waits = { issues: {}, videos: {}, ids: {}, tries: {}, each: {}, fixes: { wait: 0, most: 10 }, flow: [['good', 'fix', 20, 12]], days: 3 } as unknown as Waits;
+    const waits = { issues: {}, videos: {}, ids: {}, tries: {}, each: {}, flow: [['good', 'fix', 20, 12]], days: 3 } as unknown as Waits;
     const alarms = alarmsOf(new Map([['fix', rows(9, 1, 6)], ['start', rows(30, 20)], ['live', rows(4, 40)]]), waits, S);
     expect(alarms).toEqual([
       { stage: 'start', words: '30 of 30 wait more than 7 days', band: 3 },

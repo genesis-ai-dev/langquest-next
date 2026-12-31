@@ -72,6 +72,13 @@
     "phoneLanguageSub": "Now {{language}}",
     "draftNote": "Draft translations were made by machine and are still being checked. Some words may be wrong.",
     "restarting": "Changing the language…",
+    "oldAudio": {
+      "ask": "Remove the old help audio from this device?",
+      "note": "The help uses this audio only when the app is in this language. If you choose this language again, the audio downloads again.",
+      "remove": "Removes the old help audio, then changes the language.",
+      "keep": "Keep it",
+      "keepHelp": "Keeps the old help audio, and changes the language."
+    },
     "help": "Choose the language LangQuest speaks to you in.",
     "draftBadge": "Draft",
     "draftSub": "{{language}} · draft translation",
@@ -4125,7 +4132,7 @@
       "sayInstead": "Say it instead",
       "sayInsteadSub": "A voice note on this passage. Your team hears it here.",
       "someoneElse": "Someone else should do this",
-      "someoneElseRecord": "Ask a person on the team, or someone outside by WhatsApp or text",
+      "someoneElseRecord": "Ask a person on the team",
       "someoneElseCheck": "{{kind}}: ask a person, a group, or someone outside by WhatsApp or text",
       "alreadyDid": "We already did this",
       "alreadyDidSub": "Say when and how the {{check}} happened",

@@ -27,7 +27,8 @@ export const followALanguage: Tutorial = {
     {
       screen: 'status_home',
       part: lumari,
-      say: 'Each language has a bar. The more checks a passage has passed, the darker its part of the bar. Green means done.'
+      // The numbers, not the bar's bands: with 6 of 613 passages recorded, the bar shows only its shortest band.
+      say: 'Under each language, you see how many of its passages are recorded, how many have passed each check, and how many are done.'
     },
     {
       screen: 'status_home',

@@ -25,6 +25,7 @@ import { agentRunsSection } from './sources/agentRuns';
 import { issueWaySection } from './sources/issueWay';
 import { ISSUE_FILE_PATH, issueDetail, issueFile, issueFileType, issueNumber, issuesSection } from './sources/issues';
 import { timingsSection } from './sources/timings';
+import { helpRecordingsSection } from './sources/helpRecordings';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
@@ -99,7 +100,8 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   roadmap: (env) => roadmapSection(env),
   agentruns: (env) => agentRunsSection(env),
   issues: (env) => issuesSection(env),
-  timings: (env) => timingsSection(env)
+  timings: (env) => timingsSection(env),
+  helprecordings: (env) => helpRecordingsSection(env)
 };
 
 /** The sections read as diag_reader together (db.ts withDiag), with what each says when that connection fails. */

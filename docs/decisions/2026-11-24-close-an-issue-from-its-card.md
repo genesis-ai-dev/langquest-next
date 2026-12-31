@@ -40,3 +40,9 @@ must not count as a fix).
 
 Reverse if: the reads of Linear's states use too much of Linear's API
 limit. Then read them only when the page opens.
+
+Amended (2026-12-31, Caleb Koster): the open page no longer reads the states of
+its issues and sends them back. The issues are in our own database since
+2026-12-22, and what the watch keeps about an issue follows it in the same
+transaction (`docs/decisions/2026-12-31-one-list-and-one-rule-for-the-dashboard.md`).
+A close still shows on the card at once.

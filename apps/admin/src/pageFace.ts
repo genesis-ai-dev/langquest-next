@@ -57,6 +57,30 @@ function quoteOf(text, n) {
   const w = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   return w.length <= n ? w.join(' ') : w.slice(0, n).join(' ').replace(/[,.;:]$/, '') + '…';
 }
+/**
+ * When an open pull request merges by itself after a time (sources/fixes.ts mergesAt), or '': not once the merge
+ * started, not while it cannot merge (prStuck), and not when the team's record says that a person stopped it, which
+ * the page can know before it reads the pull request again (docs/admin.md, "Your questions").
+ */
+function mergesLater(pr, fix) {
+  const stopped = !!(fix && pr && fix.decision === 'waits' && Number(fix.pr) === Number(pr.number));
+  return pr && pr.state === 'open' && pr.mergesAt && !pr.autoMerge && !prStuck(pr) && !stopped ? pr.mergesAt : '';
+}
+/** That time in the viewer's clock: ['tomorrow', '9:00 PM'], or null when it is over and the next run of the watch merges it. */
+function mergesDay(iso, now) {
+  const t = now || Date.now(), d = new Date(iso), next = new Date(t);
+  next.setDate(next.getDate() + 1);
+  if (!(d.getTime() > t)) return null;
+  const day = d.toDateString() === new Date(t).toDateString() ? 'today' : d.toDateString() === next.toDateString() ? 'tomorrow' : dayOf(iso);
+  return [day, d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })];
+}
+/** The same inside a sentence: "merges tomorrow at 9:00 PM". */
+function mergesSaid(iso, now) {
+  const w = mergesDay(iso, now);
+  return 'merges ' + (w ? (/^to/.test(w[0]) ? '' : 'on ') + w[0] + ' at ' + w[1] : 'at the next run of the watch');
+}
+/** The button that keeps such a pull request until a person says yes. */
+const STOP_ASK = { label: 'Stop it', text: 'Stop it. Wait for my yes.' };
 /** A day in the viewer's clock, as "Dec 15". */
 const dayOf = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
 
@@ -100,13 +124,17 @@ function issueNext(o) {
   if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return said('Nothing. Claude works on your message now.');
   if (way.tab === 'closed') return said('Nothing. ' + issue + ' is closed.');
   if (way.back) return said('Nothing. Claude looks at it again at the next run of the watch.');
+  if (n && pr.state === 'open' && pr.rewriting) return said('Nothing. The daily check found something in this repair, and Claude writes it again now. Then the new one comes back.');
   // A change Claude offered in its last answer and waits to make (pageIssues.ts offerOf), unless a proven fix is ready to merge
   // (LAN-551, 2026-12-27: the card asked to write a fix again that Claude had offered to close as not needed).
   if (way.tab === 'you' && o.offer && !(n && o.canMerge && o.proven !== false)) return said('Claude offers this: ' + firstSaid(o.offer) + ' Tap Make this change.', { label: 'Make this change', text: ('Make this change: ' + o.offer).slice(0, 2000) });
   // An admin does not edit code, and Claude writes the fix again on today's code (docs/card-words.md: never ask a
   // person to do a step Claude can do). LAN-562: the line said "Fix the conflict", a step only a developer can do.
+  if (way.over) { const next = overNext(way.over, o.issue); return said(next.todo, next.ask); }
   if (n && pr.state === 'open' && pr.conflict) return said('Pull request ' + n + ' no longer fits the newest code. Tap Write the fix again.',
     { label: 'Write the fix again', text: 'Write the fix again on the newest code. Pull request ' + n + ' no longer fits it.' });
+  // It merges by itself after a time: nobody has to act, so there is no short, and the button is there for who wants to.
+  if (way.tab === 'claude' && n && mergesLater(pr, fix)) return { todo: 'Nothing. Pull request ' + n + ' ' + mergesSaid(pr.mergesAt, o.now) + '. Tap Stop it to keep it.', ask: STOP_ASK, later: true };
   if (way.tab === 'claude' && n) return said('Nothing. Pull request ' + n + ' merges by itself when its checks pass.');
   if (way.tab === 'merged') return said('Nothing. The fix is merged and goes live by itself.');
   if (way.tab === 'you' && n) {

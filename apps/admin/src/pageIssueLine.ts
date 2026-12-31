@@ -130,12 +130,23 @@ function ilAfter(cur, s, next) {
   if (k === 'closed') return cur === 'canceled' || /^(cancell?ed|duplicate)$/i.test(String(s.st || '')) ? 'canceled' : 'closed';
   return cur || 'nofix';
 }
+/**
+ * The steps with each later record about a pull request that merged before it as what it is: no merge to wait for
+ * (LAN-423, 2026-12-31: "Merges when checks pass" for 14 days, after pull request 1186 merged).
+ */
+function ilOver(list) {
+  const merged = new Set();
+  return list.map((s) => {
+    if (s.k === 'merged' && s.pr) merged.add(s.pr);
+    return s.k === 'fix' && s.pr && merged.has(s.pr) ? { ...s, dec: 'none', ver: s.ver || 'review' } : s;
+  });
+}
 /** The state the card's pill says now (pageIssues.ts issueWay), or null when the pill says only that the issue is open. */
 function ilWayState(way) {
   if (!way) return null;
   if (way.tab === 'closed') return /^(cancell?ed|duplicate)$/i.test(String(way.pill || '')) ? 'canceled' : 'closed';
   return { 'Waits on you': 'you', 'No fix yet': 'nofix', 'Claude proves the cause': 'proves', 'Claude acts next': 'claude',
-    'Claude looks again': 'claude', 'Merges when checks pass': 'merging', 'Merged': 'merged', 'Merged by Claude': 'merged' }[way.pill] || null;
+    'Claude looks again': 'claude', 'Merges when checks pass': 'merging', 'Merges by itself': 'merging', 'Merged': 'merged', 'Merged by Claude': 'merged' }[way.pill] || null;
 }
 /**
  * One issue's bar: its parts [{ s, e, st }] (times in ms), when it starts, when it ends (null while open) and how
@@ -145,8 +156,8 @@ function ilWayState(way) {
  * of the merge or the merge itself (way.pr, sources/fixes.ts), which no step holds yet.
  */
 function ilLife(steps, r, way, now, notes) {
-  const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
-    .sort((a, b) => a.t - b.t || (IL_ORDER[a.k] || 0) - (IL_ORDER[b.k] || 0));
+  const list = ilOver((steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
+    .sort((a, b) => a.t - b.t || (IL_ORDER[a.k] || 0) - (IL_ORDER[b.k] || 0)));
   const segs = [];
   let cur = null, at = null;
   const first = Date.parse((r && r.firstAt) || '');
@@ -224,13 +235,15 @@ function ilClaimChoices(claims, chosen) {
   if (String(chosen || '').startsWith('who:')) others.add(chosen);
   return [['', 'All'], ['you', 'You'], ...[...others].sort((a, b) => a.localeCompare(b)).map((k) => [k, k.slice(4)]), ['none', 'No one']];
 }
+/** A state's words on an open bar: a merge that waits for its time, not for its checks, says so, as the card's pill (pageIssues.ts issueWay). */
+const ilStateSaid = (st, next) => (st === 'merging' && next && next.later ? 'Merges by itself' : IL_SAID[st] || '');
 /** An issue's state now, for its pill, and the action when a person must act (a failed check of a fix that merges alone, too). next: pageFace.ts issueNext, or null. */
 function ilNowSaid(st, next) {
-  return (IL_SAID[st] || '') + (next && next.short ? ': ' + next.short : '');
+  return ilStateSaid(st, next) + (next && next.short ? ': ' + next.short : '');
 }
 /** The note on an open bar's last part and on its name: the state and since when, then what to do, as the card says it. */
 function ilTip(st, since, next, gone) {
-  return (IL_SAID[st] || st) + ' since ' + since + '.' + (next && next.todo ? '\nWhat to do: ' + next.todo : '') + (gone ? '\nThe dashboard does not show this problem now, but no fix is live yet.' : '');
+  return (ilStateSaid(st, next) || st) + ' since ' + since + '.' + (next && next.todo ? '\nWhat to do: ' + next.todo : '') + (gone ? '\nThe dashboard does not show this problem now, but no fix is live yet.' : '');
 }
 /** What the line under the timeline says when issues show: how many wait on the admin, and where to act. */
 function ilSaid(waiting) {

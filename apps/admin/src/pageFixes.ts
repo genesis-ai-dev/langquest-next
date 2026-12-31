@@ -247,7 +247,33 @@ function liveIssues(ud) {
 /** Every line's watch key as its part sent it, with the lines an admin resolved (pageResolve.ts RAW). */
 const keysSent = () => new Set(PARTS.flatMap((p) => ((RAW[p] && RAW[p].alerts) || []).map(watchKeyOf)));
 const partAnswered = (part) => Boolean(results[part]) && results[part].state === 'ok';
-const liveOf = (ud) => withGoneIssues(withLiveLines(ud, pageLines(), KINDS, fixPrList(), Date.now()), goneIssues(ud, keysSent(), partAnswered, KINDS));
+const liveOf = (ud) => {
+  const live = withGoneIssues(withLiveLines(ud, pageLines(), KINDS, fixPrList(), Date.now()), goneIssues(ud, keysSent(), partAnswered, KINDS));
+  return live && live.issues ? { ...live, issues: markOver(live.issues, live.fixes, githubNow(), ud) } : live;
+};
+const githubNow = () => (fixData && fixData.state === 'ok' ? fixData.data : null);
+/**
+ * The Research part's answer with what GitHub says of each item's pull request: no longer open (pageIssues.ts
+ * markOver), or given back to Claude by the daily check (rewriting). Each place that counts the items reads this.
+ */
+function researchNow(d) {
+  const r = d || okData(results, 'research');
+  if (!r || !r.items) return r;
+  const again = new Set(readPrs().filter((p) => p.state === 'open' && p.rewriting).map((p) => Number(p.number)));
+  const back = (i) => { const fix = i.issue && r.fixes ? r.fixes[i.issue] : null; return !!fix && again.has(Number(fix.pr)); };
+  return { ...r, items: markOver(r.items, r.fixes, githubNow(), userIssuesData()).map((i) => (back(i) ? { ...i, rewriting: true } : i)) };
+}
+/**
+ * The same answer for each place that counts the issues (the menu, the Overview, the tabs, the picture), read once while
+ * the page draws: the page's own list has it, and a place that read the raw part said one closed issue more (2026-12-31).
+ */
+let liveKept = null, liveKeptOf = null;
+function countedIssues() {
+  const ud = userIssuesData();
+  if (!ud) return null;
+  if (!liveKept || liveKeptOf !== ud) { liveKept = liveOf(ud); liveKeptOf = ud; setTimeout(() => { liveKept = null; }, 0); }
+  return liveKept;
+}
 const backIds = (ud) => ((ud && ud.issues) || []).filter((r) => r.back || r.gone).map((r) => r.issue + (r.gone ? ':gone' : '')).join(' ');
 /** Whether a line that came in changed which closed issues show again, or which open ones are gone (show() then draws User issues again). */
 const backChanged = () => !!userIssuesData() && backIds(liveOf(userIssuesData())) !== backDrawn;

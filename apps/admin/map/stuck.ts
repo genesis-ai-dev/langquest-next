@@ -34,29 +34,27 @@ export function rowsOf(stage: string, issues: readonly number[], waits: Waits | 
 /** The rows as a person wants them. Rows that are equal keep the order of the stage. */
 export function inOrder(rows: readonly Row[], order: Order): Row[] {
   const age = (r: Row) => r.since ?? Infinity;
-  const at = (r: Row) => r.run ?? r.wait?.next ?? (r.wait?.held === 'group' ? 1e11 : r.wait?.held ? 1e12 : Infinity);
+  const at = (r: Row) => r.run ?? r.wait?.next ?? (r.wait?.held ? 1e11 : Infinity);
   const by = (a: number, b: number) => (a === b ? 0 : a - b);
   return [...rows].sort((a, b) => (order === 'old' ? by(age(a), age(b)) : order === 'tries' ? b.tries - a.tries || by(age(a), age(b)) : by(at(a), at(b))));
 }
 
-/** The next runs in numbers, and a sentence when something stops them. A stage where no run comes has none. */
-export function runsOf(stage: string, rows: readonly Row[], waits: Waits, clock: string): { counts: [n: number, words: string][]; stopped: string } {
+/** The next runs in numbers. A stage where no run comes has none. */
+export function runsOf(stage: string, rows: readonly Row[], waits: Waits, clock: string): { counts: [n: number, words: string][] } {
   const each = waits.each[stage];
   const count = (test: (r: Row) => boolean) => rows.filter(test).length;
   const some = (counts: [number, string][]) => counts.filter(([n]) => n);
   if (stage !== 'fix') {
     const videos = count((r) => r.video !== undefined);
-    if (!videos || !each) return { counts: [], stopped: '' };
+    if (!videos || !each) return { counts: [] };
     const runs = Math.ceil(videos / each.n), about = each.about ? 'about ' : '';
-    return { counts: some([[Math.min(each.n, videos), `${about}in the next run${clock ? `, ${clock}` : ''}`], [runs > 1 ? runs : 0, `runs for all, ${each.about || !clock ? 'about ' : ''}one a day`]]), stopped: '' };
+    return { counts: some([[Math.min(each.n, videos), `${about}in the next run${clock ? `, ${clock}` : ''}`], [runs > 1 ? runs : 0, `runs for all, ${each.about || !clock ? 'about ' : ''}one a day`]]) };
   }
-  const full = count((r) => r.wait?.held === 'fixes');
   return {
     counts: some([
       [count((r) => r.run === 0), 'Claude works on now'], [count((r) => r.run === 1), 'in the next run'], [count((r) => (r.run ?? 0) > 1), 'in later runs'],
-      [count((r) => !!r.wait?.next), 'at a set time'], [count((r) => r.wait?.held === 'group'), 'after their group'], [full, 'stopped']
-    ]),
-    stopped: full ? `${waits.fixes.wait} fixes wait for a yes, and the limit is ${waits.fixes.most}. Until then, Claude starts only what a person sent or asked, and issues with priority Urgent or High.` : ''
+      [count((r) => !!r.wait?.next), 'at a set time'], [count((r) => r.wait?.held === 'group'), 'after their group']
+    ])
   };
 }
 

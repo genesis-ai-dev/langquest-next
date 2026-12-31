@@ -102,11 +102,19 @@ const fake = vi.hoisted(() => ({
   counts: new Map<string, number>(),
   listeners: new Map<string, (e: never) => void>(),
   takeUri: '',
+  /** What the module does as the detector stops: it marks the part being said and finishes the chunk. */
+  onStop: null as (() => void) | null,
   noted: [] as string[],
   /** What drafts/useDraft.ts keeps on the phone, and whether writing it fails. */
   drafts: new Map<string, string>(),
-  draftsFull: false
+  draftsFull: false,
+  /** The phone's free space, and the file whose room the journal can still use when there is none (recordingJournal.ts). */
+  freeBytes: Infinity,
+  spareBytes: 0,
+  /** No room for the list, not even that of the spare file. */
+  listFull: false
 }));
+const SPARE = 'file:///doc/recording-journal.spare';
 
 vi.mock('react', () => ({ useState: react.useState, useRef: react.useRef, useEffect: react.useEffect, useInsertionEffect: react.useEffect, useMemo: react.useMemo, useCallback: react.useCallback }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove: () => {} }) } }));
@@ -118,11 +126,12 @@ vi.mock('expo-audio', () => ({
   useAudioRecorder: () => null
 }));
 vi.mock('expo-file-system', () => ({
-  Paths: { document: 'file:///doc' },
+  Paths: { document: 'file:///doc', get availableDiskSpace() { return fake.freeBytes; } },
   File: class {
     readonly uri: string;
     constructor(...parts: string[]) { this.uri = parts.join('/'); }
     get exists() { return fake.files.has(this.uri); }
+    writeSync(bytes: Uint8Array) { fake.files.add(this.uri); fake.spareBytes = bytes.length; }
     delete() { fake.files.delete(this.uri); }
   }
 }));
@@ -130,7 +139,7 @@ vi.mock('../modules/microphone-energy', () => {
   const ok = async () => {};
   return {
     default: {
-      prepareSpeech: ok, configureVAD: ok, enableVAD: ok, disableVAD: ok, startEnergyDetection: ok, stopEnergyDetection: ok,
+      prepareSpeech: ok, configureVAD: ok, enableVAD: ok, disableVAD: async () => { const stop = fake.onStop; fake.onStop = null; stop?.(); }, startEnergyDetection: ok, stopEnergyDetection: ok,
       startSegment: ok,
       stopSegment: async () => fake.takeUri,
       // The phone's AAC copy: a new file beside the WAV.
@@ -207,6 +216,17 @@ const place = { key: 'bt-draft:v1:lang:me:passage:bt', takeId: 'version-1', atMs
 const ME = '11111111-1111-4111-8111-111111111111';
 const FULL = () => new Error('ENOSPC: no space left on device');
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** The phone is full: its database takes nothing more, but for the room that the journal's spare file gives back. */
+function fillPhone() {
+  fake.freeBytes = 0;
+  const store = fake.store as MemoryStore;
+  const write = store.setMeta.bind(store);
+  store.setMeta = async (key, value) => {
+    if (fake.listFull || (fake.freeBytes === 0 && fake.files.has(SPARE))) throw new Error('database or disk is full');
+    await write(key, value);
+  };
+}
 
 type Recorder = ReturnType<typeof import('../src/recording/useRecorder').useRecorder>;
 
@@ -290,8 +310,11 @@ beforeEach(() => {
   fake.counts.clear();
   fake.listeners.clear();
   fake.noted.length = 0;
+  fake.onStop = null;
   fake.drafts.clear();
   fake.draftsFull = false;
+  fake.freeBytes = Infinity;
+  fake.listFull = false;
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -414,6 +437,134 @@ describe('leaving a session with a part that cannot be cut', () => {
     expect(now().error).toBe('');
     expect(fake.chunksDeleted).toEqual(['file:///rec/chunk-1.wav']);
     expect(await journalNow()).toEqual([]);
+  });
+});
+
+describe('a phone that fills while a session is recorded', () => {
+  const chunk = 'file:///rec/chunk-1.wav';
+  const full = { message: 'Could not save recording (chunk-1.wav): write failed: ENOSPC (No space left on device)' };
+
+  /** One part said, a second begun, and the phone full: the chunk's file holds `ms`, however much was heard after. */
+  async function fillsWhileSpeaking(now: () => Recorder, ms: number) {
+    await now().toggleVad();
+    let at = 0;
+    const frames = (n: number, energy: number) => { for (let i = 0; i < n; i++) emit('onEnergyResult', { energy, quiet: 0.01, timestamp: at += 50 }); };
+    frames(5, 0.01);
+    emit('onSegmentStart', { headMs: 0 });
+    frames(20, 0.5);
+    emit('onSegmentComplete', { chunk, fromMs: 250, toMs: 1250 });
+    frames(5, 0.01);
+    emit('onSegmentStart', { headMs: 0 });
+    frames(20, 0.5);
+    await settled();
+    fake.files.add(chunk);
+    fake.onStop = () => {
+      emit('onSegmentComplete', { chunk, fromMs: 1500, toMs: 2500 });
+      emit('onChunkComplete', { chunk, uri: chunk, duration: ms });
+    };
+    emit('onError', full);
+    await vi.waitFor(() => { expect(now().vadOn).toBe(false); });
+    await settled();
+  }
+
+  it('stops at once, says so, and keeps the part before and the start of the part being said', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    expect(now().error).toBe('offline.group.noRoom');
+    expect(fake.counts.get('saveFail')).toBe(1);
+    expect(now().sessionOpen).toBe(true);
+    expect(now().sessionKept).toBe(2);
+    // The app closed here finds both in the chunk, the second only as far as the file goes.
+    expect(await journalNow()).toMatchObject([{ uri: chunk, range: { fromMs: 250, toMs: 1250 } }, { uri: chunk, range: { fromMs: 1500, toMs: 2000 }, durationMs: 500 }]);
+
+    await now().endSession();
+    expect(cards).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(await journalNow()).toEqual([]);
+    expect(fake.chunksDeleted).toEqual([chunk]);
+  });
+
+  it('writes down the part being said though the phone has no room for the list, and the next launch saves both', async () => {
+    const { now, cards } = await screen();
+    await now().toggleVad();
+    await now().discardSession();
+    await journalNow();
+    expect(fake.files.has(SPARE)).toBe(true);
+    expect(fake.spareBytes).toBe(1024 * 1024);
+
+    fillPhone();
+    await fillsWhileSpeaking(now, 2000);
+    expect(fake.files.has(SPARE)).toBe(false);
+    expect(await journalNow()).toMatchObject([{ range: { fromMs: 250, toMs: 1250 } }, { range: { fromMs: 1500, toMs: 2000 } }]);
+    fake.cutFails.add(250).add(1500);
+    await now().endSession();
+    expect(cards).toEqual([]);
+
+    fake.cutFails.clear();
+    fake.freeBytes = Infinity;
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(after.waiting).toEqual([]);
+    // Room again: the file is back for the next time.
+    expect(fake.files.has(SPARE)).toBe(true);
+  });
+
+  it('leaves no cut copy behind when the list cannot say where it is, and cuts the part at the next launch', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    fillPhone();
+    fake.files.delete(SPARE);
+    fake.listFull = true;
+    await now().endSession();
+    expect(cards).toEqual([]);
+    expect([...fake.files]).toEqual([chunk]);
+
+    fake.listFull = false;
+    fake.freeBytes = Infinity;
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+  });
+
+  it('makes no spare file on a phone that is nearly full', async () => {
+    fake.freeBytes = 10 * 1024 * 1024;
+    await journalNow();
+    expect(fake.files.has(SPARE)).toBe(false);
+  });
+
+  it('keeps no empty part for what was said after the file ended', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 1400);
+    expect(now().sessionKept).toBe(1);
+    expect(await journalNow()).toMatchObject([{ range: { fromMs: 250, toMs: 1250 } }]);
+    await now().endSession();
+    expect(cards).toMatchObject([{ durationMs: 1000 }]);
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('stops a take held down too, and keeps what it holds', async () => {
+    const { now, cards } = await screen();
+    fake.takeUri = 'file:///rec/take.wav';
+    fake.files.add(fake.takeUri);
+    await now().manualDown();
+    vi.setSystemTime(Date.now() + 1000);
+    emit('onError', full);
+    await vi.waitFor(() => { expect(cards).toHaveLength(1); });
+    expect(now().manualOn).toBe(false);
+    expect(now().error).toBe('offline.group.noRoom');
+  });
+
+  it('still full when the session is left, saves the parts at the next launch', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    fake.cutFails.add(250).add(1500);
+    await now().endSession();
+    expect(cards).toEqual([]);
+    expect(fake.files.has(chunk)).toBe(true);
+
+    fake.cutFails.clear();
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
+    expect(after.waiting).toEqual([]);
+    expect(fake.chunksDeleted).toEqual([chunk]);
   });
 });
 
@@ -559,6 +710,18 @@ describe('a voice note whose save fails on a full phone', () => {
     expect(back.now().hash).toBeNull();
   });
 
+  it('is back after the app closed on a phone with no room even for the list', async () => {
+    const first = await form();
+    fillPhone();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(first.rec, 'file:///rec/said.wav');
+    expect(await journalNow()).toMatchObject([{ stage: 'recorded', place: { key: `${KEY}#note` } }]);
+
+    fake.freeBytes = Infinity;
+    expect((await nextLaunch()).now().hash).toBe('h-said.m4a');
+    expect(await journalNow()).toEqual([]);
+  });
+
   it('is on the phone before the journal lets it go: closing the app at once loses nothing', async () => {
     const { rec } = await form();
     await holdToRecord(rec, 'file:///rec/said.wav');
@@ -590,7 +753,7 @@ describe('a voice note whose save fails on a full phone', () => {
     expect(now().hash).toBe('h-second.m4a');
     expect(rec().failureCount).toBe(0);
     expect(await journalNow()).toEqual([]);
-    expect([...fake.files]).toEqual([]);
+    expect([...fake.files]).toEqual([SPARE]);
   });
 
   it('goes with the draft when the form is finished without it', async () => {

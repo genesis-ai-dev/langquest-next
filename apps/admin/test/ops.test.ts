@@ -235,6 +235,13 @@ describe('storage, capacity and releases', () => {
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'partial', n: { missing: 2 } } }), NOW)[0]).toMatchObject({ level: 'urgent', text: expect.stringContaining('2 recordings') });
   });
 
+  it('says how many of the recordings R2 lacks Backblaze gave no answer about, and nothing of the ones it brought back', () => {
+    const night = (n: Record<string, number>) => storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'partial', n } }), NOW).map((a) => a.text);
+    expect(night({ missing: 5, restored: 2, marked: 1, not_asked: 4 })).toEqual([expect.stringContaining('Backblaze gave no answer about 4 of them')]);
+    expect(night({ missing: 5, restored: 2, marked: 5, not_asked: 0 })).toEqual([expect.not.stringContaining('Backblaze')]);
+    expect(night({ missing: 0, restored: 2, marked: 0, not_asked: 0 })).toEqual([]);
+  });
+
   it('raises a line when it cannot read the backups, which could be missing or old', () => {
     const failed = { pitr: null, latest: null, count: 0, error: 'Supabase backups: HTTP 403. The token needs read access to database backups.' };
     expect(storageAlerts(storage({ backups: failed }), NOW))
@@ -391,7 +398,7 @@ describe('reading as diag_reader', () => {
     const { userissues } = await opsSections(answers);
     expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
     expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
-    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks|ops_issue_pictures/.test(text))).toBe(true);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks|ops_issue_pictures|ops_number_faults/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {

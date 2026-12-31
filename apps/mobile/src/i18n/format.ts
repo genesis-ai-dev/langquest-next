@@ -2,10 +2,12 @@
 // Hermes has Intl.NumberFormat and Intl.DateTimeFormat on both platforms; it
 // lacks RelativeTimeFormat, ListFormat and DisplayNames, so "5 min ago" and
 // lists are catalog strings and country names come from reports/countries.ts.
+// Chrome has no dates in Hausa, Burmese or Nepali: dateNames.ts holds those.
+import { dateFormatter, type DateFormatter } from './dateNames';
 import { currentLocale, t } from './index';
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
-const dateFormats = new Map<string, Intl.DateTimeFormat>();
+const dateFormats = new Map<string, DateFormatter>();
 
 function numberFormat(options?: Intl.NumberFormatOptions): Intl.NumberFormat {
   const locale = currentLocale();
@@ -15,11 +17,12 @@ function numberFormat(options?: Intl.NumberFormatOptions): Intl.NumberFormat {
   return f;
 }
 
-function dateFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+/** The formatter of dates for the language showing, kept for the next date. */
+export function dateFormat(options: Intl.DateTimeFormatOptions): DateFormatter {
   const locale = currentLocale();
   const key = `${locale}|${JSON.stringify(options)}`;
   let f = dateFormats.get(key);
-  if (!f) { f = new Intl.DateTimeFormat(locale, options); dateFormats.set(key, f); }
+  if (!f) { f = dateFormatter(locale, options); dateFormats.set(key, f); }
   return f;
 }
 
@@ -69,6 +72,15 @@ export function formatMonthYear(month: string): string {
 /** A month ("2025-10") as "Oct". */
 export function formatMonthShort(month: string): string {
   return dateFormat({ month: 'short', timeZone: 'UTC' }).format(new Date(`${month.slice(0, 7)}-15T12:00:00Z`));
+}
+
+/**
+ * The year of a day ("2025-10-01") as the dates beside it say it: "2025", "2568" in Thai (its own calendar),
+ * "২০২৫" in Bengali. The number alone: Intl adds an era in Thai and 年 in Chinese, which the catalogs' words hold.
+ */
+export function formatYear(day: string): string {
+  const said = dateFormat({ year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day.slice(0, 10)}T12:00:00Z`));
+  return /\p{Nd}+/u.exec(said)?.[0] ?? said;
 }
 
 /** How long ago, as people say it: "Just now", "5 min ago", "3 h ago", then the day. */

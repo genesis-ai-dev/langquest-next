@@ -9,6 +9,7 @@
  * and tutorials.yml the same way: what each does on its schedule. The changes
  * of tutorial-review.yml are the one start with an input (`changes`)
  * (docs/decisions/2026-12-23-run-now-on-each-stage-of-the-tutorial-videos.md).
+ * Each minute the Worker also starts those that have work (agentStarts.ts).
  * A question in the chat on the map of the videos and the issues starts
  * map-chat.yml with the question's id (mapChat.ts).
  * "Apply" on that map starts flow.yml, which checks a draft and merges it when
@@ -23,7 +24,7 @@
  */
 export const RUN_REPO = 'genesis-ai-dev/langquest-next';
 /** The only workflows the Worker starts. */
-const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'tutorial-review.yml', 'tutorials.yml', 'map-chat.yml', 'flow.yml', 'stuck-look.yml'] as const;
+const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'tutorial-review.yml', 'tutorials.yml', 'map-chat.yml', 'flow.yml', 'stuck-look.yml', 'card-pictures.yml'] as const;
 export type RunWorkflow = (typeof RUN_WORKFLOWS)[number];
 /** What happened: started, no token here, GitHub's HTTP status when it refused, or no answer. */
 export type RunStart = 'started' | 'no_token' | `refused_${number}` | 'error';

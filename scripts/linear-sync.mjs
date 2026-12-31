@@ -344,7 +344,7 @@ function flags(argv) {
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 
-/** Whether `later` holds `earlier`. A checkout without the history says no, and only the exact push counts. */
+/** Whether `later` holds `earlier`. A checkout without the history (`allCommits`) says no, and only the exact push counts. */
 function isAncestor(earlier, later) {
   try {
     execFileSync('git', ['merge-base', '--is-ancestor', earlier, later], { stdio: 'ignore' });
@@ -353,6 +353,23 @@ function isAncestor(earlier, later) {
     return false;
   }
 }
+
+/**
+ * A store or update job on EAS checks out the newest commit alone. Without the commits before it, no earlier
+ * push is ever found in it, and an issue whose own report was lost stayed in Deploying for good (LAN-551).
+ * So a job that has one commit gets the others: the commits only, no files, from the public repository.
+ */
+export function allCommits(run = git, from = 'https://github.com/genesis-ai-dev/langquest-next') {
+  try {
+    if (run('rev-parse', '--is-shallow-repository').trim() !== 'true') return false;
+    run('fetch', '--quiet', '--unshallow', '--filter=tree:0', from, run('rev-parse', 'HEAD').trim());
+    return true;
+  } catch (e) {
+    console.log(`::warning::The commits before this one did not come, so an issue that waits on an earlier push goes on waiting: ${e.message}`);
+    return false;
+  }
+}
+
 const ZEROS = /^0+$/;
 
 /** The commits and changed files of a push. No usable `from`: just the head. */
@@ -389,6 +406,7 @@ async function main() {
       console.error('usage: lane --name <lane> --sha <sha> --status ok|failed [--url <url>]');
       process.exit(2);
     }
+    allCommits();
     lines = await reportLane(api, { name, sha, status, url: opt.url }, isAncestor);
   } else {
     console.error('usage: linear-sync.mjs deploying|lane ...');

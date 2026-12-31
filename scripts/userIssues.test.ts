@@ -6,10 +6,10 @@ import ts from 'typescript';
 import {
   API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
   fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, lookedOf, mergesOf,
-  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, filmsToTake, notesToTake, raiseForTeams, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
-  repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
+  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, filmsToTake, notesToTake, raiseForTeams, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, updateComment, when, withEvidence,
+  repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
+  buildReads, closedWithNotes, noteReopenComment, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor, watchIssues
 } from './user-issues.mjs';
 import { againComment, closedSaid, leftOutSaid, linkedPulls, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
@@ -89,8 +89,7 @@ describe('user-issues.mjs', () => {
     expect(jobs['card-again']).toContain('run-id: ${{ matrix.item.run }}');
     const perms = (job: string) => /^ {4}permissions:\n((?: {6}.+\n)+)/m.exec(jobs[job]!)?.[1]?.trim().split(/\n\s*/);
     expect(yml).toMatch(/^permissions:\n {2}contents: read\n\n/m);
-    // pull-requests: read for the file step, which counts the fix team's open pull requests (no new fix above 10).
-    expect(perms('watch')).toEqual(['contents: read', 'id-token: write', 'pull-requests: read']);
+    expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
     // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
     // pull-requests: read for the step before Claude that lists the open pull requests (othersWork).
@@ -476,20 +475,18 @@ describe("Claude's decisions", () => {
 
 describe('closed in Linear, and the pull requests on main', () => {
   const log = [
-    '2026-11-03T18:55:28+00:00\x1fMerge pull request #314 from genesis-ai-dev/a\x1fWatch for user issues\n\x1e',
-    '2026-11-03T17:09:42+00:00\x1fMerge pull request #312 from genesis-ai-dev/b\x1fBrowsers keep reference audio (LAN-213)\n\x1e',
-    '2026-11-03T16:38:05+00:00\x1fMerge main (PR 312)\x1f\x1e',
-    '2026-10-30T22:50:22+00:00\x1fMerge pull request #295 from genesis-ai-dev/c\x1fPlay all on phone browsers (LAN-2130)\n\x1e'
+    '2026-11-03T18:55:28+00:00\x1fMerge pull request #314 from genesis-ai-dev/a\x1e',
+    '2026-11-03T17:09:42+00:00\x1fMerge pull request #312 from genesis-ai-dev/b\x1e',
+    '2026-11-03T16:38:05+00:00\x1fMerge main (PR 312)\x1e',
+    '2026-10-30T22:50:22+00:00\x1fMerge pull request #295 from genesis-ai-dev/c\x1e'
   ].join('\n');
   const merges = mergesOf(log);
   const live = { name: 'Live', type: 'completed' };
 
-  it('reads each pull request merged into main, when it merged, and the issue each names', () => {
+  it('reads each pull request merged into main, and when it merged', () => {
     expect(merges.at(312)).toBe('2026-11-03T17:09:42.000Z');
     expect(merges.at(295)).toBe('2026-10-30T22:50:22.000Z');
     expect(merges.at(1)).toBeNull();
-    expect(merges.naming('LAN-213')).toBe(312);
-    expect(merges.naming('LAN-21')).toBeNull();
     expect(mergesOf('').at(312)).toBeNull();
   });
 
@@ -499,33 +496,6 @@ describe('closed in Linear, and the pull requests on main', () => {
     expect(isClosed({ name: 'Duplicate', type: 'duplicate' })).toBe(true);
     expect(isClosed({ name: 'Outage', type: 'canceled' })).toBe(false);
     expect(isClosed({ name: 'Deploying', type: 'started' })).toBe(false);
-  });
-
-  it('sends what changed: closed with the pull request Linear links, or the merge naming it, and open again', () => {
-    const known = [
-      { issue: 'LAN-220', state: 'Backlog', closed: false }, { issue: 'LAN-213', state: 'In Progress', closed: false },
-      { issue: 'LAN-221', state: 'Live', closed: true }, { issue: 'LAN-222', state: 'Backlog', closed: false },
-      { issue: 'LAN-223', state: 'Todo', closed: false }, { issue: 'LAN-404', state: 'Todo', closed: false }
-    ];
-    const pr = (n: number) => ({ url: `https://github.com/genesis-ai-dev/langquest-next/pull/${n}` });
-    const issues = [
-      { identifier: 'LAN-220', title: 'User issue: Play all stops, mail a@b.org', state: live, completedAt: '2026-11-03T21:00:00.000Z', canceledAt: null, attachments: [pr(295), pr(312), { url: 'https://github.com/other/repo/pull/999' }] },
-      { identifier: 'LAN-213', state: live, completedAt: '2026-11-03T21:00:00.000Z', canceledAt: null, attachments: [] },
-      { identifier: 'LAN-221', state: { name: 'Todo', type: 'unstarted' }, completedAt: null, canceledAt: null, attachments: [] },
-      { identifier: 'LAN-222', state: { name: 'In Progress', type: 'started' }, completedAt: null, canceledAt: null, attachments: [] },
-      { identifier: 'LAN-223', state: { name: 'Todo', type: 'unstarted' }, completedAt: null, canceledAt: null, attachments: [] }
-    ];
-    const states = statesToSend(known, issues, merges);
-    expect(states).toEqual([
-      { issue: 'LAN-220', state: 'Live', closed: true, closedAt: '2026-11-03T21:00:00.000Z', fixedBy: 312, fixedAt: '2026-11-03T17:09:42.000Z', title: 'Play all stops, mail [address]' },
-      { issue: 'LAN-213', state: 'Live', closed: true, closedAt: '2026-11-03T21:00:00.000Z', fixedBy: 312, fixedAt: '2026-11-03T17:09:42.000Z', title: null },
-      { issue: 'LAN-221', state: 'Todo', closed: false, closedAt: null, fixedBy: null, fixedAt: null, title: null },
-      { issue: 'LAN-222', state: 'In Progress', closed: false, closedAt: null, fixedBy: null, fixedAt: null, title: null }
-    ]);
-    // Closed with no pull request named anywhere: from when it closed.
-    expect(statesToSend([{ issue: 'LAN-9', state: 'Todo', closed: false }], [{ identifier: 'LAN-9', state: { name: 'Canceled', type: 'canceled' }, completedAt: null, canceledAt: '2026-11-02T00:00:00.000Z', attachments: [] }], merges))
-      .toEqual([{ issue: 'LAN-9', state: 'Canceled', closed: true, closedAt: '2026-11-02T00:00:00.000Z', fixedBy: null, fixedAt: '2026-11-02T00:00:00.000Z', title: null }]);
-    expect(() => model.parseLooked({ sha: 'a'.repeat(40), runUrl: RUN, states })).not.toThrow();
   });
 });
 
@@ -619,18 +589,17 @@ describe('when the cause is not proven yet', () => {
     expect(planRecord('LAN-9', checkFix({ verdict: 'decision', noFix: 'A choice.' }), '', 'decision')).toEqual({ issue: 'LAN-9', next: null });
   });
 
-  it('starts no new fix but what a person sent and what can hurt the teams while more than 10 fix pull requests wait', async () => {
-    const { FIX_PULLS_MAX, fixPullsWaiting, orderWhilePullsWait } = await import('./user-issues-fix.mjs');
-    const pull = (ref: string, state = 'open') => ({ state, head: { ref } });
-    const pulls = [...Array.from({ length: 11 }, (_, i) => pull(`user-issue/lan-${500 + i}`)), pull('claude/project-thread-x'), pull('user-issue/lan-9', 'closed'), pull('user-issue/lan-9-x'), null];
-    expect(fixPullsWaiting(pulls)).toHaveLength(11);
-    // A pull request whose issue is closed waits for no one.
-    expect(fixPullsWaiting(pulls, ['LAN-500', 'LAN-510'])).toEqual(Array.from({ length: 9 }, (_, i) => `LAN-${501 + i}`));
-    expect(fixPullsWaiting(null)).toEqual([]);
-    const order = [{ issue: 'LAN-1', from: 'untried', sent: true }, { issue: 'LAN-2', from: 'back', sent: false }, { issue: 'LAN-3', from: 'research', priority: 3 }, { issue: 'LAN-4', from: 'research', priority: 2 }, { issue: 'LAN-5', from: 'untried', priority: 0 }];
-    expect(orderWhilePullsWait(order, FIX_PULLS_MAX)).toBe(order);
-    expect(orderWhilePullsWait(order, FIX_PULLS_MAX + 1).map((o) => o.issue)).toEqual(['LAN-1', 'LAN-4']);
-    expect(orderWhilePullsWait(null, 99)).toEqual([]);
+  it('takes the most urgent issue first, and no number of waiting fixes holds one back', async () => {
+    const { goesFirst, mostUrgentFirst } = await import('./user-issues-fix.mjs');
+    const order = [{ issue: 'LAN-1', from: 'back', priority: 4 }, { issue: 'LAN-2', from: 'untried', priority: 0, group: 0 }, { issue: 'LAN-3', from: 'research', priority: 3 }, { issue: 'LAN-4', from: 'research', priority: 2 }, null, { issue: 'LAN-5', from: 'untried', priority: 1 }, { issue: 'LAN-6', from: 'untried', sent: true, priority: 4 }];
+    // As the Worker sends it: what a person sent first.
+    order.unshift({ issue: 'LAN-7', from: 'untried', sent: true, priority: 0 });
+    expect(mostUrgentFirst(order).map((o) => o.issue)).toEqual(['LAN-5', 'LAN-4', 'LAN-7', 'LAN-2', 'LAN-3', 'LAN-1', 'LAN-6']);
+    // A new urgent issue goes before the strategist's plan, which does not name it yet.
+    expect(orderToTake(mostUrgentFirst(order), []).take).toEqual(['LAN-5', 'LAN-4', 'LAN-7']);
+    // Before a film's fault: what can hurt the teams, and a person's report that is not Low.
+    expect(mostUrgentFirst(order).filter(goesFirst).map((o) => o.issue)).toEqual(['LAN-5', 'LAN-4', 'LAN-7']);
+    expect(mostUrgentFirst(null)).toEqual([]);
   });
 
   it('takes the most important issues in the order after the instructions, and says why', () => {
@@ -662,18 +631,6 @@ describe('when the cause is not proven yet', () => {
     expect(whyInOrder({})).toBe('No priority');
     // A problem a person sent goes first (migration 20261124061500_user_reports.sql), and the why says so.
     expect(whyInOrder({ sent: true, priority: 4, people: 1 })).toBe('A person sent it · Low · 1 person');
-  });
-
-  it('sends the priority of each open issue the watch filed', () => {
-    const open = { name: 'Todo', type: 'unstarted' };
-    const read = [
-      { identifier: 'LAN-1', priority: 2, state: open },
-      { identifier: 'LAN-2', priority: 1, state: { name: 'Live', type: 'completed' } },
-      { identifier: 'LAN-3', priority: 7, state: open },
-      { identifier: 'LAN-4', priority: 0, state: open },
-      { identifier: 'LAN-5', priority: 1, state: open }
-    ];
-    expect(prioritiesToSend([{ issue: 'LAN-1' }, { issue: 'LAN-2' }, { issue: 'LAN-3' }, { issue: 'LAN-4' }], read)).toEqual([{ issue: 'LAN-1', priority: 2 }, { issue: 'LAN-4', priority: 0 }]);
   });
 
   it('hands back the issues whose plan came due while there is room, and says the next step in Linear', () => {
@@ -746,7 +703,7 @@ describe('a draft fix for each new issue', () => {
   });
 
   it('takes Claude\'s summary or its reason for none, cut and without addresses, and only fixed words from the checks', () => {
-    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, lesson: null, offer: null, closeDraft: false, ended: false });
+    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, looks: false, askFirst: false, next: null, card: null, lesson: null, offer: null, closeDraft: false, others: [], onPhone: false, noPhone: '', phonePicture: null, phoneBefore: null, ended: false });
     expect(checkFix({ summary: 'S', askFirst: true }).askFirst).toBe(true);
     // The manager's card (2026-12-04, LAN-381): a title and the four lines, addresses out; none without what is wrong and the fix.
     const card = { title: 'Swahili Bibles missing from More Bibles', context: 'The Kabwa team opens More Bibles. Ask a@b.org', problem: 'The list shows only English Bibles.', known: 'The list reads only the main reference language.', solution: 'Show the Bibles of each team language.' };
@@ -853,14 +810,12 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(notesToTake([{ issue: 'LAN-284', ids: [A] }, { issue: 'LAN-292', ids: [B] }], ['LAN-300', 'LAN-301'])).toEqual({ fixes: ['LAN-300', 'LAN-301', 'LAN-284'], taken: [A] });
     // Before the Worker sends any, and for what is not an issue or an id.
     expect(notesToTake(undefined, ['LAN-300'])).toEqual({ fixes: ['LAN-300'], taken: [] });
-    // A fault that a film check found comes after what people wrote and what can hurt the teams, one in a run, and none
-    // while more than 10 fixes wait.
+    // A fault that a film check found comes after what people wrote and what can hurt the teams, one in a run.
     const film = (issue: string, id: string) => ({ issue, ids: [id], claude: true });
     const found = [film('LAN-1', A), film('LAN-2', B), { issue: 'LAN-3', ids: [C], claude: false }];
     expect(notesToTake(found, [])).toEqual({ fixes: ['LAN-3'], taken: [C] });
-    expect(filmsToTake(found, ['LAN-3'], 10)).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [A] });
-    expect(filmsToTake(found, ['LAN-3'], 11)).toEqual({ fixes: ['LAN-3'], taken: [] });
-    expect(filmsToTake(found, ['LAN-3', 'LAN-4', 'LAN-5'], 0).taken).toEqual([]);
+    expect(filmsToTake(found, ['LAN-3'])).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [A] });
+    expect(filmsToTake(found, ['LAN-3', 'LAN-4', 'LAN-5']).taken).toEqual([]);
     expect(notesToTake([{ issue: 'x; rm', ids: [A] }, { issue: 'LAN-284', ids: ['x'] }, null, { issue: 'LAN-292' }], [])).toEqual({ fixes: [], taken: [] });
     expect(noteIdsOf({ ids: [A, A, 'LAN-9', 7, B] })).toEqual([A, B]);
     expect(noteIdsOf(null)).toEqual([]);
@@ -1436,12 +1391,8 @@ describe('the logs of the moment', () => {
     const watch = { issues: [{ issue: 'LAN-312', state: 'Live', closed: true }, { issue: 'LAN-12', state: 'Todo', closed: false }],
       notes: [{ issue: 'LAN-312', ids: ['a'] }, { issue: 'LAN-12', ids: ['b'] }, { issue: 'LAN-312', ids: ['c'] }, { issue: 'bad', ids: [] }] };
     expect(closedWithNotes(watch)).toEqual(['LAN-312']);
-    expect(closedWithNotes(watch, [openState('LAN-312', 'Todo')])).toEqual([]);
+    expect(closedWithNotes(watch, ['LAN-312'])).toEqual([]);
     expect(closedWithNotes({})).toEqual([]);
-    expect(openState('LAN-312', 'Todo')).toEqual({ issue: 'LAN-312', state: 'Todo', closed: false, closedAt: null, fixedBy: null, fixedAt: null, title: null });
-    expect(openState('LAN-312', '<b>')).toMatchObject({ state: 'Todo' });
-    // The Worker takes it as it takes a state the watch read in Linear.
-    expect(model.parseLooked({ sha: 'a'.repeat(40), runUrl: RUN, looked: [], grew: [], states: [openState('LAN-312', 'Todo')] }).states[0]).toMatchObject({ issue: 'LAN-312', closed: false });
     const c = noteReopenComment(RUN);
     expect(c).toContain('Open again');
     expect(c).toContain(RUN);

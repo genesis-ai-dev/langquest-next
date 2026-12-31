@@ -54,6 +54,11 @@ export function recorderFaultCode(error: unknown): RecorderFaultCode {
   return 'other';
 }
 
+/** The module could not write a file: what is said from then on is lost. */
+export function soundLost(code: RecorderFaultCode): boolean {
+  return code === 'write' || code === 'nospace';
+}
+
 /**
  * The `audio` counter a fault adds to, besides its `error` record. A
  * refusal is counted as such wherever it happens, and so is another app or
@@ -64,7 +69,7 @@ export function recorderFaultCode(error: unknown): RecorderFaultCode {
  * rejects the call, and is counted there.
  */
 export function faultCounter(code: RecorderFaultCode, failed: RecorderFailure): AudioCounter | null {
-  if (failed === 'native') return code === 'write' || code === 'nospace' ? 'saveFail' : null;
+  if (failed === 'native') return soundLost(code) ? 'saveFail' : null;
   if (code === 'perm') return 'micRefused';
   if (code === 'interrupted') return 'interrupted';
   return failed;

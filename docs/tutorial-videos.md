@@ -546,7 +546,7 @@ before you change the order.
   (`ops_tutorials_due`) and the ops dashboard (`diag.ops_tutorial_queue`)
   read it, and `server/tutorialsSmoke.sql` holds it to the decision.
 - W comes from the job `truth` of `tutorial-review.yml`
-  (`scripts/tutorial-truth.mjs`), each 30 minutes, 10 films at a time: Claude
+  (`scripts/tutorial-truth.mjs`), in each of its runs, 10 films at a time: Claude
   sees 16 stills of the film on YouTube and 16 of the newest film. It hears
   no voice. `ops.tutorial_truth` keeps each answer with its reason. A 3 holds
   until the film is replaced; a 1 or a 0 is looked at again when a newer film
@@ -672,7 +672,10 @@ of it, Claude is asked once to mend it from the list of problems. `send`
 hands the look to the Worker, which checks it (`parseReview` in
 `server/tutorialFeedback.ts`) before the database takes it. A look still
 refused is kept with the run for 14 days (`review.json` and
-`problems.txt`), for a person to read.
+`problems.txt`), for a person to read. Each problem the look found that needs
+an issue gets one at once (`fileProblems` in
+`apps/web/worker/fileSuggestion.ts`, at most 100); one that could not be
+filed waits for the comments job at midnight in California.
 
 Each suggestion about a video comes with pictures of what it is about
 (decision 186, amended 2026-11-17): the look downloads the last film run's
@@ -743,8 +746,8 @@ a comment asked for always waits for a person.
 A suggestion to change a video's script, screens or voice that is clear, or
 that a person accepted, is made by Claude as a pull request that merges
 itself when its checks pass (decision 186, amended 2026-11-13 and
-2026-11-16). Every 30 minutes the same workflow runs its fix jobs, as the
-watch for user issues does (`user-issues.yml`):
+2026-11-16). The same workflow runs its fix jobs when a change waits, as the
+watch for user issues does (`docs/dashboard-truth.md`, "What starts an agent"):
 
 1. `queue` asks the Worker (`/api/tutorial-review/fixes`) what waits, asks
    GitHub whether each pull request so far was merged or closed, closes one
@@ -874,7 +877,7 @@ French app, a screen that is wrong) is fixed by the agent team
 2. It is filed in Linear at once (`ops_suggestion_fix_in_app`,
    `ops_tutorial_fix_to_app`, then `ops_suggestion_filed`), and an
    instruction for the agent team waits on its issue, with `go`.
-3. The watch for user issues hands it to the agent team within 15 minutes.
+3. The watch for user issues hands it to the agent team in its next run.
    The team changes the app, not the video. The fix merges with no person
    when it keeps the team's rule; otherwise, or when the admin asked first,
    it waits on the card, with why and a Merge button.
@@ -924,8 +927,8 @@ one language, and stands at the stage it waits for:
 | Filming | a change to film, a changed screen, no film yet | 5 languages, 1 to 8 (`filmLanguages`) | 20:10 UTC, and Run now |
 | Claude's look | a failed or held film with no answer, or with only questions older than the film | 30 films, 5 to 100 (`lookFilms`) | 10:00 UTC, and Run now |
 | A person answers | a suggestion, or a change Claude could not make, that has a card on "Waits on you"; a question about a video in every language waits on its English square only | no limit | always |
-| Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 videos, 1 to 6 (`fixChanges`), one after the other, each with all its accepted problems | :20 and :50, and Run now |
-| Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at :20 and :50, and Run now |
+| Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 videos, 1 to 6 (`fixChanges`), one after the other, each with all its accepted problems | at once, or at the next quarter of an hour, and Run now |
+| Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at each quarter of an hour, and Run now |
 | YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day, more when Google gives more: the job has no maximum of its own | after midnight in California, and Run now |
 
 A video is in one line of the repair path (look, person, change, test), and

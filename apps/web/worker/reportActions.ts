@@ -43,7 +43,7 @@ export interface ReportForIssue {
   issue: string | null; issueUrl: string | null;
 }
 
-const OPS = 'https://next.langquest.org/ops-dashboard#g/userreports';
+const OPS = 'https://app.langquest.org/ops-dashboard#g/userreports';
 /** A text with addresses out (the database took them out already; this is the last lock), cut at max characters. */
 const clean = (t: string | null | undefined, max: number) => {
   const s = String(t ?? '').replace(ADDRESSES, '[address]').trim();

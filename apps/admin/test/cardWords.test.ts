@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardWordProblems, WHY_STOPPED } from '../../../scripts/card-words.mjs';
-import { aboutOf, APP_NEXT, videoBoard, type AdminItem, type FilmRow, type StatusFile, type VideosInput } from '../src/sources/videos';
+import { aboutOf, APP_LATER, APP_NEXT, videoBoard, type AdminItem, type FilmRow, type StatusFile, type VideosInput } from '../src/sources/videos';
 
 // Every card on the ops dashboard keeps one word standard (docs/card-words.md,
 // docs/decisions/2026-11-24-every-dashboard-card-follows-one-word-standard.md): a person who opens a card fresh
@@ -54,7 +54,7 @@ describe('the words on the Tutorial videos page\'s cards (docs/card-words.md)', 
   it('keeps the standard in every title, first line and next step', () => {
     expect(b.admin.flatMap((a) => [...problems(`${a.kind} title`, a.title, 20), ...problems(`${a.kind} about`, a.about), ...problems(`${a.kind} next`, a.next)])).toEqual([]);
     expect(b.worker.flatMap((w) => [...problems(`${w.kind} title`, w.title, 20), ...problems(`${w.kind} detail`, w.detail)])).toEqual([]);
-    expect(Object.entries(APP_NEXT).flatMap(([k, t]) => problems(`app ${k}`, t))).toEqual([]);
+    expect(Object.entries({ ...APP_NEXT, later: APP_LATER }).flatMap(([k, t]) => problems(`app ${k}`, t))).toEqual([]);
   });
 
   it('says why Claude stopped and what to do, never only that Claude could not', () => {

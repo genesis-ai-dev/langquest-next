@@ -137,11 +137,6 @@ function lookAtClaude(map: StageMap, live: Live, s: Stage, add: Add): void {
   if (!(tries > 0)) add(true, s, 'tries', `${name} has no limit of tries. Claude can use tokens for ever.`, 'Set a limit of tries.');
   else if (tries > 5) add(false, s, 'many-tries', `${name} tries ${tries} times. After 3 tries, a person usually helps more than another try.`, 'Set 3 tries and send the rest to a person.');
   if (!numberIn(s.settings.max)) add(false, s, 'no-limit', `${name} has no limit for each start. A busy day can use all the tokens.`, 'Set a limit for each start.');
-  const pause = stageOf(map, String(s.settings.pauseAt ?? ''));
-  if (pause && waitsAt(live, pause.id) > numberIn(s.settings.pauseMax)) {
-    add(false, s, 'pause', `${name} stops while more than ${numberIn(s.settings.pauseMax)} items wait at "${pause.name}". ${waitsAt(live, pause.id)} wait there now, so the ${waitsAt(live, s.id)} items at ${name} wait too.`,
-      `Suggest how the work at ${name} can move again.`);
-  }
 }
 
 function lookAtWait(map: StageMap, live: Live, s: Stage, add: Add): void {

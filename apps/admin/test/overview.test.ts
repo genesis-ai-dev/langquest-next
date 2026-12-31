@@ -5,7 +5,7 @@ import { mergedPull } from '../src/sources/releases';
 
 interface Unread { title: string; error?: string }
 interface Way { row: { issue: string }; fix: { why?: string } | null; way: { tab: string; pr?: unknown; gone?: boolean } }
-interface You { read: { issue: string }[]; stopped: { issue: string }[]; ended: { issue: string }[] }
+interface You { fixes: number; read: { issue: string }[]; stopped: { issue: string }[]; ended: { issue: string }[] }
 const logic = new Function(`${OVERVIEW_LOGIC}; return { planOf, unreadSaid, issuesYou, issuesYouSaid };`)() as {
   planOf: (results: Record<string, unknown>, now: number) => Plan;
   unreadSaid: (parts: Unread[]) => { title: string; said: string } | null;
@@ -46,7 +46,9 @@ describe('The Overview on one screen (docs/decisions/2026-12-21-ops-dashboard-sa
     ]);
     expect([y.read, y.stopped, y.ended].map((l) => l.map((r) => r.issue))).toEqual([['LAN-1'], ['LAN-2', 'LAN-4'], ['LAN-3']]);
     expect(logic.issuesYouSaid(y)).toBe("1 fix to read · 2 where Claude stopped · 1 where Claude's run ended with no answer");
-    expect(logic.issuesYouSaid({ read: [{ issue: 'a' }, { issue: 'b' }], stopped: [], ended: [] })).toBe('2 fixes to read');
+    expect(logic.issuesYouSaid({ read: [{ issue: 'a' }, { issue: 'b' }], fixes: 2, stopped: [], ended: [] })).toBe('2 fixes to read');
+    // One pull request that fixes both is one fix to read.
+    expect(logic.issuesYouSaid(logic.issuesYou([way('LAN-1', { tab: 'you', pr: { number: 9 } }), way('LAN-2', { tab: 'you', pr: { number: 9 } })]))).toBe('1 fix to read, for 2 issues');
   });
 });
 

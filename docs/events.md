@@ -22,7 +22,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.OrgCreated` / `v1.OrgRenamed` | name | one register for both: later clock wins (decision 76) |
 | `v1.OrgRemoved` | removed | register: later clock wins; removed (true) or restored (false), nothing deleted (docs/decisions/2026-12-03-an-admin-removes-an-organization.md) |
 | `v1.RoleDefined` / `v1.RoleRetired` | roleId, name, privileges[] / roleId | register per role; retired is add-wins |
-| `v1.MemberAdded` / `v1.MemberRemoved` | profileId, roleId, scope / profileId, scope; scope is `{ level: 'org' }` or `{ level: 'language', languageId }` | register per (profile, scope); one role per scope |
+| `v1.MemberAdded` / `v1.MemberRemoved` | profileId, roleId, scope / profileId, scope; scope is `{ level: 'org' }` or `{ level: 'language', languageId }` | register per (profile, scope); one role per scope. A change of role is another `MemberAdded`, so the state also keeps their clocks, and "joined" is the first since the last removal (`joinedHlc`) |
 | `v1.InviteIssued` / `v1.InviteRedeemed` | inviteId, roleId, scope, expiresAt / inviteId, profileId | issue fields latest wins; redeemed is server-only |
 | `v1.JoinDecided` | requestId, profileId, accepted | latest wins |
 | `v1.LicenseSet` | license (all-rights-reserved, CC-BY-NC-ND-4.0, CC-BY-NC-SA-4.0, CC-BY-SA-4.0, CC-BY-4.0, CC0-1.0) | ratchet: the most open license ever set wins (docs/licensing.md, decision 38) |

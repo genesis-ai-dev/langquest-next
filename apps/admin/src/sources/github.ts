@@ -91,7 +91,7 @@ export function changesApp(files: readonly { filename: string }[] | undefined): 
 /**
  * This repository's own workflows that GitHub still runs. Dependabot's and
  * CodeQL's (`dynamic/…`) are not ours. Each is read on its own: in one list
- * of main's latest runs, the watch for user issues (every 15 minutes,
+ * of main's latest runs, the watch for user issues (many each day,
  * decisions.md 202) and release-branches (hourly) left out every run older
  * than about 8 hours, the nightly tests among them.
  */

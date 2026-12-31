@@ -238,10 +238,14 @@ function issueWay(r, prs, notes, fix) {
     const dropped = /^(cancell?ed|duplicate)$/i.test(String(r.state || ''));
     return { tab: 'closed', pill: dropped ? r.state : 'Closed', level: dropped ? '' : 'done', at: dropped ? 0 : ISSUE_STEPS.length + 1, pr: merged, claude: !dropped && byClaude(merged) };
   }
-  // An instruction Claude has not answered: Claude acts next, in the tab the issue is in.
+  // An instruction Claude has not answered: Claude acts next, so the issue leaves "Waits on you" (as on Research): that
+  // tab, the menu and the list count only what waits on a person.
   const asked = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working');
-  const next = (way) => (asked ? { ...way, pill: 'Claude acts next', level: 'claude' } : way);
-  if (open && (byClaude(open) || (open.autoMerge && !prStuck(open)))) return next({ tab: 'claude', pill: 'Merges when checks pass', level: 'claude', at: 4, pr: open, claude: byClaude(open) });
+  const next = (way) => (asked ? { ...way, tab: way.tab === 'you' ? 'nofix' : way.tab, pill: 'Claude acts next', level: 'claude' } : way);
+  const later = !!mergesLater(open, fix);
+  if (open && (byClaude(open) || later || (open.autoMerge && !prStuck(open)))) return next({ tab: 'claude', pill: later ? 'Merges by itself' : 'Merges when checks pass', level: 'claude', at: 4, pr: open, claude: byClaude(open) });
+  // The daily check gave it back to Claude: it is no question until the new version is there (docs/agent-team.md).
+  if (open && open.rewriting) return { tab: 'nofix', pill: 'Claude writes it again', level: 'claude', at: 4, pr: open };
   if (open) return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: open });
   // Merged is what Linear says (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md): the fix merged and
   // waits on its deploy (Deploying, Verifying). A pull request merged so lately that the watch did not read Linear
@@ -253,9 +257,60 @@ function issueWay(r, prs, notes, fix) {
   if (!prs) return next({ tab: 'open', pill: 'Open', level: '', at: 3, pr: null, part });
   // The cause is not proven yet, and Claude carries out its plan to prove it: Claude acts next, not a developer.
   if (fixFor(fix, null) && fix.decision === 'none' && planGoing(fix)) return next({ tab: 'nofix', pill: writesAgain(fix) ? 'Claude acts next' : 'Claude proves the cause', level: 'claude', at: 3, pr: null, part, ...gone });
+  // Its pull request is no longer open, the issue is open again, and no run takes it (sources/ops.ts withOver): LAN-423,
+  // 2026-12-31, stood 14 days as "merges when its checks pass". A person says if Claude tries again.
+  if (r.over) return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 3, pr: null, part, over: r.over, ...gone });
   // The team looked and changed nothing: a developer decides what happens next.
   if (fixFor(fix, null) && fix.decision === 'none') return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 3, pr: null, part, ...gone });
   return next({ tab: 'nofix', pill: 'No fix yet', level: '', at: 3, pr: null, part, ...gone });
+}
+/**
+ * Marks each open issue whose fix is a pull request that is no longer open, and that nobody has (row.over), as the
+ * server marks the merged ones (sources/ops.ts withOver): GitHub says that this one closed (LAN-629, 2026-12-31: "Fix
+ * waits on you" for pull request 1620, which was closed). github: sources/fixes.ts; ud: the User issues part's answer.
+ */
+function markOver(rows, fixes, github, ud) {
+  if (!github || !Array.isArray(github.open) || !ud || !Array.isArray(ud.order)) return rows || [];
+  const open = new Set(github.open.map(Number)), line = new Set(ud.order.map((o) => o.issue));
+  return (rows || []).map((r) => {
+    const fix = (r.issue && fixes && fixes[r.issue]) || null, n = fix && Number(fix.pr);
+    if (!n || r.over || r.closedAt || open.has(n) || line.has(r.issue) || planGoing(fix) || MERGED_STATES.test(String(r.state || '')) || /^in (progress|review)$/i.test(String(r.state || ''))) return r;
+    // Merged so lately that the watch did not read it since, or handed to a run after that record.
+    if ((github.prs || []).some((p) => Number(p.number) === n && Date.now() - Date.parse(p.mergedAt || '') < LINEAR_READ_MS)) return r;
+    if (((ud.steps || {})[r.issue] || []).some((s) => (s.kind === 'handed' || s.kind === 'taken') && Date.parse(s.at) > Date.parse(fix.at))) return r;
+    return { ...r, over: n };
+  });
+}
+/** What to do about an issue that is open again after its pull request (way.over): the line, and the button that sends the words. */
+function overNext(n, issue) {
+  return { todo: 'Pull request ' + n + ' is not open now, but ' + (issue || 'the issue') + ' is open. Claude does not start again by itself. Tap Try again.',
+    ask: { label: 'Try again', text: 'Try again: pull request ' + n + ' is not open now, but this issue is open. Find what is still wrong, prove it, and fix it. If nothing is wrong now, close the issue.' } };
+}
+/**
+ * How many answers the ways that wait on you need: one pull request that fixes five issues is one answer (LAN-694 to
+ * LAN-698, 2026-12-31), and one that Claude works on now (your message, or a repair it writes again) needs none. The
+ * menu, the Overview and each page count with this; a tab counts its cards.
+ */
+const waitsOnYou = (w) => w.tab === 'you' && w.level !== 'claude';
+function decisions(ways) {
+  const seen = new Set();
+  return ways.filter((w) => {
+    if (!waitsOnYou(w)) return false;
+    const n = w.pr && Number(w.pr.number);
+    if (n && seen.has(n)) return false;
+    if (n) seen.add(n);
+    return true;
+  }).length;
+}
+/** Why a tab holds more cards than the menu counts: which pull request fixes several issues. rows: { issue, way }. '' when none does. */
+function decisionsSaid(rows) {
+  const by = new Map();
+  for (const x of rows) { const n = waitsOnYou(x.way) && x.way.pr ? Number(x.way.pr.number) : 0; if (n) by.set(n, (by.get(n) || []).concat(x.issue)); }
+  const many = [...by].filter((x) => x[1].length > 1);
+  if (!many.length) return '';
+  const all = rows.filter((x) => waitsOnYou(x.way)).length, need = decisions(rows.map((x) => x.way));
+  return '<p class="muted">The ' + all + ' cards that wait on you need ' + need + (need === 1 ? ' answer. ' : ' answers. ') +
+    many.map((x) => outLink(PR_URL + x[0], 'Pull request ' + esc(x[0])) + ' is for ' + x[1].length + ' of them: ' + esc(x[1].join(', ')) + '.').join(' ') + '</p>';
 }
 /**
  * What a card says when the page does not show its problem now (pageFixes.ts goneIssues): that, and what it does not
@@ -405,9 +460,9 @@ const FIX_REASON = {
  * What the team decided and why, as parts for the card: 'decision' is [bold words, the rest];
  * 'reasons' are [label, Claude's words], only those it wrote; 'manager' is the model and effort.
  */
-function fixSaid(fix, merged) {
+function fixSaid(fix, merged, later) {
   const decision = fix.decision === 'merge'
-    ? [merged ? 'Claude merged this fix without a person.' : 'This fix merges without a person when its checks pass.', '']
+    ? [merged ? 'Claude merged this fix without a person.' : later ? 'This fix ' + mergesSaid(later) + ', without a person.' : 'This fix merges without a person when its checks pass.', '']
     // An instruction's fix: one sentence, not "It follows your instruction. It follows an instruction from the ops dashboard."
     : fix.reason === 'instruction' ? ['Claude wrote the fix that was asked for. It waits for a yes from the person who asked.', '']
     : [(FIX_REASON[fix.reason] || 'It waits for a developer') + '.', fix.why || ''];
@@ -493,6 +548,11 @@ const ISSUE_TABS = [['you', 'Waits on you'], ['mine', 'Claimed by you'], ['nofix
  * Whether a card shows on a tab. Fixed by Claude holds each fix that merges, or merged, without a person, in whatever
  * state its issue is; Claimed by you each open issue the admin claimed, in whatever tab it is.
  */
+/**
+ * The issues of 90 days that the answer counts but does not list (diag.ops_user_issues lists the open ones first, then
+ * the newest): each is closed. The tabs, the tiles and the picture of the page all add them, so they say one number.
+ */
+const unlistedIssues = (d) => Math.max(0, (Number(d.open) || 0) + (Number(d.closed) || 0) + (Number(d.fixed) || 0) - (d.issues || []).length);
 const onTab = (way, tab) => tab === 'all' || way.tab === tab || (tab === 'claude' && !!way.claude) || (tab === 'mine' && !!way.mine);
 /**
  * The way of an issue (issueWay) with mine set when the admin claimed it and it is open: on any tab but Closed.
@@ -506,9 +566,9 @@ function claimedWay(way, issue, claims) {
  * How many issues each tab holds, and the tab to open: the one chosen while it holds an issue, else the first that
  * does. Claimed by you is a filter the admin chooses: the page never opens on it by itself.
  */
-function issueTabs(ways, chosen) {
+function issueTabs(ways, chosen, unlisted) {
   const count = {};
-  for (const t of ISSUE_TABS) count[t[0]] = ways.filter((w) => onTab(w, t[0])).length;
+  for (const t of ISSUE_TABS) count[t[0]] = ways.filter((w) => onTab(w, t[0])).length + (t[0] === 'closed' || t[0] === 'all' ? unlisted || 0 : 0);
   const tab = chosen && count[chosen] ? chosen : (ISSUE_TABS.find((t) => t[0] !== 'mine' && count[t[0]]) || ['all'])[0];
   return { count, tab };
 }
@@ -687,7 +747,7 @@ function foldSet(card, open) {
 /** The agent team's record on a card: what was decided, Claude's reasons, and the manager with its run. */
 function fixLine(fix, way) {
   if (!fix) return '';
-  const f = fixSaid(fix, way.tab === 'merged' || way.tab === 'closed');
+  const f = fixSaid(fix, way.tab === 'merged' || way.tab === 'closed', laterOf(fix));
   // The decision leads; Claude's reasons wait behind one tap.
   return '<div class="ifix"><p><b>' + esc(f.decision[0]) + '</b>' + (f.decision[1] && f.decision[1] !== f.decision[0] ? ' ' + esc(f.decision[1]) : '') + '</p>' + planLine(fix.plan) +
     (f.reasons.length ? '<details><summary>Details for a developer: the code</summary>' + f.reasons.map((x) => '<p><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</p>').join('') + '</details>' : '') +
@@ -823,25 +883,30 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
     picture: issuePicture(r.issue, { fixed: !!pr, over: !!r.closedAt || !!r.gone })
   };
 }
-/** The numbers of the pull requests GitHub says are open, as the page read them (sources/fixes.ts). */
-function openPrNumbers() {
-  const prs = typeof fixData !== 'undefined' && fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs || [] : [];
-  return prs.filter((p) => p.state === 'open').map((p) => Number(p.number));
-}
+/** The pull requests as the page read them (sources/fixes.ts), or none before that. */
+function readPrs() { return typeof fixData !== 'undefined' && fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs || [] : []; }
+/** The numbers of the pull requests GitHub says are open. */
+function openPrNumbers() { return readPrs().filter((p) => p.state === 'open').map((p) => Number(p.number)); }
+/** When the pull request of a team's record merges by itself after a time (pageFace.ts mergesLater), or ''. */
+function laterOf(fix) { return fix && fix.pr ? mergesLater(readPrs().find((p) => Number(p.number) === Number(fix.pr)), fix) : ''; }
+/** How a fix that merges without a person merges, after the link to its pull request. */
+const mergesAlone = (later) => (later ? mergesSaid(later) + ', without a person.' : 'merges without a person when its checks pass.');
 function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const record = r.issue && fixes ? fixes[r.issue] || null : null;
   const source = issueSource(r.keys);
   const pr = way.pr;
   const shown = fixFor(record, pr);
   const words = fixWords(shown);
+  // Its pull request is there: a person can still read or merge it while Claude acts on their words.
+  const held = way.tab === 'you' || (way.tab === 'nofix' && !!pr);
   // A merged pull request that names the issue while Linear still has it open: a part of the work, not the fix.
   const partSaid = () => way.part ? prLink(way.part) + ' merged as a part of the work. ' + esc(r.issue) + ' is still ' + esc(r.state || 'open') + '.' : '';
   const solution = {
     // The plain words of the fix lead; the pull request's own title, written for a developer, only when Claude wrote none.
     you: () => pr ? words + prLink(pr) + ' waits on a developer\'s merge.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixSaid(record),
-    claude: () => words + prLink(pr) + ' merges without a person when its checks pass.' + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
+    claude: () => words + prLink(pr) + ' ' + mergesAlone(mergesLater(pr, record)) + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
     merged: () => words + (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' The issue is ' + esc(r.state || 'open') + '.',
-    nofix: () => planGoing(record) ? (writesAgain(record) ? 'Claude writes the fix again. ' : 'Claude proves the cause first, then writes the fix. ') + esc(planSaid(record.plan).when) + '.' : way.part ? '' : 'No pull request names ' + esc(r.issue) + '. <small class="muted">The page reads open ones, and ones merged in the last 14 days.</small>',
+    nofix: () => pr ? words + prLink(pr) + ' is open, and Claude works on it now.' : planGoing(record) ? (writesAgain(record) ? 'Claude writes the fix again. ' : 'Claude proves the cause first, then writes the fix. ') + esc(planSaid(record.plan).when) + '.' : way.part ? '' : 'No pull request names ' + esc(r.issue) + '. <small class="muted">The page reads open ones, and ones merged in the last 14 days.</small>',
     open: () => fixData && fixData.state === 'error' ? '<span class="bad">Could not read the pull requests: ' + esc(fixData.error) + '</span>' : '<span class="muted">Reading the pull requests…</span>',
     closed: () => !r.issue ? (pr && pr.number ? prLink(pr) + ' fixed it before the watch saw it' + (r.fixedAt ? ', ' + when(r.fixedAt) : '') + '.' : 'A change on main fixed it before the watch saw it.')
       : (pr && pr.number ? 'Fixed in ' + prLink(pr) + '. ' : 'No pull request named. ') + 'Closed ' + when(r.closedAt) + '.'
@@ -849,7 +914,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const keys = (r.keys || []).slice(0, 3).map((k) => '<code>' + esc(k) + '</code>').join('<br>') + ((r.keys || []).length > 3 ? '<br><small class="muted">and ' + num(r.keys.length - 3) + ' more</small>' : '');
   const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
   const proof = r.issue && !r.closedAt ? fixProof(shown) : null;
-  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', way.tab === 'claude' ? 'The fix merges when its checks pass' : esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', way.tab === 'claude' ? (mergesLater(pr, record) ? 'The fix ' + mergesSaid(pr.mergesAt) : 'The fix merges when its checks pass') : esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
   // The watch's first idea of a fix, written before anyone read the code, stands under Claude's own words only when
   // Claude wrote the card (LAN-380 showed a stale "Find why the phone's push registration fails" under a proven cause).
   const fixIdea = r.solution && (r.carded || !record) ? '<small class="muted">' + esc(r.solution) + '</small>' : '';
@@ -862,7 +927,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const pics = fixPictures(record, r.issue, !!shown, r.issue && diagrams ? diagrams[r.issue] : null);
   const fix = fixLine(shown, way);
   // A pull request with a conflict cannot merge: no Merge button then, only Review (LAN-295, 2026-12-16).
-  const merge = way.tab === 'you' && !(pr && pr.conflict) ? mergeButton(r.issue, shown, notes && r.issue ? notes[r.issue] : null) : '';
+  const merge = held && !(pr && pr.conflict) ? mergeButton(r.issue, shown, notes && r.issue ? notes[r.issue] : null) : '';
   const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
   const card = r.issue || 'keys:' + ((r.keys || [])[0] || '');
   const ud = userIssuesData();
@@ -889,7 +954,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
       ],
       // A change of Claude's that waits on a developer: one tap merges it (mergeButton).
       bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + merge +
-        (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
+        (held && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
         (way.tab === 'claude' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
         (r.issue ? '<a class="button" href="#g/issues/' + esc(encodeURIComponent(r.issue)) + '">Open ' + esc(r.issue) + '</a>' : ''),
       more: '<div class="iprog">' + stepsHtml(ISSUE_STEPS, way.at) + '</div>' +
@@ -986,13 +1051,14 @@ function userIssuesHtml(raw) {
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
   const claims = mineClaims();
   const rows = (d.issues || []).map((r) => ({ r, way: claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims) }));
-  let t = issueTabs(rows.map((x) => x.way), issueTab);
+  const unlisted = unlistedIssues(d);
+  let t = issueTabs(rows.map((x) => x.way), issueTab, unlisted);
   // A card a link opened stays in view when the tab it opened in empties: before the pull requests are read, Open holds
   // every issue, and their answer moves each one to its own tab (pageCards.ts markedCard).
   const marked = issueTab && !t.count[issueTab] && typeof markedCard !== 'undefined' && markedCard && Date.now() - markedAt < MARK_MS ? rows.find((x) => (x.r.issue || 'keys:' + ((x.r.keys || [])[0] || '')) === markedCard) : null;
-  if (marked) { issueTab = marked.way.tab; t = issueTabs(rows.map((x) => x.way), issueTab); }
-  const stats = '<div class="stats">' + stat(num(d.open), 'open', d.open ? 'warn' : '', NOW) + stat(num(d.closed), 'closed', '', '90 days') +
-    stat(num(d.fixed), 'already fixed when seen', '', '90 days') + stat(num(d.noiseWeek), 'judged noise', '', LAST_WEEK) +
+  if (marked) { issueTab = marked.way.tab; t = issueTabs(rows.map((x) => x.way), issueTab, unlisted); }
+  const stats = '<div class="stats">' + stat(num(t.count.all - t.count.closed), 'open', t.count.all > t.count.closed ? 'warn' : '', NOW) + stat(num(t.count.closed), 'closed', '', '90 days') +
+    stat(num(d.fixed), 'of the closed: already fixed when seen', '', '90 days') + stat(num(d.noiseWeek), 'judged noise', '', LAST_WEEK) +
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
   // The timeline (pageIssueLine.ts) draws these issues; a card opened over it comes from the card list, hidden under it.
@@ -1000,7 +1066,7 @@ function userIssuesHtml(raw) {
   if (marked && ilMode === 'line' && ilMarked !== markedAt) { ilMarked = markedAt; setTimeout(() => ilOpen(markedCard), 0); }
   return stats + '<div class="issues"><div class="il-top"><div class="itabs" role="group" aria-label="Issues by state">' +
     ISSUE_TABS.filter((x) => (x[0] !== 'open' || t.count.open) && (x[0] !== 'mine' || claims)).map((x) =>
-      '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' + ilSwitch() + '</div>' + ilFrame() +
+      '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' + ilSwitch() + '</div>' + decisionsSaid(rows.map((x) => ({ issue: x.r.issue, way: x.way }))) + ilFrame() +
     // Claimed by you with no claim: the page never opens on it (issueTabs), so it says so only when the admin taps it.
     (claims ? '<p class="muted" data-inone hidden>You have claimed no open issue. Tap Claim on an issue\'s card, and it shows here.</p>' : '') +
     '<div class="icards"' + (ilMode === 'line' ? ' hidden' : '') + '>' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + lessonsHtml(d.lessons) + researchPointer();

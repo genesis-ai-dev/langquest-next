@@ -159,6 +159,8 @@ function trackMerge(dots, o, { pr, way, merged, open, live, now }) {
   // A conflict stops a merge that started too. Claude repairs a fix of its own that merges alone (way.claude).
   if (open && pr.conflict) dots.push({ key: 'merge', words: 'Merge', sub: 'PR ' + pr.number + ' no longer fits the code', state: 'failed', again: !!way.claude });
   else if (merged || (open && pr.autoMerge)) dots.push({ key: 'merge', words: 'Merge started', sub: '', state: 'done' });
+  // It merges by itself after a time (pageFace.ts mergesLater): it waits for that time, never for a person.
+  else if (open && way.tab === 'claude' && mergesLater(pr, o.fix)) { const at = mergesDay(pr.mergesAt, now); dots.push({ key: 'merge', words: 'Merge', sub: at ? 'by itself, ' + at.join(', ') : 'at the next run of the watch', state: 'wait' }); }
   else if (open && way.tab === 'claude') dots.push({ key: 'merge', words: 'Merge', sub: 'Claude starts it', state: 'wait' });
   else if (open) dots.push({ key: 'merge', words: 'Merge', sub: pr.draft ? 'draft waits on your yes' : 'waits on your yes', state: 'you' });
   // The checks, before the merge queue merges it.

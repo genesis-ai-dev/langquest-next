@@ -9,6 +9,17 @@
 -- list. Run by `npm run db:test`. Every write rolls back.
 \set ON_ERROR_STOP on
 begin;
+-- Each issue the watch names here is on the issues list too, as in production (ops.issues says how it is).
+create function pg_temp.on_the_list() returns trigger language plpgsql as $$
+begin
+  if new.issue is not null then
+    insert into ops.issues (number, title, state, state_type, created_at, updated_at)
+      values (ops.issue_number(new.issue), coalesce(new.title, 'An issue'), 'Backlog', 'backlog', now() - interval '1 day', now() - interval '1 day') on conflict do nothing;
+  end if;
+  return new;
+end $$;
+create trigger a_on_the_list before insert on ops.user_issues for each row execute function pg_temp.on_the_list();
+create trigger a_on_the_list before insert on ops.research_items for each row execute function pg_temp.on_the_list();
 
 insert into ops.watch_ignored (profile_id, note) values ('ui-review', 'The smoke''s store review account');
 insert into diag.installs (install_id, profile_id, context) values
@@ -193,8 +204,8 @@ do $$
 declare v jsonb; c timestamptz;
 begin
   v := public.ops_user_issue_watch();
-  assert v->'issues' @> '[{"issue":"LAN-300","state":null,"closed":false},{"issue":"LAN-12","state":null,"closed":false}]'::jsonb
-    and jsonb_array_length(v->'issues') = 2, 'the issues to read in Linear';
+  assert v->'issues' @> '[{"issue":"LAN-300","state":"Backlog","closed":false},{"issue":"LAN-12","state":"Backlog","closed":false}]'::jsonb
+    and jsonb_array_length(v->'issues') = 2, 'each issue as the issues list has it';
 
   v := public.ops_user_issues_looked(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/126',
     'looked', jsonb_build_array(jsonb_build_object('key', 'transfer:down:source:failOther', 'verdict', 'fixed', 'people', 0, 'count', 3,
@@ -205,15 +216,17 @@ begin
   v := public.ops_user_issue_watch();
   assert not exists (select 1 from jsonb_array_elements(v->'look') e where e->>'key' = 'transfer:down:source:failOther'), 'not looked at again';
 
-  -- LAN-300 closes in Linear (Live), fixed by PR 312; LAN-12 only moves along.
-  v := public.ops_user_issues_looked(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/127',
-    'states', jsonb_build_array(
-      jsonb_build_object('issue', 'LAN-300', 'state', 'Live', 'closed', true, 'closedAt', now() - interval '5 minutes', 'fixedBy', 312, 'fixedAt', now() - interval '10 minutes',
-        'title', 'Recordings vanish on save'),
-      jsonb_build_object('issue', 'LAN-12', 'state', 'In Progress', 'closed', false))));
-  assert v = '{"looked":0,"grew":0,"closed":1,"reopened":0}'::jsonb, 'one closed, one only moved';
-  assert (select bool_and(verdict = 'fixed' and closed_at is not null and fixed_by = 312 and people = 0 and issue_state = 'Live') and count(*) = 2
-    from ops.user_issues where issue = 'LAN-300'), 'its two kinds fixed';
+  -- LAN-300 closes (Live), fixed by pull request 312; LAN-12 only moves along. The watch's rows follow in the same
+  -- transaction (ops.issue_follow), with nothing told by a job.
+  insert into ops.pull_requests (number, title, url, state, base, branch, head, created_at, updated_at, merged_at, read_at) values
+    (312, 'Recordings stay', 'https://github.com/genesis-ai-dev/langquest-next/pull/312', 'merged', 'main', 'agent-fix/lan-300', 'b1', now(), now(), now() - interval '10 minutes', now()),
+    (313, 'Only names it', 'https://github.com/genesis-ai-dev/langquest-next/pull/313', 'merged', 'main', 'x', 'b2', now(), now(), now() - interval '5 minutes', now());
+  insert into ops.issue_pulls (issue, pull, how) values (300, 312, 'branch'), (300, 313, 'named');
+  perform public.ops_issue_update('LAN-300', '{"state":"Live","title":"User issue: Recordings vanish on save"}', 'Smoke');
+  perform public.ops_issue_update('LAN-12', '{"state":"In Progress"}', 'Smoke');
+  assert (select bool_and(verdict = 'fixed' and closed_at is not null and fixed_by = 312 and people = 0 and issue_state = 'Live' and title = 'Recordings vanish on save') and count(*) = 2
+    from ops.user_issues where issue = 'LAN-300'), 'its two kinds fixed, by the pull request that is for it';
+  assert (select bool_and(fixed_at = now() - interval '10 minutes') from ops.user_issues where issue = 'LAN-300'), 'fixed when it merged';
   assert (select bool_and(verdict = 'known' and issue_state = 'In Progress') from ops.user_issues where issue = 'LAN-12'), 'the open one keeps its verdict';
   assert (select done_at is not null from diag.feedback where id = '0d000000-0000-4000-8000-0000000000f1'), 'what was sent about it is done';
   v := public.ops_user_issue_watch();
@@ -221,14 +234,11 @@ begin
   assert v->'grew' = '[]'::jsonb, 'a closed issue does not grow';
   assert not exists (select 1 from jsonb_array_elements(v->'look') e where e->>'key' = 'error:TypeError@record:-'), 'nor comes back before the fix is a day old';
 
-  -- Someone opens it again in Linear, then it closes again with no pull request named.
-  v := public.ops_user_issues_looked(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/128',
-    'states', jsonb_build_array(jsonb_build_object('issue', 'LAN-300', 'state', 'Todo', 'closed', false))));
-  assert v = '{"looked":0,"grew":0,"closed":0,"reopened":1}'::jsonb, 'reopened';
+  -- Someone opens it again, then it closes again with no new pull request: the one of before did not fix it.
+  perform public.ops_issue_update('LAN-300', '{"state":"Todo"}', 'Smoke');
   assert (select bool_and(verdict = 'filed' and closed_at is null and fixed_by is null and fixed_at is null and issue_state = 'Todo')
     from ops.user_issues where issue = 'LAN-300'), 'filed again';
-  perform public.ops_user_issues_looked(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/129',
-    'states', jsonb_build_array(jsonb_build_object('issue', 'LAN-300', 'state', 'Live', 'closed', true, 'closedAt', now() - interval '2 minutes'))));
+  perform public.ops_issue_update('LAN-300', '{"state":"Live"}', 'Smoke');
   select closed_at into c from ops.user_issues where key = 'error:TypeError@record:-';
   assert (select fixed_by is null and fixed_at = c from ops.user_issues where key = 'error:TypeError@record:-'), 'no PR named: fixed when it closed';
 
@@ -848,7 +858,7 @@ do $$ begin
   assert (select tries = 3 and next_at = 'infinity'::timestamptz from ops.user_issue_plans where issue = 'LAN-901'), 'the third try stops the timer';
 end $$;
 update ops.user_issue_plans set next_at = now() - interval '1 minute';
-update ops.user_issues set verdict = 'fixed', fixed_at = now(), closed_at = now() where issue = 'LAN-902';
+do $$ begin perform public.ops_issue_update('LAN-902', '{"state":"Live"}', 'Smoke'); end $$;
 set local role service_role;
 do $$ begin
   assert public.ops_user_issue_plans_due() = '["LAN-901"]'::jsonb, 'a closed issue stays: %', public.ops_user_issue_plans_due();
@@ -928,23 +938,17 @@ insert into ops.user_issues (key, verdict, issue, issue_url, people, n, first_lo
   ('error:Low@x:-', 'filed', 'LAN-955', 'https://linear.app/x/issue/LAN-955', 99, 99, now()),
   ('error:Tried@x:-', 'filed', 'LAN-956', 'https://linear.app/x/issue/LAN-956', 500, 500, now()),
   ('error:Dev@x:-', 'filed', 'LAN-957', 'https://linear.app/x/issue/LAN-957', 500, 500, now());
-update ops.user_issues set issue_state = 'In Progress' where issue = 'LAN-957';
+do $$ begin
+  perform public.ops_issue_update('LAN-957', '{"state":"In Progress"}', 'Smoke');
+  perform public.ops_issue_update('LAN-953', '{"priority":1}', 'Smoke');
+  perform public.ops_issue_update('LAN-955', '{"priority":4}', 'Smoke');
+end $$;
 insert into ops.user_issue_tries (issue) values ('LAN-956');
 set local role service_role;
 do $$
 declare
   v jsonb;
 begin
-  assert public.ops_user_issue_priorities_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/880', 'priorities', jsonb_build_array(
-    jsonb_build_object('issue', 'LAN-953', 'priority', 1), jsonb_build_object('issue', 'LAN-955', 'priority', 4), jsonb_build_object('issue', 'LAN-951', 'priority', 0),
-    jsonb_build_object('issue', 'LAN-952', 'priority', 9)))) = 3, 'three kept, a wrong number left out';
-  assert public.ops_user_issue_priorities_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/881', 'priorities', jsonb_build_array(
-    jsonb_build_object('issue', 'LAN-953', 'priority', 1)))) = 0, 'the same priority changes nothing';
-  begin
-    perform public.ops_user_issue_priorities_done(jsonb_build_object('runUrl', 'https://github.com/someone/else/actions/runs/1'));
-    assert false, 'another repository''s run';
-  exception when sqlstate '22023' then null;
-  end;
   v := public.ops_user_issue_order();
   -- Urgent first; then 40 people; then two kinds over one; then the oldest; Low last. Tried and a developer's are not in it.
   assert (select jsonb_agg(x->>'issue') from jsonb_array_elements(v) x) = '["LAN-953", "LAN-952", "LAN-954", "LAN-951", "LAN-955"]'::jsonb, 'the order: %', v;
@@ -953,7 +957,7 @@ end $$;
 reset role;
 do $$ begin
   assert not has_function_privilege('authenticated', 'public.ops_user_issue_order(int)', 'execute')
-    and not has_function_privilege('anon', 'public.ops_user_issue_priorities_done(jsonb)', 'execute'), 'only the Worker';
+    and not has_function_privilege('anon', 'public.ops_user_issue_order(int)', 'execute'), 'only the Worker';
 end $$;
 set local role diag_reader;
 do $$ begin
@@ -985,12 +989,12 @@ end $$;
 reset role;
 -- Migration 20261124061500_user_reports.sql: an issue a person sent goes first, even a Low one with one person,
 -- also when the report was added to an issue the watch filed for another kind (verdict known); between two
--- that people sent, Linear's priority as before (none counts as Medium, so LAN-964 before the Low LAN-963).
+-- that people sent, the issue's priority as before (none counts as Medium, so LAN-964 before the Low LAN-963).
 insert into ops.user_issues (key, verdict, issue, issue_url, people, n, first_looked_at, looked_at, problem) values
   ('feedback:0d000000-0000-4000-8000-0000000000a1', 'filed', 'LAN-963', 'https://linear.app/x/issue/LAN-963', 1, 1, now(), now(), 'The list does not scroll.'),
   ('error:Joined@x:-', 'filed', 'LAN-964', 'https://linear.app/x/issue/LAN-964', 1, 1, now(), now(), null),
   ('feedback:0d000000-0000-4000-8000-0000000000a2', 'known', 'LAN-964', 'https://linear.app/x/issue/LAN-964', 1, 1, now(), now() - interval '1 minute', null);
-insert into ops.user_issue_priorities (issue, priority) values ('LAN-963', 4) on conflict (issue) do update set priority = 4;
+do $$ begin perform public.ops_issue_update('LAN-963', '{"priority":4}', 'Smoke'); end $$;
 insert into diag.feedback (id, created_at, profile_id, kind, body, install_id, context, shared_name, shared_email) values
   ('0d000000-0000-4000-8000-0000000000a1', now() - interval '1 hour', 'ui-p1', 'bug', 'It does not scroll', 'ui-a', '{"screen":"book_map","os":"ios"}', 'Secret Person', 'secret@example.org'),
   ('0d000000-0000-4000-8000-0000000000a2', now() - interval '2 hours', 'ui-p2', 'bug', 'Same as the crash', 'ui-b', '{}', null, null),
@@ -1035,8 +1039,7 @@ insert into ops.user_issues (key, verdict, issue, issue_url, people, n, looked_a
   ('error:Smoke@x:-', 'known', 'LAN-970', 'https://linear.app/x/issue/LAN-970', 3, 3, now() - interval '3 days');
 set local role service_role;
 do $$ begin
-  perform public.ops_user_issue_states(jsonb_build_object('states', jsonb_build_array(
-    jsonb_build_object('issue', 'LAN-970', 'state', 'Live', 'closed', true, 'closedAt', now()))));
+  perform public.ops_issue_update('LAN-970', '{"state":"Live"}', 'Smoke');
 end $$;
 reset role;
 do $$ begin

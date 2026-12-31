@@ -23,7 +23,7 @@ describe('the menu', () => {
   it('is short: a line for each page of the product and of care, one line for the systems, and the Map', async () => {
     expect(NAV.map((g) => g.title)).toEqual(['The product', 'Care', 'Systems']);
     // The pages behind the scenes are one menu line that opens a page with a row for each (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
-    expect(NAV.filter((g) => g.fold).map((g) => [g.fold, [...g.ids]])).toEqual([['systems', ['jobs', 'database', 'traffic', 'storage', 'access', 'timings']]]);
+    expect(NAV.filter((g) => g.fold).map((g) => [g.fold, [...g.ids]])).toEqual([['systems', ['jobs', 'database', 'traffic', 'storage', 'access', 'timings', 'helprecordings']]]);
     // Issues, where the team's issues are kept since they left Linear (docs/decisions/2026-12-21-issues-move-from-linear-into-the-database.md), made it 13.
     // Emails to the team, where each address chooses its emails (docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md), made it 14.
     // Agent sessions, the record of the agents that use the app (docs/decisions/2026-12-31-agents-use-the-app-as-people-do.md), made it 15.

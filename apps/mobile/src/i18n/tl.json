@@ -72,6 +72,13 @@
     "phoneLanguageSub": "Ngayon ay {{language}}",
     "draftNote": "Makina ang gumawa ng mga borador na salin at sinusuri pa ang mga ito. Maaaring mali ang ilang salita.",
     "restarting": "Pinapalitan ang wika…",
+    "oldAudio": {
+      "ask": "Alisin ang lumang audio ng tulong sa device na ito?",
+      "note": "Ginagamit lang ng tulong ang audio na ito kapag nasa wikang ito ang app. Kung pipiliin mo ulit ang wikang ito, mada-download ulit ang audio.",
+      "remove": "Inaalis ang lumang audio ng tulong, saka pinapalitan ang wika.",
+      "keep": "Panatilihin ito",
+      "keepHelp": "Pinapanatili ang lumang audio ng tulong, at pinapalitan ang wika."
+    },
     "help": "Piliin ang wikang gagamitin ng LangQuest sa pakikipag-usap sa iyo.",
     "draftBadge": "Borador",
     "draftSub": "{{language}} · borador na salin",
@@ -4125,7 +4132,7 @@
       "sayInstead": "Sabihin na lang ito",
       "sayInsteadSub": "Isang voice note sa siping ito. Maririnig ito rito ng iyong pangkat.",
       "someoneElse": "Iba ang dapat gumawa nito",
-      "someoneElseRecord": "Humiling sa isang tao sa pangkat, o sa isang taga-labas sa WhatsApp o text",
+      "someoneElseRecord": "Humiling sa isang tao sa pangkat",
       "someoneElseCheck": "{{kind}}: humiling sa isang tao, isang grupo, o isang taga-labas sa WhatsApp o text",
       "alreadyDid": "Nagawa na namin ito",
       "alreadyDidSub": "Sabihin kung kailan at paano nangyari ang {{check}}",

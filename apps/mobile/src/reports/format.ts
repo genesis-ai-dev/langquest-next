@@ -1,7 +1,7 @@
 // How Reports writes numbers, dates and tones (reports/ui.tsx draws them).
 import { bookName } from '../i18n/coreText';
-import { currentLocale, t } from '../i18n';
-import { formatDay, formatDayYear, formatMonthShort, formatMonthYear, formatNumber, formatPercent } from '../i18n/format';
+import { t } from '../i18n';
+import { dateFormat, formatDay, formatDayYear, formatMonthShort, formatMonthYear, formatNumber, formatPercent } from '../i18n/format';
 import { C } from '../ui/theme';
 
 export type Tone = 'brand' | 'green' | 'amber' | 'red' | 'gray';
@@ -20,14 +20,7 @@ export const signed = (n: number) => `${n >= 0 ? '+' : ''}${formatNumber(n)}`;
 // Dates are UTC days (`YYYY-MM-DD`) or ISO times from the server, said in the language showing.
 export const utc = (day: string) => new Date(`${day.slice(0, 10)}T00:00:00Z`);
 
-const intlFormats = new Map<string, Intl.DateTimeFormat>();
-
-function intl(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = `${currentLocale()}|${JSON.stringify(options)}`;
-  let f = intlFormats.get(key);
-  if (!f) { f = new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: 'UTC' }); intlFormats.set(key, f); }
-  return f;
-}
+const intl = (options: Intl.DateTimeFormatOptions) => dateFormat({ ...options, timeZone: 'UTC' });
 
 /** "Oct 3" */
 export const shortDate = (day: string) => formatDay(utc(day), { utc: true });

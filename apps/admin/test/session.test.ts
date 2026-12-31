@@ -7,10 +7,10 @@ interface Answer { status: number; body: unknown }
 type Token = () => Promise<string | null>;
 interface Tab { read: () => Session | null; keep: (s: Session) => void; drop: () => void; refuse: (t: string) => void; end: () => Session | null; ask: () => Promise<boolean>; alone: <V>(work: () => Promise<V>) => Promise<V> }
 interface Channel { postMessage: (m: unknown) => void; onmessage: ((e: { data: unknown }) => void) | null }
+interface Store { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem: (k: string) => void }
 const logic = new Function(`${SESSION_LOGIC}; return { tabSession, sessionTokens, renewalRefused };`)() as {
   tabSession: (o: {
-    storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem: (k: string) => void };
-    key: string; channel: Channel | null; locks: unknown; wait: (ms: number) => Promise<void>; opened: () => void; ended: () => void;
+    shared: Store; own: Store; now: () => number; key: string; channel: Channel | null; locks: unknown; wait: (ms: number) => Promise<void>; opened: () => void; ended: () => void;
   }) => Tab;
   sessionTokens: (o: { tab: Tab; borrowed: () => string | null; now: () => number; post: (refreshToken: string) => Promise<Answer> }) => Token;
   renewalRefused: (status: number) => boolean;
@@ -18,8 +18,14 @@ const logic = new Function(`${SESSION_LOGIC}; return { tabSession, sessionTokens
 
 const NOW = 1_800_000_000_000;
 
-/** One browser: its tabs hear each other (structured copies, never themselves) and share one lock. */
-function browser() {
+function store(first: string | null = null): Store & { text: () => string | null } {
+  let text = first;
+  return { getItem: () => text, setItem: (_k, v) => { text = v; }, removeItem: () => { text = null; }, text: () => text };
+}
+
+/** One browser: its tabs share one store and one lock, and hear each other (structured copies, never themselves). */
+function browser(clock: { now: number } = { now: NOW }) {
+  const shared = store();
   const channels: Channel[] = [];
   let held: Promise<unknown> = Promise.resolve();
   const locks = {
@@ -30,23 +36,26 @@ function browser() {
     }
   };
   return {
-    /** Opens a tab; one whose `heard.asleep` is true hears nothing, as a tab the browser put to sleep. */
+    /**
+     * Opens a tab, with what an older page left in its own store; one whose `heard.asleep` is true hears
+     * nothing, as a tab the browser put to sleep.
+     */
     open(first: Session | null = null) {
-      let stored = first && JSON.stringify(first);
+      const own = store(first && JSON.stringify(first));
       const heard = { opened: 0, ended: 0, asleep: false };
       const channel: Channel = {
         onmessage: null,
         postMessage: (m) => { const data = JSON.parse(JSON.stringify(m)) as unknown; for (const c of channels) if (c !== channel) c.onmessage?.({ data }); }
       };
       const tab = logic.tabSession({
-        storage: { getItem: () => stored, setItem: (_k, v) => { stored = v; }, removeItem: () => { stored = null; } },
-        key: 'k', channel, locks, wait: () => new Promise((r) => setTimeout(r, 5)),
+        shared, own, now: () => clock.now, key: 'k', channel, locks, wait: () => new Promise((r) => setTimeout(r, 5)),
         opened: () => { heard.opened += 1; }, ended: () => { heard.ended += 1; }
       });
       const hear = channel.onmessage;
       channel.onmessage = (e) => { if (!heard.asleep) hear?.(e); };
       channels.push(channel);
-      return { tab, heard, stored: () => (stored ? (JSON.parse(stored) as Session) : null) };
+      const session = (text: string | null) => (text ? (JSON.parse(text) as Session) : null);
+      return { tab, heard, stored: () => session(shared.text() ?? own.text()), kept: () => session(shared.text()) };
     }
   };
 }
@@ -119,8 +128,8 @@ describe('the dashboard keeps its sign-in live', () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'anon' }, 'n').text();
     expect(html).toContain('function sessionTokens(o)');
     expect(html).toContain('const { tab, token, borrowed } = pageSession({');
-    // The session never leaves the open tabs: nothing keeps it for after the last one closes.
-    expect(html).not.toMatch(/localStorage\.setItem\((KEY|o\.key|APP_KEY)/);
+    // The web app's own session is only read.
+    expect(html).not.toMatch(/localStorage\.setItem\(APP_KEY/);
     expect(html).not.toContain("auth('refresh_token'");
   });
 });
@@ -131,86 +140,109 @@ const signIn = (leftMin: number, n = 0, over: { aal?: string; sub?: string; sess
   access_token: jwt({ aal: 'aal2', sub: 'caleb', session_id: 's1', ...over, n }), refresh_token: `r${n}`, expires_at: NOW / 1000 + leftMin * 60
 });
 
-describe('the open tabs of the dashboard share one sign-in', () => {
-  it('signs a new tab in from the one beside it', async () => {
+describe('the tabs of the dashboard share one sign-in, kept for 7 days', () => {
+  it('opens a new tab signed in, though no other tab is open or awake to answer', () => {
     const b = browser();
-    const first = b.open(signIn(50));
-    const second = b.open();
-    expect(await second.tab.ask()).toBe(true);
-    expect(second.stored()).toEqual(first.stored());
+    const first = b.open();
+    first.tab.keep(signIn(60));
+    first.heard.asleep = true;
+    expect(b.open().tab.read()).toEqual(first.stored());
   });
 
-  it('asks for the sign-in when no open tab has one, and takes one that comes later', async () => {
+  it('ends 7 days after the last token ran out, and each renewal starts the 7 days again', () => {
+    const clock = { now: NOW }, day = 24 * 3_600_000;
+    const b = browser(clock);
+    b.open().tab.keep(signIn(60));
+    clock.now = NOW + 7 * day;
+    expect(b.open().tab.read()?.refresh_token).toBe('r0');
+    b.open().tab.keep(signIn(7 * 24 * 60 + 60, 1));
+    clock.now = NOW + 14 * day;
+    expect(b.open().tab.read()?.refresh_token).toBe('r1');
+    clock.now = NOW + 14 * day + 3_600_000;
+    const late = b.open();
+    expect(late.tab.read()).toBeNull();
+    expect(late.kept()).toBeNull();
+  });
+
+  it('keeps a password without its code in its own tab only', async () => {
+    const b = browser();
+    const first = b.open();
+    first.tab.keep(signIn(50, 0, { aal: 'aal1' }));
+    expect(first.tab.read()).not.toBeNull();
+    expect(first.kept()).toBeNull();
+    const second = b.open();
+    expect(await second.tab.ask()).toBe(false);
+    expect(second.tab.read()).toBeNull();
+    first.tab.keep(signIn(60, 1));
+    expect(first.kept()?.refresh_token).toBe('r1');
+  });
+
+  it('opens a tab that waits at the sign-in once another tab signs in', () => {
     const b = browser();
     const first = b.open();
     const second = b.open();
-    expect(await second.tab.ask()).toBe(false);
     first.tab.keep(signIn(60));
     expect(second.heard.opened).toBe(1);
-    expect(second.stored()).toEqual(first.stored());
   });
 
-  it('hands on only a session that a code was entered for', async () => {
+  it('moves the sign-in a tab kept to itself before this, unless the browser has a newer one', () => {
     const b = browser();
-    b.open(signIn(50, 0, { aal: 'aal1' }));
-    const second = b.open();
-    expect(await second.tab.ask()).toBe(false);
-    expect(second.stored()).toBeNull();
+    b.open(signIn(50, 1));
+    expect(b.open().tab.read()?.refresh_token).toBe('r1');
+    b.open(signIn(10, 0));
+    expect(b.open().tab.read()?.refresh_token).toBe('r1');
+    // One left from more than 7 days ago is not brought back.
+    const old = browser();
+    expect(old.open(signIn(-8 * 24 * 60)).stored()).toBeNull();
   });
 
   it('renews once for all the tabs, and each has the new session', async () => {
     const b = browser();
-    const tabs = [b.open(signIn(0.5)), b.open(signIn(0.5)), b.open(signIn(0.5))];
+    const tabs = [b.open(signIn(0.5)), b.open(), b.open()];
     const posts: string[] = [];
     const next = signIn(60, 1);
     const tokens = tabs.map((t) => logic.sessionTokens({ tab: t.tab, borrowed: () => null, now: () => NOW, post: async (r) => { posts.push(r); return { status: 200, body: next }; } }));
     expect(await Promise.all(tokens.map((t) => t()))).toEqual(Array(3).fill(next.access_token));
     expect(posts).toEqual(['r0']);
-    expect(tabs.map((t) => t.stored()?.refresh_token)).toEqual(['r1', 'r1', 'r1']);
+    expect(tabs[0]!.kept()?.refresh_token).toBe('r1');
   });
 
-  it('a tab that slept through renewals takes the newest session, and never sends its spent refresh token', async () => {
+  it('stays signed out when a tab signs out while another one renews', async () => {
     const b = browser();
-    const awake = b.open(signIn(0.5));
-    const slept = b.open(signIn(0.5));
-    slept.heard.asleep = true;
-    awake.tab.keep(signIn(60, 2));
-    slept.heard.asleep = false;
-    expect(slept.stored()?.refresh_token).toBe('r0');
-    const posts: string[] = [];
-    const token = logic.sessionTokens({ tab: slept.tab, borrowed: () => null, now: () => NOW, post: async (r) => { posts.push(r); return { status: 400, body: {} }; } });
-    expect(await token()).toBe(awake.stored()?.access_token);
-    expect(posts).toEqual([]);
+    const first = b.open(signIn(0.5));
+    const second = b.open();
+    const token = logic.sessionTokens({ tab: first.tab, borrowed: () => null, now: () => NOW, post: async () => { second.tab.end(); return { status: 200, body: signIn(60, 1) }; } });
+    expect(await token()).toBeNull();
+    expect(first.kept()).toBeNull();
   });
 
-  it('signs every tab of the session out, and leaves another account alone', () => {
+  it('signs every tab of the session out, and tells each once', () => {
     const b = browser();
     const first = b.open(signIn(50));
-    const same = b.open(signIn(50));
-    const other = b.open(signIn(50, 0, { sub: 'carl', session_id: 's2' }));
+    const same = b.open();
+    const waits = b.open();
+    same.tab.read();
     first.tab.end();
-    expect([first.stored(), same.stored()]).toEqual([null, null]);
-    expect(same.heard.ended).toBe(1);
-    expect(other.stored()?.refresh_token).toBe('r0');
-    expect(other.heard.ended).toBe(0);
+    expect(first.kept()).toBeNull();
+    expect([first.heard.ended, same.heard.ended, waits.heard.ended]).toEqual([0, 1, 0]);
   });
 
-  it('never replaces a signed-in tab with another account or an older copy', () => {
+  it('is never replaced by another account or an older copy that a tab still holds', () => {
     const b = browser();
     const mine = b.open(signIn(50, 3));
-    const other = b.open(signIn(50, 0, { sub: 'carl', session_id: 's2' }));
-    other.tab.keep(signIn(60, 1, { sub: 'carl', session_id: 's2' }));
-    b.open().tab.keep(signIn(10, 1));
-    expect(mine.stored()?.refresh_token).toBe('r3');
+    b.open(signIn(60, 1, { sub: 'carl', session_id: 's2' }));
+    b.open(signIn(10, 1));
+    expect(mine.kept()?.refresh_token).toBe('r3');
   });
 
-  it('does not take back a session the server refused', async () => {
+  it('forgets a session the server refused, but not a newer one', () => {
     const b = browser();
     const first = b.open(signIn(50));
-    const second = b.open();
-    await second.tab.ask();
-    second.tab.refuse(first.stored()!.access_token);
-    expect(await second.tab.ask()).toBe(false);
-    expect(second.stored()).toBeNull();
+    const spent = first.stored()!.access_token;
+    first.tab.keep(signIn(60, 1));
+    first.tab.refuse(spent);
+    expect(first.kept()?.refresh_token).toBe('r1');
+    first.tab.refuse(first.kept()!.access_token);
+    expect(first.kept()).toBeNull();
   });
 });

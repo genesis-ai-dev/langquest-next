@@ -63,11 +63,11 @@ const DONE = ['completed', 'canceled', 'duplicate'];
 export const isOpen = (i: Pick<IssueFacts, 'type'>) => !DONE.includes(i.type);
 
 /** Where an issue waits now: the first rule that is true. */
-export function stageNow(i: IssueFacts, pr: Pick<FixPr, 'autoMerge'> | undefined): string {
+export function stageNow(i: IssueFacts, pr: Pick<FixPr, 'autoMerge' | 'mergesAt'> | undefined): string {
   if (!isOpen(i)) return i.type === 'completed' ? 'closed' : 'canceled';
   const film = sourceOf(i) === 'film';
   if (i.asked) return 'fix';
-  if (pr) return pr.autoMerge ? 'merge' : 'yes';
+  if (pr) return pr.autoMerge ? 'merge' : pr.mergesAt ? 'day' : 'yes';
   if (i.state === 'Deploying' || i.state === 'Verifying') return 'live';
   if (film) {
     const { decision, fix, waits } = i.film ?? {};
@@ -255,7 +255,7 @@ export function stageMapData(f: StageFacts, prs: readonly FixPr[], videos: Video
     ...(s ? setOf(s.settings) : {})
   };
   const past = pastOf(places, videos, issueMoves(f.issues, f.steps, at, from), from, now);
-  return { live, past, ...(waits ? { waits: waitsOf(f.issues, at, waits, prs, videos, past, now) } : {}), at: nowMs };
+  return { live, past, ...(waits ? { waits: waitsOf(f.issues, at, waits, videos, past, now) } : {}), at: nowMs };
 }
 
 export const STAGE_MAP_MIGRATION = 'Needs migration 20261223180000_stage_map.sql on this database.';

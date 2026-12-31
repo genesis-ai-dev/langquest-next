@@ -72,3 +72,13 @@ audit of 2026-12-22 (Claude read about 5,830 of each language's strings)
 corrected all fifteen this way. A team's own correction still wins over an
 audit's. What misled the first translations is in `docs/localization.md`
 ("Translating them").
+
+Amended (2026-12-31, Caleb Koster): a change of the app's language asks what
+to do with the old help audio. A phone keeps every recorded line of its
+language, 36 to 46 MB, and a change of language left the old lines there. The
+app does not remove them by itself: the person may go back to that language
+where there is no Wi-Fi. The Language sheet names the size and offers to
+remove it or keep it, before the app restarts.
+
+Amended (2026-12-31, Caleb Koster): a job records help's new words each week
+(docs/decisions/2026-12-31-help-words-are-recorded-each-week.md).
