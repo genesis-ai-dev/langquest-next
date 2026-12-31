@@ -8,7 +8,7 @@ import type { GithubRun, OidcRule } from './githubOidc';
  * docs/card-words.md "The picture on a card"). `GET /api/card-pictures` answers the open cards that have no picture
  * for their present words; `POST` keeps one picture, or that Claude found no good one. Only that workflow, run from
  * main, gets in, with the OpenID Connect token GitHub gives the job (githubOidc.ts). The words are the card's own,
- * without an address or a phone number (migration 20261231090000_issue_pictures.sql).
+ * without an address or a phone number (migration 20261231050000_issue_pictures.sql).
  */
 export const CARD_PICTURES_PATH = '/api/card-pictures';
 export const CARD_PICTURES_RULE: OidcRule = {

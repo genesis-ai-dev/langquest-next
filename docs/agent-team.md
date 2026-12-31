@@ -840,7 +840,7 @@ its own makes it, so nothing in the fix team waits for it or breaks with it:
 4. The Worker checks the shape again and keeps the picture in
    `ops.issue_pictures`, with the hash of the words
    (`public.ops_issue_picture_put`, migration
-   `20261231090000_issue_pictures.sql`). The same function removes the
+   `20261231050000_issue_pictures.sql`). The same function removes the
    pictures of issues that closed 90 days ago.
 
 The sessions run as the Linux user `painter`, with Claude's token and no

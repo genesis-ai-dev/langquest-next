@@ -956,7 +956,6 @@ export interface CardRecord {
 /** One step on a user issue (ops.user_issue_steps): its kind, the record's facts and Claude's words in detail, a pull request and the run. */
 interface IssueStep { at: string; kind: string; detail: Record<string, unknown>; pr: number | null; run: string | null }
 
-/** diag.ops_user_issues(): the last 90 days, open issues first; counts; the last look; each dashboard line's decision. */
 /** An issue's picture (docs/card-words.md "The picture on a card"), and whether the issue is open, so that its first scene is still so today. */
 interface IssuePicture { picture: CardPicture; open: boolean }
 /** Pure: the pictures the page can draw, from diag.ops_issue_pictures(): one that breaks a rule of scripts/card-picture.mjs is left out. */
@@ -965,6 +964,7 @@ export function picturesOf(value: unknown): Record<string, IssuePicture> {
   return Object.fromEntries(entries.flatMap(([issue, p]) => (p?.picture && !shapeProblems(p.picture).length ? [[issue, { picture: p.picture, open: p.open === true }]] : [])));
 }
 
+/** diag.ops_user_issues(): the last 90 days, open issues first; counts; the last look; each dashboard line's decision. */
 /** One rule the issue manager learned from an admin's answer (diag.ops_agent_lessons). */
 interface AgentLesson { id: string; at: string; issue: string | null; text: string }
 
@@ -983,7 +983,7 @@ export interface UserIssues {
   fixes?: Record<string, UserIssueFix>;
   /** diag.ops_user_issue_diagrams(): each issue's diagram. Absent before migration 20261119234541_user_issue_diagrams.sql. */
   diagrams?: Record<string, DiagramStep[]>;
-  /** The picture of each issue whose card still has the words it was drawn from (picturesOf). Absent before migration 20261231090000_issue_pictures.sql. */
+  /** The picture of each issue whose card still has the words it was drawn from (picturesOf). Absent before migration 20261231050000_issue_pictures.sql. */
   pictures?: Record<string, IssuePicture>;
   /** Absent before migration 20261117213500_ops_lines_linear.sql. */
   lines?: UserIssueLine[];
