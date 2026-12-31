@@ -13,6 +13,7 @@ import { PACE_TONE, recencyDaysLabel, recencyLabel, RECENCY_TONE, workLabel, WOR
 import { Legend } from './ui';
 import { num, pctText, shortDate, signed, TONE_FILL, weekday, type Tone } from './format';
 import { a11yState } from '../ui/a11yModel';
+import { dateStep, nameLines } from './chartsModel';
 
 /**
  * Small SVG charts, ported from the old web dashboard. Each one says its numbers
@@ -23,13 +24,29 @@ import { a11yState } from '../ui/a11yModel';
 const AXIS = { fontSize: 13, fill: C.muted };
 const PRIOR = C.border;
 
-/** Draw at the width the chart is given, so its text stays at 13pt instead of scaling. */
-function Measured(props: { height: number; label: string; children: (width: number) => ReactNode }) {
+/** How wide a word of the chart is drawn, or the widest of some. */
+type WidthOf = (...words: string[]) => number;
+
+/**
+ * Draw at the width the chart is given, so its text stays at 13pt instead of scaling.
+ * The chart's `words` are measured first, as a drawing cannot make room for its own
+ * text: how wide "100 %" or a date is differs by language, and by the device's font.
+ */
+function Measured(props: { height: number | ((width: number, widthOf: WidthOf) => number); label: string; words: string[]; children: (width: number, widthOf: WidthOf) => ReactNode }) {
   const [width, setWidth] = useState(0);
+  const [widths, setWidths] = useState<Record<string, number>>({});
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.max(240, Math.round(e.nativeEvent.layout.width)));
+  const unmeasured = [...new Set(props.words)].filter((w) => widths[w] === undefined);
+  const ready = width > 0 && unmeasured.length === 0;
+  const widthOf: WidthOf = (...words) => Math.max(0, ...words.map((w) => widths[w] ?? 0));
+  const height = typeof props.height === 'number' ? props.height : width > 0 ? props.height(width, widthOf) : 0;
   return (
-    <View onLayout={onLayout} style={{ width: '100%', height: props.height }} accessible accessibilityRole="image" accessibilityLabel={props.label}>
-      {width > 0 ? <Svg width={width} height={props.height}>{props.children(width)}</Svg> : null}
+    <View onLayout={onLayout} style={{ width: '100%', height }} accessible accessibilityRole="image" accessibilityLabel={props.label}>
+      {ready ? <Svg width={width} height={height}>{props.children(width, widthOf)}</Svg> : null}
+      {unmeasured.map((w) => (
+        <Text key={w} allowFontScaling={false} numberOfLines={1} style={{ position: 'absolute', opacity: 0, fontSize: AXIS.fontSize }}
+          onLayout={(e) => { const measured = Math.ceil(e.nativeEvent.layout.width) + 1; setWidths((all) => ({ ...all, [w]: measured })); }}>{w}</Text>
+      ))}
     </View>
   );
 }
@@ -70,7 +87,7 @@ interface Series {
   values: number[];
 }
 
-/** Grouped bars, one group per label; one date label per ~64pt, the newest always labelled. */
+/** Grouped bars, one group per label; one date label per ~64pt or as far apart as the dates need, the newest always labelled. */
 export function GroupedBars(props: { labels: string[]; series: Series[]; format: (label: string) => string; title: (label: string) => string; empty: string; table?: boolean }) {
   const { labels, series } = props;
   const [open, setOpen] = useState(false);
@@ -79,22 +96,26 @@ export function GroupedBars(props: { labels: string[]; series: Series[]; format:
   const max = Math.max(1, ...series.flatMap((s) => s.values));
   const totals = series.map((s) => s.values.reduce((n, v) => n + v, 0));
   if (totals.every((t) => t === 0)) return <Text style={txt.smMuted}>{props.empty}</Text>;
-  const H = 200, left = 36, bottom = 24, top = 8;
+  const H = 200, bottom = 24, top = 8;
+  const tick = (f: number) => num(Math.round(max * f));
+  const ticks = [0, 0.5, 1].map(tick), dates = labels.map(props.format);
   return (
     <View style={{ gap: space.sm }}>
-      <Measured height={H} label={series.map((s, i) => t('reports.charts.seriesTotal', { label: s.label, value: num(totals[i]!) })).join(', ')}>
-        {(W) => {
+      <Measured height={H} label={series.map((s, i) => t('reports.charts.seriesTotal', { label: s.label, value: num(totals[i]!) })).join(', ')} words={[...ticks, ...dates]}>
+        {(W, widthOf) => {
+          const left = Math.max(36, widthOf(...ticks) + 6);
+          const widest = widthOf(...dates);
           const plotW = W - left, plotH = H - bottom - top;
           const group = plotW / Math.max(1, labels.length);
           const barW = Math.max(1.5, (group - Math.min(6, group * 0.25)) / series.length);
           const y = (v: number) => top + plotH - (plotH * v) / max;
-          const every = Math.max(1, Math.ceil(64 / group));
+          const every = dateStep(group, widest);
           return (
             <>
               {[0, 0.5, 1].map((f) => (
                 <G key={f}>
                   <Line x1={left} x2={W} y1={y(max * f)} y2={y(max * f)} stroke={C.border} strokeWidth={1} />
-                  <SvgText x={left - 6} y={y(max * f) + 4} textAnchor="end" {...AXIS}>{num(Math.round(max * f))}</SvgText>
+                  <SvgText x={left - 6} y={y(max * f) + 4} textAnchor="end" {...AXIS}>{tick(f)}</SvgText>
                 </G>
               ))}
               {labels.map((label, i) => (
@@ -105,8 +126,10 @@ export function GroupedBars(props: { labels: string[]; series: Series[]; format:
                   ))}
                   {(labels.length - 1 - i) % every === 0 ? (
                     i === labels.length - 1
-                      ? <SvgText x={W - 2} y={H - 6} textAnchor="end" {...AXIS}>{props.format(label)}</SvgText>
-                      : <SvgText x={left + i * group + group / 2} y={H - 6} textAnchor="middle" {...AXIS}>{props.format(label)}</SvgText>
+                      ? <SvgText x={W - 2} y={H - 6} textAnchor="end" {...AXIS}>{dates[i]}</SvgText>
+                      : left + i * group + group / 2 >= widest / 2
+                        ? <SvgText x={left + i * group + group / 2} y={H - 6} textAnchor="middle" {...AXIS}>{dates[i]}</SvgText>
+                        : null
                   ) : null}
                 </G>
               ))}
@@ -198,15 +221,16 @@ export function Sparkline(props: { values: number[]; label: string }) {
 export function ProgressLine(props: { points: { day: string; recorded: number; done: number }[] }) {
   const { points } = props;
   if (points.length < 2) return <Text style={txt.smMuted}>{t('reports.charts.lineStarts')}</Text>;
-  const H = 200, left = 40, bottom = 24, top = 8;
+  const H = 200, bottom = 24, top = 8;
   const first = points[0]!, last = points.at(-1)!;
   return (
     <View style={{ gap: space.sm }}>
       <Measured height={H} label={t('reports.charts.progressSpoken', {
         from: shortDate(first.day), to: shortDate(last.day),
         recordedFrom: pctText(first.recorded), recordedTo: pctText(last.recorded), doneFrom: pctText(first.done), doneTo: pctText(last.done)
-      })}>
-        {(W) => {
+      })} words={[0, 50, 100].map(pctText)}>
+        {(W, widthOf) => {
+          const left = Math.max(40, widthOf(...[0, 50, 100].map(pctText)) + 6);
           const plotW = W - left - 8, plotH = H - bottom - top;
           const x = (i: number) => left + (plotW * i) / (points.length - 1);
           const y = (v: number) => top + plotH - (plotH * v) / 100;
@@ -251,17 +275,21 @@ export function RecencyStrip(props: { items: { name: string; days: number | null
     return { ...i, row: n };
   });
   const rows = Math.max(1, ...placed.map((p) => p.row + 1));
-  const H = top + rows * 14 + 60;
-  const labelled = placed.filter((p) => p.band !== 'active').slice(0, 12);
+  const labelled = placed.filter((p) => p.band !== 'active').slice(0, 12)
+    .map((p) => ({ ...p, said: t('reports.charts.nameDaysShort', { name: p.name, count: p.days }) }));
+  const xAt = (W: number, d: number) => left + ((W - left - right) * Math.min(d, MAX)) / MAX;
+  const linesAt = (W: number, widthOf: WidthOf) => nameLines(labelled.map((p) => ({ x: xAt(W, p.days), width: widthOf(p.said) })), W);
+  const heightAt = (W: number, widthOf: WidthOf) => top + rows * 14 + 18 + 14 * Math.max(3, ...linesAt(W, widthOf).map((n) => n.line + 1));
   const bands = Object.entries(RECENCY_DAYS) as [Exclude<RecencyBand, 'not_started'>, [number, number]][];
   return (
     <View style={{ gap: space.sm }}>
-      <Measured height={H} label={t('reports.charts.recencySpoken', {
+      <Measured height={heightAt} words={labelled.map((p) => p.said)} label={t('reports.charts.recencySpoken', {
         count: items.filter((i) => i.band === 'active').length,
         quiet: items.filter((i) => i.band !== 'active').map((i) => t('reports.charts.nameDays', { name: i.name, count: i.days })).join(', ')
       })}>
-        {(W) => {
-          const x = (d: number) => left + ((W - left - right) * Math.min(d, MAX)) / MAX;
+        {(W, widthOf) => {
+          const x = (d: number) => xAt(W, d);
+          const lines = linesAt(W, widthOf);
           return (
             <>
               {bands.map(([band, [lo, hi]]) => (
@@ -274,8 +302,8 @@ export function RecencyStrip(props: { items: { name: string; days: number | null
                 <Circle key={`${p.name}-${p.days}-${p.row}`} cx={x(p.days)} cy={top + 4 + p.row * 14} r={5} fill={TONE_FILL[RECENCY_TONE[p.band]]} />
               ))}
               {labelled.map((p, i) => (
-                <SvgText key={`l-${p.name}`} x={Math.min(x(p.days), W - 4)} y={top + rows * 14 + 22 + (i % 3) * 14} fontSize={13} fill={C.dark}
-                  textAnchor={x(p.days) > W - 120 ? 'end' : 'start'}>{t('reports.charts.nameDaysShort', { name: p.name, count: p.days })}</SvgText>
+                <SvgText key={`l-${p.name}`} x={lines[i]!.left} y={top + rows * 14 + 22 + lines[i]!.line * 14} fontSize={13} fill={C.dark}
+                  textAnchor="start">{p.said}</SvgText>
               ))}
             </>
           );
@@ -304,7 +332,7 @@ export function PaceStrip(props: { items: { name: string; gap: number; band: Pac
   const rows = Math.max(1, ...placed.map((p) => p.row + 1));
   const H = top + rows * 14 + 36;
   return (
-    <Measured height={H} label={props.items.map((i) => t('reports.charts.namePoints', { name: i.name, gap: signed(i.gap), count: Math.abs(i.gap) })).join(', ')}>
+    <Measured height={H} words={[]} label={props.items.map((i) => t('reports.charts.namePoints', { name: i.name, gap: signed(i.gap), count: Math.abs(i.gap) })).join(', ')}>
       {(W) => {
         const x = (g: number) => left + ((W - left - right) * (Math.max(MIN, Math.min(MAX, g)) - MIN)) / (MAX - MIN);
         return (
