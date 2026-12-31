@@ -4,7 +4,6 @@ import { CARD_LOGIC } from '../src/pageCards';
 import { FACE_LOGIC } from '../src/pageFace';
 import { page } from '../src/page';
 import { CSS_PARTS, SCRIPT_PARTS } from '../src/pageParts';
-import { OVERVIEW_HTML } from '../src/pageOverview';
 import { QUESTIONS_CSS, QUESTIONS_LOGIC, QUESTIONS_SCRIPT } from '../src/pageQuestions';
 import { WAY_WORDS } from '../src/wayWords';
 import type { Why } from '../../../server/issueWay';
@@ -19,7 +18,7 @@ interface Answer { said: string; now: string; note: string; words: string; calls
 // The functions of the user issues' cards that these use (pageIssues.ts).
 const stubs = `${WAY_JS} const PLAN_TRIES = 3; const planStopped = (f) => !!(f && f.plan && !f.plan.nextAt);
   const overNext = (n) => ({ todo: 'Tap Try again.', ask: { label: 'Try again', text: 'Try again: pull request ' + n + ' is not open now, but this issue is open.' } });`;
-const logic = new Function(`${stubs}${FACE_LOGIC}${QUESTIONS_LOGIC}; return { yqAsk, yqVideo, yqAnswer, yqSort, yqWhy, yqNames, yqLead, yqYesNo, yqMerges, yqVerdict, yqState, yqDetail };`)() as {
+const logic = new Function(`${stubs}${FACE_LOGIC}${QUESTIONS_LOGIC}; return { yqAsk, yqVideo, yqAnswer, yqSort, yqWhy, yqNames, yqLead, yqYesNo, yqMerges, yqDetail };`)() as {
   yqAsk: (o: Record<string, unknown>) => Question | null;
   yqVideo: (a: Record<string, unknown>, parts: [string, string]) => Question;
   yqAnswer: (q: Question, how: string, words?: string) => Answer | null;
@@ -29,8 +28,6 @@ const logic = new Function(`${stubs}${FACE_LOGIC}${QUESTIONS_LOGIC}; return { yq
   yqLead: (why: string) => { said: string; ask: string };
   yqYesNo: (ask: string) => boolean;
   yqMerges: (iso: string, now?: number) => string;
-  yqVerdict: (n: number, later: number) => { tone: string; text: string };
-  yqState: (q: Question) => string;
   yqDetail: (parts: [string, string], words: string) => string;
 };
 const pr = { number: 41, state: 'open', team: true };
@@ -45,7 +42,6 @@ describe('Your questions (docs/decisions/2026-12-31-one-list-with-all-the-questi
     const q = must(ask());
     expect(q).toMatchObject({ ask: 'Do you want this change?', why: 'It changes the database.', change: 'The recording stays on the phone.', rank: 'ready', at: fix.at, pr: 41, merges: true });
     expect(logic.yqAnswer(q, 'yes')).toMatchObject({ said: 'You said Yes.', note: 'merge it', calls: [{ kind: 'user-issue-note', issue: 'LAN-1', text: 'merge it' }] });
-    expect(logic.yqState(q)).toBe('Yes or No');
   });
 
   it('closes the change and its issue on No, and never reads as "merge it"', () => {
@@ -132,7 +128,6 @@ describe('Your questions (docs/decisions/2026-12-31-one-list-with-all-the-questi
   it('has only the box for a pull request that Claude did not write, and it comes last', () => {
     const q = must(ask({ pr: { number: 9, state: 'open', title: 'A new menu' }, fix: null, proven: undefined, canMerge: false }));
     expect(q).toMatchObject({ yes: null, no: null, rank: 'other', change: 'A new menu' });
-    expect(logic.yqState(q)).toBe('Your words');
     expect(ask({ way: say('merges') })).toBeNull();
   });
 
@@ -176,23 +171,18 @@ describe('Your questions (docs/decisions/2026-12-31-one-list-with-all-the-questi
     expect(logic.yqNames('pull request merge database migration server sync')).toHaveLength(4);
   });
 
-  it('says when a change merges by itself, and how many questions wait', () => {
+  it('says when a change merges by itself', () => {
     const now = new Date(2026, 11, 31, 12).getTime();
     expect(logic.yqMerges(new Date(2027, 0, 1, 21).toISOString(), now)).toBe('Merges tomorrow, 9:00 PM');
     expect(logic.yqMerges(new Date(2026, 11, 31, 11).toISOString(), now)).toBe('Merges at the next run of the watch');
-    expect(logic.yqVerdict(2, 1)).toEqual({ tone: 'watch', text: '2 questions wait for you. 1 change merges without you.' });
-    expect(logic.yqVerdict(0, 0)).toEqual({ tone: 'ok', text: 'No question waits for you.' });
   });
 
-  it('is a page of its own, and the Overview has only its first lines', async () => {
+  it('is the first box of the Overview, and the old address of its page opens it there', async () => {
     const viewOf = new Function(`${CARD_LOGIC}; return viewOf;`)() as (hash: string, sections: { id: string }[]) => unknown;
-    expect(viewOf('#g/questions', [])).toEqual({ name: 'questions' });
-    expect(viewOf('#g/questions/' + encodeURIComponent('video:s1'), [])).toEqual({ name: 'questions', at: 'video:s1' });
-    expect(OVERVIEW_HTML.indexOf('id="start-questions"')).toBeGreaterThan(OVERVIEW_HTML.indexOf('id="start-own"'));
-    expect(OVERVIEW_HTML.indexOf('id="start-questions"')).toBeLessThan(OVERVIEW_HTML.indexOf('id="start-you"'));
+    expect(viewOf('#g/questions', [])).toEqual({ name: 'start' });
+    expect(viewOf('#g/questions/' + encodeURIComponent('video:s1'), [])).toEqual({ name: 'start', at: 'video:s1' });
     const html = await page({ supabaseUrl: 'https://example.supabase.co', anonKey: 'k' }, 'n').text();
-    expect(html).toContain('<div id="questionsv" hidden>');
-    expect(html).not.toContain('Your list for today');
+    expect(html).not.toContain('questionsv');
     for (const part of [QUESTIONS_LOGIC, QUESTIONS_SCRIPT]) expect(SCRIPT_PARTS).toContain(part);
     expect(CSS_PARTS).toContain(QUESTIONS_CSS);
   });

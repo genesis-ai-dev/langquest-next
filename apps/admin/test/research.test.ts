@@ -69,16 +69,16 @@ const report = (over: Row = {}): Row => ({
 });
 
 describe('where a research item is', () => {
-  it('waits on you for a choice, goes to the fix team once you chose, and shows a fix', () => {
+  it('waits for you for a choice, goes to the fix team once you chose, and shows a fix', () => {
     const way = (more: Partial<IssueFacts>, notes: Row[] = [], prs: Row[] = []) => logic.researchWay(ruled(item(), prs, notes, null, more), notes);
-    expect(way(asks)).toEqual({ why: 'choice', tab: 'you', pill: ['Your choice', 'you'] });
-    expect(way(asks, [{ state: 'waiting' }])).toEqual({ why: 'told', tab: 'team', pill: ['Claude acts next', 'claude'] });
+    expect(way(asks)).toEqual({ why: 'choice', tab: 'you', pill: ['You', 'you'] });
+    expect(way(asks, [{ state: 'waiting' }])).toEqual({ why: 'told', tab: 'team', pill: ['Claude reads your message', 'claude'] });
     // Your message, sent a moment ago: the rule has not read it yet.
     expect(logic.researchWay(ruled(item(), [], [], null, asks), [{ state: 'waiting' }])).toMatchObject({ why: 'told', tab: 'team' });
-    expect(way({ queue: 'research' })).toEqual({ why: 'queued', tab: 'team', pill: ['Waits on the fix team', ''] });
-    expect(way({ tried: Date.now() / 1000 - 600 })).toMatchObject({ pill: ['The fix team has it', 'claude'] });
-    expect(way({}, [], [{ number: 9, state: 'open', issues: ['LAN-80'], autoMerge: true }])).toMatchObject({ tab: 'team', pill: ['Merges when checks pass', 'claude'], pr: { number: 9 } });
-    expect(way({}, [], [{ number: 9, state: 'open', issues: ['LAN-80'] }])).toMatchObject({ tab: 'you', pill: ['Fix waits on you', 'you'] });
+    expect(way({ queue: 'research' })).toEqual({ why: 'queued', tab: 'team', pill: ['Claude acts next', 'claude'] });
+    expect(way({ tried: Date.now() / 1000 - 600 })).toMatchObject({ pill: ['Claude works on it', 'claude'] });
+    expect(way({}, [], [{ number: 9, state: 'open', issues: ['LAN-80'], autoMerge: true }])).toMatchObject({ tab: 'team', pill: ['Check runs', 'claude'], pr: { number: 9 } });
+    expect(way({}, [], [{ number: 9, state: 'open', issues: ['LAN-80'] }])).toMatchObject({ tab: 'you', pill: ['You', 'you'] });
     expect(way({ state: 'Deploying', type: 'started' })).toMatchObject({ tab: 'fixed', pill: ['Merged', 'done'] });
     expect(logic.researchWay(item({ decision: 'watch' }), null).tab).toBe('watch');
     expect(logic.researchWay(item({ decision: 'reject' }), null).tab).toBe('reject');
@@ -88,7 +88,7 @@ describe('where a research item is', () => {
     expect(logic.researchWay(item({ stands: 'fixed' }), [])).toMatchObject({ tab: 'fixed', pill: ['Fixed', 'done'] });
     expect(logic.researchWay(item({ stands: 'dropped' }), [])).toMatchObject({ tab: 'reject', pill: ['Closed with no fix', ''] });
     expect(logic.researchWay(item(), [])).toEqual({ why: '', tab: 'team', pill: ['Open', ''] });
-    expect(logic.researchWay(item({ issue: null }), [])).toMatchObject({ tab: 'team', pill: ['Waits on the fix team', ''] });
+    expect(logic.researchWay(item({ issue: null }), [])).toMatchObject({ tab: 'team', pill: ['Claude acts next', 'claude'] });
   });
 
   it('opens the tab chosen while it holds an item, else the first that does', () => {

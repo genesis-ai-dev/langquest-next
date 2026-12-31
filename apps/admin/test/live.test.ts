@@ -205,6 +205,7 @@ describe('the page reads a run from GitHub only while it runs (LAN-327)', () => 
 /** The User reports page drawn with the page's helpers as plain stand-ins (as in issues.test.ts). */
 const draw = new Function(`
   ${WAY_JS}
+  const ruleOf = (id) => (udata && udata.ways && udata.ways[id]) || null;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = () => '', NOW = '', LAST_WEEK = '', countOf = (n, a, b) => n + ' ' + (n === 1 ? a : b);
   const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';
@@ -252,11 +253,11 @@ describe('a report card talks with Claude in place', () => {
     const sent = draw.userReportsHtml({ reports: [report], test: 0 });
     expect(sent).toContain('<p class="said you wait">Say it on the screen.</p>');
     expect(sent).toContain('Claude got your words');
-    expect(sent).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude acts next</span>');
+    expect(sent).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude reads your message</span>');
     draw.SENDS.clear();
     // With nothing sent, the card says what the one rule says of its issue (server/issueWay.ts), as its card on User issues.
     draw.data({ ...issues, notes: {}, ways: { 'LAN-383': { stage: 'answer', who: 'person', why: 'choice' } } });
-    expect(draw.userReportsHtml({ reports: [report], test: 0 })).toContain('<span class="ipill you">Waits on you</span>');
+    expect(draw.userReportsHtml({ reports: [report], test: 0 })).toContain('<span class="ipill you">You</span>');
     draw.data(null);
   });
 

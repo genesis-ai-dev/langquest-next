@@ -1,8 +1,7 @@
 /**
- * The Issues page (docs/issues-plan.md): every issue of the team, those Linear kept before 2026-12-22 and those the
- * team and its jobs file since. A box finds an issue by its number or by words of its title; a list picks open,
- * closed or one state, and a label. A tap on an issue opens it at the side with its text, pictures, links, related
- * issues, comments and history; its address (#g/issues/LAN-123) opens it from anywhere. An admin files a new issue,
+ * One issue of the Issues page (docs/issues-plan.md), those Linear kept before 2026-12-22 and those the team and its
+ * jobs file since; pageIssueTable.ts draws the list. A tap on an issue opens it at the side with its text, pictures,
+ * links, related issues, comments and history; its address (#g/issues/LAN-123) opens it from anywhere. An admin files a new issue,
  * changes an issue's state, assignee or priority, and adds a comment here, by their own name (the app Worker's
  * actions issue-new, issue-change and issue-comment, apps/web/worker/opsActions.ts). Plain JavaScript inside
  * page.ts's script, like pageRoadmap.ts; everything shown is escaped, and an issue's text is drawn by ixMd, which
@@ -11,17 +10,7 @@
 
 /** The page's look, inside page.ts's style element. */
 export const IX_CSS = String.raw`
-.ixtop { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin: 0 0 10px; }
-.ixtop label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.ixtop input { min-width: min(320px, 100%); min-height: 40px; }
-.ixtop select { min-height: 40px; width: auto; max-width: 240px; }
 .ixnote { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
-.ixlist { width: 100%; border-collapse: collapse; font-size: 14px; }
-.ixlist th { text-align: start; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.ixlist td { padding: 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.ixlist tr[aria-current="true"] td { background: var(--soft); }
-.ixlist a.ixrow { display: block; padding: 9px 8px; min-height: 48px; color: inherit; text-decoration: none; }
-.ixlist a.ixrow:hover, .ixlist a.ixrow:focus-visible { background: var(--soft); }
 .ixnum { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
 .ixlab { display: inline-block; font-size: 11.5px; padding: 0 7px; margin: 0 4px 2px 0; border-radius: 999px; background: var(--soft); color: var(--ink2); }
 .ixst { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; color: var(--ink2); background: var(--soft); }
@@ -225,7 +214,7 @@ function ixMd(src) {
 /** Drawing the page; uses the page's helpers (esc, num, when, stat, api, say, results, show). */
 export const IX_SCRIPT = String.raw`
 /** The box, the lists, whether every row shows, the issue open at the side, and each issue read whole. */
-let ixQ = '', ixState = 'open', ixLabel = '', ixAll = false, ixOpen = null;
+let ixQ = '', ixState = 'all', ixLabel = '', ixAll = false, ixOpen = null;
 const ixDetail = {};
 const ixRedraw = () => { if (results.issues) show('issues', results.issues); };
 const ixPill = (r) => '<span class="ixst ixk-' + esc(ixKind(r)) + '">' + esc(r.state) + '</span>';
@@ -271,14 +260,6 @@ function ixActionOf(kind, v, d) {
   return Object.keys(a).length > 2 ? a : null;
 }
 const ixIssueLink = (id) => /^LAN-[0-9]{1,9}$/.test(String(id || '')) ? '<a href="#g/issues/' + esc(id) + '">' + esc(id) + '</a>' : esc(id || '');
-function ixRow(r) {
-  return '<tr' + (ixOpen === r.issue ? ' aria-current="true"' : '') + '><td><a class="ixrow ixnum" href="#g/issues/' + esc(r.issue) + '" data-ixopen="' + esc(r.issue) + '">' + esc(r.issue) + '</a></td>' +
-    '<td><a class="ixrow" href="#g/issues/' + esc(r.issue) + '" data-ixopen="' + esc(r.issue) + '"><b>' + esc(r.title) + '</b><br>' +
-    (r.labels || []).map((l) => '<span class="ixlab">' + esc(l) + '</span>').join('') + '</a></td>' +
-    '<td><a class="ixrow" href="#g/issues/' + esc(r.issue) + '" data-ixopen="' + esc(r.issue) + '">' + ixPill(r) + '</a></td>' +
-    '<td><a class="ixrow" href="#g/issues/' + esc(r.issue) + '" data-ixopen="' + esc(r.issue) + '">' + esc(r.assignee || '') + '</a></td>' +
-    '<td><a class="ixrow ixnum" href="#g/issues/' + esc(r.issue) + '" data-ixopen="' + esc(r.issue) + '">' + when(r.updatedAt) + '</a></td></tr>';
-}
 function ixPanel() {
   if (!ixOpen) return '';
   const d = ixDetail[ixOpen];
@@ -300,23 +281,6 @@ function ixPanel() {
     '<h5>Comments (' + num(coms.length) + ')</h5>' + (coms.length ? coms.map((c) => '<div class="ixcom' + (c.parent ? ' ixreply' : '') + '"><small>' + esc(c.author || 'Someone') + ' · ' + when(c.at) + '</small><div class="ixmd">' + ixMd(c.body) + '</div></div>').join('') : '<p class="muted">No comments.</p>') +
     ixCommentForm(d) +
     (evs.length ? '<h5>History</h5>' + evs.map(([e, t]) => '<div class="ixev"><small>' + when(e.at) + (e.actor ? ' · ' + esc(e.actor) : '') + '</small><br>' + esc(t) + '.</div>').join('') : '') + '</aside>';
-}
-function issuesHtml(d) {
-  const all = d.issues || [];
-  const rows = ixRowsOf(all, ixQ, ixState, ixLabel);
-  const labels = [...new Set(all.flatMap((r) => r.labels || []))].sort((a, b) => a.localeCompare(b));
-  const open = all.filter((r) => !r.closed).length;
-  const states = [['open', 'Open'], ['closed', 'Closed'], ['all', 'All']].concat((d.states || []).map((s) => [s.name, s.name]));
-  const shown = ixAll ? rows : rows.slice(0, IX_ROWS);
-  const people = [...new Set(all.map((r) => r.assignee).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  return '<div class="stats">' + stat(num(open), 'open issues', '', NOW) + stat(num(all.length - open), 'closed issues', '', NOW) + '</div>' +
-    ixNewForm(labels) + '<datalist id="ix-people">' + people.map((n) => '<option value="' + esc(n) + '"></option>').join('') + '</datalist>' +
-    '<div class="ixtop"><label for="ix-q">Find<input type="search" id="ix-q" data-ixq placeholder="LAN-123, or words of the title" value="' + esc(ixQ) + '"></label>' +
-    '<label for="ix-state">State<select id="ix-state" data-ixstate>' + states.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === ixState ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
-    '<label for="ix-label">Label<select id="ix-label" data-ixlabel><option value="">All labels</option>' + labels.map((l) => '<option value="' + esc(l) + '"' + (l === ixLabel ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></label></div>' +
-    (rows.length ? '<table class="ixlist"><thead><tr><th>Issue</th><th>Title</th><th>State</th><th>Assignee</th><th>Changed</th></tr></thead><tbody>' + shown.map(ixRow).join('') + '</tbody></table>' +
-      (shown.length < rows.length ? '<div class="ixmore"><button type="button" data-ixall>Show all ' + num(rows.length) + ' issues</button></div>' : '')
-      : '<p class="muted">No issue matches.</p>') + ixPanel();
 }
 RENDER.issues = (d) => issuesHtml(d);
 /** Opens an issue at the side, from a tap or an address (pageCards.ts focusCard), and reads it whole once. */
@@ -380,7 +344,8 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest && e.target;
   if (!t) return;
   const open = t.closest('[data-ixopen]');
-  if (open && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); history.replaceState(null, '', '#g/issues/' + open.dataset.ixopen); return ixShow(open.dataset.ixopen); }
+  // A person who marks words of a row to copy them does not open it.
+  if (open && !String(getSelection() || '') && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); history.replaceState(null, '', '#g/issues/' + open.dataset.ixopen); return ixShow(open.dataset.ixopen); }
   if (t.closest('[data-ixclose]')) return ixClose();
   if (t.closest('[data-ixall]')) { ixAll = true; return ixRedraw(); }
   const file = t.closest('a[data-ixfile]');
@@ -392,7 +357,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('input', (e) => {
   const q = e.target.closest && e.target.closest('[data-ixq]');
-  if (q) { ixQ = q.value; ixAll = false; ixRedraw(); }
+  if (q) { ixQ = q.value; itWho = ''; ixAll = false; ixRedraw(); }
 });
 document.addEventListener('change', (e) => {
   const s = e.target.closest && e.target.closest('[data-ixstate]');

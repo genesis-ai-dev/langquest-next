@@ -388,11 +388,11 @@
       "area": "videos",
       "x": 2142,
       "y": 600,
-      "name": "A person answers",
+      "name": "You answer",
       "line": "on the card of the video",
       "settings": {
         "who": "Any admin",
-        "at": "The Tutorial videos page",
+        "at": "The Overview, and the Tutorial videos page",
         "sees": "What is wrong, a picture, and the change that Claude suggests."
       },
       "exits": [
@@ -912,7 +912,7 @@
       "line": "Merge button on the card",
       "settings": {
         "who": "Any admin, or the developer who claimed it",
-        "at": "The User issues page",
+        "at": "The Overview, and the Issues page",
         "sees": "What the fix changes for people, the proof, and pictures before and after."
       },
       "exits": [
@@ -1055,11 +1055,11 @@
       "area": "issues",
       "x": 1224,
       "y": 744,
-      "name": "A person answers Claude",
+      "name": "You answer Claude",
       "line": "on the card of the issue",
       "settings": {
         "who": "Any admin",
-        "at": "The User issues page",
+        "at": "The Overview, and the Issues page",
         "sees": "What Claude found, and the choice that Claude needs."
       },
       "exits": [

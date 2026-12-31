@@ -209,9 +209,9 @@ const LIST_SAID = {
   feedback: { one: 'item', many: 'items', part: 'Not seen', run: 'Seen', ok: 'Done' },
   tutorials: { one: 'channel', many: 'channels', fail: 'Failed on YouTube', part: 'Videos or comments wait', ok: 'Connected', none: 'Not connected' },
   videofeedback: { one: 'thing that came in', many: 'things that came in', fail: 'Claude could not', part: 'Waits for you', run: 'Claude works on it', ok: 'Accepted', off: 'No change', none: 'Not looked at yet' },
-  videos: { one: 'video', many: 'videos', fail: 'Waits for Claude\'s look', part: 'Waits on a person', run: 'Claude changes it or tests the change', tube: 'Waits for YouTube', ok: 'Up to date', off: 'Paused', none: 'Waits for the filming',
+  videos: { one: 'video', many: 'videos', fail: 'Claude looks next', part: 'Waits for you', run: 'Claude changes it or tests the change', tube: 'Waits for YouTube', ok: 'Up to date', off: 'Paused', none: 'Waits for the filming',
     how: 'Each square is one video in one language. A row is a language, and a column is the same video in each language. Tap a square to see what is wrong with that video and its cards.' },
-  pipeline: { one: 'stage', many: 'stages', pic: 'a dot for each stage, its build above', fail: 'Needs a person', part: 'Waiting', run: 'On its way', ok: 'What people get', none: 'No build' },
+  pipeline: { one: 'stage', many: 'stages', pic: 'a dot for each stage, its build above', fail: 'Waits for you', part: 'Waiting', run: 'On its way', ok: 'What people get', none: 'No build' },
   releases: { one: 'day', many: 'days', pic: 'errors and crashes each day, a tick on each day with a change', line: true },
   expiry: { one: 'key', many: 'keys', pic: 'a dot for each key on a line of days left', fail: 'Expired, or 7 days or less', part: '30 days or less', ok: 'More than 30 days', none: 'No date' },
   appstore: { one: 'version or build', many: 'versions and builds', fail: 'Rejected or not valid', part: 'Waits for Apple', run: 'In review or processing', ok: 'On the App Store, or valid', off: 'Replaced or expired', none: 'Not sent' },
@@ -373,15 +373,6 @@ function listPicture(part, d) {
   if (part === 'expo') return expoBox(d, false);
   return LIST_SAID[part] ? listBox(part, d, false) : '';
 }
-/** The picture on a part's card on the start page, or '' when it has none. */
-function listCardPic(part) {
-  const s = results[part];
-  if (part === 'storage') return r2Pic(true);
-  if (part === 'code') return s && s.state === 'ok' ? codeBox(s.data, true) : '';
-  if (part === 'expo') return s && s.state === 'ok' ? expoBox(s.data, true) : '';
-  return LIST_SAID[part] && s && s.state === 'ok' ? listBox(part, s.data, true) : '';
-}
-
 // A field's time as a time; the rest as written.
 const ISO_AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const fieldValue = (v) => typeof v === 'string' && ISO_AT.test(v)
@@ -467,8 +458,12 @@ export const FOLDED_CONTROLS = ['data-cr-id', 'data-shots', 'data-close-shots', 
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
-  // The Overview's own row and its user issues row (pageOverview.ts): read the parts again, ask Claude to try again. A long table's rest (page.ts table).
-  'data-reread', 'data-again-issues', 'data-more-rows', 'data-ptab',
+  // The Overview's own row (pageOverview.ts): read the parts again. A long table's rest (page.ts table).
+  'data-reread', 'data-more-rows', 'data-ptab',
+  // The Overview's first box (pageWaits.ts): the kind of answer, the row in view, all of them, and the way back on a phone.
+  'data-wt', 'data-wtkind', 'data-wtall', 'data-wtback',
+  // The filters of the Issues page (pageIssueTable.ts) and the phone's copies of the top line's buttons (pageShell.ts).
+  'data-itwho', 'data-itfound', 'data-press',
   // The range and Close of the Claude plan window in the top line (pagePlanLine.ts): outside every part.
   'data-pldays', 'data-plclose',
   // The grid of the page Emails to the team (pageTeamEmails.ts): Remove, a checkmark, a history and its window's close.

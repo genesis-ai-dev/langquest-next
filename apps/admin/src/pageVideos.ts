@@ -106,7 +106,7 @@ a.tag.vyt, a.tag.vnew { text-decoration: none; font-weight: 600; } a.tag.vnew { 
 
 /** Pure: apps/admin/test/videoPage.test.ts runs these with new Function. */
 export const VIDEO_LOGIC = String.raw`
-const VIDEO_TABS = [['you', 'Waits on you'], ['auto', 'Automatic'], ['videos', 'All videos'], ['changes', 'Changes made'], ['line', 'Timeline'], ['yt', 'YouTube use']];
+const VIDEO_TABS = [['you', 'Waits for you'], ['auto', 'Automatic'], ['videos', 'All videos'], ['changes', 'Changes made'], ['line', 'Timeline'], ['yt', 'YouTube use']];
 /**
  * What each tab holds (sources/videos.ts Videos): the cards that wait on an admin, the cards Claude acts on next with
  * the workers' jobs, the videos, and the changes Claude made. Paused languages are a standing state, not something
@@ -209,7 +209,7 @@ function watchOnYouTube(tutorial, language) {
   const href = youtubeOf(VIDEOS, tutorial, language);
   return href ? ytLink(href, 'Watch on YouTube', 'button') + olderFilm(tutorial, language) : '<span class="muted">Not on YouTube yet in ' + esc(languageName(language)) + '.</span>';
 }
-const ROW_MARKS = { you: 'Something waits on you', bad: 'A film is held or fails', info: 'Claude or a worker acts next', paused: 'This language is paused', good: 'Up to date' };
+const ROW_MARKS = { you: 'Something waits for you', bad: 'A film is held or fails', info: 'Claude or a worker acts next', paused: 'This language is paused', good: 'Up to date' };
 
 /** The first part of the Tutorial videos page: the tabs, and the chosen tab's pane. */
 function videosHtml(d) { return '<div id="video-part">' + videoPart(d) + '</div>'; }
@@ -231,7 +231,7 @@ function tabCard(button, a, extra) {
   return { key: cardId(a), index: [...el.parentNode.children].indexOf(el), a, tab: videoTab,
     tags: '<span class="tag">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' + (a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : ''), ...extra };
 }
-/** An instruction from a card: it shows on the card at once; on Waits on you, the card leaves a short card when it is sent. */
+/** An instruction from a card: it shows on the card at once; on Waits for you, the card leaves a short card when it is sent. */
 function instructOpts(button, a, text, box) {
   const onYou = videoTabs(withSends(VIDEOS), videoTab).tab === 'you';
   return { talk: { key: 'video:' + cardId(a), text, box },
@@ -245,7 +245,7 @@ function videoPart(raw) {
   if (d.missing.length) h += '<p class="muted">Not read: ' + esc(d.missing.join('; ')) + '. The lists leave those out.</p>';
   if (t.tab === 'you') {
     const cards = tabCards(t.you, 'you');
-    h += (cards ? '<div class="icards vq">' + cards + '</div>' : '') + (t.you.length ? '' : '<p class="vnone">' + vicon('big') + (cards ? 'Nothing else waits on you.' : 'Nothing waits on you.') + '</p>');
+    h += (cards ? '<div class="icards vq">' + cards + '</div>' : '') + (t.you.length ? '' : '<p class="vnone">' + vicon('big') + (cards ? 'Nothing else waits for you.' : 'Nothing waits for you.') + '</p>');
   }
   if (t.tab === 'auto') {
     const job = (w) => '<div class="vjob"><span class="vdot' + (w.when === 'now' ? ' now' : '') + '" role="img" aria-label="' + (w.when === 'now' ? 'Runs now' : 'Waits its turn') + '">' + vicon(w.when === 'now' ? 'now' : 'info') + '</span><div><p><b>' + esc(w.title) + '</b>' +
@@ -297,17 +297,17 @@ function videoRows() {
   const first = timelineStart();
   shownMarks = [];
   const langs = d.languages.map((l) => '<option value="' + esc(l.language) + '"' + (l.language === videoLanguage ? ' selected' : '') + '>' + esc(languageName(l.language)) +
-    (l.issues ? ' (' + num(l.issues) + (l.issues === 1 ? ' waits on you)' : ' wait on you)') : '') + (l.nightly ? '' : ' (paused)') + '</option>').join('');
+    (l.issues ? ' (' + num(l.issues) + (l.issues === 1 ? ' waits for you)' : ' wait for you)') : '') + (l.nightly ? '' : ' (paused)') + '</option>').join('');
   let h = '<div class="vtools"><div><label for="video-lang">Language</label><select id="video-lang">' + langs + '</select></div>' +
     '<div><button type="button" data-vzoom="out" aria-label="Show more days">−</button> <button type="button" data-vzoom="in" aria-label="Show fewer days">+</button> ' +
     '<button type="button" data-vfit="14">14 days</button> <button type="button" data-vfit="60">60 days</button></div>' +
-    '<div><label class="check"><input type="checkbox" id="video-mine"' + (onlyMine ? ' checked' : '') + '> Only videos that wait on you</label></div></div>';
+    '<div><label class="check"><input type="checkbox" id="video-mine"' + (onlyMine ? ' checked' : '') + '> Only videos that wait for you</label></div></div>';
   const chosen = d.languages.find((l) => l.language === videoLanguage);
   if (chosen) h += filmingSwitch(chosen.language, chosen.nightly, d.videos.filter((v) => v.language === chosen.language).length);
   const admin = withSends(d).admin;
   const cardsOf = (v) => admin.filter((a) => onSquare(a, v));
   const rows = d.videos.filter((v) => v.language === videoLanguage && (!onlyMine || cardsOf(v).some((a) => a.who === 'you'))).sort((a, b) => Number(!!a.youtube) - Number(!!b.youtube));
-  if (!rows.length) return h + '<p class="muted">' + (onlyMine ? 'No video in this language waits on you.' : 'No videos in this language yet.') + '</p>';
+  if (!rows.length) return h + '<p class="muted">' + (onlyMine ? 'No video in this language waits for you.' : 'No videos in this language yet.') + '</p>';
   const key = marksShown(rows);
   if (key.length) h += '<div class="vkey" data-help-key="The marks">' + key.map((k) => '<span><i class="mk ' + esc(k.cls) + '">' + vicon(k.kind) + '</i>' + esc(k.name) + '</span>').join('') + '</div>';
   const days = Array.from({ length: TIMELINE_DAYS }, (_, i) => new Date(first + i * 86400000));
@@ -323,7 +323,7 @@ function videoRows() {
     const chip = (s) => s.link && s.level === 'info' ? '<a class="tag ' + s.level + '" href="' + esc(s.link) + '" target="_blank" rel="noopener noreferrer">' + esc(s.text) + '</a>' : '<span class="tag ' + s.level + '">' + esc(s.text) + '</span>';
     const cause = (c) => '<span class="vcause"><i class="mk film ' + esc(c.mark) + '">' + vicon('film') + '</i>' + esc(c.text) + c.links.map((l) => ' <a href="' + esc(l.href) + '" target="_blank" rel="noopener noreferrer">' + esc(l.text) + '</a>').join('') + '</span>';
     const need = !cards.length ? '' : '<button type="button" class="vneed ' + (mine ? 'you' : 'claude') + '" data-cards="' + r + '" aria-expanded="' + open + '" aria-controls="vcards-' + r + '">' +
-      esc(mine ? num(mine) + (mine === 1 ? ' waits on you' : ' wait on you') : 'Claude acts next') + vicon('down') + '</button>';
+      esc(mine ? num(mine) + (mine === 1 ? ' waits for you' : ' wait for you') : 'Claude acts next') + vicon('down') + '</button>';
     h += '<div class="vrow"><div class="vname"><span class="vst ' + rm + '" role="img" aria-label="' + esc(ROW_MARKS[rm]) + '" data-help="' + esc(ROW_MARKS[rm]) + '">' + vicon(rm) + '</span><div><b>' + ytLink(v.youtube, esc(v.title)) + '</b>' +
       '<div class="vstates">' + (v.youtube ? '' : vsNewTag([v.language], 1)) + v.states.map(chip).join('') + scoreTag(v) + need + '</div>' +
       (v.film ? '<div class="vfilm"><span>Filmed ' + when(v.film.madeAt) + '</span>' + (v.film.causes || []).map(cause).join('') + '</div>' : '') + '</div></div>' +

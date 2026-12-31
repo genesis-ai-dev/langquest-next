@@ -1,12 +1,12 @@
 /**
  * The timeline of the User issues page (docs/decisions/2026-12-15-user-issues-timeline.md): each issue as one
  * bar on a time line that zooms like the Releases page's line of merges. A bar shows the issue's state over
- * time, in the words of the card's pill: No fix yet, Claude acts next, Claude proves the cause, Waits on you,
+ * time, in the words of the card's pill: No fix yet, Claude acts next, Claude proves the cause, Waits for you,
  * Merges when checks pass, Merged; it ends where the issue closed. Each issue has a row of its own, and a row
  * takes a later issue only after its issue closed. A tap on a bar opens the issue's own card over the page, as
  * the card list shows it; a tap outside the card, or Escape, closes it. Each issue's name starts with its state now,
  * in the card pill's words and the bar's colour, and the arrow at the open bar's end has that colour too. An issue that
- * waits on the admin also says what to do there ("Waits on you: choose a way"), in the card's own words (pageFace.ts
+ * waits on the admin also says what to do there ("Waits for you: choose a way"), in the card's own words (pageFace.ts
  * issueNext), and the note under the pointer says the card's whole What to do. The box
  * over the timeline finds issues: the timeline then shows, from every tab, only the issues whose LAN number, title or
  * card has all the words typed. The Claimed by row under the box shows only the issues that the admin, one other
@@ -103,8 +103,8 @@ export const IL_CSS = String.raw`
 export const IL_LOGIC = String.raw`
 const IL_H = 3600000;
 /** Each state's words: the card's pill for the same state (pageIssues.ts issueWay), and the legend's order. */
-const IL_SAID = { nofix: 'No fix yet', claude: 'Claude acts next', proves: 'Claude proves the cause', you: 'Waits on you',
-  merging: 'Merges when checks pass', merged: 'Merged', closed: 'Closed', canceled: 'Canceled' };
+const IL_SAID = { nofix: 'Later', claude: 'Claude acts next', proves: 'Claude proves the cause', you: 'You',
+  merging: 'Check runs', merged: 'Merged', closed: 'Closed', canceled: 'Canceled' };
 /** Steps at one time in the order they happened: a merge, then Linear's state, then the close. */
 const IL_ORDER = { merged: 1, state: 2, closed: 3 };
 /** The state after one step; next is the step after it, when there is one. */
@@ -242,7 +242,7 @@ function ilTip(st, since, next, gone) {
 }
 /** What the line under the timeline says when issues show: how many wait on the admin, and where to act. */
 function ilSaid(waiting) {
-  return (waiting ? (waiting === 1 ? '1 issue here waits on you: its gold label says what to do. ' : waiting + ' issues here wait on you: each gold label says what to do. ') : 'No issue here waits on you. ') + 'Tap an issue to open its card.';
+  return (waiting ? (waiting === 1 ? '1 issue here waits for you: its gold label says what to do. ' : waiting + ' issues here wait for you: each gold label says what to do. ') : 'No issue here waits for you. ') + 'Tap an issue to open its card.';
 }
 /** What the line under the timeline says when no issue shows. */
 function ilNoneSaid(find, chosen) {

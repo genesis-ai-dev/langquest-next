@@ -134,7 +134,7 @@ describe('the Tutorial videos page\'s timeline', () => {
     expect(changeMoments({ ...failed({ tries: 3 }), fixedBy: { mergedAt: at(8), filmedAt: at(20) } }, [], null, NOW).map((x) => x.st)).toEqual(['you', 'claude', 'you', 'film', 'filmed']);
   });
 
-  // Caleb 12-15: an instruction sent from a card that waits on him left the bar yellow ("Waits on you").
+  // Caleb 12-15: an instruction sent from a card that waits on him left the bar yellow ("Waits for you").
   describe('after a message to Claude from a card', () => {
     const failed = (o: object) => s({ decision: 'accepted', decidedAt: at(1), fix: { state: 'failed', at: at(2), tries: 3, note: 'why=checksFailed\nThe checks failed.\n' }, ...o });
     const ins = (o: object) => s({ id: 'i1', kind: 'instruction', title: 'Claude could not make the change', detail: 'Cut less of the G', madeAt: at(50), decision: 'accepted', decidedAt: at(50), ...o });
@@ -224,7 +224,7 @@ describe('the page with the timelines', () => {
 // Caleb 12-16: after Fix it on a tutorial video card, the timeline's bar looked the same: the new state was a few
 // minutes at the end of a bar weeks long, too thin to see at one week. Each bar's name now starts with its state now.
 describe('the pill that says a bar\'s state now', () => {
-  const spec = { states: { you: ['Waits on you', 'lnc-vl-you'], app: ['Claude fixes the app', 'lnc-vl-app'] } as Record<string, [string, string]>, ends: { filmed: ['✓', 'Filmed again'], rejected: ['×', 'Rejected', true] } as Record<string, [string, string, boolean?]> };
+  const spec = { states: { you: ['Waits for you', 'lnc-vl-you'], app: ['Claude fixes the app', 'lnc-vl-app'] } as Record<string, [string, string]>, ends: { filmed: ['✓', 'Filmed again'], rejected: ['×', 'Rejected', true] } as Record<string, [string, string, boolean?]> };
   it('names the state now of a bar that goes on, in its colour, solid', () => {
     const b = logic.lnParts([{ t: T, st: 'you' }, { t: NOW - 60_000, st: 'app' }], ['filmed', 'rejected'], NOW);
     expect(logic.lnNowPill(spec, b)).toEqual({ text: 'Claude fixes the app', cls: 'ln-now lnc-vl-app', colour: 'var(--lnc-vl-app)' });

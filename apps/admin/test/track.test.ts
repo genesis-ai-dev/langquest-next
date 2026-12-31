@@ -26,7 +26,7 @@ describe('the dots of an issue', () => {
   it('shows a fix that waits on a person: amber at the merge, and "Your turn"', () => {
     const t = logic.issueTrack({ ...LAN_300, way: { tab: 'you', pr: PR_1312 }, notes: [] });
     expect(said(t)).toEqual(['Found:done', 'Fix written:done', 'Merge:you', 'Checks:next', 'Merged:next', 'Live:next']);
-    expect(t.dots[2]!.sub).toBe('draft waits on your yes');
+    expect(t.dots[2]!.sub).toBe('draft waits for your yes');
     expect([t.who, t.chip]).toEqual(['you', 'Your turn']);
   });
 
@@ -138,7 +138,7 @@ describe('how long a step goes on', () => {
   });
 });
 
-// The same card said "Nothing for you to do now" in its dots, and "Waits on you" in its pill, What to do and the timeline.
+// The same card said "Nothing for you to do now" in its dots, and "Waits for you" in its pill, What to do and the timeline.
 describe('the pill, What to do and the dots say who acts, the same', () => {
   const row = { issue: 'LAN-300', state: 'Todo', closedAt: null };
   const FIX = { pr: 1312, decision: 'waits', verdict: 'fix' };
@@ -151,17 +151,17 @@ describe('the pill, What to do and the dots say who acts, the same', () => {
       const track = logic.issueTrack({ ...LAN_300, way, fix, notes: [] });
       const todo = logic.issueTodo({ way, pr: way.pr, fix, notes: [], issue: 'LAN-300', track });
       const said = JSON.stringify([over, fix, way.pill, track.chip, todo]);
-      expect(way.pill === 'Waits on you', said).toBe(/^(Your turn|Failed · tell Claude)$/.test(track.chip));
-      expect(todo.startsWith('Nothing.'), said).toBe(way.pill !== 'Waits on you');
+      expect(way.pill === 'You', said).toBe(/^(Your turn|Failed · tell Claude)$/.test(track.chip));
+      expect(todo.startsWith('Nothing.'), said).toBe(way.pill !== 'You');
     }
   });
 
   it('follows the pull request of Claude\'s record, not another that names the issue (LAN-295 on 2026-12-22)', () => {
     const other = { number: 1383, state: 'open', title: 'Make each issue card say how the cause leads to what people see', autoMerge: true, checks: 'running', issues: ['LAN-300'] };
     const fix = { ...PR_1312, issues: ['LAN-300'] };
-    expect(wayOf([other, fix], FIX)).toMatchObject({ tab: 'you', pill: 'Waits on you', pr: { number: 1312 } });
+    expect(wayOf([other, fix], FIX)).toMatchObject({ tab: 'you', pill: 'You', pr: { number: 1312 } });
     // With no open pull request in the record, the one that names the issue is the fix.
-    expect(wayOf([other], null)).toMatchObject({ tab: 'claude', pill: 'Merges when checks pass', pr: { number: 1383 } });
+    expect(wayOf([other], null)).toMatchObject({ tab: 'claude', pill: 'Check runs', pr: { number: 1383 } });
   });
 });
 

@@ -16,9 +16,12 @@
 
 /** The page's look, inside page.ts's style element. */
 export const REPORT_CSS = String.raw`
-.rplead { margin: 0 0 14px; padding: 14px 18px; border-radius: 14px; background: var(--amberbg); color: var(--ink); font-size: 15px; line-height: 1.45; }
-.rplead.calm { background: var(--greenbg); }
-.rplead b { font-weight: 650; }
+.rplist .wfilter { padding: 0 0 10px; }
+.rphead, .rprow > summary { display: grid; grid-template-columns: 76px minmax(0, 1fr) 110px 80px 190px; gap: 4px 14px; align-items: center; }
+.rphead { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rprow { border-bottom: 1px solid var(--line); } .rprow > summary { min-height: 60px; padding: 9px 0; cursor: pointer; list-style: none; font-size: 14.5px; } .rprow > summary::-webkit-details-marker { display: none; } .rprow > summary:hover { background: var(--soft); }
+.rprow .id { color: var(--muted); } .rprow .ti b { display: block; font-weight: 600; overflow-wrap: anywhere; } .rprow .ti small { color: var(--muted); font-size: 12.5px; } .rprow > .icard { margin: 0 0 16px; }
+@media (max-width: 760px) { .rphead { display: none; } .rprow > summary { display: flex; flex-wrap: wrap; gap: 2px 14px; } .rprow .ti { flex: 1 1 100%; order: -1; } .rprow .wh .how { display: inline; padding: 0 0 0 6px; } }
 .rpsaid { margin: 0; padding: 10px 12px; border-radius: 12px; border-end-start-radius: 4px; background: var(--soft); font-size: 14.5px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 .rpshots { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
 .rpshots p { margin: 0; }
@@ -39,8 +42,6 @@ export const REPORT_CSS = String.raw`
 
 /** Pure: apps/admin/test/reports.test.ts runs these with new Function. */
 export const REPORT_LOGIC = String.raw`
-/** The tabs of the User reports page, in order. */
-const REPORT_TABS = [['open', 'Open'], ['waiting', 'Not an issue yet'], ['idea', 'Ideas'], ['closed', 'Fixed or closed'], ['noise', 'Not a problem'], ['archived', 'Archived'], ['all', 'All']];
 /** The marks staff give a report or an email, as each button says them; open is none. */
 const REPORT_MARKS = [['in_progress', 'In progress'], ['resolved', 'Resolved'], ['archived', 'Archived']];
 const MARK_SAID = { in_progress: 'In progress', resolved: 'Resolved', archived: 'Archived' };
@@ -78,13 +79,11 @@ function reportOrder(reports) {
     return ra < 2 ? Date.parse(a.at) - Date.parse(b.at) : Date.parse(b.at) - Date.parse(a.at);
   });
 }
-/** How many reports each tab holds, and the tab to open: the one chosen while it holds a report, else the first that does. */
-function reportTabs(reports, chosen) {
-  const count = { all: (reports || []).length };
-  for (const t of REPORT_TABS) if (t[0] !== 'all') count[t[0]] = (reports || []).filter((r) => reportTab(r) === t[0]).length;
-  const tab = chosen && count[chosen] ? chosen : (REPORT_TABS.find((t) => count[t[0]]) || ['all'])[0];
-  return { count, tab };
-}
+/** The filters of the list, over the finer places of reportTab: what is open, the ideas, and what is done. */
+const REPORT_VIEWS = [['open', 'Open'], ['idea', 'Ideas'], ['done', 'Done'], ['all', 'All']];
+const reportView = (r) => { const t = reportTab(r); return t === 'open' || t === 'waiting' ? 'open' : t === 'idea' ? 'idea' : 'done'; };
+/** What sent it, in a word: "ios 18.2" is an iPhone. */
+const osName = (os) => { const o = String(os || ''); return /^(ios|iphone|ipad)/i.test(o) ? 'iPhone' : /^android/i.test(o) ? 'Android' : /^web/i.test(o) ? 'Web' : o; };
 /** A report's title: its Linear issue's, else the first line of what the person said, cut at a word. */
 function reportTitle(r) {
   if (r.title) return String(r.title).replace(/^User issue: /, '');
@@ -255,8 +254,8 @@ function reportCard(r, tab, ud, prs) {
   return issueCard({
     face: { ...face, labels: { see: 'What they sent' }, see: firstSaid(r.says) ? quoteOf(firstSaid(r.says), 25) : face.see },
     card: 'report:' + r.id, tab: at, hidden: tab !== 'all' && at !== tab,
-    // Folded to its line until the admin opens it, as a user issue's card (pageIssues.ts foldCard).
-    fold: { open: issueOpen.has('report:' + r.id), num: r.issue || '', area: r.kind === 'idea' ? 'Idea' : 'Problem' },
+    // Its row on the page is its line (userReportsHtml), so the card is whole.
+    fold: null,
     tags, title: reportTitle(r),
     meta: ['Sent ' + when(r.at), r.screen ? 'from the screen ' + esc(r.screen) : '', r.os ? esc(r.os) : ''].filter(Boolean).join(' · '),
     pill, pics,
@@ -279,20 +278,19 @@ function userReportsHtml(d) {
   const ud = userIssuesData();
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
   const reports = reportOrder(d.reports);
-  const t = reportTabs(reports, reportTabChosen);
-  const open = t.count.open, waiting = t.count.waiting;
-  const lead = open || waiting
-    ? '<p class="rplead"><b>' + (open ? countOf(open, 'problem that people sent is', 'problems that people sent are') + ' open.' : '') +
-      (waiting ? ' ' + countOf(waiting, 'new report waits', 'new reports wait') + ' for the watch.' : '') + '</b> The fix team takes these before every other issue.</p>'
-    : '<p class="rplead calm"><b>No problem that people sent is open.</b> The fix team takes a new one before every other issue.</p>';
-  const stats = '<div class="stats">' + stat(num(open), 'open', open ? 'warn' : '', NOW) + stat(num(waiting), 'not issues yet', waiting ? 'warn' : '', NOW) +
-    stat(num(t.count.closed), 'fixed or closed', '', '90 days') + stat(num(t.count.idea), 'ideas', '', '90 days') + stat(num(d.test || 0), 'from test accounts, not shown', '', '90 days') + '</div>';
-  if (!reports.length) return lead + stats + '<p class="muted">Nobody sent a report in the last 90 days.</p>';
-  return lead + stats + '<div class="rplist"><div class="itabs" role="group" aria-label="Reports by state">' +
-    REPORT_TABS.filter((x) => x[0] === 'all' || x[0] === 'open' || t.count[x[0]]).map((x) =>
-      '<button type="button" data-rptab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
-    '<div class="icards">' + reports.map((r) => reportCard(r, t.tab, ud, prs)).join('') + '</div>' +
-    '<p class="rpnote">Each problem is also a card on <a href="#g/userissues">User issues</a>, with the same talk with Claude. The Issues page keeps each issue\'s state.</p></div>';
+  if (!reports.length) return '<p class="sempty">Nobody sent a report in the last 90 days.</p>';
+  const n = Object.fromEntries(REPORT_VIEWS.map(([id]) => [id, reports.filter((r) => reportView(r) === id || id === 'all').length]));
+  const on = reportTabChosen && (n[reportTabChosen] || reportTabChosen === 'open') ? reportTabChosen : n.open ? 'open' : (REPORT_VIEWS.find(([id]) => n[id]) || ['all'])[0];
+  // Each report is one line; a tap opens its whole card: the words, the pictures, the marks and the talk with Claude.
+  const row = (r) => {
+    const w = r.issue ? whoOf(ruleOf(r.issue)) : { who: 'claude', how: 'Looks at it next' }, tab = reportTab(r), done = reportView(r) === 'done', view = reportView(r);
+    const who = done ? whoMark('done', { noise: 'Not a problem', archived: 'Archived' }[tab] || (r.mark === 'resolved' ? 'Resolved' : 'Fixed or closed')) : tab === 'idea' ? whoMark('later', 'An idea') : whoMark(w.who, w.how);
+    return '<details class="rprow" data-view="' + view + '"' + (on === 'all' || on === view ? '' : ' hidden') + ' data-hold="' + esc('rp:' + r.id) + '"><summary><span class="id">' + esc(r.issue || '') + '</span><span class="ti"><b>' + esc(reportTitle(r)) + '</b><small>' + (r.kind === 'idea' ? 'Idea' : 'Problem') + (r.screen ? ', from the screen ' + esc(r.screen) : '') + '</small></span>' +
+      '<span>' + when(r.at) + '</span><span>' + esc(osName(r.os)) + '</span><span class="wh">' + who + '</span></summary>' + reportCard(r, 'all', ud, prs) + '</details>';
+  };
+  return '<div class="rplist"><div class="wfilter" role="group" aria-label="Reports by state">' + REPORT_VIEWS.map(([id, word]) => '<button type="button" class="fchip" data-rptab="' + id + '" aria-pressed="' + (id === on) + '">' + word + ' <small>' + num(n[id]) + '</small></button>').join('') + '</div>' +
+    '<div class="rphead" aria-hidden="true"><span>Issue</span><span></span><span>Sent</span><span>From</span><span>Who acts next</span></div>' + reports.map(row).join('') + (n[on] ? '' : '<p class="sempty">No problem from people is open.</p>') +
+    (d.test ? '<p class="rpnote">' + countOf(d.test, 'report', 'reports') + ' of test accounts in 90 days ' + (d.test === 1 ? 'is' : 'are') + ' not in this list.</p>' : '') + '</div>';
 }
 document.addEventListener('click', (e) => {
   // A mark, or Turn into an issue, on a report or an email (reportMarks).
@@ -322,6 +320,6 @@ document.addEventListener('click', (e) => {
   if (!box) return;
   reportTabChosen = b.dataset.rptab;
   for (const x of box.querySelectorAll('[data-rptab]')) x.setAttribute('aria-pressed', String(x === b));
-  for (const c of box.querySelectorAll('.icard[data-tab]')) c.hidden = reportTabChosen !== 'all' && c.dataset.tab !== reportTabChosen;
+  for (const c of box.querySelectorAll('.rprow')) c.hidden = reportTabChosen !== 'all' && c.dataset.view !== reportTabChosen;
 });
 `;

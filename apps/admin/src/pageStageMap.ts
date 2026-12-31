@@ -23,8 +23,7 @@ body.view-stages #board { flex: 1; min-height: 0; margin: 0; }
 /* The map has its own chat with Claude, which can change it. */
 body.view-stages #ask-top { display: none; }
 @media (max-width: 900px) {
-  body.view-stages .shell { grid-template-rows: auto minmax(0, 1fr); }
-  body.view-stages .top { padding: 6px 12px; } body.view-stages .top h1 { display: none; } body.view-stages .top form.look, body.view-stages #plan, body.view-stages #signout { display: none; }
+  body.view-stages .top { padding: 6px 12px; }
 }
 `;
 

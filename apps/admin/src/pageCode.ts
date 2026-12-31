@@ -22,7 +22,7 @@ const JOB_SAID = {
   'user-issues.yml': ['User issue watch', 'Judges new problems and writes fixes, as soon as one waits'],
   'fix-team-note.yml': ['Claude thread note', 'A developer\'s Claude thread tells the fix team what to do'],
   'claude-plan.yml': ['Claude plan reading', 'Reads how much of the Frontier Claude plan is used, every hour'],
-  'contact-emails.yml': ['Emails to the contact address', 'Copies each new email sent to contact@langquest.org to the User reports page, every 10 minutes, without changing the mailbox'],
+  'contact-emails.yml': ['Emails to the contact address', 'Copies each new email sent to contact@langquest.org to the page Messages, every 10 minutes, without changing the mailbox'],
   'claude-sessions.yml': ['Claude tokens per session', 'Keeps the tokens of each agent\'s Claude session, every hour, for the lanes on each issue card'],
   'map-chat.yml': ['Questions on the map', 'Answers a question in the chat of the videos and issues map, at once'],
   'stuck-look.yml': ['Claude\'s look for stuck work', 'Reads why issues and videos wait or go round, and writes the warnings on the map, every night'],
@@ -82,7 +82,7 @@ function codeView(d, now) {
     const st = jobState(r);
     const need = needs.find((n) => n.workflow === r.workflow);
     return { s: st, name: said ? said[0] : r.workflow, does: said ? said[1] : '', result: JOB_RESULT[st], at: r.at || null, link: r.url || null,
-      note: need ? 'Needs you: ' + need.what + '.' : st !== 'part' ? '' : r.films ? 'Tutorial videos says which videos failed or were held, and why.' : 'Nightly tests says which tests failed, and why.' };
+      note: need ? 'Waits for you: ' + need.what + '.' : st !== 'part' ? '' : r.films ? 'Tutorial videos says which videos failed or were held, and why.' : 'Nightly tests says which tests failed, and why.' };
   }).sort((a, b) => JOB_ORDER.indexOf(a.s) - JOB_ORDER.indexOf(b.s));
   const counts = Object.fromEntries(JOB_ORDER.map((k) => [k, jobs.filter((j) => j.s === k).length]));
   return { host, web: { s, text, newest, runs, same: runs === newest }, jobs, counts };

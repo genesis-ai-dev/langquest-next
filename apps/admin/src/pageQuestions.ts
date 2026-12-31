@@ -1,6 +1,6 @@
 /**
- * Your questions (#g/questions): one list of every thing on the ops dashboard that waits for the answer of a person
- * (docs/decisions/2026-12-31-one-list-with-all-the-questions.md; docs/admin.md "Your questions"). Caleb Koster,
+ * The questions: every thing on the ops dashboard that waits for the answer of a person, each with its card. The first
+ * box of the Overview shows them (pageWaits.ts; docs/decisions/2026-12-31-one-list-with-all-the-questions.md). Caleb Koster,
  * 2026-12-31, after he answered 24 questions in 20 minutes on a page with one picture, one question, Yes, No and a
  * text box for each: "Yes have the pictures there with buttons, but keep the remaining systems for the cards like
  * having conversations with claude, the flowchart image showing issue progress and stages, and so on".
@@ -19,7 +19,6 @@
 
 /** The look, inside page.ts's style element. */
 export const QUESTIONS_CSS = String.raw`
-#questionsv { max-width: 860px; margin: 0 auto; }
 .yqlist { display: grid; gap: 18px; }
 .yqcard { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); min-width: 0; }
 .yqcard h3 { margin: 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -46,21 +45,9 @@ export const QUESTIONS_CSS = String.raw`
 .yqcard .yqbad { padding: 12px 14px; border-radius: 12px; background: var(--redbg); color: var(--red); font-weight: 600; }
 .yqlater { margin-top: 34px; } .yqlater > h2 { margin: 0 0 2px; font-size: 20px; } .yqlater > p { margin: 0 0 14px; color: var(--ink2); }
 .yqwhen { font-size: 17px; font-weight: 700; }
-.yqfew a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-height: 48px; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
-.yqfew a:first-child { border-top: 0; } .yqfew a:hover, .yqfew a:focus-visible { background: var(--soft); }
-.yqfew b { flex: 1 1 260px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .yqfew small { color: var(--muted); font-size: 13px; } .yqfew a.yqall { color: var(--primary); font-weight: 600; }
 @media (prefers-color-scheme: dark) { .yqgo button.primary { color: #16102b; } }
 @media (max-width: 560px) { .yqcard { padding: 14px 12px; } .yqgo button { padding: 10px 8px; } }
 `;
-
-/** The page's place, inside page.ts's #board. */
-export const QUESTIONS_HTML = String.raw`    <div id="questionsv" hidden></div>`;
-
-/** The first questions on the Overview, inside its markup (pageOverview.ts). */
-export const QUESTIONS_FEW_HTML = String.raw`<section class="sblock" id="ov-questions" aria-labelledby="ov-questions-h" hidden>
-        <div class="sh"><h2 id="ov-questions-h">Your questions</h2><span class="cnt watch" id="ov-questions-n" hidden></span><span class="sp"></span></div>
-        <div class="yqfew" id="start-questions"></div>
-      </section>`;
 
 /** Pure: apps/admin/test/questions.test.ts runs these with new Function, after pageFace.ts FACE_LOGIC. */
 export const QUESTIONS_LOGIC = String.raw`
@@ -256,14 +243,8 @@ function yqByPr(rows, goes) {
 }
 /** The other issues of a question's pull request, in words: "LAN-695 and LAN-696". '' for none. */
 const yqAlso = (r) => (r.also && r.also.length ? (r.also.length > 1 ? r.also.slice(0, -1).join(', ') + ' and ' : '') + r.also[r.also.length - 1] : '');
-/** What a question waits for, in the Overview's row. */
-const yqState = (q) => (q.yes && q.no ? 'Yes or No' : q.ways ? 'Your choice' : 'Your words');
 /** When a change that merges by itself does so: "Merges tomorrow, 9:00 PM". */
 function yqMerges(iso, now) { const w = mergesDay(iso, now); return w ? 'Merges ' + w[0] + ', ' + w[1] : 'Merges at the next run of the watch'; }
-/** The line under the page's title. */
-function yqVerdict(n, later) {
-  return { tone: n ? 'watch' : 'ok', text: (n ? n + (n === 1 ? ' question waits' : ' questions wait') + ' for you.' : 'No question waits for you.') + (later ? ' ' + later + (later === 1 ? ' change merges' : ' changes merge') + ' without you.' : '') };
-}
 `;
 
 /** Reads the questions from what the page holds, draws them and sends the answers; uses the page's helpers. */
@@ -273,7 +254,7 @@ const YQ_SENT = new Map();
 /** The changes a person stopped on this visit: each stays in its place under the list, now as a question. */
 const YQ_STOPS = new Set();
 /** The questions the page showed last, by id, so that an answered card keeps its words after the parts are read again. */
-let yqShown = new Map(), yqKept = null, yqWant = '';
+let yqShown = new Map(), yqKept = null;
 /** The parts the list is made from, and their names when one cannot be read. */
 const YQ_PARTS = [['userissues', 'the user issues'], ['research', 'the research items'], ['videos', 'the video suggestions']];
 
@@ -340,8 +321,6 @@ function yqNow() {
 /** Whether a question has an answer from this visit that goes or went. One that Claude gave back since counts again. */
 function yqAnswered(id) { const a = YQ_SENT.get(id); return !!a && a.state !== 'failed'; }
 const yqOpen = () => yqNow().rows.filter((r) => !yqAnswered(r.id));
-/** The menu line's number. A list that cannot be read must not stop the menu. */
-function yqCount() { try { return yqNow().loading ? null : yqOpen().length; } catch { return null; } }
 
 /** The picture of a question: the drawing of its issue, else the pictures before and after or of the film, else one honest line. */
 function yqPicture(r) {
@@ -370,11 +349,11 @@ function yqButtons(r) {
     (words ? '<small class="yqwith">' + esc(words) + '</small>' : '') + '</div>';
 }
 function yqCard(r) {
-  const a = YQ_SENT.get(r.id), waits = howLong(r.at), pic = yqPicture(r);
+  const a = YQ_SENT.get(r.id), waits = howLong(r.at).replace(/ \d+ (h|min)$/, ''), pic = yqPicture(r);
   // The change in one sentence, when no drawing says it already.
   const said = [r.said, r.change && !pic.includes('class="dw-say"') ? yqCap(r.change) : ''].filter(Boolean).join(' ');
   const seen = [r.title, said, r.ask, r.why].concat((r.ways || []).map((w) => w.label + ' ' + w.small), r.yes ? r.yes.then : '', r.no ? r.no.then : '').join(' ');
-  return '<article class="yqcard" data-card="' + esc('yq:' + r.id) + '">' + yqTitle(r, esc([r.issue, waits ? 'Waits ' + waits : ''].filter(Boolean).join(' · '))) + pic +
+  return '<article class="yqcard" data-card="' + esc('yq:' + r.id) + '">' + yqTitle(r, esc([r.issue, foundSaid(r.issue), waits ? 'waits ' + waits : ''].filter(Boolean).join(' · '))) + pic +
     '<div class="yqtext">' + (said ? '<p class="yqsaid">' + esc(said) + '</p>' : '') + '<p class="yqask" id="' + esc('yqa-' + r.id) + '">' + esc(r.ask) + '</p><p class="yqwhy"><b>Why you:</b> ' + esc(r.why) + '</p>' + (yqAlso(r) ? '<p class="yqwhy"><b>Also for:</b> ' + esc(yqAlso(r)) + '. It is the same change.</p>' : '') + '</div>' + yqNamesHtml(seen) +
     (a && a.state === 'failed' ? '<p class="yqbad" role="alert">' + esc('Not sent: ' + a.why) + '</p>' : '') + (a && a.state !== 'failed' ? yqDoneHtml(r, a) : yqButtons(r)) + '</article>';
 }
@@ -384,48 +363,8 @@ function yqLaterCard(r) {
     '<div class="yqgo ways"><button type="button" data-yqstop="' + esc(r.id) + '" aria-describedby="' + esc('yqa-' + r.id) + '"' + (r.stopping ? ' disabled aria-busy="true">Stopping…' : '>Stop it<small>It then waits for your Yes.</small>') + '</button></div></article>';
 }
 
-/** Draws the page, when it is open. An answered card stays where it was until the next visit. */
-function drawQuestions() {
-  const el = $('questionsv');
-  if (!el || el.hidden) return;
-  const got = yqNow();
-  if (got.loading) { sayVerdict({ tone: 'wait', text: 'Checking…' }); redraw(el, skel('cards')); return; }
-  // Claude gave a question back since the answer went: it is a new question.
-  for (const [id, a] of YQ_SENT) if (a.state === 'sent' && Date.now() - a.at > 120000 && got.rows.some((r) => r.id === id)) YQ_SENT.delete(id);
-  const rows = got.rows.map((r) => (yqAnswered(r.id) ? YQ_SENT.get(r.id).row : r)), have = new Set(rows.map((r) => r.id));
-  for (const [id, a] of YQ_SENT) if (!have.has(id) && a.state !== 'failed') rows.push(a.row);
-  yqShown = new Map(rows.map((r) => [r.id, r]));
-  const kept = rows.filter((r) => YQ_STOPS.has(r.id)), list = rows.filter((r) => !YQ_STOPS.has(r.id));
-  sayVerdict(yqVerdict(yqOpen().length, got.later.length));
-  const html = got.unread.map((u) => failed('The dashboard could not read ' + u.name + ', so this list is not complete. ' + u.error, retryPart(u.part))).join('') +
-    (list.length ? '<div class="yqlist">' + list.map(yqCard).join('') + '</div>' : got.unread.length ? '' : '<p class="sempty">No question waits for you.</p>') +
-    (got.later.length || kept.length ? '<section class="yqlater" aria-labelledby="yq-later-h"><h2 id="yq-later-h">These merge without you</h2><p>Each one goes live at the time on its card, when you do nothing.</p><div class="yqlist stops">' + kept.map(yqCard).concat(got.later.map(yqLaterCard)).join('') + '</div></section>' : '');
-  if (redraw(el, html)) wirePictures();
-  if (yqWant) {
-    const card = [...el.querySelectorAll('[data-card]')].find((c) => c.dataset.card === 'yq:' + yqWant);
-    yqWant = '';
-    if (card) { holdFree(); card.scrollIntoView({ block: 'start' }); }
-  }
-}
-/** The first questions on the Overview, and the way to all of them. */
-function drawFewQuestions() {
-  const box = $('ov-questions');
-  if (!box || $('start').hidden) return;
-  const got = yqNow(), open = got.loading ? [] : yqOpen(), later = got.loading ? 0 : got.later.length;
-  box.hidden = !open.length && !later;
-  setCount('ov-questions-n', open.length);
-  if (box.hidden) return;
-  redraw($('start-questions'), open.slice(0, 3).map((r) => '<a href="' + esc('#g/questions/' + encodeURIComponent(r.id)) + '"><b>' + esc(r.title) + '</b><small>' + esc(yqState(r)) + '</small></a>').join('') +
-    '<a class="yqall" href="#g/questions">' + esc(open.length ? 'See ' + (open.length === 1 ? 'the question' : 'all ' + open.length + ' questions') : yqVerdict(0, later).text) + ' ' + svgIcon('go') + '</a>');
-}
-function yqDraw() { yqKept = null; drawNav(); drawFewQuestions(); drawQuestions(); }
-/** The page opens or closes. Leaving it sends each answer that still waits for its 5 seconds, and forgets the ones that went. */
-function questionsRoute(v) {
-  const el = $('questionsv'), on = v.name === 'questions';
-  if (!on && !el.hidden) { yqFlush(); YQ_STOPS.clear(); for (const [id, a] of YQ_SENT) if (a.state === 'sent' || a.state === 'failed') YQ_SENT.delete(id); }
-  el.hidden = !on;
-  if (on) { yqWant = v.at || ''; drawQuestions(); }
-}
+/** After an answer: the menu's number and the Overview's box (pageWaits.ts). */
+function yqDraw() { yqKept = null; drawNav(); drawStart(); }
 
 /** Takes an answer: the card says it at once, and it goes after YQ_UNDO_MS. */
 function yqTake(id, how, words) {
@@ -459,13 +398,13 @@ async function yqSend(id) {
   } catch (err) {
     Object.assign(a, { state: 'failed', why: refusalOf(last, err.message, null, '').why });
     if (key) SENDS.delete(key);
-    if ($('questionsv').hidden) say('Your answer about ' + (a.row.issue || a.row.title) + ' was not sent: ' + a.why, 'red');
+    if ($('start').hidden) say('Your answer about ' + (a.row.issue || a.row.title) + ' was not sent: ' + a.why, 'red');
   }
   if (key) redrawSends();
   yqDraw();
   if (a.state === 'failed') yqWords(id, a.words);
   await reread(AFTER[last.kind] || []);
-  if (a.state === 'sent' && $('questionsv').hidden) YQ_SENT.delete(id);
+  if (a.state === 'sent' && $('start').hidden) YQ_SENT.delete(id);
   yqDraw();
 }
 /** Sends every answer that still waits for its 5 seconds: the page closes or the person goes to another one. */

@@ -252,7 +252,7 @@ function overNext(n, issue) {
     ask: { label: 'Try again', text: 'Try again: pull request ' + n + ' is not open now, but this issue is open. Find what is still wrong, prove it, and fix it. If nothing is wrong now, close the issue.' } };
 }
 /**
- * How many answers the ways that wait on you need: one pull request that fixes five issues is one answer (LAN-694 to
+ * How many answers the ways that wait for you need: one pull request that fixes five issues is one answer (LAN-694 to
  * LAN-698, 2026-12-31), and one that Claude works on now (your message, or a repair it writes again) needs none. The
  * menu, the Overview and each page count with this; a tab counts its cards.
  */
@@ -274,7 +274,7 @@ function decisionsSaid(rows) {
   const many = [...by].filter((x) => x[1].length > 1);
   if (!many.length) return '';
   const all = rows.filter((x) => waitsOnYou(x.way)).length, need = decisions(rows.map((x) => x.way));
-  return '<p class="muted">The ' + all + ' cards that wait on you need ' + need + (need === 1 ? ' answer. ' : ' answers. ') +
+  return '<p class="muted">The ' + all + ' cards that wait for you need ' + need + (need === 1 ? ' answer. ' : ' answers. ') +
     many.map((x) => outLink(PR_URL + x[0], 'Pull request ' + esc(x[0])) + ' is for ' + x[1].length + ' of them: ' + esc(x[1].join(', ')) + '.').join(' ') + '</p>';
 }
 /**
@@ -505,7 +505,7 @@ function saidHtml(text) {
  * The tabs of the User issues page, in order; Open shows only while the pull requests are not read, and Claimed by
  * you once the claims are (pageMine.ts).
  */
-const ISSUE_TABS = [['you', 'Waits on you'], ['mine', 'Claimed by you'], ['nofix', 'No fix yet'], ['open', 'Open'], ['claude', 'Fixed by Claude'], ['merged', 'Merged'], ['closed', 'Closed'], ['all', 'All']];
+const ISSUE_TABS = [['you', 'Waits for you'], ['mine', 'Claimed by you'], ['nofix', 'Claude or later'], ['open', 'Open'], ['claude', 'Fixed by Claude'], ['merged', 'Merged'], ['closed', 'Closed'], ['all', 'All']];
 /**
  * Whether a card shows on a tab. Fixed by Claude holds each fix that merges, or merged, without a person, in whatever
  * state its issue is; Claimed by you each open issue the admin claimed, in whatever tab it is.
@@ -541,14 +541,14 @@ const APP_STEPS = [['You asked', ''], ['Claude fixes the app', 'Claude\'s agent 
   ['Merged', 'the fix waits on its merge'], ['Filmed again', 'the video is filmed again']];
 /** The step each stage of a fix in the app waits at (sources/videos.ts AppStage), and its words when they are not the step's own. */
 const APP_AT = { filing: [2, 'the fix becomes an issue, then goes to Claude\'s agent team'], queued: [2, 'Claude\'s agent team starts within 15 minutes'], writing: [2, ''],
-  none: [2, 'Claude made no change: read its answer'], checks: [3, 'the fix merges by itself when its checks pass'], yours: [4, 'the fix waits on your yes'],
+  none: [2, 'Claude made no change: read its answer'], checks: [3, 'the fix merges by itself when its checks pass'], yours: [4, 'the fix waits for your yes'],
   merged: [5, 'Claude\'s next fix run films the video again'], filming: [5, ''], filmed: [6, ''] };
 function appSteps(a) {
   const w = APP_AT[a.app.stage] || [2, ''];
   const steps = a.app.byClaude ? [['Claude found it', ''], ...APP_STEPS.slice(1)] : APP_STEPS;
   return [steps.map((x, i) => (i === w[0] - 1 && w[1] ? [x[0], w[1]] : x)), w[0]];
 }
-const VIDEO_STEPS = [['Found', ''], ['Claude looks', 'waits on Claude\'s look'], ['You answer', 'waits on your answer'], ['Claude does what you say', 'Claude works on your message'], ['Merged', 'the change waits on its merge', 'sure']];
+const VIDEO_STEPS = [['Found', ''], ['Claude looks', 'waits on Claude\'s look'], ['You answer', 'waits for your answer'], ['Claude does what you say', 'Claude works on your message'], ['Merged', 'the change waits on its merge', 'sure']];
 /**
  * The step a video's card waits at ('at', as issueWay): Claude's look before
  * a person is asked, the person's answer, then what Claude does with that
@@ -870,7 +870,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const partSaid = () => way.part ? prLink(way.part) + ' merged as a part of the work. ' + esc(r.issue) + ' is still ' + esc(r.state || 'open') + '.' : '';
   const solution = {
     // The plain words of the fix lead; the pull request's own title, written for a developer, only when Claude wrote none.
-    you: () => pr ? words + prLink(pr) + ' waits on a developer\'s merge.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixYet(way, record),
+    you: () => pr ? words + prLink(pr) + ' waits for you to merge it.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixYet(way, record),
     claude: () => words + prLink(pr) + ' ' + mergesAlone(way) + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
     merged: () => words + (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' The issue is ' + esc(r.state || 'open') + '.',
     nofix: () => pr ? words + prLink(pr) + ' is open, and Claude works on it now.' : way.back ? '' : noFixYet(way, record),
@@ -1295,7 +1295,7 @@ function problemLines(a, stop) {
   ];
 }
 /** Whose turn it is on a video's card: the admin's, Claude's, or nobody's (a change that failed, which a pull request of its own fixed). */
-const cardPill = (a) => a.who === 'you' ? ['Waits on you', 'you'] : a.who === 'done' ? ['Done', 'done'] : ['Claude acts next', 'claude'];
+const cardPill = (a) => a.who === 'you' ? ['You', 'you'] : a.who === 'done' ? ['Done', 'done'] : ['Claude acts next', 'claude'];
 /**
  * A tutorial video card's face (pageFace.ts): what is wrong with the video, or what a viewer wrote; why Claude stopped,
  * when it did; the fix; so far; and what to do. The first sentence of each; the rest under Details.
