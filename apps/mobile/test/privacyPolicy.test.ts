@@ -227,7 +227,7 @@ describe('the privacy policy and emails to the contact address', () => {
 
   it('says in the providers list that Claude may read emails to us, as Emails to us says', () => {
     expect(emailsToUs).toMatch(/Claude, an AI service from Anthropic, reads the subject and text/);
-    expect(providers).toMatch(/Anthropic \([^]*?of emails to us, [^]*?it never gets your name, your email address, your phone number, a picture or a voice note/);
+    expect(providers).toMatch(/Anthropic \([^]*?of emails to us, [^]*?it never gets the name or the email address of your account, a picture or a voice note/);
   });
 
   it('tells a person who asks by email to delete an account that the email itself is kept', () => {
@@ -293,10 +293,10 @@ describe('the privacy policy and what Claude gets', () => {
   });
 
   it('says what Claude never gets, what is hidden first, what it does get and what the program cannot do', () => {
-    expect(part).toContain('We never give it your name, your email address, your phone number, a picture or a voice note.');
+    expect(part).toContain('We never give it the name or the email address of your account, a picture or a voice note.');
     expect(part).toContain('hides every word that is not on our list of everyday words, and every email address, link and long number');
     expect(part).toMatch(/What else Claude gets\. Diagnostics/);
-    expect(part).toContain('When a name is written just like an everyday word, the program cannot tell the two apart, and that word can stay.');
+    expect(part).toContain('When a name is written just like an everyday word, or a phone number just like a date, the program cannot tell the two apart, and it can stay.');
     expect(words).not.toMatch(/looks at the picture|with their pictures/);
   });
 
