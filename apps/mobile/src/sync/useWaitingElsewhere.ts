@@ -1,10 +1,11 @@
 import { ORG_STREAM } from '@langquest-next/core';
-import { filesWaitingKey, readWork, workWaitingKey, type WaitingWork } from '@langquest-next/sync';
+import type { WaitingWork } from '@langquest-next/sync';
 import { useEffect, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { getStore } from '../storage/store';
-import { elsewhereStreams, workCount } from './uploadsModel';
+import { elsewhereStreams } from './uploadsModel';
 import { useSyncStatus } from './useSyncStatus';
+import { waitingIn } from './waitingElsewhere';
 
 /** Work of one of the organization's other languages saved on this device and not yet uploaded. */
 interface WaitingElsewhere {
@@ -38,13 +39,8 @@ export function useWaitingElsewhere(ctx: Ctx): WaitingElsewhere[] {
       const out: WaitingElsewhere[] = [];
       for (const l of languages) {
         if (l.languageId === open) continue;
-        const files = Number(await store.meta(filesWaitingKey(orgId, l.languageId))) || 0;
-        const c = changes.get(l.languageId) ?? 0;
-        // Only the log and the files say whether anything waits; the session's count says how much, as people count it.
-        if (files === 0 && c === 0) continue;
-        const saved = readWork(await store.meta(workWaitingKey(orgId, l.languageId)));
-        // Saved before this count was kept, or not yet: at least one passage, or one thing done, so "All uploaded" is never said over it.
-        const work = saved && workCount(saved) > 0 ? saved : { passages: files > 0 ? 1 : 0, teammates: 0, other: files > 0 ? 0 : 1 };
+        const work = await waitingIn(store, orgId, l.languageId, changes.get(l.languageId) ?? 0);
+        if (!work) continue;
         out.push({ languageId: l.languageId, name: l.name, work });
       }
       if (alive) setRows(out);

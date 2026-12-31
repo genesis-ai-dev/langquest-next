@@ -10,6 +10,7 @@
 // decisions.md 48).
 // Requirements INBOX-1, INBOX-2, AUTH-7, AUTH-8, ONB-2 (the Me rows back to
 // them), CORE-12 (sign-out never strands work).
+import { CommonActions } from '@react-navigation/native';
 import { OrgName } from '../verified/VerifiedSeal';
 import { readHelp, type SignInHelp } from '../auth/signInHelp';
 import { lostPhoneRowShown } from '../auth/model';
@@ -51,6 +52,7 @@ import { noteExpected, failureMessage } from '../diagnostics/report';
 import { storeBuildParts } from '../diagnostics/storeBuild';
 import { runningBuildLines } from '../appVersion/updateStatus';
 import { ReportActions } from '../moderation/reportSheet';
+import { dispatchMove } from '../shell/nav';
 import { contractsFor } from '../shell/screenContracts';
 import { FORGETS_ON_SIGN_OUT } from '../web/forgetBrowser';
 import { HANDS_OVER } from '../sync/handOver';
@@ -71,7 +73,7 @@ import { PersonAvatar } from '../ui/UserChip';
 import { useUploadState } from '../sync/useUploadState';
 import { LanguageRow } from '../account/uiLanguage';
 import { KnownRow } from '../account/KnownLanguages';
-import { inSeveral, remoteRowView } from '../account/model';
+import { inSeveral, remoteRowView, unsentThings } from '../account/model';
 import { useDiagnosticsSwitch } from '../account/useDiagnosticsSwitch';
 import { useNotificationSwitch } from '../account/useNotificationSwitch';
 import { useHasPassword } from '../account/useHasPassword';
@@ -81,6 +83,8 @@ import { useOrganizations } from '../account/useOrganizations';
 import { RemovedOrgs, RemoveOrgCard } from '../org/lazyRemoval';
 import { useUnsent } from '../account/useUnsent';
 import { unsentAfterSaves } from '../account/unsentAfterSaves';
+import { useUnsentElsewhere } from '../account/useUnsentElsewhere';
+import { UnsentLanguages } from '../account/UnsentLanguages';
 import { deleteThisAccount } from '../account/deleteThisAccount';
 import { reportLink } from '../passage/reportLinkModel';
 
@@ -746,7 +750,10 @@ export function SignOutConfirm(ctx: Ctx) {
   const { online, refused } = ctx.language;
   // Reached from a scanner's "Not me" as well as Me: someone whose first contact is still open does not sign out (14.1, 5 "Me").
   const finishing = firstContactOpen(useLocalPerson(), ctx.session.actorId);
-  const waiting = useUnsent(ctx);
+  const here = useUnsent(ctx);
+  // A phone keeps the work of its other languages for the person's return; a browser forgets it, so it waits for all of it (LAN-682).
+  const elsewhere = useUnsentElsewhere(ctx, FORGETS_ON_SIGN_OUT);
+  const waiting = [...here, ...unsentThings(elsewhere.rows)];
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Without an email or a password, getting back in takes a helper's code (decisions.md 59); Edit Account adds either (LAN-304).
@@ -775,7 +782,9 @@ export function SignOutConfirm(ctx: Ctx) {
    */
   async function leave(): Promise<boolean> {
     const { orgId, languageId, blobs } = ctx.language;
-    const late = waiting.length === 0 && await unsentAfterSaves({ actorId: ctx.session.actorId, org: ctx.org, language: ctx.language });
+    const late = waiting.length === 0 && await unsentAfterSaves({
+      actorId: ctx.session.actorId, org: ctx.org, language: ctx.language, ...(FORGETS_ON_SIGN_OUT ? { elsewhere: elsewhere.ask } : {})
+    });
     if (late && !HANDS_OVER) return false;
     await leaveThisDevice(ctx.session.actorId, handsOver || late, { orgId, languageId, unsent: blobs.unsent });
     return true;
@@ -868,8 +877,9 @@ export function SignOutConfirm(ctx: Ctx) {
       )}
       <Text style={[txt.h2, { textAlign: 'center' }]} accessibilityRole="header">{blocked ? t('account.signOut.notYet') : t('account.signOut.question')}</Text>
       {why ? <Text style={[txt.bodyMuted, { textAlign: 'center' }]}>{why}</Text> : null}
+      {blocked ? <UnsentLanguages ctx={ctx} rows={elsewhere.rows} name={nameLanguage} /> : null}
       {/* Held back by unsent work: show it going, and where to see it (UI audit, finding 115). Sign Out enables itself once it has gone. */}
-      {blocked && online !== false ? (
+      {blocked && here.length > 0 && online !== false ? (
         <View style={styles.sending} accessibilityLiveRegion="polite">
           <ActivityIndicator color={C.primary} accessibilityLabel={t('account.signOut.sending')} />
           <Text style={txt.bodyMuted}>{t('account.signOut.sending')}</Text>
@@ -889,15 +899,20 @@ export function SignOutConfirm(ctx: Ctx) {
 
 // ---- Delete Account (app only: store rules; decisions.md 46) -------------------------------------------------
 
+/** Make this screen about a language, which opens it. */
+const nameLanguage = (languageId: string) => dispatchMove(CommonActions.setParams({ languageId }));
+
 /**
  * Deletes the sign-in and everything that names the person, and takes them
  * out of every organization. The work they recorded stays with the
  * organization, no longer linked to them. It waits for unsent work, as
  * sign-out does, so the organization gets it first, and it needs the
- * server, so it says so offline.
+ * server, so it says so offline. The work of every language holds it, not
+ * the open one's alone: a deleted account can never send any (LAN-682).
  */
 export function DeleteAccount(ctx: Ctx) {
-  const waiting = useUnsent(ctx);
+  const elsewhere = useUnsentElsewhere(ctx);
+  const waiting = [...useUnsent(ctx), ...unsentThings(elsewhere.rows)];
   const offline = ctx.language.online === false;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -907,7 +922,7 @@ export function DeleteAccount(ctx: Ctx) {
     setBusy(true);
     try {
       // A change shown a moment ago may still be on its way to disk: a deleted account could never send it (LAN-540).
-      if (await unsentAfterSaves({ actorId: ctx.session.actorId, org: ctx.org, language: ctx.language })) { setBusy(false); setConfirming(false); return; }
+      if (await unsentAfterSaves({ actorId: ctx.session.actorId, org: ctx.org, language: ctx.language, elsewhere: elsewhere.ask })) { setBusy(false); setConfirming(false); return; }
       await deleteThisAccount(ctx.session.actorId);
     } catch (e) {
       // The sheet closes so the error shows on the screen, not behind it.
@@ -934,6 +949,7 @@ export function DeleteAccount(ctx: Ctx) {
       ) : offline ? (
         <Banner icon="cloud" tone="amber" title={t('account.delete.offlineTitle')} body={t('account.delete.offlineBody')} />
       ) : null}
+      <UnsentLanguages ctx={ctx} rows={elsewhere.rows} name={nameLanguage} />
       <Text style={txt.h2} accessibilityRole="header">{t('account.delete.question')}</Text>
       <Group>
         <Row icon="user" label={t('account.delete.deleted')} sub={t('account.delete.deletedSub')} />
