@@ -510,6 +510,39 @@ describe('the Bible routes', () => {
     expect((await call('/api/bible/audio/ENGESVN1DA/MAT/1')).body.offline).toBe(false);
   });
 
+  // LAN-607: `offline: false` makes a phone delete every chapter it saved of the fileset, so only a refusal says it. A
+  // /download that failed (a rate limit, a server error) answered a phone the streaming link with `offline: false`.
+  it('answers a phone that asks to keep a chapter 502 when /download fails, and still lets a person listen (LAN-607)', async () => {
+    for (const status of [429, 500, 503]) {
+      const { up, cache, call } = setup();
+      const download = '/download/ENGESVO1DA/GEN/1';
+      up.overrides.set(download, () => new Response('{}', { status }));
+      // Someone listens: the streaming link. It is not kept, or the phone that asks next would be answered from it.
+      const heard = await call('/api/bible/audio/ENGESVO1DA/GEN/1');
+      expect(heard.body).toMatchObject({ url: signed('ENGESVO1DA_GEN_1.mp3'), offline: false });
+      expect([...cache.store.keys()]).toEqual([]);
+      expect((await call('/api/bible/audio/ENGESVO1DA/GEN/1?offline=1')).status).toBe(502);
+      expect((await call('/api/bible/file/ENGESVO1DA/GEN/1')).status).toBe(502);
+      // Bible Brain answers again: the phone is told at once that it may keep it.
+      up.overrides.delete(download);
+      expect((await call('/api/bible/audio/ENGESVO1DA/GEN/1?offline=1')).body.offline).toBe(true);
+      // The fileset is now known to be allowed; another chapter failing says no more than before.
+      up.overrides.set('/download/ENGESVO1DA/GEN/2', () => new Response('{}', { status }));
+      expect((await call('/api/bible/audio/ENGESVO1DA/GEN/2?offline=1')).status).toBe(502);
+    }
+  });
+
+  it('answers a phone that asks to keep a chapter 404 when /download has not got it, and offline: false only when refused (LAN-607)', async () => {
+    const { up, call } = setup();
+    up.overrides.set('/download/ENGESVO1DA/GEN/1', () => new Response('{}', { status: 404 }));
+    expect((await call('/api/bible/audio/ENGESVO1DA/GEN/1?offline=1')).status).toBe(404);
+    up.overrides.set('/download/ENGESVO1DA/GEN/2', () => new Response(JSON.stringify({ data: [] }), { status: 200 }));
+    expect((await call('/api/bible/audio/ENGESVO1DA/GEN/2?offline=1')).status).toBe(404);
+    // Truly refused, first asked and then known: the phone hears that it may only stream it.
+    expect((await call('/api/bible/audio/ENGESVN1DA/MAT/1?offline=1')).body.offline).toBe(false);
+    expect((await call('/api/bible/audio/ENGESVN1DA/MAT/2?offline=1')).body.offline).toBe(false);
+  });
+
   it("measures a book's first chapter of text as a phone keeps it, for the list to say about how large its chapters are", async () => {
     const { call } = setup();
     const res = await call('/api/bible/sizes/text/ENGESVO_ET/GEN');
