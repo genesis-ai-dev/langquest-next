@@ -449,8 +449,9 @@ export class LanguageSession {
   close(): void {
     if (this.closed) return;
     // What went up since the last count, so the lists kept for a closed language do not say it still waits.
-    if (this.uploadsTimer) { this.t.clearTimeout(this.uploadsTimer); this.uploadsTimer = null; this.countUploads(); }
-    if (this.workCountTimer) { this.t.clearTimeout(this.workCountTimer); this.workCountTimer = null; this.countWork(); }
+    // And what failed to save: closed, nothing counts again until this language is next open.
+    if (this.uploadsTimer || this.waitingUnsaved) { this.t.clearTimeout(this.uploadsTimer); this.uploadsTimer = null; this.countUploads(); }
+    if (this.workCountTimer || this.workUnsaved) { this.t.clearTimeout(this.workCountTimer); this.workCountTimer = null; this.countWork(); }
     this.closed = true;
     if (this.workTimer) { this.t.clearTimeout(this.workTimer); this.workTimer = null; }
     if (this.recountAt) this.t.clearTimeout(this.recountAt);
@@ -1041,11 +1042,14 @@ export class LanguageSession {
     const listed = this.lastUnsent.filter((r) => !this.sentFiles.has(r.hash));
     const mine = new Set((this.near ? this.near.mine(listed) : listed).map((r) => r.hash));
     const work = waitingWork(this.client.getState(), this.waitingEvents, listed.map((r) => ({ unitId: r.unitId, mine: mine.has(r.hash) })));
-    if (sameWork(work, this.current.work)) return;
-    this.set({ work });
-    // Kept for the organization's other languages' screens, as the files waiting are.
-    void this.o.store.setMeta(workWaitingKey(this.o.orgId, this.o.languageId), JSON.stringify(work)).catch(() => {});
+    const same = sameWork(work, this.current.work);
+    if (same && !this.workUnsaved) return;
+    if (!same) this.set({ work });
+    // Kept for the organization's other languages' screens, as the files waiting are. One that fails is owed to the next count.
+    this.workUnsaved = false;
+    void this.o.store.setMeta(workWaitingKey(this.o.orgId, this.o.languageId), JSON.stringify(work)).catch(() => { this.workUnsaved = true; });
   }
+  private workUnsaved = false;
 
   /** Files in flight by passage, so "Uploading" and a moving download are said only while one moves. */
   private readonly inFlight = { uploading: new Map<string, number>(), downloading: new Map<string, number>() };
@@ -1098,8 +1102,10 @@ export class LanguageSession {
     let files = 0;
     for (const u of uploads.values()) files += u.waiting;
     // One at a time, each from what the one before left.
-    this.saving = this.saving.then(() => this.saveWaiting(files)).catch(() => {});
+    this.saving = this.saving.then(() => this.saveWaiting(files)).then(() => { this.waitingUnsaved = false; }, () => { this.waitingUnsaved = true; });
   }
+  /** The last save of what waits failed: the next count saves it, or the close. */
+  private waitingUnsaved = false;
   private saving: Promise<void> = Promise.resolve();
   private filesWaitingSaved = -1;
   private readonly unsentList: UnsentList;
@@ -1127,8 +1133,9 @@ export class LanguageSession {
       unsent.push(...kept.map((f) => ({ ...f, unitId: '' }) as BlobRef));
     }
     if (files !== this.filesWaitingSaved) {
-      this.filesWaitingSaved = files;
       await store.setMeta(filesWaitingKey(orgId, languageId), String(files));
+      // Only once it landed: marked before, a write that failed was never tried again.
+      this.filesWaitingSaved = files;
     }
     await this.unsentList.write(unsent);
   }
