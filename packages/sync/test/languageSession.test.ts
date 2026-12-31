@@ -1,4 +1,5 @@
 import { HlcClock, type BlobRef } from '@langquest-next/core';
+import { backupContentsOf } from '../src/backupContents';
 import { keepOfflineUnopened, LanguageSession, type LanguageSessionOptions, type LocalFiles } from '../src/languageSession';
 import { Diagnostics, MemoryDiagStore } from '../src/diagnostics';
 import { MemoryStore } from '../src/memoryStore';
@@ -187,6 +188,60 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     await until(() => { void store.meta('files-waiting:org1/luke').then((v) => { saved = v ?? null; }); return saved === '0'; });
     await until(() => { void store.meta('files-unsent:org1/luke').then((v) => { saved = v ?? null; }); return saved === '[]'; });
     session.close();
+  });
+
+  describe('a note of what waits that fails to save once', () => {
+    // Why (LAN-613): the count was marked as saved before its write landed, so one failed write was never tried again, and
+    // the other languages' screens said "All uploaded" over a recording that was still only on this phone.
+    const hash = 'a'.repeat(64);
+    const notes: [string, string][] = [
+      ['files-waiting:org1/luke', '1'],
+      ['files-unsent:org1/luke', JSON.stringify([[hash, 'm4a']])],
+      ['work-waiting:org1/luke', JSON.stringify({ passages: 1, teammates: 0, other: 0 })]
+    ];
+
+    /** A recording whose change went up and whose file did not, with the first write of `key` that holds it refused by the disk. */
+    async function failedOnce(key: string, upload: () => Promise<void>) {
+      const { store, files, open } = phone({ upload });
+      const session = await open();
+      await session.append('v1.UnitAdded', unit('Luke 1'));
+      await session.append('v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash, durationMs: 1000, format: 'm4a' }] });
+      await session.sync();
+      await until(() => session.status.pending === 0 && session.status.work.passages === 0 && session.status.work.other === 0);
+      const commit = store.commit.bind(store);
+      let failed = 0;
+      store.commit = async (batch) => {
+        if (failed === 0 && batch.meta?.[key] === notes.find(([k]) => k === key)![1]) {
+          failed += 1;
+          throw new Error('disk I/O error');
+        }
+        await commit(batch);
+      };
+      // Listed now, with its change already the server's: only these notes say it is still here.
+      files.put(hash, 10);
+      session.triggerUpload();
+      await until(() => failed === 1 && session.status.work.passages === 1);
+      const saved = async () => {
+        let text: string | undefined;
+        const want = notes.find(([k]) => k === key)![1];
+        await until(() => { void store.meta(key).then((v) => { text = v ?? undefined; }); return text === want; });
+      };
+      return { store, session, saved };
+    }
+
+    it.each(notes)('is saved by the next count: %s', async (key) => {
+      const { session, saved } = await failedOnce(key, () => Promise.reject(new Error('no answer')));
+      await saved();
+      session.close();
+    });
+
+    it.each(notes)('is saved as the language closes, with no count between: %s', async (key) => {
+      const { store, session, saved } = await failedOnce(key, () => new Promise(() => {}));
+      session.close();
+      await saved();
+      const held = await backupContentsOf(store, new Set(['org1']), new Set([hash]));
+      expect(held.files.map((f) => f.hash)).toEqual([hash]);
+    });
   });
 
   it.each([false, true])('keeps on its list a file listed before that it cannot name yet, until all of the language is here (kept on disk: %s)', async (keepOnDisk) => {
