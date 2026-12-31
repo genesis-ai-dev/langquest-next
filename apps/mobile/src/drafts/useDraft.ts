@@ -7,11 +7,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { reportError } from '../diagnostics/report';
+import { draftCleared } from './clearedDrafts';
 import { draftWriteFailed } from './draftFailure';
 import { hasContent, parseDraft, serializeDraft } from './draftModel';
 import { onFlush } from './flushDrafts';
 import { readDraft } from './keptDraft';
-import { forgetNotesOf } from '../recording/recordingJournal';
 import type { SaveStatus } from '../ui/savedModel';
 
 const WRITE_AFTER_MS = 400;
@@ -147,7 +147,7 @@ export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown)
     setStatus('idle');
     if (!key) return;
     await AsyncStorage.removeItem(key).catch((e: unknown) => { reportError('draft: clear', e); });
-    await forgetNotesOf(key);
+    await draftCleared(key);
   }, [key]);
 
   return { key, value, set, loaded, restoredAt, status, writeNow, clear };
