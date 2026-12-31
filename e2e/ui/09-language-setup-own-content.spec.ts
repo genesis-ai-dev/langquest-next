@@ -410,3 +410,41 @@ test('SETUP-103 Recordings with names only the team knows: the assistant matches
   await page.getByRole('button', { name: 'Undo this change' }).click();
   await expectOnScreen(page, 'You undid this change.', 'Two files have the same verses.');
 });
+
+test('SETUP-104 Files in the wrong upload: a Bible and a PDF among the recordings go to Upload files, and recordings among the content go to the recordings @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPage(page);
+  await page.getByTestId('own-content-recordings').click();
+  await choose(page, [
+    given('Luke 13.10-13.wav', tone(1, 330)), given('Luke 13.14-17.wav', tone(1, 440)), given('names.csv', 'File,Reader\nLuke 13.10-13,Ana\n'),
+    given('42LUK.SFM', '\\id LUK\n\\c 1\n\\p\n\\v 1 Many have tried to write this down.\n\\v 2 They saw it.\n'),
+    given('The good neighbor.pdf', pdf([{ draw: [{ x: 60, y: 720, size: 24, bold: true, text: 'The good neighbor (Luke 10:25-37)' }, { x: 60, y: 680, size: 12, text: 'A lawyer asked Jesus a hard question.' }, { x: 60, y: 664, size: 12, text: 'Jesus told him a story.' }] }]))
+  ]);
+  await page.getByTestId('recordings-language').click();
+  await page.getByRole('button', { name: world().languages.A.name, exact: true }).click();
+  await primary(page).click();
+  // The table names a recording, so it is here on purpose; the other two are not recordings.
+  await expectOnScreen(page, 'These belong in "Upload files": 1 Bible book, 1 document', '42LUK.SFM, The good neighbor.pdf', 'Luke 13:10–17');
+  await page.getByTestId('move-files').getByRole('button').click();
+  await expectOnScreen(page, '2 files', '1 Bible book', '1 document');
+  await primary(page).click();
+  await expectOnScreen(page, 'Not published', 'Bible · 1', 'Study guides · 1');
+
+  // The recordings wait as they were, without the files that left.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expectOnScreen(page, 'Luke 13:10–17', 'Verses 13:10–13');
+  await expect(page.getByTestId('move-files')).toHaveCount(0);
+
+  // The other way: sound that no guide has.
+  await openPage(page);
+  await text(page, 'Upload files').click();
+  await choose(page, [guide('Luke 10b.docx', 'The good neighbor (Luke 10:25-37)', 'A lawyer asked Jesus a hard question.'), given('Luke 14.1-14.wav', tone(1, 550))]);
+  await primary(page).click();
+  await expectOnScreen(page, 'No guide and no key word uses these: 1 recording. Did your teams record them?', 'Luke 14.1-14.wav');
+  await page.getByTestId('move-files').getByRole('button').click();
+  await expectOnScreen(page, 'Recordings our teams made before', '1 file', '1 recording');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expectOnScreen(page, 'Study guides · 1');
+  await expect(page.getByTestId('move-files')).toHaveCount(0);
+});

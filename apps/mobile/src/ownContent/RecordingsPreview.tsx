@@ -13,6 +13,7 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
 import { AssistantPanel } from './AssistantPanel';
+import { MoveFiles } from './MoveFiles';
 import { folderOf, outGroups, setFile, setFolder, setLeftOut, shortPath, versesShown } from './recordingsModel';
 import { outReason } from './recordingWords';
 import { useOnePlayer } from './useOnePlayer';
@@ -23,7 +24,7 @@ const PAGE = 60;
 /** Before every numbered version, and after every one. */
 const NEWEST = 9999;
 
-export function RecordingsPreview(props: { rec: OwnRecordings; assistant: RecordingsAssistant; toast: (message: string, tone?: 'problem') => void; list: List | null; onList: (list: List) => void }) {
+export function RecordingsPreview(props: { rec: OwnRecordings; assistant: RecordingsAssistant; toast: (message: string, tone?: 'problem') => void; list: List | null; onList: (list: List) => void; onMove: () => void }) {
   const { rec, assistant, toast } = props;
   const { plan } = rec;
   const look = plan.passages.filter((p) => p.look.length);
@@ -38,6 +39,7 @@ export function RecordingsPreview(props: { rec: OwnRecordings; assistant: Record
   const passage = list === 'out' ? null : shown.find((p) => p.key === picked) ?? shown[0] ?? null;
   const open = file ? plan.files.find((f) => f.path === file) ?? null : null;
   const pickFile = (path: string | null) => { setPickedFile(path); if (path) assistant.setPanel('hand'); };
+  const noSound = plan.files.every((f) => f.out === 'not_sound');
   const several = new Set(plan.passages.map((p) => p.languageId)).size > 1;
   const nameOf = (id: string) => rec.languages.find((l) => l.languageId === id)?.name ?? '';
   const chat = !!assistant.use && assistant.panel === 'chat';
@@ -46,6 +48,7 @@ export function RecordingsPreview(props: { rec: OwnRecordings; assistant: Record
   return (
     <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
       {rec.offline ? <Banner icon="cloudAlert" tone="amber" title={t('ownContent.recordings.offline')} /> : null}
+      <MoveFiles files={rec.move} to="content" onMove={props.onMove} />
       <View style={styles.columns}>
         <View style={styles.list}>
           <ChipWrap>
@@ -92,7 +95,7 @@ export function RecordingsPreview(props: { rec: OwnRecordings; assistant: Record
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}>
           {passage ? <Passage key={`${passage.key} ${passage.versions.length}`} passage={passage} language={nameOf(passage.languageId)} rec={rec} player={player} file={file} onFile={pickFile} />
             : open ? <OneFile file={open} rec={rec} player={player} />
-              : <EmptyState icon="mic" title={list === 'out' ? t('ownContent.recordings.choose') : t('ownContent.recordings.noPlace')} sub={list === 'out' ? '' : t('ownContent.recordings.noPlaceBody')} />}
+              : <EmptyState icon="mic" title={list === 'out' ? t('ownContent.recordings.choose') : noSound ? t('ownContent.move.noRecordings') : t('ownContent.recordings.noPlace')} sub={list === 'out' || noSound ? '' : t('ownContent.recordings.noPlaceBody')} />}
         </ScrollView>
         <View style={styles.panel}>
           {assistant.use ? (

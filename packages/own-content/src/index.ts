@@ -21,3 +21,5 @@ export { emptyRecordingRules, recordingRulesError, type RecordingPlace, type Rec
 export { planRecordings, RECORDING_OUTS, type PassagePlan, type PlanInput, type PlacedRecording, type RecordingLanguage, type RecordingLook, type RecordingOut, type RecordingPart, type RecordingPlan, type RecordingUnit } from './recordings/plan';
 export { recordingsOutline, withRecordingsChange, type RecordingsChange } from './recordings/assistant';
 export { recordingId, recordingSpecs, type StoredSound } from './recordings/publish';
+export { whatOrgHas } from './orgHas';
+export { forContent, looseSounds, otherFile, saysNotWhatItIs, type OtherFile } from './otherUpload';

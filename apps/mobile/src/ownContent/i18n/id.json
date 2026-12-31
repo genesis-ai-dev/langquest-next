@@ -530,6 +530,15 @@
       "doneTitle": "Rekaman sudah ada di aplikasi",
       "doneBody_other": "{{count, number}} perikop kini memiliki rekamannya.",
       "refused": "File ini tidak dapat digunakan, jadi perikopnya tidak diterbitkan:"
+    },
+    "move": {
+      "forContent": "Ini untuk \"{{name}}\": {{what}}",
+      "noRecordings": "Tidak ada rekaman di sini",
+      "perhaps": "Tidak ada panduan atau kata kunci yang memakai ini: {{what}}. Apakah tim Anda yang merekamnya?",
+      "to": "Pindahkan ke \"{{name}}\"",
+      "toHelp": "Membawa file ini ke unggahan yang membacanya. File Anda yang lain tetap di sini seperti adanya.",
+      "goOn": "Lanjutkan dengan file Anda yang lain",
+      "goOnHelp": "Membuka unggahan yang lain, dengan file yang menunggu di sana."
     }
   }
 }

@@ -19,6 +19,7 @@ import { C, radius, space, TINT } from '../ui/theme';
 import { GuideShown, PartNumber } from './GuideShown';
 import { besideFiles, blockOfSection, fileParts, guideAt, pathOfUrl, stepParts, type FilePart, type PreviewPlace, type PreviewTab as Tab } from './ownContentModel';
 import { AssistantPanel } from './AssistantPanel';
+import { MoveFiles } from './MoveFiles';
 import { BibleCompare } from './BiblePreview';
 import { DocumentRules, TableRules } from './RulesPanel';
 import type { Assistant } from './useAssistant';
@@ -30,7 +31,7 @@ import { FILE_ICON } from './words';
 const talking = (own: OwnContent) => ({ work: own.work, rules: own.rules, setRules: own.setRules, ...(own.request ? {} : { onTeam: () => own.setStage('ask') }) });
 const label = (own: OwnContent, ref: string) => `${own.names.name(ref.slice(0, 3))} ${ref.slice(4)}`;
 
-export function PreviewStep(props: { ctx: Ctx; own: OwnContent; assistant: Assistant; at: PreviewPlace; onAt: (at: PreviewPlace) => void; onTry: () => void }) {
+export function PreviewStep(props: { ctx: Ctx; own: OwnContent; assistant: Assistant; at: PreviewPlace; onAt: (at: PreviewPlace) => void; onTry: () => void; onMove: () => void }) {
   const { own, at, onAt } = props;
   const made = own.made!;
   const counts: [Tab, number, string][] = [
@@ -42,8 +43,11 @@ export function PreviewStep(props: { ctx: Ctx; own: OwnContent; assistant: Assis
   const guides = made.docs.guides;
   const i = guideAt(at, guides);
   const go = (guide: number) => onAt({ ...at, tab: 'guides', guide, ref: guides[guide]!.ref, step: 0 });
+  // A request's files are LangQuest's copy, and a website's are its own: only an upload's go to the other one.
+  const move = useMemo(() => (own.request || own.source ? [] : own.move(props.assistant.move)), [own, props.assistant.move]);
   return (
     <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
+      <MoveFiles files={move} to="recordings" onMove={props.onMove} />
       <View style={styles.bar}>
         <ChipWrap>
           {some.map(([k, n, name]) => <HelpRow key={k} of="ownContent.tab"><Chip label={name} count={n} on={tab === k} help={t('ownContent.tabs.help')} onPress={() => onAt({ ...at, tab: k })} /></HelpRow>)}

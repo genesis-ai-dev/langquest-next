@@ -552,6 +552,15 @@
       "doneBody_one": "{{count, number}} sipi ang may mga rekording na ngayon.",
       "doneBody_other": "{{count, number}} na sipi ang may mga rekording na ngayon.",
       "refused": "Hindi magamit ang mga file na ito, kaya hindi nailathala ang mga sipi nila:"
+    },
+    "move": {
+      "forContent": "Para sa \"{{name}}\" ang mga ito: {{what}}",
+      "noRecordings": "Walang rekording dito",
+      "perhaps": "Walang gabay o susing salita na gumagamit ng mga ito: {{what}}. Ni-record ba ng mga pangkat mo ang mga ito?",
+      "to": "Ilipat sa \"{{name}}\"",
+      "toHelp": "Dinadala ang mga file na ito sa upload na bumabasa sa mga ito. Mananatili rito ang iba mong file.",
+      "goOn": "Magpatuloy sa iba mong file",
+      "goOnHelp": "Binubuksan ang isa pang upload, kasama ang mga file na naghihintay doon."
     }
   }
 }

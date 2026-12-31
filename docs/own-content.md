@@ -114,7 +114,7 @@ of the organization's languages
 path of its own (`RecordingsPage.tsx`), since a recording is a team's work and
 goes to the language, not to the library.
 
-1. **Files.** MP3, WAV, M4A, OGG, FLAC and what else the browser reads. The admin
+1. **Files.** MP3, WAV, M4A, AAC, OGG, OPUS (WhatsApp) and FLAC. The admin
    may say that all are in one language, and may add a text file or table that
    explains the names, and tell the assistant about them in words.
 2. **Where each goes** (`packages/own-content/src/recordings`). `readName` finds the
@@ -146,6 +146,22 @@ goes to the language, not to the library.
   page says so before "Publish".
 - `RecordingAdded`'s id starts with `upload:` (`BROUGHT_IN`), so the API tells partners
   which audio was uploaded (`docs/agent-api.md`, `origin`).
+
+## Files in the wrong upload
+
+"Upload files" and "Recordings our teams made before" read different things, and a
+folder often has both. Each says what the other one is for
+(`packages/own-content/src/otherUpload.ts`, `MoveFiles.tsx`), with one button that moves
+those files there:
+
+- Among the recordings: a Bible (USFM, USX, a Paratext project), a document or a PDF, a table, a
+  dictionary, a picture, a video. A document or table that names one of the recordings stays: it is
+  there to say what the names mean.
+- Among the content: a sound file that no guide and no key word has.
+
+What waits in the first upload stays as it was, with its choices: Back goes there, and so does "Go
+on with your other files" when the second one is published. This needs no assistant. When there is
+one, it can name more files (`other_upload`), and the same button moves them.
 
 ## From a website, app or API
 
@@ -222,6 +238,20 @@ It writes the rules; it never makes, sees whole or changes content.
    before and after it, and "Undo this change". "By hand" shows the choices as
    without an assistant.
 
+**What it knows.** In both of its jobs the model gets `ABOUT_LANGQUEST`
+(`packages/own-content/src/about.ts`): every idea of the data model with what an upload can and
+cannot make of it, every kind of file with what it becomes, and all four ways to bring something in
+(`docs/decisions/2026-12-31-the-assistant-knows-the-whole-data-model.md`). It is held to the app:
+
+- Each part of `OrgState` and `LanguageState`, each library document format and each kind of file has
+  an entry there by type, so `npm run typecheck` fails when one is added and nobody says there what
+  it is.
+- The endings of files come from the reader's own list.
+- What the words of an idea say is not checked by a machine. Change them when what it means changes.
+
+It also gets the organization's library as it is now (`whatOrgHas`: names, kinds, versions; never a
+person), and, for recordings, the languages, their passages and how many have a recording.
+
 How an answer is made:
 
 - The browser writes an `outline` (`packages/own-content/src/assistant.ts`): the
@@ -229,7 +259,7 @@ How an answer is made:
   of file, 45,000 characters at most. It goes to
   `POST /api/orgs/:org/content-assistant` with the last 12 messages.
 - The Worker (`apps/web/worker/contentAssistant.ts`; the words and the shape are in
-  `contentAssistantPrompt.ts`) asks the model on OpenRouter and checks the rules
+  `contentAssistantPrompt.ts` and `recordingsAssistantPrompt.ts`) asks the model on OpenRouter and checks the rules
   (`rulesError`). Wrong ones go back to the model once.
 - The browser puts the change into the rules (`withChange`), and makes and counts
   the content again.

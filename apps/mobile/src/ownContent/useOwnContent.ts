@@ -4,7 +4,7 @@
 // publishes. Changing a rule makes and counts it all again.
 import { recommendReference } from '@langquest-next/core';
 import {
-  bookNames, buildContent, contentDocs, countContent, eachInOrder, emptyRules, gather, guessRules, readGiven, rulesFrom, settleParatext, tableRuleFor, unpack,
+  bookNames, buildContent, contentDocs, countContent, eachInOrder, emptyRules, fits, gather, guessRules, isSoundFile, looseSounds, readGiven, rulesFrom, settleParatext, tableRuleFor, unpack,
   type ContentRules, type GivenFile, type SourceFile
 } from '@langquest-next/own-content';
 import { randomUUID } from 'expo-crypto';
@@ -36,6 +36,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
   const lib = useLibrary(ctx);
   const orgId = lib.orgId;
   const [stage, setStage] = useState<Stage>(first);
+  const org = ctx.org.state;
   const [given, setGiven] = useState<GivenFile[]>([]);
   const [language, setLanguage] = useState(readerLanguage());
   // An admin's own choice wins over what a Bible's settings say.
@@ -83,8 +84,8 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
   const made = useMemo(() => (rules && files.length ? make(files, rules) : null), [files, rules, make]);
 
   // As the rules are when the assistant answers, not when it was asked: the admin can change one meanwhile.
-  const latest = useRef({ files, names, rules: rules ?? emptyRules(language), make });
-  useEffect(() => { latest.current = { files, names, rules: rules ?? emptyRules(language), make }; });
+  const latest = useRef({ files, names, rules: rules ?? emptyRules(language), make, org });
+  useEffect(() => { latest.current = { files, names, rules: rules ?? emptyRules(language), make, org }; });
   const work = useCallback(() => latest.current, []);
 
   /** More files or a folder; an archive is opened. */
@@ -92,7 +93,10 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
     const opened = await unpack(more);
     setGiven((was) => addGiven(was, opened));
   }, []);
-  const drop = useCallback((paths: ReadonlySet<string>) => setGiven((was) => was.filter((g) => !paths.has(g.path))), []);
+  const drop = useCallback((paths: ReadonlySet<string>) => {
+    setGiven((was) => was.filter((g) => !paths.has(g.path)));
+    setFiles((was) => (was.some((f) => paths.has(f.path)) ? was.filter((f) => !paths.has(f.path)) : was));
+  }, []);
 
   /** Read every file, then make the first try: by the saved rules chosen, else by rules read off the files. */
   const read = useCallback(async () => {
@@ -125,7 +129,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
     // A Bible's files say themselves what they are: there is nothing to suggest.
     if (!kept && all.some((f) => f.parts.length)) {
       setAssisted(true);
-      guess = await firstTry({ files: all, names, rules: guess, make }) ?? guess;
+      guess = await firstTry({ files: all, names, rules: guess, make, org }) ?? guess;
       setAssisted(false);
       if (reading.current !== mine) return;
     }
@@ -134,9 +138,15 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
     // Saved rules win; a table they do not know gets rules read off it.
     setRules(kept ? { ...kept, language: inLanguage, tables: [...kept.tables, ...guess.tables.filter((t) => { const f = all.find((x) => x.path === t.files); return f && !tableRuleFor(kept, f); })] } : guess);
     setStage('preview');
-  }, [given, names, language, from, firstTry, make]);
+  }, [given, names, language, from, firstTry, make, org]);
 
   const stop = useCallback(() => { reading.current++; setGetting(false); setAssisted(false); setStage(request ? 'request' : source ? 'online' : 'files'); }, [request, source]);
+
+  /** The files for the upload of a team's recordings: sound that nothing here has, and what the assistant says (`said`, as paths or patterns). */
+  const move = useCallback((said: readonly string[]) => {
+    const loose = new Set(made ? looseSounds(files, made.built) : []);
+    return given.filter((g) => loose.has(g.path) || (isSoundFile(g.path) && said.some((p) => fits(p, g.path))));
+  }, [made, files, given]);
 
   const bible = !!made?.built.bible.length;
   const versifications = useSharedItems('versification', orgId, stage === 'publish' || bible);
@@ -205,7 +215,7 @@ export function useOwnContent(ctx: Ctx, orgName: string, first: Stage, firstTry:
   const forget = useCallback(async (s: SavedRules) => { const { error } = await removeRules(orgId, s.id); if (error) throw new Error(error.message); await load(); }, [orgId, load]);
 
   return {
-    lib, orgId, stage, setStage, given, add, drop, language, setLanguage: pickLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, work, names, progress, assisted, read, stop, saved, from, start, open, bring, getting, source, request, forget, publish, offline, project, numbering,
+    lib, orgId, stage, setStage, given, add, drop, move, language, setLanguage: pickLanguage, files, media, rules: rules ?? emptyRules(language), setRules, made, work, names, progress, assisted, read, stop, saved, from, start, open, bring, getting, source, request, forget, publish, offline, project, numbering,
     ready: stage !== 'publish' || versifications.loaded
   };
 }

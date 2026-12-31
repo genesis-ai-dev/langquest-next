@@ -2,7 +2,7 @@
 // to give it, the files, and the page's wait while they are read.
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { fileName, hostOf, type FileKind, type GivenFile } from '@langquest-next/own-content';
+import { fileName, hostOf, type GivenFile } from '@langquest-next/own-content';
 import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
@@ -22,7 +22,7 @@ import type { Assistant } from './useAssistant';
 import type { ContentRequests } from './useContentRequests';
 import type { OwnContent } from './useOwnContent';
 import type { Sources } from './useSources';
-import { FILE_ICON } from './words';
+import { FILE_ICON, groupName } from './words';
 
 export function ChooseStep(props: { own: OwnContent; online: Sources; requests: ContentRequests; onRequest: (id: string) => void; onRecordings: (from: SavedRules | null) => void; toast: (message: string, tone?: 'problem') => void }) {
   const { own, online, requests } = props;
@@ -114,18 +114,6 @@ function SourceList(props: { own: OwnContent; online: Sources; toast: (message: 
     </>
   );
 }
-
-const groupName = (kind: FileKind, count: number): string => {
-  switch (kind) {
-    case 'bible': return t('ownContent.kinds.books', { count });
-    case 'document': return t('ownContent.kinds.documents', { count });
-    case 'table': return t('ownContent.kinds.tables', { count });
-    case 'picture': return t('ownContent.kinds.pictures', { count });
-    case 'recording': return t('ownContent.kinds.recordings', { count });
-    case 'video': return t('ownContent.kinds.videos', { count });
-    case 'other': return t('ownContent.kinds.others', { count });
-  }
-};
 
 /** The box that takes files, and the files given so far by kind. */
 export function GiveFiles(props: { own: Pick<OwnContent, 'given' | 'add' | 'drop'>; toast: (message: string, tone?: 'problem') => void }) {

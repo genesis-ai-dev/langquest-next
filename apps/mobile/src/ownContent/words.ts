@@ -129,3 +129,16 @@ export function numberingName(n: Numbering): string {
     case 'lxx': return t('ownContent.numbering.lxx');
   }
 }
+
+/** "3 documents". */
+export const groupName = (kind: FileKind, count: number): string => {
+  switch (kind) {
+    case 'bible': return t('ownContent.kinds.books', { count });
+    case 'document': return t('ownContent.kinds.documents', { count });
+    case 'table': return t('ownContent.kinds.tables', { count });
+    case 'picture': return t('ownContent.kinds.pictures', { count });
+    case 'recording': return t('ownContent.kinds.recordings', { count });
+    case 'video': return t('ownContent.kinds.videos', { count });
+    case 'other': return t('ownContent.kinds.others', { count });
+  }
+};
