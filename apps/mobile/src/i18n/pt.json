@@ -3418,7 +3418,8 @@
       "recorded": "{{name}} gravou {{passage}}",
       "recordedBody": "Está na ficha. Peça uma revisão quando estiver pronto.",
       "didReview": "{{name}} fez a {{kind}} que você pediu",
-      "didReviewBody": "{{passage}} ({{language}}): está na ficha."
+      "didReviewBody": "{{passage}} ({{language}}): está na ficha.",
+      "replied": "{{name}} respondeu à sua nota"
     },
     "remote": {
       "joinRequest": "Uma pessoa pediu acesso",
@@ -3435,7 +3436,9 @@
       "kept": "Os seus comentários foram respondidos",
       "keptOn": "Os seus comentários foram respondidos: {{passage}}",
       "requestDone": "O que você pediu está feito",
-      "requestDoneOn": "O que você pediu está feito: {{passage}}"
+      "requestDoneOn": "O que você pediu está feito: {{passage}}",
+      "reply": "A sua nota foi respondida",
+      "replyOn": "A sua nota foi respondida: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Não aceito",
