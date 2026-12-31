@@ -8,6 +8,7 @@ import { getRecordingJournal, heldTakes, liveParts } from './recordingJournal';
 import type { RecordingSession } from './recordingSession';
 import { liveKept, type LiveGap } from './livePartsModel';
 import { cutWav, deleteRecorderFile } from '../audio/wavCut';
+import { deleteQuietly } from './deleteQuietly';
 import { barsFromLevels } from '../audio/barsModel';
 import { noteExpected } from '../diagnostics/report';
 import { recorderFaultCode } from '../diagnostics/recorderFaultModel';
@@ -100,7 +101,11 @@ export function useSessionParts(r: {
             const uri = await cutWav(from, k.fromMs, k.toMs);
             const durationMs = k.toMs - k.fromMs;
             const target = targetRef.current;
-            if (!WEB && (target || place)) await journal.put({ id, uri, format: 'wav', durationMs: Math.round(durationMs), stage: 'recorded', ...(target ? { target } : { place }) });
+            if (!WEB && (target || place)) {
+              try { await journal.put({ id, uri, format: 'wav', durationMs: Math.round(durationMs), stage: 'recorded', ...(target ? { target } : { place }) }); }
+              // The journal still has it in its chunk: nothing would find this copy again, and a full phone needs its room.
+              catch (e) { deleteQuietly(uri); throw e; }
+            }
             if (place) heldTakes.add(id);
             liveParts.delete(id);
             // A silence's bars are read from its file (deliver), as its room's own level: the meter's loudest samples would stand it a fifth of the way up.

@@ -110,7 +110,9 @@ const fake = vi.hoisted(() => ({
   draftsFull: false,
   /** The phone's free space, and the file whose room the journal can still use when there is none (recordingJournal.ts). */
   freeBytes: Infinity,
-  spareBytes: 0
+  spareBytes: 0,
+  /** No room for the list, not even that of the spare file. */
+  listFull: false
 }));
 const SPARE = 'file:///doc/recording-journal.spare';
 
@@ -221,7 +223,7 @@ function fillPhone() {
   const store = fake.store as MemoryStore;
   const write = store.setMeta.bind(store);
   store.setMeta = async (key, value) => {
-    if (fake.freeBytes === 0 && fake.files.has(SPARE)) throw new Error('database or disk is full');
+    if (fake.listFull || (fake.freeBytes === 0 && fake.files.has(SPARE))) throw new Error('database or disk is full');
     await write(key, value);
   };
 }
@@ -312,6 +314,7 @@ beforeEach(() => {
   fake.drafts.clear();
   fake.draftsFull = false;
   fake.freeBytes = Infinity;
+  fake.listFull = false;
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -503,6 +506,22 @@ describe('a phone that fills while a session is recorded', () => {
     expect(after.waiting).toEqual([]);
     // Room again: the file is back for the next time.
     expect(fake.files.has(SPARE)).toBe(true);
+  });
+
+  it('leaves no cut copy behind when the list cannot say where it is, and cuts the part at the next launch', async () => {
+    const { now, cards } = await screen();
+    await fillsWhileSpeaking(now, 2000);
+    fillPhone();
+    fake.files.delete(SPARE);
+    fake.listFull = true;
+    await now().endSession();
+    expect(cards).toEqual([]);
+    expect([...fake.files]).toEqual([chunk]);
+
+    fake.listFull = false;
+    fake.freeBytes = Infinity;
+    const after = await restart();
+    expect(after.appended.flatMap((a) => a.cards)).toMatchObject([{ durationMs: 1000 }, { durationMs: 500 }]);
   });
 
   it('makes no spare file on a phone that is nearly full', async () => {
