@@ -21,6 +21,8 @@ export function restoreChecks(state: LanguageState, previous: ChecksBefore, comm
   if (previous.flow && previous.flow.flowId !== CUSTOM_FLOW) return c.restoreFlow({ commandId, previous: { flow: previous.flow, steps: previous.steps.map((s) => ({ ...s, kindIds: [...s.kindIds] })) } });
   return c.saveFlowSteps({
     commandId,
+    // Checks as a ready-made flow made them go by its name again.
+    ...(previous.flow?.name ? { name: previous.flow.name } : {}),
     steps: previous.steps.map((s) => ({ ...(state.removedSteps[s.id] ? {} : { stepId: s.id }), kindIds: [...s.kindIds], checkpoint: s.checkpoint }))
   });
 }

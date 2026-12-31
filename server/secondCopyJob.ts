@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { blobKey, type LostFile, type SecondCopyAnswer } from '@langquest-next/sync/server';
 import { B2Error, type B2File, type B2Store } from './b2';
+import { errorClassOf } from './jobRuns';
 
 /**
  * The second copy of the recordings (docs/blobs.md, The second copy;
@@ -204,9 +206,62 @@ export const outcomeOf = (r: CopyReport, error: unknown, stopped: boolean): 'ok'
 
 export interface RestoreReport { missing: number; restored: number; failed: number; bytes: number }
 
+/** R2 as files are put back into it: through the app's Worker, which checks and confirms each as it does a phone's upload. */
+type PutBack = Pick<FirstCopy, 'pages'> & { put(key: string, bytes: Uint8Array): Promise<void> };
+
+/** Backblaze's bytes do not hash to their name: it has no good copy of the file. */
+class BadCopy extends Error {}
+
+/** Puts one file from Backblaze into R2, its bytes checked against its name first; `to` when R2 wants it in another format. Answers its size. */
+async function putBack(first: Pick<PutBack, 'put'>, second: B2Store, key: string, to = key): Promise<number> {
+  const bytes = await second.get(key);
+  if (sha256(bytes) !== hashOf(key)) throw new BadCopy('its bytes do not hash to its name');
+  await first.put(to, bytes);
+  return bytes.length;
+}
+
+/** So many files in a row with no answer mean that Backblaze or the Worker is down: each waits about two minutes (server/b2.ts), and a night of them would take hours. */
+const NO_ANSWERS = 3;
+
+/**
+ * How the nightly check of R2 (server/reconcileJob.ts) asks Backblaze for a file R2 lost, and puts it back
+ * (docs/decisions/2026-12-31-a-lost-recording-comes-back-from-the-second-copy-first.md). It answers `none`, after which
+ * phones are asked for the file, only on Backblaze's own word: it lists no file of that name, or its bytes are wrong.
+ * A refused key, a cap on the account, or either side down is `no answer`; at a cap, or after a few in a row, it asks
+ * nothing more. It signs in at the first lost file, so on most nights not at all. `log` gets no names.
+ */
+export function askSecondCopy(first: Pick<PutBack, 'put'>, signIn: () => Promise<B2Store>, log: (line: string) => void): (file: LostFile) => Promise<SecondCopyAnswer> {
+  let store: Promise<B2Store> | undefined;
+  let inARow = 0;
+  let over = false;
+  return async ({ orgId, streamId, hash, format }) => {
+    if (over) return 'no answer';
+    try {
+      const second = await (store ??= signIn());
+      const there: string[] = [];
+      for await (const page of second.pages(`${orgId}/${streamId}/${hash}.`)) there.push(...page.map((f) => f.key).filter((key) => hashOf(key) === hash));
+      const named = format ? blobKey(orgId, streamId, hash, format) : undefined;
+      // Under the log's name first; the same bytes may be there under another format too (`repairFormats`).
+      there.sort((a, b) => Number(b === named) - Number(a === named));
+      let size: number | undefined;
+      for (const key of there) {
+        size = await putBack(first, second, key, named).catch((e: unknown) => { if (e instanceof BadCopy) return undefined; throw e; });
+        if (size !== undefined) break;
+      }
+      inARow = 0;
+      return size === undefined ? 'none' : { size };
+    } catch (e) {
+      inARow += 1;
+      over ||= (e instanceof B2Error && e.capped) || inARow >= NO_ANSWERS;
+      log(`no answer from the second copy: ${errorClassOf(e)}${over ? '; it is not asked again in this run' : ''}`);
+      return 'no answer';
+    }
+  };
+}
+
 /** The way back: files Backblaze has and R2 does not, put into R2. Without `apply` it only counts them. */
 export async function restoreRecordings(
-  first: FirstCopy & { put(key: string, bytes: Uint8Array): Promise<void> }, second: B2Store, o: { apply: boolean; prefix?: string; atOnce?: number }
+  first: PutBack, second: B2Store, o: { apply: boolean; prefix?: string; atOnce?: number }
 ): Promise<RestoreReport> {
   const r: RestoreReport = { missing: 0, restored: 0, failed: 0, bytes: 0 };
   const work = pool(o.atOnce ?? 16, MAX_BYTES_AT_ONCE);
@@ -217,9 +272,7 @@ export async function restoreRecordings(
     if (!o.apply) continue;
     await work.add(f.second!, async () => {
       try {
-        const bytes = await second.get(f.key);
-        if (sha256(bytes) !== hashOf(f.key)) throw new Error('its bytes do not hash to its name');
-        await first.put(f.key, bytes);
+        await putBack(first, second, f.key);
         r.restored += 1;
       } catch (e) {
         r.failed += 1;

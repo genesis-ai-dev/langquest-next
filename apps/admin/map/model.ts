@@ -108,7 +108,7 @@ export const BASE: Record<BaseKind, Kind> = {
       field('effort', 'Effort', 'one', ['Medium or High', 'Low', 'Medium', 'High']), field('when', 'Works', 'pick', WHEN),
       field('max', 'At most, each time'), field('tries', 'Tries, then stops', 'number'), field('limit', 'Time limit'),
       field('may', 'May', 'many', CLAUDE_MAY), field('mayChange', 'May change', 'long'),
-      field('pauseMax', 'Stops while more than', 'number'), field('pauseAt', 'wait at', 'stage'), field('perDay', 'Can do each day', 'number')
+      field('perDay', 'Can do each day', 'number')
     ]
   },
   person: {
@@ -275,7 +275,6 @@ export function takeOut(map: StageMap, id: string): void {
     const to = stageOf(map, next);
     if (to && !refusal(map, stage, exit, to)) exit.to = to.id;
   }
-  for (const s of map.stages) if (s.settings.pauseAt === id) s.settings.pauseAt = '';
 }
 
 export const hasLocked = (stage: Stage, exitId?: string) => (stage.rules ?? []).some((g) => (!exitId || g.to === exitId) && g.any.some((r) => r.locked));

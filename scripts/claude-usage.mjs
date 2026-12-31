@@ -196,7 +196,7 @@ export function agentOfJob(workflow, job) {
     if (j.startsWith('watch')) return 'watch';
     return `user-issues ${j.split(' ')[0]}`;
   }
-  if (w === 'linear-sync') return j.startsWith('prove') ? 'merge proofs' : j.startsWith('affected') ? 'merge first look' : `linear-sync ${j}`;
+  if (w === 'linear-sync') return j.startsWith('prove') ? 'merge proofs' : j.startsWith('affected') ? 'merge first look' : j.startsWith('waiting-look') ? 'waiting fixes' : `linear-sync ${j}`;
   if (w === 'card-questions') return 'card answers';
   if (w === 'tutorial-review') return 'tutorial review';
   if (w === 'tutorials') return 'tutorial films';

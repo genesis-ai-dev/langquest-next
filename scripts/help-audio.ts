@@ -11,6 +11,9 @@
 //     language's index.json: the recordings whose words are still current.
 //     A recording whose words have since changed is left out (re-record it).
 //
+// Once a week scripts/help-recordings.ts records the lines that have no
+// recording yet, with Gemini's voice, so nobody has to run this by hand.
+//
 // The hash is the first 16 hex digits of SHA-256 over "<lang>\n<words>",
 // as apps/mobile/src/helpMode/helpAudio.ts computes it on the phone.
 import { createHash } from 'node:crypto';
@@ -18,13 +21,13 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-type Tree = { [k: string]: string | Tree };
+export type Tree = { [k: string]: string | Tree };
 
 export function lineHash(language: string, words: string): string {
   return createHash('sha256').update(`${language}\n${words.trim()}`).digest('hex').slice(0, 16);
 }
 
-function leaves(tree: Tree, prefix = ''): [string, string][] {
+export function leaves(tree: Tree, prefix = ''): [string, string][] {
   return Object.entries(tree).flatMap(([k, v]) => (typeof v === 'string' ? [[prefix + k, v] as [string, string]] : leaves(v, `${prefix}${k}.`)));
 }
 
@@ -48,9 +51,9 @@ const csv = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
  * The app's words in a language, with the Android disguise's, kept apart so an iPhone build has none
  * (decisions.md 171), and nearby sync's and backups', kept apart so the web need not carry them (decision 233).
  */
-function catalogOf(language: string): Tree {
+export function catalogOf(language: string, parts = ['disguise', 'nearby', 'backup', 'ownContent']): Tree {
   let words = JSON.parse(readFileSync(join('apps/mobile/src/i18n', `${language}.json`), 'utf8')) as Tree;
-  for (const dir of ['apps/mobile/src/disguise/i18n', 'apps/mobile/src/nearby/i18n', 'apps/mobile/src/backup/i18n', 'apps/mobile/src/ownContent/i18n']) {
+  for (const dir of parts.map((p) => `apps/mobile/src/${p}/i18n`)) {
     const file = join(dir, `${language}.json`);
     if (existsSync(file)) words = merged(words, JSON.parse(readFileSync(file, 'utf8')) as Tree);
   }

@@ -53,3 +53,8 @@ tries, with no admin's message. Before, one empty `.env.development` cost a
 good fix, and the card waited for an admin to ask again. Caleb: "Preventing
 future issues is more important than notifying me that the issue has
 happened."
+
+Amended (2026-12-31, Caleb Koster): a place with the same mistake goes into the
+one change also when its repair differs a little, and also when it always waits
+for a person; a different problem gets an issue of its own
+(`2026-12-31-one-card-one-problem-repaired-everywhere.md`).

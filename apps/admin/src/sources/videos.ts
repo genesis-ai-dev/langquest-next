@@ -435,6 +435,8 @@ export const APP_NEXT: Record<AppStage, string> = {
   filming: 'The film run films the video again now. The new film goes to YouTube by itself. Nothing waits on you.',
   filmed: 'Done: the new film is in. This card goes away a day after the film.'
 };
+/** The same for a fix that merges by itself after a time (sources/fixes.ts mergesAt), which a person can stop. */
+export const APP_LATER = 'The fix merges by itself at the time that Your questions shows. To keep it, tap Stop it there. Nothing waits on you.';
 /** Why a fix in the app waits on the admin, from the agent team's record (its reason, as the gate says it). */
 function appWhy(app: AppFix, stage: AppStage): string | null {
   if (stage === 'none') return app.notes.find((n) => n.answer)?.answer ?? app.fix?.why ?? 'Claude\'s agent team made no change.';
@@ -766,7 +768,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         ...where, ...pictures, ...(link ? { link } : {}),
         app: { issue: s.issue, stage: app.stage, pr: app.pr, summary: fixed?.summary ?? null, answer: s.app!.notes.find((n) => n.answer)?.answer ?? null, why,
           before: !!fixed?.before, after: !!fixed?.beforeAfter, askFirst: !!s.app!.askFirst, ...(s.app!.byClaude ? { byClaude: true } : {}) },
-        next: (why && app.stage === 'yours' ? `${why} ` : '') + APP_NEXT[app.stage] });
+        next: (why && app.stage === 'yours' ? `${why} ` : '') + (app.stage === 'checks' && input.prs?.some((p) => p.number === app.pr && p.mergesAt) ? APP_LATER : APP_NEXT[app.stage]) });
     }
     const fix = s.fix;
     // A change that failed and a pull request of its own fixed later: it says so, for a day, and waits on nobody.

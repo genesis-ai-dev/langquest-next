@@ -8,6 +8,7 @@ import { getRecordingJournal, heldTakes, liveParts } from './recordingJournal';
 import type { RecordingSession } from './recordingSession';
 import { liveKept, type LiveGap } from './livePartsModel';
 import { cutWav, deleteRecorderFile } from '../audio/wavCut';
+import { deleteQuietly } from './deleteQuietly';
 import { barsFromLevels } from '../audio/barsModel';
 import { noteExpected } from '../diagnostics/report';
 import { recorderFaultCode } from '../diagnostics/recorderFaultModel';
@@ -45,13 +46,30 @@ export function useSessionParts(r: {
     if (s.snapshot().parts.length > before) notePart(before);
   }, [notePart, session]);
 
+  /** A part no longer kept leaves the journal. */
+  const forget = useCallback((id: string | undefined) => {
+    if (id) { liveParts.delete(id); getRecordingJournal().remove(id).catch((e: unknown) => noteExpected('recorder: journal drop', e)); }
+  }, []);
+
   /** The × on a part's box: it goes, its place and number stay for what is said next. */
   const dropPart = useCallback((index: number) => {
     const s = session.current;
     const id = s?.snapshot().parts[index]?.id;
     s?.drop(index);
-    if (id) { liveParts.delete(id); getRecordingJournal().remove(id).catch((e: unknown) => noteExpected('recorder: journal drop', e)); }
-  }, [session]);
+    forget(id);
+  }, [forget, session]);
+
+  /** A chunk's file is written. Where the phone filled before its end, the journal follows the parts it cut short or lost (liveChunkDone). */
+  const chunkDone = useCallback((chunk: string, uri: string, ms: number) => {
+    const s = session.current;
+    if (!s) return;
+    const before = s.snapshot().parts;
+    s.chunkDone(chunk, uri, ms);
+    s.snapshot().parts.forEach((p, index) => {
+      if (p === before[index]) return;
+      if (p.dropped) forget(p.id); else notePart(index);
+    });
+  }, [forget, notePart, session]);
 
   /**
    * Leave the session: recording stops, and each part not dropped is cut
@@ -83,7 +101,11 @@ export function useSessionParts(r: {
             const uri = await cutWav(from, k.fromMs, k.toMs);
             const durationMs = k.toMs - k.fromMs;
             const target = targetRef.current;
-            if (!WEB && (target || place)) await journal.put({ id, uri, format: 'wav', durationMs: Math.round(durationMs), stage: 'recorded', ...(target ? { target } : { place }) });
+            if (!WEB && (target || place)) {
+              try { await journal.put({ id, uri, format: 'wav', durationMs: Math.round(durationMs), stage: 'recorded', ...(target ? { target } : { place }) }); }
+              // The journal still has it in its chunk: nothing would find this copy again, and a full phone needs its room.
+              catch (e) { deleteQuietly(uri); throw e; }
+            }
             if (place) heldTakes.add(id);
             liveParts.delete(id);
             // A silence's bars are read from its file (deliver), as its room's own level: the meter's loudest samples would stand it a fifth of the way up.
@@ -131,5 +153,5 @@ export function useSessionParts(r: {
     }
   }, [closed, session, stopVad]);
 
-  return { notePart, dropSilence, addPart, dropPart, endSession, discardSession };
+  return { notePart, chunkDone, dropSilence, addPart, dropPart, endSession, discardSession };
 }

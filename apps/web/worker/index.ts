@@ -19,7 +19,7 @@ import { cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlC
 import type { TokenRecord } from './agent/store';
 import { JOB_TICK, jobsDue, startsRun, type TickResult } from './jobsModel';
 import { checkStores, storeCheckDue, versionFloors } from './storeReleases';
-import { isOpsPath, toOps } from './ops';
+import { isOpsPath, toDashboardHost, toOps } from './ops';
 import { edgeCached, type Edge } from './edgeCache';
 import { pokeInBatches } from './batches';
 import { handleDownload, handleWatch, tutorialVideoReads } from './tutorialVideos';
@@ -44,12 +44,14 @@ import { issuesDeps } from './issuesDoor';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
 import { agentRunsDeps } from './agentRuns';
+import { helpRecordingsDeps } from './helpRecordings';
 import { contactEmailsDeps } from './contactEmails';
 import { faultDeps, forwardDeps, forwardReports, keepFaults } from './forwardReports';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
 import { timingReviewRpc } from './timingReview';
 import { keepVideoPlaces } from './tutorialPlaces';
 import { userIssuesDeps } from './userIssues';
+import { GITHUB_EVENTS_PATH, githubEventsDeps, handleGithubEvents, pullsTick } from './pulls';
 
 export { OrgSnapshot } from './orgSnapshot';
 export { JobRunner } from './jobs';
@@ -164,7 +166,8 @@ export default {
   // The Worker's crons (wrangler.jsonc). The job tick, every five minutes,
   // starts the server's heavy jobs in their container (jobs.ts, decisions.md
   // 141): the projection pass each time, the v2 import every 15 minutes. The
-  // import tick, every minute, builds organizations' imports (importTurn). The
+  // import tick, every minute, builds organizations' imports (importTurn) and
+  // reads the repository's pull requests when it is time (pulls.ts). The
   // other, every ten, publishes verse timings asked for LangQuest's own
   // sources (worker/timings.ts), looks at published imports' sources for what
   // is new, deletes expired device grants and backup uploads past their week,
@@ -183,6 +186,8 @@ export default {
     if (event.cron === IMPORT_TICK) {
       const sink = jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
       ctx.waitUntil(importTurn(env).then((run) => (run ? sink(run) : undefined)));
+      // The repository's pull requests, for a message of GitHub that got lost (pulls.ts).
+      ctx.waitUntil(pullsTick(env, event.scheduledTime).then((run) => (run ? sink(run) : undefined)));
       flushTally(env, ctx);
       return;
     }
@@ -287,6 +292,8 @@ export default {
 async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBrainCalled: () => void): Promise<Response> {
   const url = new URL(request.url);
   const edge: Edge = { cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) };
+  const moved = toDashboardHost(request);
+  if (moved) return moved;
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
   if (isOpsPath(url.pathname)) return toOps(request, env.OPS);
   if (url.pathname === '/connect' && request.method === 'GET') {
@@ -369,6 +376,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
       wake: (orgId) => ctx.waitUntil(env.ORG_SNAPSHOTS.get(env.ORG_SNAPSHOTS.idFromName(orgId)).webhookPoke(orgId))
     });
   }
+  // GitHub says that a pull request or main changed (pulls.ts); the Worker then reads it from GitHub itself.
+  if (url.pathname === GITHUB_EVENTS_PATH) {
+    return handleGithubEvents(request, githubEventsDeps(env, (p) => ctx.waitUntil(p), jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY)));
+  }
   // Verified here against the project's signing keys when it has
   // asymmetric ones (the keys are fetched once and cached); otherwise
   // supabase-js asks Auth, as getUser did.
@@ -447,6 +458,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     claudeSessions: claudeSessionsDeps(env, github),
     // What each session of the agents that use the app did, once a week from GitHub Actions (agentRuns.ts, docs/app-agents.md).
     agentRuns: agentRunsDeps(env, github),
+    // The recordings of help mode's new words, once a week from GitHub Actions (helpRecordings.ts, docs/localization.md).
+    helpRecordings: helpRecordingsDeps(env, github),
     // The emails sent to contact@langquest.org, every 10 minutes from GitHub Actions (contactEmails.ts,
     // docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md).
     contactEmails: contactEmailsDeps(env, github),

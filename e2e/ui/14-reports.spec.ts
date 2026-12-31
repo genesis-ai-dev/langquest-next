@@ -8,6 +8,7 @@
 // changes the window's width itself.
 import type { Browser, Page, Route } from '@playwright/test';
 import { button, expect, openAs, screenText, tab, tabsShown, test, testState, text, useWorld, type AccountKey, type UiWorld } from './support';
+import { UI_LANGUAGES, type OrgReportsResponse } from '@langquest-next/core';
 import { browserStateFor } from './fixture';
 import { projectionPass } from './pass-helpers';
 import { catalog, say } from './account-helpers';
@@ -161,6 +162,24 @@ test('RPT-004 Each chip opens its section @wide', async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(w.orgName);
   await openAlpha(page);
 });
+
+// Thai dates are of the Buddhist calendar and Bengali ones in Bengali digits: the range's year came from the ISO day (LAN-670).
+for (const code of ['th', 'bn']) {
+  test(`RPT-004 In ${code} the field report's year is the year of its other dates @wide`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD');
+    await tab(page, 'reports').click();
+    await chip(page, say(words, 'reports.sections.field')).click();
+    // Yesterday's year too, for a run over New Year's midnight.
+    const years = [0, 86_400_000].map((ago) => new Intl.DateTimeFormat(code, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+      .formatToParts(new Date(Date.now() - ago)).find((p) => p.type === 'year')!.value).join('|');
+    // "25 ธ.ค. – 31 ธ.ค., 2569 · ณ 31 ธ.ค. 2569, 14:05 UTC": the range's year, then the year of "as of".
+    await expect(text(page, new RegExp(` – .+, (${years}) · .*(${years}).*UTC`))).toBeVisible({ timeout: 60_000 });
+    await chip(page, say(words, 'reports.field.yearToDate')).click();
+    await expect(page.getByRole('heading', { name: new RegExp(`(${years})`) }).locator('visible=true').first()).toBeVisible();
+  });
+}
 
 const RPT006: [AccountKey, string[]][] = [['VIEW', ['Alpha', 'Bravo']], ['TRANS', ['Alpha']], ['LADMIN', ['Alpha']]];
 for (const [who, names] of RPT006) {
@@ -367,6 +386,98 @@ test('RPT-013 In Arabic the done mark on a coverage bar counts from the right, a
     expect(b.mark, JSON.stringify(b)).toBeLessThan(b.width / 4);
   }
 });
+
+// Chrome has no date words for these three and wrote "Dec 27" on a Hausa report (LAN-669).
+for (const code of ['ha', 'my', 'ne']) {
+  test(`RPT-023 Dates in ${code}, which the browser has no date words for @wide`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD');
+    await tab(page, 'reports').click();
+    // Node knows the languages; the browser writes the digits it has for them. Yesterday too, for a run over midnight.
+    const said = (options: Intl.DateTimeFormatOptions) => [0, 86_400_000]
+      .map((ago) => new Intl.DateTimeFormat(`${code}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(Date.now() - ago))).join('|');
+    // "Figures as of 27 Dis, 2026, 14:05 UTC", then a day's heading in Recent activity.
+    await expect(text(page, new RegExp(`(${said({ month: 'short', day: 'numeric', year: 'numeric' })}).+UTC`))).toBeVisible({ timeout: 60_000 });
+    await chip(page, say(words, 'reports.sections.activity')).click();
+    await expect(text(page, new RegExp(`^(${said({ weekday: 'long', month: 'short', day: 'numeric' })})$`))).toBeVisible();
+  });
+}
+
+/** What is wrong with the group of bars that also holds `labels`: a broken line, a part outside the group, two parts on each other, a bar too short to read. */
+const barFaults = (page: Page, labels: string[]) => page.evaluate((words) => {
+  const shown = (el: Element) => el.getBoundingClientRect().height > 0;
+  const leaves = (el: Element) => [...el.querySelectorAll('*')].filter((e) => shown(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()));
+  const holds = (el: Element) => { const said = leaves(el).map((e) => e.textContent!.trim()); return words.every((w) => said.includes(w)); };
+  let group: Element | null = null;
+  for (const bar of document.querySelectorAll('[role=progressbar]')) {
+    let el: Element | null = shown(bar) ? bar.parentElement : null;
+    // Not past the group: the page's other parts can say the same words.
+    while (el && el.querySelectorAll('[role=progressbar]').length <= words.length && !holds(el)) el = el.parentElement;
+    if (el && el.querySelectorAll('[role=progressbar]').length === words.length) { group = el; break; }
+  }
+  if (!group) return [`no bars beside ${words.join(', ')}`];
+  const out: string[] = [];
+  const box = group.getBoundingClientRect();
+  const parts = leaves(group).map((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    if (lines > 1) out.push(`"${el.textContent}" is on ${lines} lines`);
+    return { name: `"${el.textContent}"`, r: range.getBoundingClientRect() };
+  });
+  for (const bar of group.querySelectorAll('[role=progressbar]')) {
+    const r = bar.getBoundingClientRect();
+    if (r.width < 40) out.push(`a bar is ${Math.round(r.width)} px wide`);
+    parts.push({ name: 'a bar', r });
+  }
+  for (const [i, a] of parts.entries()) {
+    if (a.r.left < box.left - 1 || a.r.right > box.right + 1) out.push(`${a.name} is outside its column`);
+    for (const b of parts.slice(i + 1)) {
+      if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 6) out.push(`${a.name} and ${b.name} are on each other`);
+    }
+  }
+  return out;
+}, labels);
+
+// Labels of a fixed width broke in the middle ("Vimerekodi-wa"), and real counts left the bar no width (LAN-671).
+for (const { code } of UI_LANGUAGES) {
+  test(`RPT-024 In ${code} short labels, counts and bars stay whole @wide`, async ({ page }) => {
+    // As large as the largest languages in use, so that no count is shorter than people's own.
+    const figures = { total: 5984, recorded: 5284, done: 4584 };
+    await page.route(`**/api/orgs/${world().orgId}/reports*`, async (route) => {
+      const response = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+      const body = await response.json() as OrgReportsResponse;
+      for (const { report: r } of body.rows) {
+        Object.assign(r.progress, figures);
+        for (const b of r.books) Object.assign(b, figures);
+        Object.assign(r.coverage.recorded, { gospels: 100, nt: 88.8, ot: 48.8 });
+      }
+      await route.fulfill({ response, json: body });
+    });
+    const words = catalog(code);
+    const scopes = ['gospels', 'nt', 'ot'].map((s) => say(words, `reports.scopeShort.${s}`));
+    const pair = ['recorded', 'done'].map((s) => say(words, `reports.progress.${s}`));
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD');
+    await tab(page, 'reports').click();
+    await chip(page, say(words, 'reports.sections.languages')).click();
+    const alpha = page.getByText('Alpha', { exact: true }).locator('visible=true').first();
+    await expect(alpha).toBeVisible({ timeout: 60_000 });
+    // 768 px is the narrowest window that has Reports.
+    for (const width of [1280, 768]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect.soft(await barFaults(page, scopes), `${code}, ${width} px: the Bible parts in the table`).toEqual([]);
+      expect.soft(await barFaults(page, pair), `${code}, ${width} px: Passages in the table`).toEqual([]);
+    }
+    await alpha.click();
+    await expect(text(page, say(words, 'reports.language.books'))).toBeVisible();
+    for (const width of [768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect.soft(await barFaults(page, pair), `${code}, ${width} px: the Books card`).toEqual([]);
+    }
+  });
+}
 
 test('RPT-016 A language whose report you cannot see @wide', async ({ page }) => {
   const w = world();

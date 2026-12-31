@@ -171,6 +171,9 @@ export async function sayRecorded(...lines: string[]): Promise<boolean> {
   return true;
 }
 
+/** The folder of the lines kept on a phone, one folder in it for each language. */
+const KEPT = 'help-audio'; // i18n-ignore: folder name
+
 /**
  * A phone keeps each line it plays (they never change), so help speaks in
  * the field without a connection once it has been heard; the web leaves it
@@ -181,7 +184,7 @@ async function localCopy(language: string, hash: string): Promise<{ uri: string;
   const url = `${apiUrl}/api/help-audio/${language}/${hash}.m4a`;
   if (Platform.OS === 'web') return { uri: url };
   try {
-    const dir = new Directory(Paths.cache, 'help-audio', language);
+    const dir = new Directory(Paths.cache, KEPT, language);
     const file = new File(dir, `${hash}.m4a`);
     if (file.exists) return { uri: file.uri };
     if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
@@ -200,12 +203,56 @@ async function localCopy(language: string, hash: string): Promise<{ uri: string;
  * ends it. A line that finds no connection ends it too, and it answers `later`: every line after it would fail the
  * same way (LAN-721).
  */
-export async function keepHelpAudio(signal: AbortSignal): Promise<'done' | 'later'> {
+export async function keepHelpAudio(signal?: AbortSignal): Promise<'done' | 'later'> {
   if (Platform.OS === 'web' || apiUrl === null) return 'done';
   const language = currentLanguage();
   for (const h of await recorded(language)) {
-    if (signal.aborted) return 'done';
+    if (signal?.aborted || removed.has(language)) return 'done';
     if ((await localCopy(language, h)).offline) return 'later';
   }
   return 'done';
+}
+
+/** Languages whose lines were removed in this run: `keepHelpAudio` fetches no more of them. */
+const removed = new Set<string>();
+
+export interface KeptHelpAudio { language: string; bytes: number }
+
+/** Below this, a few lines someone played over a data plan: not worth a question. */
+const WORTH_ASKING = 1024 ** 2;
+
+/**
+ * The help audio on this phone that the app does not use in the language `next`: about 40 MB for
+ * a language kept whole. Changing the app's language asks whether to remove it (account/uiLanguage.tsx).
+ */
+export function helpAudioNotIn(next: string): KeptHelpAudio[] {
+  if (Platform.OS === 'web') return [];
+  try {
+    const kept = new Directory(Paths.cache, KEPT);
+    if (!kept.exists) return [];
+    return kept.list()
+      .filter((d): d is Directory => d instanceof Directory && d.name !== next)
+      .map((d) => ({ language: d.name, bytes: d.size ?? 0 }))
+      .filter((k) => k.bytes >= WORTH_ASKING);
+  } catch (e) {
+    noteExpected('help audio sizes', e);
+    return [];
+  }
+}
+
+/**
+ * Removes the kept lines of these languages, and their lists: without its lines, a list would offer
+ * a play button that says nothing offline. Never throws: a change of language goes on without it.
+ */
+export async function removeHelpAudio(languages: readonly string[]): Promise<void> {
+  for (const language of languages) {
+    removed.add(language);
+    try {
+      const dir = new Directory(Paths.cache, KEPT, language);
+      if (dir.exists) dir.delete();
+      await AsyncStorage.removeItem(`help-audio:${language}`); // i18n-ignore: storage key
+    } catch (e) {
+      noteExpected('help audio remove', e);
+    }
+  }
 }

@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
+import { ISSUE_LOGIC } from '../src/pageIssues';
 import { LISTS_LOGIC, LISTS_SCRIPT } from '../src/pageLists';
 import { PART_TITLES } from '../src/pageOps';
 
@@ -8,7 +9,7 @@ interface Item { s: string; name: string; at: string | null; fields: [string, un
 interface Row { label: string; items: Item[]; lang?: boolean; draw?: string; count?: boolean }
 
 /** The list pictures' pure helpers, as the page runs them (pageLists.ts LISTS_LOGIC). */
-const logic = new Function(`${LISTS_LOGIC}; return { listRows, shareCells, LIST_ORDER, SHARE_PAST };`)() as {
+const logic = new Function(`${ISSUE_LOGIC}; ${LISTS_LOGIC}; return { listRows, shareCells, LIST_ORDER, SHARE_PAST };`)() as {
   listRows: (part: string, d: unknown) => Row[] | null;
   shareCells: (items: { s: string }[], n: number) => string[];
   LIST_ORDER: string[];
@@ -77,11 +78,12 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
     expect(cells.slice(0, 2)).toEqual(['fail', 'run']);
   });
 
-  it('marks a user issue open in Linear as waiting, a closed one done, and one already fixed apart', () => {
+  it('marks a user issue open in Linear as waiting, a closed one done, and one already fixed too', () => {
     const issue = (over: object) => ({ issue: 'LAN-1', issueUrl: 'https://linear.app/x/issue/LAN-1', title: 'Upload stops', verdict: 'filed', state: 'Todo', closedAt: null,
       fixedBy: null, fixedAt: null, keys: ['E-1'], people: 3, firstAt: '2026-11-10T00:00:00Z', lookedAt: '2026-11-17T00:00:00Z', ...over });
     const rows = logic.listRows('userissues', { issues: [issue({ closedAt: '2026-11-12T00:00:00Z', state: 'Done', fixedBy: 480 }), issue({ verdict: 'fixed', issue: null, issueUrl: null, fixedBy: 470 }), issue({})] })!;
-    expect(states(rows[0]!)).toEqual(['part', 'ok', 'off']);
+    expect(states(rows[0]!)).toEqual(['part', 'ok', 'ok']);
+    expect(field(rows[0]!.items[2]!, 'Closed')).toBe('Already fixed when seen');
     expect(rows[0]!.items[0]!.name).toBe('LAN-1: Upload stops');
     expect(rows[0]!.items[2]!.link).toBe('https://github.com/genesis-ai-dev/langquest-next/pull/470');
     expect(field(rows[0]!.items[1]!, 'Fixed by')).toBe('PR 480');

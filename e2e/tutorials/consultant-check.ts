@@ -35,7 +35,9 @@ export const consultantCheck: Tutorial = {
       part: (page) => page.getByRole('button', { name: /^Play/ }).locator('visible=true').first(),
       say: 'Listen to the whole recording first. To start, tap play.',
       tap: true,
-      stay: 6
+      stay: 6,
+      // Paused, so the recording does not go on under the voice while it speaks of the back translation.
+      offCamera: (page) => page.getByRole('button', { name: /^Pause/ }).locator('visible=true').first().click()
     },
     {
       screen: 'review_capture',

@@ -105,4 +105,18 @@ describe('help\'s recorded lines are kept for offline', () => {
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(fake.asked).toHaveLength(1);
   });
+
+  it('another organization opening starts it again, and does not leave two runs asking for the same lines', async () => {
+    // Android refuses a download whose file another run has put there meanwhile.
+    fake.download = (line) => { if (fake.kept.has(line)) throw new Error('Destination already exists'); };
+    useKeepHelpAudio(true, 'WIFI');
+    await vi.advanceTimersByTimeAsync(15);
+    useKeepHelpAudio(false, 'WIFI');
+    await vi.advanceTimersByTimeAsync(3);
+    useKeepHelpAudio(true, 'WIFI');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fake.kept.size).toBe(LINES.length);
+    // Only the line under way at the change is asked for twice.
+    expect(fake.asked.length).toBeLessThanOrEqual(LINES.length + 1);
+  });
 });

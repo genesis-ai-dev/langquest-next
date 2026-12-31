@@ -143,6 +143,7 @@ function storeWaits(pipeline) {
  *   working   a run handed it to the fix jobs less than CLAUDE_HOURS ago and
  *             no record came back since, or a run works on an admin's
  *             instruction on it (a note in state working)
+ *   again     its pull request is no longer open, the issue is open again, and no run takes it (sources/ops.ts withOver)
  *   merging   the agent team's pull request merges without a person
  *   review    the team's draft pull request waits for a developer to read it
  *   proving   the cause is not proven yet, and Claude carries out its plan to prove it (docs/agent-team.md
@@ -164,6 +165,7 @@ function claudeWork(userissues, now) {
     const after = Number.isFinite(tried) && !(fix && Date.parse(fix.at) >= tried);
     const working = (i.issue && notes[i.issue] || []).some((n) => n.state === 'working') || (after && at - tried < CLAUDE_HOURS * 3600e3);
     const state = working ? 'working'
+      : i.over ? 'again'
       : after && !fix ? 'noanswer'
       : fix && fix.pr ? (fix.decision === 'merge' ? 'merging' : 'review')
       // A plan at its last try stopped (pageIssues.ts planStopped): it waits for a new fact or a person, so a developer decides.
@@ -175,12 +177,13 @@ function claudeWork(userissues, now) {
   });
 }
 /** Where each of claudeWork's states goes on the Overview: on its way, or a choice for a developer. */
-const CLAUDE_GROUP = { proving: 'way', working: 'way', merging: 'way', person: 'way', queued: 'way', review: 'decide', stopped: 'decide', noanswer: 'decide' };
+const CLAUDE_GROUP = { proving: 'way', working: 'way', merging: 'way', person: 'way', queued: 'way', review: 'decide', again: 'decide', stopped: 'decide', noanswer: 'decide' };
 /** What an Overview row says about one of claudeWork's issues. */
 const CLAUDE_WORK = {
   working: 'Claude works on it now.',
   merging: 'Claude wrote a fix. It merges when its checks pass.',
   review: 'Claude wrote a fix. It waits for you to read it.',
+  again: 'Its pull request is not open now, but the issue is open.',
   proving: 'Claude proves the cause first, then writes the fix.',
   stopped: 'Claude tried and stopped.',
   noanswer: 'Claude started and gave no answer.',
@@ -201,7 +204,8 @@ function whyInOrder(o) {
 }
 /**
  * The issues that wait for Claude, in the order the runs take them (docs/agent-team.md "Which issue Claude
- * takes first", ops_user_issue_order): Linear's priority, then people, kinds, places, times and the oldest.
+ * takes first", mostUrgentFirst in scripts/user-issues-fix.mjs): the priority, then the place
+ * ops_user_issue_order gave it (what a person sent goes first among issues of the same priority).
  * Each has its place, how many wait, and why (whyFirst). Before the order's migration is there, the issues
  * never tried, the oldest first, with no why.
  */
@@ -209,7 +213,9 @@ function claudeLine(userissues, work) {
   const order = userissues && Array.isArray(userissues.order) ? userissues.order : null;
   if (!order) return claudeQueue(work).map((i, n, all) => ({ ...i, place: n + 1, of: all.length, whyFirst: null }));
   const byIssue = new Map(work.map((w) => [w.issue, w]));
+  const urgency = (o) => [1, 2, 4].includes(o.priority) ? o.priority : 3;
   return order.filter((o) => o && o.issue && (!byIssue.has(o.issue) || ['queued', 'proving'].includes(byIssue.get(o.issue).state)))
+    .sort((a, b) => urgency(a) - urgency(b))
     .map((o, n, all) => ({ ...(byIssue.get(o.issue) || { issue: o.issue }), from: o.from, place: n + 1, of: all.length, whyFirst: whyInOrder(o) }));
 }
 /** At most this many issues get a fix in one run (scripts/user-issues-fix.mjs FIX_MAX). */
@@ -313,6 +319,7 @@ function route() {
   $('fold').hidden = v.name !== 'fold';
   $('mapv').hidden = v.name !== 'map';
   stagesRoute(v);
+  questionsRoute(v);
   $('sum').hidden = v.name !== 'group';
   if ($('ask-panel') && !$('ask-panel').hidden) closeAskTop();
   $('expand-all').hidden = v.name !== 'all'; $('collapse-all').hidden = v.name !== 'all';

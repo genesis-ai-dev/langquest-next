@@ -27,7 +27,7 @@ Now, on a hosted project (decisions 141, 142):
 | Projection pass, every language (Inbox rows, listing, snapshots, report inputs) | job container `JobRunner` projection | 4 GiB | 5 min | the Worker's job tick |
 | v2 import | job container `JobRunner` v2-import | 4 GiB | 15 min, whole at 03:15 UTC | the Worker's job tick |
 | Fold canary: three languages folded afresh, compared with their snapshot and passage lines (`server/foldCanary.ts`) | job container `JobRunner` fold-canary | 4 GiB | daily, 04:05 UTC | the Worker's job tick |
-| R2 reconciliation without hashing, missing and orphaned files counted (`server/reconcileJob.ts`) | job container `JobRunner` blob-reconcile | 4 GiB | daily, 04:35 UTC | the Worker's job tick |
+| R2 reconciliation without hashing: missing and orphaned files counted, a lost file brought back from Backblaze, or asked of phones when Backblaze has none (`server/reconcileJob.ts`, `docs/blobs.md`) | job container `JobRunner` blob-reconcile | 4 GiB | daily, 04:35 UTC | the Worker's job tick |
 | Second copy of the recordings at Backblaze: what R2 has and Backblaze does not is copied, and 25 files are read back (`server/secondCopy.ts`, `docs/blobs.md`) | job container `JobRunner` second-copy | 4 GiB | every 6 hours, from 05:20 UTC, once its key is applied | the Worker's job tick |
 | Tutorial videos chosen by the intake or on the ops dashboard, put up on YouTube (`server/tutorialPublish.ts`, decisions 180, 192) | job container `JobRunner` tutorial-publish | 4 GiB | after each intake, and on Publish | the end of an intake run (`AFTER`); the dashboard's Publish |
 | Tutorial films the nightly filming on GitHub made, brought into R2, the wide ones chosen for YouTube (`server/tutorialIntake.ts`, decisions 183, 192) | job container `JobRunner` tutorial-intake | 4 GiB | when the filming's films are in, and daily at 00:05 Pacific | `/api/tutorial-filmed` from `tutorials.yml`; the Worker's job tick |
@@ -38,6 +38,7 @@ Now, on a hosted project (decisions 141, 142):
 | Reports | Durable Object `OrgSnapshot`, rendering stored report inputs | 128 MB isolate | on request | HTTP |
 | The agent API, MCP, review links, webhooks | Durable Object `OrgSnapshot`, reading each passage's records from the server's cut, never a whole language (decision 147) | 128 MB isolate | on request | HTTP |
 | Verse timings, grant cleanup, webhook catch-up | the Worker's cron | 128 MB | 10 min | the Worker's cron |
+| The repository's pull requests, read from GitHub for the ops dashboard (`apps/web/worker/pulls.ts`, `docs/dashboard-truth.md`) | the Worker | 128 MB | at once, and 1 min (5 min while GitHub sends messages) | GitHub's webhook; the Worker's cron of each minute |
 | Inbox purge | pg_cron | in Postgres | daily | pg_cron |
 
 A local stack runs the same jobs on the same hosts (decision 148), with
@@ -145,8 +146,10 @@ support cost, data integrity, evolvability, elasticity per tenant, cost.
   container's inactivity timeout and an alarm are each job's time limit
   (45 minutes for the pass, 340 for the import, 60 for the canary, 120 for
   the reconciliation, all under the platform's six hours): the alarm sends SIGTERM to a run still going.
+  The reconciliation takes no lost file in hand after its first 90 minutes.
 - **What a container gets**: the Worker's `SUPABASE_URL` and service key,
   and for the import and the reconciliation the Worker's own address (`API_URL`, where files go),
+  Backblaze's key for the second copy and, when it is there, for the reconciliation,
   v2's key (a Worker secret from `npm run secrets`), v2's read-only login
   when it is there (for people's names; GitHub never had it, so without
   it people come over by id) and its concurrency. The import runs only

@@ -2,7 +2,7 @@ import { readBeside } from '../../../scripts/testFiles';
 import { describe, expect, it, vi } from 'vitest';
 
 import { parseJsonc } from '../../../scripts/env-files.mjs';
-import { OPS_PATHS, isOpsPath, toOps } from '../worker/ops';
+import { OPS_PATHS, isOpsPath, toDashboardHost, toOps } from '../worker/ops';
 import { ownsResponse } from '../worker/securityHeaders';
 
 /** The ops dashboard's paths reach its Worker through the binding, and nothing else does (decisions.md 160). */
@@ -20,6 +20,17 @@ describe('the ops dashboard on the app host', () => {
     for (const path of ['/', '/ops', '/ops/', '/ops/other', '/ops-dashboardx', '/status', '/api/ops', '/reports']) {
       expect(isOpsPath(path), path).toBe(false);
     }
+  });
+
+  it('has its pages at one address, so one sign-in opens them all, and never redirects a read that carries a token', () => {
+    const to = (url: string, init?: RequestInit) => toDashboardHost(new Request(url, init))?.headers.get('location') ?? null;
+    expect(to('https://next.langquest.org/ops-dashboard')).toBe('https://app.langquest.org/ops-dashboard');
+    expect(to('https://next.langquest.org/ops-dashboard/org/abc?x=1')).toBe('https://app.langquest.org/ops-dashboard/org/abc?x=1');
+    expect(to('https://next.langquest.org/timings-review')).toBe('https://app.langquest.org/timings-review');
+    for (const url of ['https://next.langquest.org/ops/api/diag', 'https://next.langquest.org/ops/api/youtube/callback?code=c', 'https://next.langquest.org/ops-dashboard/stage-map-1.js', 'https://next.langquest.org/', 'https://app.langquest.org/ops-dashboard', 'http://localhost:8787/ops-dashboard']) {
+      expect(to(url), url).toBeNull();
+    }
+    expect(to('https://next.langquest.org/ops-dashboard', { method: 'POST' })).toBeNull();
   });
 
   it('runs the Worker first on exactly those paths, so the built page never answers them', () => {

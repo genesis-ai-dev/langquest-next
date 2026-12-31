@@ -48,11 +48,15 @@ function OneNote(props: VoiceNoteProps) {
 
   if (props.hash && !rec.manualOn) {
     return (
-      <View style={[styles.box, { backgroundColor: TINT.green, borderColor: `${C.green}55` }]}>
-        <View style={{ flex: 1 }}>
-          {props.player ?? <AudioClip language={props.ctx.language} hashes={[props.hash]} label={t('recording.voiceNote.play')} />}
+      <View style={{ gap: space.xs }}>
+        <View style={[styles.box, { backgroundColor: TINT.green, borderColor: `${C.green}55` }]}>
+          <View style={{ flex: 1 }}>
+            {props.player ?? <AudioClip language={props.ctx.language} hashes={[props.hash]} label={t('recording.voiceNote.play')} />}
+          </View>
+          <IconBtn name="trash" label={t('recording.voiceNote.delete')} help={t('recording.voiceNote.deleteHelp')} onPress={() => props.onChange(null)} bg="transparent" color={TINT.greenText} />
         </View>
-        <IconBtn name="trash" label={t('recording.voiceNote.delete')} help={t('recording.voiceNote.deleteHelp')} onPress={() => props.onChange(null)} bg="transparent" color={TINT.greenText} />
+        {/* A phone that filled while it was said keeps the start of it, and says that the rest is not there (LAN-686). */}
+        {rec.error ? <Text style={[txt.xs, { color: TINT.redText }]} accessibilityRole="alert">{rec.error}</Text> : null}
       </View>
     );
   }

@@ -24,7 +24,7 @@ type GroupId = (typeof GROUPS)[number]['id'];
 export const NAV: readonly { title: string; ids: readonly GroupId[]; fold?: string }[] = [
   { title: 'The product', ids: ['releases', 'phones', 'people', 'uploads', 'safety', 'roadmap'] },
   { title: 'Care', ids: ['userreports', 'userissues', 'issues', 'research', 'support', 'teamemails', 'tutorials', 'nightly', 'agentsessions'] },
-  { title: 'Systems', ids: ['jobs', 'database', 'traffic', 'storage', 'access', 'timings'], fold: 'systems' }
+  { title: 'Systems', ids: ['jobs', 'database', 'traffic', 'storage', 'access', 'timings', 'helprecordings'], fold: 'systems' }
 ];
 
 /** One small line drawing for each menu line and map box: the inside of an svg, 24 by 24. */
@@ -35,6 +35,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.6.8 2.6 2.4 3 5.2"/>',
   uploads: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/>',
   timings: '<path d="M4 18V6M8 18V9M12 18V4M16 18v-7M20 18V8"/><path d="M3 21h18"/>',
+  helprecordings: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"/>',
   safety: '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   userissues: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
   issues: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -55,6 +56,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   systems: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
   stages: '<rect x="3" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="15" width="7" height="5" rx="1.2"/><path d="M10 6.5h4M17.5 9v6M14 17.5H8.5a2 2 0 01-2-2V9"/>',
   map: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6 7.7l5 8.6M18 7.7l-5 8.6"/>',
+  questions: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8.5 10.5l2.5 2.5 4.5-5"/>',
   ask: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M9.5 9a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 15v.01"/>',
   web: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
   go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -205,10 +207,12 @@ function navNow() {
 
 function drawNav() {
   const v = view();
-  const st = navNow();
+  const st = navNow(), asks = yqCount();
   const inFold = (grp) => (v.name === 'fold' && v.id === grp.fold) || (v.name === 'group' && grp.ids.includes(v.id));
   const page = (id, sub) => navLine('#g/' + id, id, titleOf(id), v.name === 'group' && v.id === id, st[id], sub);
   $('nav').innerHTML = navLine('#', 'overview', 'Overview', v.name === 'start') +
+    // Every thing that waits for a person's answer, in one list, right after the Overview (pageQuestions.ts).
+    navLine('#g/questions', 'questions', 'Your questions', v.name === 'questions', { count: asks || 0, dot: asks ? 'watch' : 'ok' }) +
     NAV.map((grp) => grp.fold
       // One line for the group; its pages show under it while one of them, or the group's page, is open.
       ? '<div class="group sep"></div>' + navLine('#' + grp.fold, grp.fold, grp.title, v.name === 'fold' && v.id === grp.fold, navFold(grp.ids, st, LEVELS)) +
@@ -217,7 +221,7 @@ function drawNav() {
         // The map of how the videos and the issues go through their stages stands with their pages.
         (grp.ids.includes('issues') ? navLine('#stages', 'stages', STAGES_TITLE, v.name === 'stages') : '')).join('') +
     navLine('#map', 'map', 'Map', v.name === 'map');
-  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'stages' ? STAGES_TITLE : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
+  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'questions' ? 'Your questions' : v.name === 'stages' ? STAGES_TITLE : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
   $('view-title').textContent = title;
   document.title = title + ' · LangQuest operations';
   document.body.classList.toggle('view-group', v.name === 'group');

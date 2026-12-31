@@ -64,11 +64,12 @@ function listRows(part, d) {
   if (part === 'userissues') {
     const items = (d.issues || []).map((r) => {
       const what = r.title || (r.keys || [])[0] || '';
-      return { s: r.verdict === 'fixed' ? 'off' : r.closedAt ? 'ok' : 'part', name: (r.issue ? r.issue + ': ' : '') + what, at: r.firstAt,
+      // One already fixed when seen has no issue: it counts as closed, as in the page's tabs and tiles.
+      return { s: r.back || (r.issue && !r.closedAt) ? 'part' : 'ok', name: (r.issue ? r.issue + ': ' : '') + what, at: r.firstAt,
         fields: fieldsOf([['Issue', r.issue], ['State', r.issue ? r.state || (r.closedAt ? 'closed' : 'open') : null], ['People', r.people], ['Found', r.firstAt],
-          ['Closed', r.closedAt], ['Fixed by', r.fixedBy ? 'PR ' + r.fixedBy : null], ['Keys', (r.keys || []).slice(0, 5).join(', ')]]),
+          ['Closed', r.closedAt || (r.issue ? null : 'Already fixed when seen')], ['Fixed by', r.fixedBy ? 'PR ' + r.fixedBy : null], ['Keys', (r.keys || []).slice(0, 5).join(', ')]]),
         link: r.issueUrl || (r.fixedBy ? PR_URL + r.fixedBy : null) };
-    }).sort(byState);
+    }).concat(Array.from({ length: unlistedIssues(d) }, () => ({ s: 'ok', name: 'An issue that is closed', at: null, fields: [['Detail', 'The page reads the open issues and the newest closed ones.']] }))).sort(byState);
     return items.length ? [{ label: 'Issues, 90 days', items }] : [];
   }
   if (part === 'feedback') {
@@ -204,7 +205,7 @@ export const LISTS_SCRIPT = String.raw`
 const LIST_SAID = {
   nightly: { one: 'suite', many: 'suites', fail: 'Broke', part: 'Tests failed', ok: 'Passed' },
   v2: { one: 'project', many: 'projects', fail: 'Failed', part: 'Stopped part way', run: 'Running', ok: 'Done' },
-  userissues: { one: 'issue', many: 'issues', part: 'Open', ok: 'Closed', off: 'Already fixed when seen' },
+  userissues: { one: 'issue', many: 'issues', part: 'Open', ok: 'Closed' },
   feedback: { one: 'item', many: 'items', part: 'Not seen', run: 'Seen', ok: 'Done' },
   tutorials: { one: 'channel', many: 'channels', fail: 'Failed on YouTube', part: 'Videos or comments wait', ok: 'Connected', none: 'Not connected' },
   videofeedback: { one: 'thing that came in', many: 'things that came in', fail: 'Claude could not', part: 'Waits for you', run: 'Claude works on it', ok: 'Accepted', off: 'No change', none: 'Not looked at yet' },
@@ -327,7 +328,7 @@ function listSvg(part, at, r, wrap, mini) {
 /** A part's list as squares; on a card (mini), the rows that need a look lead, 4 at most. */
 function listBox(part, d, mini) {
   const said = LIST_SAID[part];
-  const rows = said ? listRows(part, d) : null;
+  const rows = said ? listRows(part, part === 'userissues' ? countedIssues() || d : d) : null;
   if (!rows || !rows.length) return '';
   const all = rows.flatMap((r) => r.items);
   // The head counts the list's items; a row of context (count: false) is left out.
@@ -393,7 +394,7 @@ const openLink = (link) => String(link || '').startsWith('https://') ? '<a class
 function openItem(svg, i) {
   const part = svg.dataset.part;
   const s = results[part];
-  const rows = s && s.state === 'ok' ? listRows(part, s.data) : null;
+  const rows = s && s.state === 'ok' ? listRows(part, part === 'userissues' ? countedIssues() : s.data) : null;
   const r = rows && rows[Number(svg.dataset.row)];
   if (!r) return;
   markBucket(svg, i);
@@ -448,11 +449,11 @@ document.addEventListener('keydown', (e) => {
  * The controls with which a person answers a queue: Grant or Deny, Accept, Reject or Edit, Send to
  * Claude, a video's cards, the Tutorial videos tabs (which open on what waits on the admin), a reply
  * copied or marked done, Try again, Add a note, Connect or Publish, Seen or Done, an issue tab, a research
- * tab or a choice the research team asks. A part that
+ * tab, a choice the research team asks, or a button of Your questions. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
 export const QUEUE_CONTROLS = ['data-decision', 'data-cr-do', 'data-au-set', 'data-au-same', 'data-cr-files', 'data-sg', 'data-keep', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
-  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-day-accept', 'data-day-tick', 'data-day-more', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
+  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-yq', 'data-yqdo', 'data-yqundo', 'data-yqstop', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
   // A report's or an email's mark, Turn into an issue, and the emails' tabs (pageReports.ts reportMarks, contactEmailsHtml).
   'data-rpmark', 'data-rpissue', 'data-cmtab'];
 /**

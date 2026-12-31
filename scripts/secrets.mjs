@@ -87,7 +87,7 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
  * OPENROUTER_API_KEY lets an organization's admin work with the content assistant
  * (docs/own-content.md, apps/web/worker/contentAssistant.ts): it goes to the app's Worker.
  * SECOND_COPY_B2_KEY, made by scripts/second-copy-key.sh, is Backblaze's key for the second copy of the
- * recordings (docs/blobs.md): the app's Worker holds it only to pass to the job that copies.
+ * recordings (docs/blobs.md): the app's Worker holds it only to pass to the job that copies, and to the nightly check that brings a lost file back.
  */
 export const FILE_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET', 'DIAG_DATABASE_URL', 'BIBLE_BRAIN_ACCESS_KEY', 'V2_SUPABASE_ANON_KEY', 'V2_DATABASE_URL', 'WEBHOOK_POKE_SECRET', 'GEMINI_API_KEY', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'LINEAR_API_KEY', 'ISSUES_DEPLOY_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'AGENT_TEAM_CLAUDE_TOKEN', 'APP_STORE_REVIEW_KEY', 'PLAY_REVIEW_KEY', 'APK_R2_ACCESS_KEY_ID', 'APK_R2_SECRET_ACCESS_KEY', 'NEARBY_SIGNING_KEY', 'BACKUP_SERVER_KEYS', 'CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN', 'OPS_RUN_GITHUB_TOKEN', 'OPENROUTER_API_KEY', 'SECOND_COPY_B2_KEY', ...ADMIN_KEYS];
 export const REQUIRED_KEYS = ['INVITE_RELAY_SECRET', 'PUSH_DELIVERY_SECRET'];

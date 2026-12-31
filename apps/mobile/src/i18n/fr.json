@@ -74,6 +74,13 @@
     "phoneLanguageSub": "Actuellement : {{language}}",
     "draftNote": "Les traductions provisoires ont été faites par une machine et sont encore en cours de vérification. Certains mots peuvent être faux.",
     "restarting": "Changement de langue…",
+    "oldAudio": {
+      "ask": "Retirer de cet appareil l’ancien audio de l’aide ?",
+      "note": "L’aide utilise cet audio seulement quand l’application est dans cette langue. Si vous choisissez de nouveau cette langue, l’audio se télécharge de nouveau.",
+      "remove": "Retire l’ancien audio de l’aide, puis change la langue.",
+      "keep": "Le garder",
+      "keepHelp": "Garde l’ancien audio de l’aide et change la langue."
+    },
     "help": "Choisissez la langue dans laquelle LangQuest vous parle.",
     "draftBadge": "Provisoire",
     "draftSub": "{{language}} · traduction provisoire",
@@ -4249,7 +4256,7 @@
       "sayInstead": "Le dire plutôt",
       "sayInsteadSub": "Une note vocale sur ce passage. Votre équipe l’écoute ici.",
       "someoneElse": "Quelqu’un d’autre devrait le faire",
-      "someoneElseRecord": "Demandez à une personne de l’équipe, ou à quelqu’un de l’extérieur par WhatsApp ou SMS",
+      "someoneElseRecord": "Demandez à une personne de l’équipe",
       "someoneElseCheck": "{{kind}} : demandez à une personne, à un groupe, ou à quelqu’un de l’extérieur par WhatsApp ou SMS",
       "alreadyDid": "Nous l’avons déjà fait",
       "alreadyDidSub": "Dites quand et comment la {{check}} a eu lieu",

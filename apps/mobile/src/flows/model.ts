@@ -7,7 +7,7 @@
 // test/configModel.test.ts). It loads with the configuration screens; what
 // every screen says about a flow's checks is kindsModel.ts.
 import {
-  commands, CUSTOM_FLOW, deriveFlow, flowTemplate, teamMembers,
+  commands, deriveFlow, teamMembers,
   type EventSpec, type FlowDoc, type FlowStep, type KindDef, type LanguageState, type LibraryDoc, type LibraryItemView
 } from '@langquest-next/core';
 import { localKind } from '../i18n/coreText';
@@ -15,7 +15,7 @@ import { currentLocale, t } from '../i18n';
 import { joinAnd } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { sourceLine } from '../library/model';
-import { stepWho } from './kindsModel';
+import { flowName, stepWho } from './kindsModel';
 import { fieldLabel, nextFieldId, newKindId } from '../reference/model';
 
 /** What the editor starts from, before anything is changed. */
@@ -120,7 +120,7 @@ export function currentFlowLine(
 // one, or steps of its own (a custom flow, core `saveFlowSteps`).
 
 interface FlowUse {
-  /** What its flow is called (`deriveFlow(...).name`). */
+  /** What its flow is called (`flowName`). */
   flowName: string;
   /** The library item and version it uses; null for its own steps or none. */
   itemId: string | null;
@@ -134,18 +134,6 @@ interface FlowUse {
 export function flowUse(state: LanguageState): FlowUse {
   const flow = deriveFlow(state);
   return { flowName: flowName(state), itemId: flow.itemId, docHash: flow.docHash, steps: flow.steps, chosen: !!state.flow };
-}
-
-/**
- * Core's `deriveFlow(...).name` in the language showing: a library flow by
- * its own name (the organization's words), and core's English names for a
- * language's own steps, no flow, and a flow without a name, as the app says them.
- */
-export function flowName(state: LanguageState): string {
-  const selection = state.flow?.value;
-  if (!selection) return t('config.flows.noReviewFlow');
-  if (selection.flowId === CUSTOM_FLOW) return t('config.flows.customFlow');
-  return selection.name ?? flowTemplate(selection.flowId)?.name ?? t('config.flows.reviewFlow');
 }
 
 /** What a language's flow is called: its flow's name, or none yet. */

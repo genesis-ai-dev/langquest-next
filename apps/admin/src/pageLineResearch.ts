@@ -35,6 +35,8 @@ function rslWayState(way, cur) {
   if (way.tab === 'watch') return 'watch';
   if (way.tab === 'you') return 'you';
   if (way.pill && way.pill[0] === 'Claude acts next') return 'claude';
+  if (way.pill && /^Merges /.test(way.pill[0])) return 'merging';
+  if (way.pill && way.pill[0] === 'Claude proves the cause') return 'proves';
   if (way.pill && way.pill[0] === 'The fix team has it') return cur === 'proves' || cur === 'merging' ? cur : 'claude';
   return 'team';
 }
@@ -51,7 +53,7 @@ function rslLife(item, steps, fix, notes, way, now) {
   else {
     m.push({ t: found, st: item.action === 'ask' ? 'you' : 'team' });
     let cur = 'nofix';
-    const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t)).sort((a, b) => a.t - b.t);
+    const list = ilOver((steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t)).sort((a, b) => a.t - b.t));
     list.forEach((s, i) => {
       const next = list[i + 1];
       cur = ilAfter(cur, s, next && next.t - s.t < 600000 ? next : null);
@@ -66,8 +68,8 @@ function rslLife(item, steps, fix, notes, way, now) {
   }
   m.sort((a, b) => a.t - b.t);
   const said = rslWayState(way, m.length ? m[m.length - 1].st : 'team');
-  // Fixed by Claude with no end among the moments: it ended with the last one.
-  if (said === 'fixed' || said === 'reject') { if (!m.some((x) => x.st === said)) m.push({ t: m[m.length - 1].t, st: said }); }
+  // Ended with no end among the moments: it ended when its issue closed, else with the last one.
+  if (said === 'fixed' || said === 'reject') { if (!m.some((x) => x.st === said)) m.push({ t: Math.max(m[m.length - 1].t, Date.parse(item.closedAt || '') || 0), st: said }); }
   else m.push({ t: Math.max(now, m[m.length - 1].t), st: said });
   return lnParts(m, ['fixed', 'reject'], now);
 }
