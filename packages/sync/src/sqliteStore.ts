@@ -234,13 +234,17 @@ export class SqliteStore implements EventStore {
    * Delete at most `maxRows` hidden rows (`kept_hidden`) in one write, and forget each hidden slot once it is
    * empty. The rows are read first and deleted by row id, since the Worker's driver runs a transaction's writes at
    * its end and a write's count cannot be read there.
+   *
+   * `cross join` keeps SQLite's outer loop on the few hidden slots, each read by the key's first columns. A plain
+   * `join` let it walk every kept row of every stream, looking each up in `kept_hidden`, at each step: in an
+   * organization's Durable Object, with millions of rows kept, that spent the 30 s of CPU a call may take (LAN-399).
    */
   async sweepKept(maxRows: number): Promise<number> {
     return this.writer.run(async () => {
       const hidden = await this.db.all<{ org_id: string; slot: string }>(`select org_id, slot from kept_hidden`);
       if (hidden.length === 0) return 0;
       const rows = await this.db.all<{ r: number }>(
-        `select k.rowid as r from kept_hidden h join kept_rows k on k.org_id = h.org_id and k.stream_id = h.slot limit ?`,
+        `select k.rowid as r from kept_hidden h cross join kept_rows k on k.org_id = h.org_id and k.stream_id = h.slot limit ?`,
         [maxRows]
       );
       await inTransaction(this.db, async (tx) => {
