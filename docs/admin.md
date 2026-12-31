@@ -627,7 +627,8 @@ their ids are in `server/youtube.ts`.
   stopped only at YouTube's day, for the project or a channel, is `ok`, with
   `out_of_quota` and `channels_full` counted: the rest go up the next day by
   design. It is `partial` only when an upload or a step failed, and a video
-  that waits too long shows as stuck under Tutorial videos.
+  that waits too long shows as stuck under Tutorial videos
+  ([when that is](tutorial-videos.md#the-upload-order)).
 - **How each channel looks** is the publish job's too: before any video,
   each channel whose description, language or banner differs from what
   `server/youtube.ts` says (`WORDS`, and the banners in

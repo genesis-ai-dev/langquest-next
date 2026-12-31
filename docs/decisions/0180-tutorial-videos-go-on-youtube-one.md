@@ -106,3 +106,17 @@ upload job what its allowance is, and the job does not need to know: it puts
 videos up until YouTube refuses for the day (`quotaExceeded`), or each
 channel is at its own limit, or none is left. The job may take 4 hours, not
 2.5, because 1,500 videos take about two.
+
+Amended (2026-12-31, LAN-300 fix by the agent team): when a chosen video
+counts as stuck on the dashboard (the 2026-10-29 amendment) follows the score
+now. That rule expected each channel to put a video up every day. By the score
+a channel with few views is passed over for days: from 2026-12-29 to
+2026-12-31 the line counted 164 to 255 videos on up to 9 channels, while the
+job used the whole of YouTube's day each day and no counted video was missing
+on YouTube or had failed. A video chosen more than 30 hours ago, on a channel
+with no upload in that time, now counts only when the job put nothing up on
+any channel in that time, when its own upload failed, or when YouTube has no
+film of it in its language, which goes first. Any other new version counts
+once its channel has had no upload for 14 days, as "no upload for weeks" is
+what would reverse the score. A film with W 0 never counts, as it gets no
+upload.
