@@ -5,7 +5,7 @@
 // memberIsEditableAt, languageReviewers). Requirements ORG-1, ORG-2, ORG-5,
 // ORG-6, ORG-7, FLOW-5.
 import {
-  addLanguage as languageAddedEvents, FLOWS, orgLanguages, privilegesFor, scopeKey,
+  addLanguage as languageAddedEvents, FLOWS, joinedHlc, orgLanguages, privilegesFor, scopeKey,
   type EventPayloads, type OrgEventSpec, type LanguageInfo, type EventSpec, type OrgState, type Scope, type ScopeLevel, type TemplateDoc
 } from '@langquest-next/core';
 import { canonIndex, STARTER_TEMPLATE } from '../templates/contentTemplatesModel';
@@ -106,7 +106,7 @@ export interface MemberEntry {
   profileId: string;
   scope: Scope;
   roleId: string;
-  /** When the role was granted (the register's clock), for "joined". */
+  /** When they joined at this scope (core `joinedHlc`): a change of role does not move it. */
   since: string;
 }
 
@@ -116,7 +116,7 @@ export function memberEntries(org: OrgState | null): MemberEntry[] {
   for (const [profileId, scopes] of Object.entries(org?.members ?? {})) {
     for (const [key, m] of Object.entries(scopes)) {
       if (m.removed.value !== false) continue;
-      out.push({ key: `${profileId}|${key}`, profileId, scope: m.scope, roleId: m.roleId.value, since: m.roleId.hlc });
+      out.push({ key: `${profileId}|${key}`, profileId, scope: m.scope, roleId: m.roleId.value, since: joinedHlc(m) });
     }
   }
   return out;

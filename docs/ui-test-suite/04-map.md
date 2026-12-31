@@ -55,6 +55,9 @@ Expected:
   Check") and "Done".
 - The bar fills from the left in English and from the right in Arabic, as
   the book bars on a language's map do (LAN-649).
+- Every stage with a passage shows in the bar, in its legend's colour, also
+  where a few passages of many are recorded: a stage with more passages shows
+  past the one with fewer.
 - Bravo's card has a download icon and "Open it to bring it onto this
   device" (or "{n} passages · as of {ago}" when the server has figures).
 - Tapping Alpha opens its map with a Back arrow to "Progress".

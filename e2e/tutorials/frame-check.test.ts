@@ -27,7 +27,7 @@ describe('the frame check', () => {
     // Two right films were held on 2026-12-22 for want of these.
     expect(promptOf('Grabar un pasaje', 'es')).toContain('Each passage has its own Version 1');
     expect(promptOf('Grabar un pasaje', 'es')).toContain('Note button at its right only while nothing is being recorded');
-    expect(promptOf('Grabar un pasaje', 'es')).toContain('says "joined just now"');
+    expect(promptOf('Grabar un pasaje', 'es')).toContain('say "joined just now"');
   });
 
   it('pauses on an opening line once its part is lit, not while the voice still says what the video shows', () => {

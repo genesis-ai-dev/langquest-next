@@ -5,7 +5,7 @@
 // it is tested (test/adminModel.test.ts). It loads with the first visit, as
 // the passage, review and My Work screens name checks; the flow editor's own
 // model (model.ts here) loads with the configuration screens.
-import { checkTeamId, type KindDef } from '@langquest-next/core';
+import { checkTeamId, CUSTOM_FLOW, flowTemplate, type KindDef, type LanguageState } from '@langquest-next/core';
 import { currentLocale, t } from '../i18n';
 import { joinAnd } from '../i18n/format';
 
@@ -172,4 +172,18 @@ export function flowSub(steps: readonly PlainStep[]): string {
 /** The numbered lines under a choice: who does each step, and whether it must pass. */
 export function flowWho(steps: readonly PlainStep[], kinds: readonly KindDef[]): { label: string; lock: boolean }[] {
   return steps.map((s) => ({ label: stepWho(s.kindIds, kinds), lock: !!s.checkpoint }));
+}
+
+/**
+ * What a language's flow is called, the same on every screen: core's
+ * `deriveFlow(...).name` in the language showing. Checks copied from a
+ * ready-made flow go by that flow's name until someone changes them; a
+ * change saves them without a name, and they are a custom flow from then on.
+ */
+export function flowName(state: LanguageState): string {
+  const selection = state.flow?.value;
+  if (!selection) return t('config.flows.noReviewFlow');
+  if (selection.name) return selection.name;
+  if (selection.flowId === CUSTOM_FLOW) return t('config.flows.customFlow');
+  return flowTemplate(selection.flowId)?.name ?? t('config.flows.reviewFlow');
 }

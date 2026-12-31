@@ -4001,7 +4001,7 @@
       "sayInstead": "พูดแทน",
       "sayInsteadSub": "โน้ตเสียงในตอนพระคัมภีร์นี้ ทีมของคุณจะได้ยินที่นี่",
       "someoneElse": "ควรให้คนอื่นทำ",
-      "someoneElseRecord": "ขอให้คนในทีม หรือคนนอก (ทาง WhatsApp หรือข้อความ) ช่วย",
+      "someoneElseRecord": "ขอให้คนในทีมช่วย",
       "someoneElseCheck": "{{kind}}: ขอให้คนในทีม กลุ่ม หรือคนนอก (ทาง WhatsApp หรือข้อความ) ช่วย",
       "alreadyDid": "เราทำไปแล้ว",
       "alreadyDidSub": "บอกว่าขั้น “{{check}}” ทำเมื่อไรและอย่างไร",
