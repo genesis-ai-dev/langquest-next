@@ -56,6 +56,9 @@ tabs only (`sessionStorage`); closing the last one signs out. A tab opened
 beside a signed-in one asks it for the session over a `BroadcastChannel` and
 opens at once, and Sign out in one signs out each
 ([the decision](./decisions/2026-12-24-open-dashboard-tabs-share-one-sign-in.md)).
+The page has one address: `next.langquest.org/ops-dashboard` sends its reader to
+`app.` (`toDashboardHost` in `apps/web/worker/ops.ts`), since a browser keeps
+a sign-in per address.
 A tab the browser has put to sleep to save memory cannot answer. The page
 renews the session once, however many of its reads and tabs ask at the same time, and only Supabase Auth's
 refusal of the refresh token ends it: a renewal that gets no answer or a

@@ -19,7 +19,7 @@ import { cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlC
 import type { TokenRecord } from './agent/store';
 import { JOB_TICK, jobsDue, startsRun, type TickResult } from './jobsModel';
 import { checkStores, storeCheckDue, versionFloors } from './storeReleases';
-import { isOpsPath, toOps } from './ops';
+import { isOpsPath, toDashboardHost, toOps } from './ops';
 import { edgeCached, type Edge } from './edgeCache';
 import { pokeInBatches } from './batches';
 import { handleDownload, handleWatch, tutorialVideoReads } from './tutorialVideos';
@@ -287,6 +287,8 @@ export default {
 async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBrainCalled: () => void): Promise<Response> {
   const url = new URL(request.url);
   const edge: Edge = { cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) };
+  const moved = toDashboardHost(request);
+  if (moved) return moved;
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
   if (isOpsPath(url.pathname)) return toOps(request, env.OPS);
   if (url.pathname === '/connect' && request.method === 'GET') {
