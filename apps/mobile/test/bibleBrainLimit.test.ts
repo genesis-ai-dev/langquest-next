@@ -4,11 +4,12 @@ import { ANSWER_WITHIN_MS, stopRequestsInFlight } from '../src/server/sessionSaf
  * The app's Bible Brain client (src/sources/store.ts) is held to the app's time limit and stopped by a network
  * change (docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md). On 2026-12-02 the link for
  * Acts 20, asked for while the Wi-Fi dropped, never answered on Android, and a book's download of its reference audio
- * waited on it until the app was closed. Faked: AsyncStorage, the Worker's address, and the global fetch.
+ * waited on it until the app was closed. Faked: AsyncStorage, the diagnostics, the Worker's address, and the global fetch.
  */
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: async () => null, setItem: async () => undefined, getAllKeys: async () => [] }
 }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
 vi.mock('../src/reports/reportsServer', () => ({ reportsServer: { baseUrl: 'https://w.test', token: async () => 'tok' } }));
 
 /** A request on a connection that died with the network: it neither answers nor fails. */
