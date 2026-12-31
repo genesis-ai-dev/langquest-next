@@ -8,7 +8,7 @@
  * What only the local stack and the phone tool do (e2e/agents/README.md, "What is not like a phone"), said to the lead
  * and to the second look, so that no issue is about it.
  */
-export const STACK_ONLY = '"No text for this passage" and a passage with no FIA guide (the local library has no Bible and one guide), "Something went wrong" after "Clean up" (this build has no sound models), a link, a video or a folder that is "not possible here", a sound that is not on the phone while it has no internet (a browser keeps none, and a phone does), a server answer 401, 403 or 503 that code noted beside a step, and tones in bursts in place of a voice (their pauses cut one recording into many parts, and nobody can judge or understand a sound)';
+export const STACK_ONLY = 'a passage with no FIA guide and no Bible in another language than English (the local library has one Bible, in English, and one guide), "Something went wrong" after "Clean up" (this build has no sound models), a link, a video or a folder that is "not possible here", a sound that is not on the phone while it has no internet (a browser keeps none, and a phone does), a server answer 401, 403 or 503 that code noted beside a step, and tones in bursts in place of a voice (their pauses cut one recording into many parts, and nobody can judge or understand a sound)';
 
 /** Steps a person takes before a real one would put the phone away, and wrong tries in a row. */
 export const MAX_STEPS = 25;
@@ -124,7 +124,7 @@ const FINDING_SHAPE = `{
   }],
   "findings": [{
     "title": "at most 12 words: who cannot do what. For example: New translators cannot find where to hear a passage",
-    "problem": "2 to 4 short sentences for a reader who does not know the app's code. Start from the person: 'A translator who ...'. What the person does, what the person sees or loses, how many of our agents met it. The first sentence has at most 20 words and says the whole point.",
+    "problem": "2 to 4 short sentences, at most 65 words in all, for a reader who does not know the app's code. Start from the person: 'A translator who ...'. What the person does, what the person sees or loses, how many of our agents met it. The first sentence has at most 20 words and says the whole point.",
     "shows": "what proves it: the sessions, the step numbers, what the pictures show",
     "change": "the one smallest change, in one or two sentences, with the screen and the words that stand there now",
     "priority": 1 when work can be lost now, 2 when a person cannot go on, 3 when it costs a person much time, 4 for less,
@@ -160,6 +160,6 @@ problem: ${problem}
 What breaks the standard:
 ${problems.map((p) => `- ${p}`).join('\n')}
 
-A title has at most 12 words and names a role and what that person cannot do. The problem starts with a role ("A translator ...") and what that person does in their daily work. Sentences of at most 20 words, common words only.
+A title has at most 12 words and names a role and what that person cannot do. The problem has at most 70 words in all; leave out the least important fact when it has more. It starts with a role ("A translator ...") and what that person does in their daily work. Sentences of at most 20 words, common words only.
 
 Answer with one JSON object and nothing else: { "title": "...", "problem": "..." }`;
