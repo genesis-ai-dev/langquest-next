@@ -507,6 +507,8 @@ Object.assign(RENDER, {
   },
   // Each session of the agents that use the app (pageAgentSessions.ts, docs/app-agents.md).
   agentruns(d) { return agentSessionsHtml(d); },
+  // The weekly job that records help mode's new words (pageHelpRecordings.ts, docs/localization.md).
+  helprecordings(d) { return helpRecordingsHtml(d); },
   // The Frontier Claude plan this week (sources/claudePlan.ts): the same words as the Overview's monitor (pageOverview.ts planOf), with the run they came from.
   claudeplan(d) {
     const p = planOf({ claudeplan: { state: 'ok', alerts: [], data: d } }, Date.now());

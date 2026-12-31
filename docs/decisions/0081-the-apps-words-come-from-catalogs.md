@@ -79,3 +79,6 @@ language, 36 to 46 MB, and a change of language left the old lines there. The
 app does not remove them by itself: the person may go back to that language
 where there is no Wi-Fi. The Language sheet names the size and offers to
 remove it or keep it, before the app restarts.
+
+Amended (2026-12-31, Caleb Koster): a job records help's new words each week
+(docs/decisions/2026-12-31-help-words-are-recorded-each-week.md).

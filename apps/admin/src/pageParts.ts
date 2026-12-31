@@ -28,6 +28,7 @@ import { TEAM_EMAILS_CSS, TEAM_EMAILS_LOGIC, TEAM_EMAILS_SCRIPT } from './pageTe
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { AGENT_SESSIONS_CSS, AGENT_SESSIONS_LOGIC, AGENT_SESSIONS_SCRIPT } from './pageAgentSessions';
+import { HELP_RECORDINGS_CSS, HELP_RECORDINGS_LOGIC } from './pageHelpRecordings';
 import { IX_CSS, IX_LOGIC, IX_SCRIPT } from './pageIssueList';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
@@ -67,7 +68,7 @@ import { GLANCE, METRICS } from './sources/history';
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, QUESTIONS_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, PICTURE_CSS, MERGE_CHECK_CSS, REPORT_CSS, TEAM_EMAILS_CSS, RESEARCH_CSS, ROADMAP_CSS, AGENT_SESSIONS_CSS, IX_CSS,
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, QUESTIONS_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, PICTURE_CSS, MERGE_CHECK_CSS, REPORT_CSS, TEAM_EMAILS_CSS, RESEARCH_CSS, ROADMAP_CSS, AGENT_SESSIONS_CSS, HELP_RECORDINGS_CSS, IX_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, GROWTH_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, SCORE_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, WORK_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
@@ -132,6 +133,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   IX_LOGIC, IX_SCRIPT,
   heading('the page Agent sessions: each session of the agents that use the app (pageAgentSessions.ts)'),
   AGENT_SESSIONS_LOGIC, AGENT_SESSIONS_SCRIPT,
+  heading('the page Help recordings: the weekly job that records help mode\'s new words (pageHelpRecordings.ts)'),
+  HELP_RECORDINGS_LOGIC,
   heading('each line as a card on its section\'s page, and the way from the Overview to it (pageCards.ts)'),
   CARD_LOGIC, CARD_SCRIPT,
   heading('Ask Claude on every card and page (pageAsk.ts)'),

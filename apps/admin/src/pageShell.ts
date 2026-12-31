@@ -24,7 +24,7 @@ type GroupId = (typeof GROUPS)[number]['id'];
 export const NAV: readonly { title: string; ids: readonly GroupId[]; fold?: string }[] = [
   { title: 'The product', ids: ['releases', 'phones', 'people', 'uploads', 'safety', 'roadmap'] },
   { title: 'Care', ids: ['userreports', 'userissues', 'issues', 'research', 'support', 'teamemails', 'tutorials', 'nightly', 'agentsessions'] },
-  { title: 'Systems', ids: ['jobs', 'database', 'traffic', 'storage', 'access', 'timings'], fold: 'systems' }
+  { title: 'Systems', ids: ['jobs', 'database', 'traffic', 'storage', 'access', 'timings', 'helprecordings'], fold: 'systems' }
 ];
 
 /** One small line drawing for each menu line and map box: the inside of an svg, 24 by 24. */
@@ -35,6 +35,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.6.8 2.6 2.4 3 5.2"/>',
   uploads: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/>',
   timings: '<path d="M4 18V6M8 18V9M12 18V4M16 18v-7M20 18V8"/><path d="M3 21h18"/>',
+  helprecordings: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"/>',
   safety: '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   userissues: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
   issues: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
