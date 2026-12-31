@@ -3,9 +3,9 @@ import { whoReads, type ReadDeps, type ReadLogin } from './read';
 import { httpErrorsSql, pgErrorsSql } from './sources/supabase';
 import { API_READERS, API_SOURCES, type ApiSource, type ApisEnv } from './logsApis';
 import { githubHeaders, githubRepoUrl } from './sources/githubApi';
-import { getJson, ISO, LOGS_MAX_MINUTES, need, num, redact, Refused, str, tail, upstreamStatus, type LogAnswer } from './logsShared';
+import { getJson, hideLinkCodes, ISO, LOGS_MAX_MINUTES, need, num, redact, Refused, str, tail, upstreamStatus, type LogAnswer } from './logsShared';
 
-export { LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
+export { LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, hideLinkCodes, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
 
 /**
  * The log gate (docs/production-reads.md, "Logs";
@@ -19,12 +19,15 @@ export { LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, redact, tail, typ
  * Both logins read every source, at every level, with any query
  * (docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md).
  * What differs is personal data:
- * - claude_reader (cloud threads, a laptop): log lines whole.
+ * - claude_reader (cloud threads, a laptop): log lines whole, but for the
+ *   codes of review links.
  * - agent_reader (the agent teams, whose logs are public): every Worker and
  *   Supabase log line with emails, IP addresses, phone numbers, tokens and
  *   long values taken out (`redact`). Build logs stay whole: they print only
  *   code and the build's own output.
  * - the provider APIs (logsApis.ts): personal data taken out for both.
+ * No answer, to either login, holds a review link's code, which alone opens a
+ * translator's recording (`hideLinkCodes`, in `handleLogs`).
  */
 
 export const LOGS_PATH = '/ops/api/read/logs';
@@ -285,10 +288,10 @@ export async function handleLogs(request: Request, deps: LogsDeps): Promise<Resp
   try {
     const answer = await reader_(deps, body, reader.login);
     logLine('ok', answer.lines.length);
-    return json({ login: reader.login, source, ...answer, ms: deps.now() - started });
+    return json({ login: reader.login, source, ...answer, lines: answer.lines.map(hideLinkCodes), ...(answer.note ? { note: hideLinkCodes(answer.note) } : {}), ms: deps.now() - started });
   } catch (e) {
     logLine('error', 0);
-    if (e instanceof Refused) return json({ error: e.message }, e.status);
-    return json({ error: `${source}: ${e instanceof Error ? e.message : String(e)}` }, 502);
+    if (e instanceof Refused) return json({ error: hideLinkCodes(e.message) }, e.status);
+    return json({ error: hideLinkCodes(`${source}: ${e instanceof Error ? e.message : String(e)}`) }, 502);
   }
 }

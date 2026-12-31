@@ -47,6 +47,21 @@ export function redact(line: string): string {
     .replace(PHONE, '[number]');
 }
 
+/**
+ * A review link's code (`/r/<code>`, `/api/v1/links/<code>`), also where the
+ * address sits escaped in another one. A code is 22 characters; from 12 on it
+ * is hidden, so one that a long line cut short is no help to guess the rest.
+ */
+const LINK_CODE = /((?:\/|%2F)(?:r|links)(?:\/|%2F))[\w%-]{12,}/gi;
+
+/**
+ * Text with the codes of review links taken out. The code alone opens a
+ * translator's recording (apps/web/worker/agent/links.ts), and neither login
+ * reads people's work, so the log gate gives every answer through this
+ * (docs/decisions/2026-12-16-claude-reads-no-work-of-people.md).
+ */
+export const hideLinkCodes = (text: string): string => text.replace(LINK_CODE, '$1[code]');
+
 /** The newest LOGS_MAX_LINES lines, each cut to LOGS_MAX_LINE characters. */
 export function tail(lines: string[], note?: string): LogAnswer {
   const cut = lines.length > LOGS_MAX_LINES;
