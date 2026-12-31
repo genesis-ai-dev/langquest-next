@@ -212,6 +212,8 @@ export const KINDS = {
   'user-issues-open': { part: 'userissues', title: 'User issues are open', recheck: LIVE, person: true },
   'user-issues-waiting': { part: 'userissues', title: 'Problems wait for the watch for user issues', recheck: { everyMin: 15 }, person: true },
   'user-issue-watch-failed': { part: 'userissues', title: 'The watch for user issues failed', recheck: { everyMin: 15 } },
+  // Facts of the dashboard that do not agree (sources/ops.ts numberFaults): the fix team repairs the page.
+  'dashboard-numbers': { part: 'userissues', title: 'The dashboard shows wrong facts', recheck: LIVE },
   // Each research item has its Linear issue already (scripts/agent-research.mjs files it): a person acts on these two.
   'research-security-hole': { part: 'research', title: 'A serious security hole waits for a fix', recheck: LIVE, person: true },
   'research-waits': { part: 'research', title: 'Research items wait for a developer', recheck: LIVE, person: true },

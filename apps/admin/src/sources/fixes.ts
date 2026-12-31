@@ -45,7 +45,11 @@ export interface FixPr {
   rewriting?: boolean;
 }
 
-interface Fixes { repo: string; since: string; prs: FixPr[] }
+interface Fixes {
+  repo: string; since: string; prs: FixPr[];
+  /** The number of every open pull request, also one that changed longer ago than prs goes back or that names no issue. */
+  open: number[];
+}
 
 interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string }; draft?: boolean; auto_merge?: unknown; head?: { sha?: string; ref?: string } }
 
@@ -108,12 +112,16 @@ export async function fixesSection(env: GitHubEnv, fetcher: typeof fetch = fetch
     pulls.push(...got);
     if (got.length < 100 || Date.parse(got[got.length - 1]!.updated_at) < since) break;
   }
+  // An open pull request that nobody touched for 14 days still waits: the list above does not reach it.
+  const open = await gh<Pull[]>('/pulls?state=open&per_page=100', 'GitHub open pull requests');
+  const have = new Set(pulls.map((p) => p.number));
+  pulls.push(...open.filter((p) => !have.has(p.number)));
   const prs = fixPrs(pulls, now);
   await withConflicts(prs, (n) => gh<{ mergeable_state?: string }>(`/pulls/${n}`, 'GitHub pull request'));
   const heads = new Map(pulls.map((p) => [p.number, p.head?.sha ?? '']));
   await withChecks(prs, (n) => (heads.get(n) ? gh<{ check_runs?: CheckRun[] }>(`/commits/${heads.get(n)}/check-runs?per_page=100`, 'GitHub checks') : Promise.resolve({})),
     (n) => gh<PrEvent[]>(`/issues/${n}/events?per_page=100`, 'GitHub pull request events'));
-  return ok({ repo: env.GITHUB_REPO, since: new Date(since).toISOString(), prs });
+  return ok({ repo: env.GITHUB_REPO, since: new Date(since).toISOString(), prs, open: open.map((p) => p.number) });
 }
 
 /** The most requests to GitHub for merge states: each open pull request is one more request. */

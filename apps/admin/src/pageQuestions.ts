@@ -135,7 +135,7 @@ const yqYesNo = (ask) => /^(do|does|did|is|are|was|must|should|shall|can|could|m
  * card's What to do (pageFace.ts issueNext), so the list and the card never ask two different things.
  *
  * o: issue, title, href, at (when it began), tab (issueWay, researchWay), pr (its open pull request), fix (the team's
- * record), proven, canMerge (the card has the Merge button), offer, gone, item (a research item), choice(c) (the text
+ * record), over (its pull request is no longer open, but the issue is), proven, canMerge (the card has the Merge button), offer, gone, item (a research item), choice(c) (the text
  * of a choice of it), note (the last message), stopped (a person tapped Stop it, and the watch did not run since).
  */
 function yqAsk(o) {
@@ -150,6 +150,10 @@ function yqAsk(o) {
   if (o.note && o.note.state === 'stopped') row.said = 'Claude did not act on your last message. Answer again.';
   else if (reply && faceWords(reply) <= FACE_LIMITS.line) row.said = 'Claude answered you: ' + reply;
   const ready = !!n && !!o.canMerge && o.proven !== false;
+  if (o.over && !n) {
+    const next = overNext(o.over, o.issue);
+    return { ...row, ask: 'Must Claude try again?', said: 'Pull request ' + o.over + ' is not open now, but the issue is open.', why: 'Claude does not start again without a person.', yes: { text: next.ask.text, then: 'Claude tries again.' }, no: YQ_NO_ISSUE };
+  }
   if (o.offer && !(ready && !pr.conflict)) return { ...row, ask: 'Must Claude make this change?', said: o.offer, why: 'Claude offers this, and waits for your Yes.', yes: { text: ('Make this change: ' + o.offer).slice(0, 2000), then: 'Claude makes this change.' }, no: { text: 'No. Do not make this change.', then: 'Claude leaves it as it is.' } };
   if (n) {
     if (o.proven === false && planGoing(fix)) return null;
@@ -221,7 +225,9 @@ function yqAnswer(q, how, words) {
   // Close needs no Claude; with words, Claude reads them and closes the issue.
   if (pick.close) return w ? out(said, 'Claude reads your words and closes the issue.', 'Yes. Close this issue. ' + w) : out(said, pick.then, '', [{ kind: 'issue-close', issue: q.issue, as: pick.close }]);
   if (how === 'yes' && q.merges && w) return out(said, 'Claude makes your change first. Then it asks you again.', 'Yes to pull request ' + q.pr + ', but first do this: ' + w + '\nThen show me the result, and wait for my yes.');
-  return out(said, pick.then, pick.text + (w ? '\n' + (how === 'no' ? 'Why: ' : 'And this: ') + w : ''));
+  // A No closes the issue of the question; Claude decides about the others that the same pull request fixes.
+  const others = how === 'no' && yqAlso(q) ? ' It is also the pull request of ' + yqAlso(q) + ': close each that needs no other fix.' : '';
+  return out(said, pick.then, pick.text + others + (w ? '\n' + (how === 'no' ? 'Why: ' : 'And this: ') + w : ''));
 }
 
 /** The questions, each once, in their order: what can hurt a team first, then the one that waits longest. */
@@ -230,6 +236,24 @@ function yqSort(rows) {
   return rows.filter(Boolean).sort((a, b) => rank(a) - rank(b) || String(a.at || '9').localeCompare(String(b.at || '9')))
     .filter((r) => { const k = r.issue || r.id; if (seen.has(k)) return false; seen.add(k); return true; });
 }
+/**
+ * One row for each pull request, also when it fixes several issues (1743 for LAN-694 to LAN-698, 2026-12-31): the
+ * first keeps the others in also. rows: in their order. goes: the pull requests a person answered on one of their issues.
+ */
+function yqByPr(rows, goes) {
+  const by = new Map();
+  return rows.filter((r) => {
+    if (!r.pr) return true;
+    if (goes && goes.has(Number(r.pr))) return false;
+    const first = by.get(Number(r.pr));
+    if (first) { first.also.push(r.issue); return false; }
+    by.set(Number(r.pr), r);
+    r.also = [];
+    return true;
+  });
+}
+/** The other issues of a question's pull request, in words: "LAN-695 and LAN-696". '' for none. */
+const yqAlso = (r) => (r.also && r.also.length ? (r.also.length > 1 ? r.also.slice(0, -1).join(', ') + ' and ' : '') + r.also[r.also.length - 1] : '');
 /** What a question waits for, in the Overview's row. */
 const yqState = (q) => (q.yes && q.no ? 'Yes or No' : q.ways ? 'Your choice' : 'Your words');
 /** When a change that merges by itself does so: "Merges tomorrow, 9:00 PM". */
@@ -256,9 +280,9 @@ const YQ_PARTS = [['userissues', 'the user issues'], ['research', 'the research 
  * answered, so the list would change under the reader. unread: the parts that could not be read.
  */
 function yqRead() {
-  const ud = userIssuesData(), rd = okData(results, 'research'), fixes = (ud && ud.fixes) || {}, prs = readPrs();
+  const ud = userIssuesData(), rd = researchNow(), fixes = (ud && ud.fixes) || {}, prs = readPrs();
   const sent = notesWithSends((ud && ud.notes) || {}, SENDS) || {};
-  const rows = [], later = [], done = new Set();
+  const rows = [], later = [], done = new Set(), goesPr = new Set();
   // An open pull request by its number. While the pull requests cannot be read, the record's number stands for it.
   const prOf = (n) => prs.find((p) => p.state === 'open' && Number(p.number) === Number(n)) || (n && !(fixData && fixData.state === 'ok') ? { number: Number(n), state: 'open', team: true } : null);
   /** One issue, by its way: a question, a change that merges by itself, or neither. */
@@ -271,7 +295,7 @@ function yqRead() {
     if (at && (!goes || (stop && sending))) { later.push({ id: o.issue, issue: o.issue, title: o.title, href: o.href, pr: pr.number, fix: o.fix, change: firstSaid(o.fix && o.fix.card && o.fix.card.solution) || pr.title || '', at, stopping: sending }); done.add(o.issue); return; }
     const stopped = goes && stop && !sending && !!pr;
     // Claude acts now: on the person's last message, or on what the daily check found.
-    if ((goes && !stopped) || (pr && pr.rewriting)) { done.add(o.issue); return; }
+    if ((goes && !stopped) || (pr && pr.rewriting)) { done.add(o.issue); if (pr) goesPr.add(Number(pr.number)); return; }
     const shown = fixFor(o.fix, pr), proof = pr ? fixProof(shown) : null;
     const q = yqAsk({ ...o, pr, fix: shown || (pr ? null : o.fix), note, stopped, proven: pr && shown ? !!(proof && proof.state === 'proven') : undefined, canMerge: !!pr && (!!o.merge || !!mergeButton(o.issue, shown, notes)), offer: offerOf(o.issue, notes), choice: choiceText });
     if (q) { rows.push(q.issue && o.sid ? { ...q, sid: o.sid } : q); done.add(o.issue); }
@@ -282,12 +306,12 @@ function yqRead() {
     const notes = item.issue ? sent[item.issue] || (rd.notes || {})[item.issue] || [] : [];
     const pr = fix && fix.pr ? prOf(fix.pr) : null;
     // A change that is no longer open waits for nobody.
-    if (!item.issue || (fix && fix.pr && !pr)) continue;
-    take({ issue: item.issue, title: item.title, href: cardHref('research', 'research:' + item.tag), at: item.firstAt, tab: researchWay(item, fix, [], laterOf(fix)).tab, pr, fix, notes, item });
+    if (!item.issue || item.closedAt || (fix && fix.pr && !pr && !item.over)) continue;
+    take({ issue: item.issue, title: item.title, href: cardHref('research', 'research:' + item.tag), at: item.firstAt, tab: researchWay(item, fix, [], laterOf(fix)).tab, pr, fix, notes, item, over: item.over });
   }
   for (const w of issueWays() || []) {
     const r = w.row;
-    if (r.issue && !r.closedAt) take({ issue: r.issue, title: r.title || firstSaid(r.problem) || r.issue, href: cardHref('userissues', r.issue), at: r.firstAt, tab: w.way.tab, pr: w.way.pr && w.way.pr.number ? w.way.pr : null, fix: w.fix, notes: sent[r.issue] || [], gone: r.gone });
+    if (r.issue && !r.closedAt) take({ issue: r.issue, title: r.title || firstSaid(r.problem) || r.issue, href: cardHref('userissues', r.issue), at: r.firstAt, tab: w.way.tab, pr: w.way.pr && w.way.pr.number ? w.way.pr : null, fix: w.fix, notes: sent[r.issue] || [], gone: r.gone, over: w.way.over });
   }
   for (const a of (VIDEOS && VIDEOS.admin) || []) {
     if (a.kind === 'approve' && a.who === 'you' && a.suggestion) rows.push({ ...yqVideo(a, detailParts(a.suggestion.detail)), href: cardHref('tutorials', cardId(a)) });
@@ -302,7 +326,7 @@ function yqRead() {
     if (issue) take({ issue, title: (fixes[issue].card && fixes[issue].card.title) || p.title || issue, href: '#g/issues/' + encodeURIComponent(issue), at: fixes[issue].at, tab: fixes[issue].decision === 'waits' ? 'you' : 'claude', pr: p, fix: fixes[issue], notes: sent[issue] || [] });
   }
   const failedPart = ([p]) => results[p] && results[p].state === 'error';
-  return { rows: yqSort(rows), later: later.sort((a, b) => String(a.at).localeCompare(String(b.at))), loading: YQ_PARTS.some(([p]) => !results[p]) || !fixData,
+  return { rows: yqByPr(yqSort(rows), goesPr), later: yqByPr(later.sort((a, b) => String(a.at).localeCompare(String(b.at)))), loading: YQ_PARTS.some(([p]) => !results[p]) || !fixData,
     unread: YQ_PARTS.filter(failedPart).map(([p, name]) => ({ part: p, name, error: results[p].error || '' })).concat(fixData && fixData.state === 'error' ? [{ part: 'userissues', name: 'the changes that wait', error: fixData.error || '' }] : []) };
 }
 /** The same, read once for the menu, the Overview and the page when they draw together. */
@@ -348,7 +372,7 @@ function yqCard(r) {
   const said = [r.said, r.change && !pic.includes('class="dw-say"') ? yqCap(r.change) : ''].filter(Boolean).join(' ');
   const seen = [r.title, said, r.ask, r.why].concat((r.ways || []).map((w) => w.label + ' ' + w.small), r.yes ? r.yes.then : '', r.no ? r.no.then : '').join(' ');
   return '<article class="yqcard" data-card="' + esc('yq:' + r.id) + '">' + yqTitle(r, esc([r.issue, waits ? 'Waits ' + waits : ''].filter(Boolean).join(' · '))) + pic +
-    '<div class="yqtext">' + (said ? '<p class="yqsaid">' + esc(said) + '</p>' : '') + '<p class="yqask" id="' + esc('yqa-' + r.id) + '">' + esc(r.ask) + '</p><p class="yqwhy"><b>Why you:</b> ' + esc(r.why) + '</p></div>' + yqNamesHtml(seen) +
+    '<div class="yqtext">' + (said ? '<p class="yqsaid">' + esc(said) + '</p>' : '') + '<p class="yqask" id="' + esc('yqa-' + r.id) + '">' + esc(r.ask) + '</p><p class="yqwhy"><b>Why you:</b> ' + esc(r.why) + '</p>' + (yqAlso(r) ? '<p class="yqwhy"><b>Also for:</b> ' + esc(yqAlso(r)) + '. It is the same change.</p>' : '') + '</div>' + yqNamesHtml(seen) +
     (a && a.state === 'failed' ? '<p class="yqbad" role="alert">' + esc('Not sent: ' + a.why) + '</p>' : '') + (a && a.state !== 'failed' ? yqDoneHtml(r, a) : yqButtons(r)) + '</article>';
 }
 /** A change that merges by itself: its picture, what changes, when, and the one button that keeps it. */

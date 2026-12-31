@@ -4,6 +4,7 @@ import { isMissing, type Query } from '../db';
 import { failed, many, ok, off, type Alert, type Section } from '../section';
 import { isEmailKind, type EmailKind } from '../../../../server/teamEmails';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
+import { FLOW_LIMITS } from '../../../../server/flow';
 import type { Growth } from './growth';
 import type { FeedbackInput, Suggestion } from '../../../../server/tutorialFeedback';
 import { shapeProblems, type CardPicture } from '../../../../scripts/card-picture.mjs';
@@ -437,6 +438,8 @@ interface Push {
   /** Waiting for a recipient with no push token: never pushed, only in their Inbox (migration 20261023160000). Absent before it. */
   inboxOnly?: number;
   errors24h: { code: string; n: number }[]; tokens: number; membersWithoutToken: number;
+  /** When notifications last went, last arrived on a phone and last failed, and how many failed since. Absent before migration 20261231200000_dashboard_numbers.sql. */
+  sends?: { lastSentAt: string | null; lastArrivedAt: string | null; lastFailedAt: string | null; failedSince: number };
   runs: Record<string, number>;
 }
 interface Integrations {
@@ -784,6 +787,8 @@ interface UserIssueRow {
   carded?: boolean;
   /** The manager's line "Also found": what else stands between the person and what they expected (withCards). */
   also?: string | null;
+  /** Its pull request, when that is no longer open while the issue is, and no run takes it (withOver). */
+  over?: number;
 }
 
 /**
@@ -845,6 +850,33 @@ export function currentFixes(fixes: Record<string, UserIssueFix>, steps: Record<
   return Object.fromEntries(Object.entries(fixes).filter(([issue, f]) => !(Date.parse(f.at) < reopenedAt(issue))));
 }
 
+/** Linear's states of a fix that merged and waits on its deploy (pageIssues.ts MERGED_STATES). */
+const LIVE_SOON = /^(deploying|verifying|in progress|in review)$/i;
+/**
+ * Marks each open issue whose pull request is over, and that nobody has: a pull request of it merged or closed (its
+ * newest step `merged`), the issue is open again, no run was handed it since its newest record, and it is not in the
+ * fix team's order. The page then says that it waits on a person, not that its fix merges soon or that Claude looks at
+ * it next (LAN-423, 2026-12-31; docs/decisions/2026-12-31-the-dashboard-checks-its-own-numbers.md). fixes: the records
+ * as kept, with their plans, also those from before the issue opened again.
+ */
+export function withOver<T extends { issue: string | null; closedAt?: string | null; state?: string | null }>(
+  rows: T[], fixes: Record<string, UserIssueFix>, steps: Record<string, IssueStep[]>, order: UserIssueOrdered[] | null
+): (T & { over?: number })[] {
+  if (!order) return rows;
+  const line = new Set(order.map((o) => o.issue));
+  const newest = (list: IssueStep[], ...kinds: string[]) => Math.max(-Infinity, ...list.filter((s) => kinds.includes(s.kind)).map((s) => Date.parse(s.at)).filter(Number.isFinite));
+  return rows.map((r) => {
+    const list = (r.issue && steps[r.issue]) || [], fix = r.issue ? fixes[r.issue] : undefined;
+    // A plan with a time goes on by itself then; one with no time (infinity) ended.
+    if (!r.issue || r.closedAt || line.has(r.issue) || LIVE_SOON.test(r.state ?? '') || Number.isFinite(Date.parse(fix?.plan?.nextAt ?? ''))) return r;
+    const merged = list.filter((s) => s.kind === 'merged' && s.pr).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    // A newer pull request of the team is not over: the page follows that one.
+    if (!merged.length || (fix?.pr && !merged.some((s) => s.pr === fix.pr))) return r;
+    const answered = Math.max(newest(list, 'fix', 'reopened'), fix ? Date.parse(fix.at) : -Infinity);
+    return newest(list, 'handed', 'taken') > answered ? r : { ...r, over: merged[0]!.pr! };
+  });
+}
+
 /** Each fix record with its issue's plan, when the record waits because the cause is not proven yet, or for the plan's timing. */
 function withPlans(fixes: Record<string, UserIssueFix>, plans: Record<string, UserIssuePlan>): Record<string, UserIssueFix> {
   return Object.fromEntries(Object.entries(fixes).map(([issue, f]) => [issue, plans[issue] ? { ...f, plan: plans[issue] } : f]));
@@ -897,6 +929,13 @@ interface ResearchItem {
   issue: string | null; issueUrl: string | null; handedAt: string | null; firstAt: string; at: string; runUrl: string | null;
   beat?: string | null; kind?: string | null; severity?: 'critical' | 'high' | 'medium' | 'low' | 'info' | null; links?: string[];
   package?: string | null; from?: string | null; to?: string | null; deadline?: string | null;
+  /**
+   * Its issue's state now, when it closed, and where the item stands with it. Absent before migration
+   * 20261231200000_dashboard_numbers.sql.
+   */
+  state?: string | null; closedAt?: string | null; stands?: 'open' | 'fixed' | 'dropped' | 'watch' | 'reject';
+  /** Its pull request, when that is no longer open while the issue is, and no run takes it (withOver). */
+  over?: number;
   /** A choice the team asks of a developer: why, and 2 to 4 choices, the team's pick first. */
   ask?: { why: string; choices: { label: string; then: string | null }[] } | null;
 }
@@ -914,28 +953,43 @@ interface ResearchReport {
 
 /** diag.ops_research(), with each item's fix record and instructions: the Research page. */
 export interface Research {
+  /** Every open item, and the newest 150 of the 90 days. */
   items: ResearchItem[]; lastAt: string | null;
+  /** The closed items of the 90 days that the list leaves out, by where they stand; absent before migration 20261231200000_dashboard_numbers.sql, as the three counts below. */
+  unlisted?: Partial<Record<'fixed' | 'dropped' | 'watch' | 'reject', number>>;
+  open?: number; recommended?: number; fixedMonth?: number;
   /** The reports of the last 14 days, the newest first. Absent before migration 20261121030000_research_team_reports.sql. */
   reports?: ResearchReport[];
   notes?: Record<string, UserIssueNote[]>;
   fixes?: Record<string, UserIssueFix>;
 }
 
-/** A recommended item with nobody's answer yet: a choice the team asked, or a fix that waits for a developer. */
+/**
+ * A recommended item with nobody's answer yet: a choice the team asked, or a fix that waits for a developer. The same
+ * rule as the page's (pageResearch.ts researchWay): apps/admin/test/numbers.test.ts holds the two together.
+ */
 export function researchWaiting(r: Research): ResearchItem[] {
   return r.items.filter((i) => {
-    if (i.decision !== 'recommend' || !i.issue) return false;
+    if (i.decision !== 'recommend' || !i.issue || i.stands === 'fixed' || i.stands === 'dropped' || /^(deploying|verifying)$/i.test(i.state ?? '')) return false;
     const fix = r.fixes?.[i.issue];
     const told = (r.notes?.[i.issue] ?? []).some((n) => n.state === 'waiting' || n.state === 'working');
-    return !told && !(fix && fix.decision === 'merge') && (i.action === 'ask' || !!fix?.pr);
+    if (told || (fix?.decision === 'merge' && !i.over)) return false;
+    // A plan at its last try stopped, and a person decides (pageIssues.ts planGoing).
+    if (!i.over && !fix?.pr && fix?.decision === 'none') return !(fix.plan?.next && num(fix.plan.tries || 1) < FLOW_LIMITS.tries);
+    return !!i.over || !!fix?.pr || (i.action === 'ask' && !!i.ask);
   });
+}
+/** How many answers those items need: one pull request can fix several (pageIssues.ts decisions). */
+export function researchAnswers(r: Research): number {
+  const waits = researchWaiting(r), pr = (i: ResearchItem) => (!i.over && i.issue && r.fixes?.[i.issue]?.pr) || null;
+  return new Set(waits.map((i) => pr(i) ?? i.tag)).size;
 }
 
 export function researchAlerts(r: Research): Alert[] {
   const out: Alert[] = [];
-  const holes = r.items.filter((i) => i.decision === 'recommend' && i.kind === 'vulnerability' && (i.severity === 'critical' || i.severity === 'high') && !(i.issue && r.fixes?.[i.issue]?.decision === 'merge'));
+  const holes = r.items.filter((i) => i.decision === 'recommend' && i.kind === 'vulnerability' && (i.severity === 'critical' || i.severity === 'high') && i.stands !== 'fixed' && i.stands !== 'dropped' && !(i.issue && !i.over && r.fixes?.[i.issue]?.decision === 'merge'));
   if (holes.length) out.push({ level: 'problem', key: 'research-security-hole', ...many(holes.length), text: `${plural(holes.length, 'serious security hole')} in the packages ${holes.length === 1 ? 'waits' : 'wait'} for a fix (Research).` });
-  const waiting = researchWaiting(r).length;
+  const waiting = researchAnswers(r);
   if (waiting) out.push({ level: 'watch', key: 'research-waits', ...many(waiting), text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });
   const newest = r.reports?.[0];
   // The run is each Sunday at 13:23 UTC: 8 days with no new report means it stopped. Before its first report there
@@ -1005,6 +1059,32 @@ export interface UserIssues {
   /** Kinds the newest watch left past its 20 a run, for later runs. Absent before migration 20261121031500_user_issue_watch_gaps.sql. */
   waiting?: number;
   last: { at: string; outcome: string; n: Record<string, number> | null } | null;
+  /** diag.ops_number_faults(): facts of the dashboard that do not agree with each other. Absent before migration 20261231200000_dashboard_numbers.sql. */
+  faults?: NumberFault[];
+}
+
+/** One rule of the dashboard's numbers that does not hold, how many issues break it, and at most 10 of them. */
+export interface NumberFault { rule: string; n: number; issues: string[] }
+/** Each rule in words, after its issues: what the dashboard says wrong. */
+const FAULT_SAID: Record<string, string> = {
+  'user-issue-state': 'User issues shows another state than Issues',
+  'research-open-missing': 'Research does not list the open finding',
+  'research-closed-open': 'Research lists the closed finding as open',
+  'fix-merges-late': 'the page says for more than 3 days that the fix merges by itself'
+};
+const MERGES_LATE_MS = 3 * 86_400_000;
+/**
+ * What the dashboard says wrong now: the rules the database checks, and one the page's own data shows, a fix that
+ * "merges by itself" for days. The watch reads this line every 15 minutes and files it for the fix team
+ * (docs/decisions/2026-12-31-the-dashboard-checks-its-own-numbers.md).
+ */
+export function numberFaults(u: Pick<UserIssues, 'issues' | 'fixes' | 'faults' | 'order'>, now = Date.now()): NumberFault[] {
+  // With no order read, withOver could not mark an issue, so its fix says nothing.
+  const late = !u.order ? [] : u.issues.filter((i) => {
+    const f = i.issue && !i.closedAt && !i.over && !LIVE_SOON.test(i.state ?? '') ? u.fixes?.[i.issue] : undefined;
+    return !!f && f.decision === 'merge' && now - Date.parse(f.at) > MERGES_LATE_MS;
+  }).map((i) => i.issue!);
+  return [...(u.faults ?? []), ...(late.length ? [{ rule: 'fix-merges-late', n: late.length, issues: late.slice(0, 10) }] : [])];
 }
 
 export function userIssuesOf(row: UserIssues): UserIssues {
@@ -1015,6 +1095,8 @@ export function userIssueAlerts(u: UserIssues): Alert[] {
   const out: Alert[] = [];
   if (u.open) out.push({ level: 'watch', key: 'user-issues-open', ...many(u.open), text: `${plural(u.open, 'user issue')} open (User issues).` });
   if (num(u.waiting) > 0) out.push({ level: 'watch', key: 'user-issues-waiting', ...many(num(u.waiting)), text: `${plural(num(u.waiting), 'problem')} the watch found ${num(u.waiting) === 1 ? 'waits' : 'wait'} for a later run: it looks at 20 each run (User issues).` });
+  const faults = numberFaults(u);
+  if (faults.length) out.push({ level: 'watch', key: 'dashboard-numbers', ...many(faults.reduce((n, f) => n + num(f.n), 0)), text: `The dashboard shows wrong facts. ${faults.map((f) => `${f.issues.join(', ')}${num(f.n) > f.issues.length ? ` and ${num(f.n) - f.issues.length} more` : ''}: ${FAULT_SAID[f.rule] ?? f.rule}.`).join(' ')}` });
   if (u.last && u.last.outcome !== 'ok') out.push({ level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' });
   return out;
 }
@@ -1148,7 +1230,7 @@ export interface OpsSections {
 
 /** What the User issues part is made of, each read on its own. */
 async function userIssueReads(query: Query) {
-  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures] = await Promise.all([
+  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures, faults] = await Promise.all([
     part<UserIssues>(query, `select diag.ops_user_issues() as v`),
     part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
     part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
@@ -1162,15 +1244,28 @@ async function userIssueReads(query: Query) {
     // What the after-merge check found for each item of the dashboard (pageMergeChecks.ts). Before its migration, nothing.
     part<Record<string, MergeCheck[]>>(query, `select diag.ops_merge_checks() as v`),
     // The picture on each issue's card (pageCardPicture.ts). Before its migration, or when it fails, the cards show without one.
-    part<unknown>(query, `select diag.ops_issue_pictures() as v`)
+    part<unknown>(query, `select diag.ops_issue_pictures() as v`),
+    part<NumberFault[]>(query, `select diag.ops_number_faults() as v`)
   ]);
-  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures };
+  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures, faults };
 }
 
-function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures }: Awaited<ReturnType<typeof userIssueReads>>): Section {
+/** The records about the issues as they are now, with their plans: the same on User issues and on Research. */
+function fixesNow({ fixes, plans, steps }: Pick<Awaited<ReturnType<typeof userIssueReads>>, 'fixes' | 'plans' | 'steps'>): Record<string, UserIssueFix> {
+  return fixes.ok ? currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) : {};
+}
+
+/** withOver from the reads; the rows as they are when one of the reads failed. */
+function overOf<T extends { issue: string | null; closedAt?: string | null; state?: string | null }>(rows: T[], { fixes, plans, steps, order }: Pick<Awaited<ReturnType<typeof userIssueReads>>, 'fixes' | 'plans' | 'steps' | 'order'>): T[] {
+  if (!fixes.ok || !steps.ok || !order.ok || !Array.isArray(order.value)) return rows;
+  return withOver(rows, withPlans(fixes.value, plans.ok ? plans.value : {}), steps.value ?? {}, order.value);
+}
+
+function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures, faults }: Awaited<ReturnType<typeof userIssueReads>>): Section {
   return build([userissues], USER_ISSUES_MIGRATION, () => {
     // Before its migration the cards show without the box, and without the agent team's record.
-    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}), ...(pictures.ok ? { pictures: picturesOf(pictures.value) } : {}) };
+    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: fixesNow({ fixes, plans, steps }) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}), ...(pictures.ok ? { pictures: picturesOf(pictures.value) } : {}), ...(faults.ok && Array.isArray(faults.value) ? { faults: faults.value } : {}) };
+    u.issues = overOf(u.issues, { fixes, plans, steps, order });
     if (u.fixes) u.issues = withCards(u.issues, u.fixes);
     return ok(u, userIssueAlerts(u));
   });
@@ -1307,7 +1402,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
       return ok(v, forwardingAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {
-      const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: issues.fixes.value } : {}) };
+      const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: fixesNow(issues) } : {}) };
+      r.items = overOf(r.items, issues);
       return ok(r, researchAlerts(r));
     })
   };

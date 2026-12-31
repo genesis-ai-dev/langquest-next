@@ -59,10 +59,12 @@ describe('the pull requests that name a Linear issue', () => {
     const old = new Date(NOW - 20 * 86_400_000).toISOString();
     const recent = new Date(NOW - 86_400_000).toISOString();
     const full = (updated: string) => Array.from({ length: 100 }, (_, i) => ({ number: i, title: 't', html_url: 'u', state: 'open', merged_at: null, updated_at: updated, body: null }));
-    const fetcher = vi.fn(async (url: string | URL | Request) => new Response(JSON.stringify(String(url).endsWith('&page=1') ? full(recent) : full(old)), { status: 200 }));
+    const fetcher = vi.fn(async (url: string | URL | Request) => new Response(JSON.stringify(
+      // The list of every open one also has one that nobody touched for 20 days, past the two pages.
+      String(url).includes('state=open') ? [{ ...full(old)[0], number: 900, title: 'Waits long LAN-900' }] : String(url).endsWith('&page=1') ? full(recent) : full(old)), { status: 200 }));
     const s = await fixesSection({ GITHUB_REPO: 'o/r' }, fetcher as unknown as typeof fetch, NOW);
-    expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(s.state).toBe('ok');
+    expect(fetcher).toHaveBeenCalledTimes(4); // two pages, the open ones, and the checks of number 900
+    expect(s).toMatchObject({ state: 'ok', data: { open: [900], prs: [{ number: 900, state: 'open', issues: ['LAN-900'] }] } });
     expect(String(fetcher.mock.calls[0]![0])).toContain('/repos/o/r/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1');
   });
 });
