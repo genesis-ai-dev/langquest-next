@@ -666,7 +666,10 @@ of it, Claude is asked once to mend it from the list of problems. `send`
 hands the look to the Worker, which checks it (`parseReview` in
 `server/tutorialFeedback.ts`) before the database takes it. A look still
 refused is kept with the run for 14 days (`review.json` and
-`problems.txt`), for a person to read.
+`problems.txt`), for a person to read. Each problem the look found that needs
+an issue gets one at once (`fileProblems` in
+`apps/web/worker/fileSuggestion.ts`, at most 100); one that could not be
+filed waits for the comments job at midnight in California.
 
 Each suggestion about a video comes with pictures of what it is about
 (decision 186, amended 2026-11-17): the look downloads the last film run's
