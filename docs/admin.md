@@ -14,7 +14,7 @@ the app's Worker hands it those paths through its `OPS` service binding
 app's page from ever answering them. On a local Worker started without it,
 `/ops-dashboard` says it is not set up.
 
-It reads, with eight exceptions (decisions.md 162): marking feedback seen,
+It reads, with eleven exceptions (decisions.md 162): marking feedback seen,
 done or open again, running a server job now, granting or declining an
 organization's blue check request (decisions.md 173, docs/verified-organizations.md),
 connecting a tutorial channel on YouTube and choosing the videos to put
@@ -22,7 +22,10 @@ up there (decisions.md 180, below), leaving a note about a tutorial
 video or accepting, editing or rejecting a change Claude suggests for one
 (decisions.md 186), saying what became of a reply Claude suggested for a
 comment (posted by a person, or none needed), telling Claude what to do with a user issue
-(`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), and marking an account's quiet installs not an issue. For those the page posts
+(`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), marking an account's quiet installs not an issue, answering an organization that
+asked LangQuest to bring in its content (docs/own-content.md), saving or deleting a
+draft of the Videos and issues map (docs/stage-map.md), and choosing which addresses of the team get which emails
+(below, Emails to the team). For those the page posts
 to `/ops/api/actions`; this Worker, which holds no writer's key, passes the
 action and the person's own token to the app Worker's `OpsActions`
 entrypoint (`APP_ACTIONS` binding), which checks the token itself (a live
@@ -48,12 +51,16 @@ Someone signed in to the web app on this host as a Global Viewer who has
 entered their code is let in at once: the page reads the app's session
 (read only; renewing it here would spend the app's refresh token). Anyone
 else signs in on the page with email and password, then enters the 6-digit
-code from their authenticator. That session is kept in the browser tab only
-(`sessionStorage`); closing the tab signs out. The page renews it once,
-however many of its reads ask at the same time, and only Supabase Auth's
+code from their authenticator. That session is kept in the open
+tabs only (`sessionStorage`); closing the last one signs out. A tab opened
+beside a signed-in one asks it for the session over a `BroadcastChannel` and
+opens at once, and Sign out in one signs out each
+([the decision](./decisions/2026-12-24-open-dashboard-tabs-share-one-sign-in.md)).
+A tab the browser has put to sleep to save memory cannot answer. The page
+renews the session once, however many of its reads and tabs ask at the same time, and only Supabase Auth's
 refusal of the refresh token ends it: a renewal that gets no answer or a
 server error keeps the sign-in, and the next load tries again
-(`pageSession.ts`). A Global Viewer with no
+(`server/dashboardSession.ts`). A Global Viewer with no
 authenticator yet is told to set one up in the app (Me, then Global Viewer);
 anyone else is told only that the page is for Global Viewers.
 
@@ -108,7 +115,7 @@ first nightly size), `oldest 2 days ago` for a queue, `now` for a state,
 The page has these sections, each about one subject (`apps/admin/src/pageOps.ts`
 `GROUPS`): Look up, User reports, User issues, Research, Work safety, Phones and browsers, Releases,
 Server jobs, Database, Web traffic, Storage and cost, People and
-organizations, Uploads, Verse timings, Support, Keys and access, Nightly tests, Roadmap and Tutorial
+organizations, Uploads, Verse timings, Support, Emails to the team, Keys and access, Nightly tests, Roadmap and Tutorial
 videos. What the stores say (Google Play, App Store) is part of Releases, and every
 message people sent is part of User reports, not a second list under Support
 (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`). A section
@@ -129,6 +136,7 @@ the page loads to exactly one section.
 | Feedback | its open count from `diag.ops_feedback_open()` (migration `20261026120000_ops_feedback_and_since.sql`; `diag_reader` cannot read the table); `diag.feedback()`, `diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()`, once the feedback store's migration is on the database; until then the section says so. Screenshots, chosen pictures and voice notes load when asked for, and only as JPEG, WAV or m4a | `DIAG_DATABASE_URL` |
 | Look up | an error code (`diag.error`), an email (`diag.lookup_email`: the profile id and its installs, never the address back), a profile id (`diag.person`), an install's last three days (`diag.timeline`), or an organization or language by name (`diag.find`) | `DIAG_DATABASE_URL` |
 | Work safety | work the server refused, by reason (`sync` records); what arrived and how late, and events stamped ahead of the clock (the projection pass's sample); the nightly fold canary; languages behind the projection pass, since when each waits and how many passes have ended since (a language waits up to one pass by design; two or more passes that left it behind raise a line, `PASSES_LEFT_BEHIND`), overdue snapshots and the largest languages (`diag.ops_pipeline`); and, as its own part, Nearby sync over the last 7 days (`diag.ops_nearby`): each organization with nearby on (covering sharing while open since 2026-11-29) and whether joining offline is on too (its own grant again since 2026-11-30), and what its phones did, how many times Share nearby ran and how many times it ran while open (each from start to stop, not a sync) and how many of those synced with a teammate, the quiet mode's minutes on the air, paused, scanning and syncing, phones turned away by reason, sessions that did not finish, and teammates' work carried to the server, with three lines: Find failing on `NEARBY_FIND_FAILING_INSTALLS` installs in a day (`nearby-find-failing`), carried work refused as stamped ahead (`nearby-carried-ahead`), and a revoked phone near an organization's team (`nearby-revoked-near`, a person decides, no Linear issue) | `DIAG_DATABASE_URL`, migrations `20261023100000_ops_dashboard.sql`, `20261118051742_projection_passes_since.sql`, `20261124110000_ops_nearby.sql` |
+| Emails to the team | `diag.ops_forwarding`: a grid (`pageTeamEmails.ts`) with a row for each address, a column for each kind of email (`server/teamEmails.ts`) and a checkmark where they meet, and the emails of the last 7 days that did not reach every address (a line, `forward-failed`). The app Worker's ten-minute cron sends them (`apps/web/worker/forwardReports.ts`); it asks this Worker for the urgent faults (`lines.ts` `faults`) only while an address wants them ([the decision](./decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md)). An address or a kind opens its history of the last year, read then from `diag.ops_forward_history` (`/ops/api/team-email-history`, [the decision](./decisions/2026-12-30-each-email-to-the-team-is-kept-for-its-history.md)) | `DIAG_DATABASE_URL`, migrations `20261218220000_forward_reports.sql`, `20261229213000_team_emails.sql`, `20261230174500_team_email_history.sql` |
 | Uploads | recordings (`v1.RecordingAdded`) and files (`v1.BlobStored`) from every organization and language, from the LangQuest Next app and from LangQuest v2 through the v2 import, counted every 10 minutes into small tables (`diag.ops_uploads_fill`, pg_cron `langquest-ops-uploads`, job `ops_uploads`) and read by `diag.ops_uploads`: the last 7 days against a usual week, 8 weeks of days by the day they arrived or the day they were recorded, how late work arrives, and each language with recordings in 5 weeks; people only as a count. No lines: each language's 8 weeks show as a small line in a grid sorted by Most down or Most up, and the LangQuest Next app and v2 have a chart each (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md) | `DIAG_DATABASE_URL`, migration `20261211194500_ops_uploads.sql` |
 | Builds and stuck phones | each update in the field with its crash-free share (a rollback alert), reducer and protocol versions, browsers by web commit, time to a usable Map, stuck phones, and phones gone quiet by account (`diag.ops_quiet_accounts`): only a phone whose own work still arrived more than a day after its diagnostics stopped, from each device's last event that the Uploads count keeps (`diag.device_work`), so a phone put away, reinstalled or replaced is left out | `DIAG_DATABASE_URL` |
 | Release health | merges on `main`, Worker deploys and EAS updates over 14 days against errors phones reported; the commit each host serves; hosted migrations against `main` (`diag.migrations_applied` and the files on GitHub) | `DIAG_DATABASE_URL`; the Cloudflare, Expo and GitHub tokens add to the timeline |
@@ -139,6 +147,8 @@ the page loads to exactly one section.
 | User reports | `diag.ops_user_reports` (migration `20261124061500_user_reports.sql`): each report a person sent from help mode in the last 90 days, a problem or an idea, with its words, screen, whether it has a screenshot, picture or voice note, what the watch for user issues decided about it and its Linear issue's state, words and priority; reports from `ops.watch_ignored` accounts only counted. No line of its own: each open problem is a user issue already. The menu line counts the open problems and says Fix soon while one is open | `DIAG_DATABASE_URL`, the migration |
 | User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`; `known`, migration `20261121231500_user_issue_known.sql`); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem | `DIAG_DATABASE_URL`, the migration |
 | Tutorial videos | `diag.ops_tutorials`: each app language's YouTube channel and when it was connected, each video's newest version not on YouTube (ready, or chosen and waiting, with the last failure's code), and the count up in each language; never a token (migration `20261028090000_tutorial_videos.sql`). `diag.ops_tutorial_feedback`: Claude's suggestions with what each answers, what came in that it has not looked at or suggested nothing for, and its last look (migration `20261029120000_tutorial_feedback.sql`) | `DIAG_DATABASE_URL`, the migrations; Connect and Publish need `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` on the app's Worker; filing an accepted code change in Linear at once needs `LINEAR_API_KEY` there |
+| Videos and issues map (its own page, `#stages`) | every stage a tutorial video or an issue goes through, with what waits there now, the last 72 hours as dots along the lines, and the way that one issue went; for the videos also Run now, how much a stage does, and its last 14 days; an admin changes it as a draft, by hand or with Claude (`docs/stage-map.md`). No lines | `DIAG_DATABASE_URL`, migration `20261223180000_stage_map.sql`; `ADMIN_GITHUB_TOKEN` for the pull requests; `OPS_RUN_GITHUB_TOKEN` for Claude in its chat |
+| New people and who stays (part of People and organizations) | people by the week they started, apart for those from old LangQuest (v2), who uses the app each week and who still does weeks later, counted every hour into small tables (`diag.ops_growth`, job `ops_growth`); see New people and who stays below | `DIAG_DATABASE_URL`, the migration |
 | People and organizations | `diag.ops_people` and `ops_orgs`, counted, never named; an organization opens its own page at `/ops-dashboard/org/<id>` (`diag.ops_org` and its installs' sync errors) | `DIAG_DATABASE_URL`, the migration |
 | Storage and backups | Supabase's backups and point-in-time recovery, R2's size (`r2StorageAdaptiveGroups`), files lost on phones, the nightly R2 check | `DIAG_DATABASE_URL`; `ADMIN_SUPABASE_TOKEN` with read access to database backups; `ADMIN_CLOUDFLARE_TOKEN` |
 | Expiry dates | each provider token's end date where its provider reports one (Cloudflare, GitHub), Apple's certificates and provisioning profiles, and the dates in `apps/admin/expiry.json` | the tokens; the file needs nothing |
@@ -507,9 +517,9 @@ without showing it, and once you have the ones you want, run
   `langquest-next` repository; Repository permissions: Actions Read and
   Contents Read; an expiry.
 - **`OPS_RUN_GITHUB_TOKEN`** (not read-only, and on the app's Worker, not
-  this one: a message to Claude from a card starts the watch or
-  `card-questions.yml` at once, `apps/web/worker/startRun.ts`; without it the
-  message waits for the schedule). github.com > Settings > Developer
+  this one: a message to Claude starts its run at once,
+  `apps/web/worker/startRun.ts`; without it a message from a card waits for
+  the schedule, and the chat on the map does not answer). github.com > Settings > Developer
   settings > Fine-grained tokens > Generate. Resource owner
   `genesis-ai-dev`; only the `langquest-next` repository; Repository
   permissions: Actions Read and write, nothing else; an expiry. Then
@@ -600,8 +610,8 @@ their ids are in `server/youtube.ts`.
 - **Publish** puts up the ones ticked: a tall film from before decision 191
   that the intake did not choose, or one to put up again. The publish job
   starts at once, after each intake, and at five past midnight in California
-  while chosen videos wait: YouTube takes 100 uploads a day for all channels
-  together, and fewer from one new channel (Arabic's stopped at 10), so a
+  while chosen videos wait: the job goes on until YouTube refuses for the day
+  (100 uploads for all channels together, until Google gives more), and fewer from one new channel (Arabic's stopped at 10), so a
   channel at its own limit waits while the others go on. YouTube counts that
   limit over the last 24 hours, so as soon as an upload of the morning before
   leaves those 24 hours, the run goes back to that channel and tries its
@@ -765,13 +775,21 @@ The page has a short menu on the left (`apps/admin/src/pageShell.ts` `NAV`,
 `docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`): Overview;
 The product (Releases, Phones and browsers, People and organizations,
 Uploads, Work safety, Roadmap); Care (User reports, User issues, Research,
-Support, Tutorial videos, Nightly tests); one line Systems; and Map.
+Support, Tutorial videos, Nightly tests); the Videos and issues map
+(`docs/stage-map.md`); one line Systems; and Map.
 Systems (`#systems`, `drawFold` in `pageSummary.ts`) is a page with one row
 for each page behind the scenes (Server jobs, Database, Web traffic, Storage
 and cost, Keys and access, Verse timings): its dot, its sentence and how many
 of its rows wait on a person. The menu shows those pages' own lines under
 Systems only while one of them, or Systems, is open. `#all` still shows every
 section on one page; no menu line leads there.
+
+The button beside "LangQuest Next" makes the menu a narrow strip of its
+drawings, so the page has more room, and makes it whole again (`MENU_SCRIPT`).
+Each drawing keeps its number or its dot at its corner, and a pointer or the
+keyboard shows the page's name beside it. The browser remembers the choice
+(`lq-ops-menu` in its local storage). A screen of 900 px or less has the menu
+as a row at the top, so it has no such button.
 
 A menu line's number is the rows of its page that wait on a person, and its
 dot is the page's most urgent level (`navNow`, `navState`). One rule gives the
@@ -792,13 +810,27 @@ The page opens on the Overview (`apps/admin/src/pageOverview.ts`
 `overviewPlan`, `drawStart`), which says only what to act on, top to bottom:
 the sentence; four numbers of today; one grey row for the parts the
 dashboard itself could not read, each reason said once, with Read again
-(`unreadSaid`); Needs you; You decide beside On its way; Watching as chips;
+(`unreadSaid`); Your list for today; Needs you; You decide beside On its way; Watching as chips;
 and Resolved. A page whose work is a list is one row of You decide ("User
 issues: 12 wait on you", with what waits in a few words: `issuesYou`,
 `issuesYouSaid`), not a row for each item. An issue whose run ended before it
 wrote a verdict is not a choice: the row counts those apart and has one
 button that sends each back to Claude (`user-issue-note`). Each list shows
-its first 4 rows and a Show all button. The map of every part where a problem
+its first 4 rows and a Show all button.
+
+**Your list for today** (`apps/admin/src/pageDay.ts`,
+`docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md`) holds
+at most 10 things that wait for a developer and have one recommended answer:
+a proven fix ("Merge pull request N"), the words of an issue card's What to do
+button, or the research team's first choice. A serious research item comes
+first, then the fixes that are ready, the longest wait first; a low item stays
+on the Research page. Each has a tick, and one button sends every answer with
+a tick, after it says how many fixes go live. An answer is the same message
+that the card sends (`user-issue-note`). The list is then done until the next
+day in that browser; a button shows the next ones. Tutorial videos have their
+own page and are not in the list.
+
+The map of every part where a problem
 can happen (`apps/admin/src/pageSysMap.ts`,
 `docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md`) is its
 own page, Map (`#map`). The errors over 14 days are on Phones and browsers,
@@ -841,7 +873,9 @@ against the newest merge (`codeView`); who has the newest update, a meter for
 each store build on the production channel; and what the stores say
 (`storeBlocks`): Android crashes and freezes as meters against Google's line
 (`CRASH_LINE`, `ANR_LINE`), TestFlight's crashes and the reviews. The line of
-every merge sits under this summary. People and organizations: the totals and who waits to join. Phones
+every merge sits under this summary. People and organizations: new people
+each week, who still uses the app after they start, who uses it each week and how
+far new people get (New people and who stays below), then the totals and who waits to join. Phones
 and browsers: what people used in the last 7 days, by platform. Work safety:
 nearby sync over the last 7 days in plain facts (`nearbyView`), only where an
 organization has it on or a phone used it.
@@ -852,7 +886,9 @@ box for each tab of the list with its count (`tabStrip`); a tap opens the
 list at that tab. Tutorial videos also shows each app language as a chip
 (paused, in order, or how many videos need a person). Support: what waits on
 staff (`supportWaits`: open content reports and whether the oldest is past
-the 24-hour promise, blue checks to decide; what people sent is on User
+the 24-hour promise, blue checks to decide, organizations' content requests to
+answer, whose card has the files as a ZIP, the day to give, messages with answers
+to tap, and the rules file that makes a request ready to check, and what the content assistant cost each organization today against its limit, which staff set there; what people sent is on User
 reports, where done messages fold to one line). Nightly tests: each
 nightly as a meter of the suites that passed, and a nightly that did not run
 in 36 hours (`nightlyView`, `STALE_H`). Their sentence says only what the
@@ -1119,7 +1155,10 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   happens now pulses, one that waits on a person is amber, one that failed is
   red, and a word at the end says who acts (Nothing for you to do now, Your
   turn, Failed). Under the dot of what happens now stands how long it has
-  run. What to do, the card's pill and the timeline say the same. The dots come from the pull
+  run. What to do, the card's pill and the timeline say the same: an issue that
+  waits on the admin names the action beside its bar ("Waits on you: choose a
+  way", `issueNext`'s `short`), and the note under the pointer holds the whole
+  What to do. The dots come from the pull
   request as GitHub says it (`sources/fixes.ts`: auto-merge, and the checks
   of a pull request whose merge started) and from Claude's run as the page
   reads it; the page draws them again each 2 seconds, and reads the pull
@@ -1128,9 +1167,27 @@ said, then where Claude is with it) and the box to tell Claude what to do.
 - **Tutorial videos**: each thing for an admin (`adminCard`, from
   `sources/videos.ts` `AdminItem`) is such a card: a suggestion with Accept,
   Reject and Edit, a held or failing film, a comment, a changed screen. Its
-  steps are Found, Claude looks, You answer, Claude changes the video, Merged
+  steps are Found, Claude looks, You answer, Claude does what you say, Merged
   (`videoWay`). An instruction sent from the box shows as the admin's words,
-  and under it the state of Claude's change, its note and its pull request.
+  and under it what Claude reads it as, the steps Claude chose for it, its
+  note and its pull request (`videoSteps`).
+
+A list of next steps holds only what is decided
+(`docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md`).
+Until Claude chose its steps for a message, the list says that Claude reads
+the words. The row of steps on a card (`stepsHtml`) and the dots end at the
+step they wait at until a pull request exists.
+
+Every chat with Claude shows one status while a message waits
+(`pageWork.ts`, `docs/decisions/2026-12-23-the-map-chat-uses-the-claude-plan.md`):
+that it is sent, each step with its clock, what Claude does now, and the
+usual time for an answer, the middle of the last 10 that people asked for
+(what Claude's nightly look sent does not count). For a question on a card
+or a page the steps come from the job of `card-questions.yml`
+(`GET /ops/api/run?question=1&card=&since=`, `questionStages`), with Claude's
+own steps in the place of the one that answers
+(`scripts/card-questions-steps.mjs`); for an instruction on a video, from the
+record of its change, which the page reads again each minute while one waits.
 
 `apps/admin/test/issues.test.ts` holds both.
 
@@ -1214,6 +1271,51 @@ page says "Still counting older uploads".
   docs/decisions/2026-12-15-timelines-on-research-videos-and-uploads.md).
 - `server/opsUploadsSmoke.sql` checks the counts, that a second run counts
   nothing twice, and what diag_reader may read.
+
+## New people and who stays
+
+The first four blocks of People and organizations (The product) answer how many
+people start with LangQuest Next, how many of them come from old LangQuest (v2),
+and how many keep using it (`apps/admin/src/pageGrowth.ts`,
+docs/decisions/2026-12-26-new-people-and-retention-by-week.md). They read
+`diag.ops_growth()`, which reads two small tables of counts with no id,
+`diag.growth_starts` and `diag.growth_weeks`. The database counts them every
+hour (`diag.growth_fill`, pg_cron `langquest-ops-growth`, job `ops_growth` in
+Server jobs, migration `20261226213700_ops_growth.sql`).
+
+- **New people each week**: the week an account was made, new to LangQuest
+  (orange) apart from old LangQuest (blue), and the share of the people whose
+  old LangQuest work is here that have signed in.
+- **Who still uses the app after they start**: a line for each group, and a
+  table with a row for each week people started and a column for each week after.
+  The week that is not over has a dashed box and is in no line or total. A line
+  stops where fewer than 10 people tell it (`GROWTH_FEW`).
+- **Who uses the app each week**: used it the week before too, started this
+  week, came back; and under the line, who used it the week before and not this
+  one.
+- **How far new people get**: account, organization, language opened, first
+  recording or change, used again in a later week. Only people with a whole week
+  after the one they started in.
+
+What the words mean:
+
+- *Someone* is an account, and accounts with the same name made within 7 days
+  are one person (`diag.growth_accounts`): people make a second account when a
+  sign-in goes wrong.
+- *From old LangQuest* is a person whose v2 profile is linked to the account.
+- *Used the app* in a week is a record of them opening the app or a language,
+  listening, recording or sending work. An install that turned diagnostics off
+  counts only by the work it sends.
+- LangQuest's own accounts are left out (`diag.growth_ours`): Global Viewers,
+  our email domain, `ops.watch_ignored`, the accounts in `ops.team_accounts`,
+  and those whose every organization one of these started. To leave out another
+  account, add a row to `ops.team_accounts` in a migration.
+- Weeks start on Monday, UTC. Records leave after 90 days, so a week is counted
+  again every hour for 11 weeks and then stays as it is.
+- `server/opsGrowthSmoke.sql` checks the counts, who is left out, the week that
+  stays, and what diag_reader may read.
+
+Store downloads are not here: nothing the dashboard reads has them.
 
 ## Not built yet
 

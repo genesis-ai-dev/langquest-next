@@ -50,10 +50,20 @@ below was earned in production there.
 5. **Backoff ladder, never terminal.** Upload 30 s, 1 m, 5 m, 30 m cap;
    download 30 s, 2 m, 10 m cap. Failure counts survive a trigger; only the
    wait is cleared.
-6. **Pacing.** Upload concurrency 1, download 2, plus a shared bytes-in-flight
+   With no connection an upload fails in milliseconds, so three failures in a
+   row, with no file sent between them, pause the files not yet tried: 5 s, then
+   10, 20, 40 and 60 s, one file tried after each. Without the pause the whole
+   pile fails within seconds and waits out its ladder with the connection long
+   back. A trigger ends the pause, and a file the server refuses does not count.
+6. **Pacing.** Uploads go up to 5 at once, downloads 2, plus a shared bytes-in-flight
    budget (`TransferBudget`, 24 MB) across every worker on the device; v2 ran
    4 and 25 with whole files in memory, which is the peak-memory risk on a
-   weak phone. Tune upward only from measurements on a representative
+   weak phone (a phone's upload here is read from disk by the system). Uploads
+   start with one, take one more after each file that went in under 4 s, one
+   fewer after one that took over 10 s, and half after a failure, so a poor
+   connection carries one at a time (`AtOnce`,
+   `docs/decisions/2026-12-27-a-phone-sends-up-to-five-recordings-at-once.md`).
+   Tune upward only from measurements on a representative
    device. Debounce 2 s up, 0.5 s down. A 60 s periodic tick as the
    catch-all, while online (rule 8). Re-entrancy via a draining/dirty flag so a signal mid-pass
    schedules exactly one more pass; a pass that tried no file works its list
@@ -91,7 +101,8 @@ below was earned in production there.
     (`docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md`).
     A book's download button keeps each of its passages, in one write
     (`docs/decisions/2026-11-20-a-book-has-its-own-download-button.md`), as
-    a passage's own button keeps one: with the reference material its choice
+    a passage's own button keeps one (the person's own passages of the book
+    too, so none is cleared for room): with the reference material its choice
     includes (`docs/reference-material.md`, What a download includes),
     which follows every kept passage (`referenceUnits`). A passage is "on this device" only once its
     recordings, study guide files and reference audio are here; reference
@@ -117,12 +128,33 @@ below was earned in production there.
 12. **Measure from server truth.** Load tests count confirmed blobs on the
     server and files on disk, never client counters, so the same harness
     works across rewrites.
+13. **A big pile costs no more for each file.** Nothing that reads every file
+    here may run after each file: with thousands waiting that is work by the
+    square, as in the old app. The work lists, the counts by passage and the
+    offline counts are at least `listPace` apart (`transferWorker.ts`): none
+    for fewer than 500 files, 10 s for 50,000. A pass that a pull stopped goes
+    on with its list. `trigger()` (a part just recorded, back online, Sync now)
+    and `relist()` (a passage just kept) list at once. The list of what waits that a
+    backup reads is kept in parts, and one file writes one part
+    (`unsentFiles.ts`). `packages/sync/test/uploadPile.test.ts` holds it, and
+    `npm run bench:uploads` measures it
+    (`docs/decisions/2026-12-26-a-pile-of-uploads-costs-the-same-for-each-file.md`).
 
 Cache eviction (closing a v2 gap): the device keeps 500 MB free for
 recording and caps the blob cache at 2 GB. Only files core `evictableOf`
 names may go: referenced by this language, confirmed intact on the server,
-outside the offline scope, and not upload work. Unsynced recordings, kept
-units, and other languages' files are never touched. Downloads land in a
+outside the offline scope, and not upload work. When those cannot free the
+500 MB, the files of the person's own finished passages go next
+(`finishedEvictableOf`, `packages/core/src/finishedAudio.ts`;
+`docs/decisions/2026-12-26-a-phone-short-of-room-clears-finished-passages.md`):
+a passage with every step done and nothing open on it, that the person did
+not choose to keep, whose files here the server has all confirmed at the size
+they have here. The oldest passage goes first, no more go than the space
+asks for, and the 2 GB cap alone never takes one. Such a passage then reads
+as not kept, and comes back by itself only once what is missing fits in what
+is free above 1 GB (twice the 500 MB), so it is not fetched to be cleared
+again. Unsynced recordings, other kept units, and other languages' files are
+never touched. Downloads land in a
 `.part` staging name and are renamed only after their hash matches;
 startup deletes leftover staging files.
 
@@ -154,8 +186,8 @@ organization has none), and Share nearby keeps and passes them as files a kept p
 Files from a teammate's phone (since 2026-11-07): files that came from a
 teammate's phone over a nearby link (`docs/nearby-sync-plan.md` 5.6) are
 marked in the file ledger, and when space runs short they go in three
-levels: first the files `evictableOf` names, as above; then, only once
-those cannot free enough, marked files outside the offline scope (a marked
+levels: first the files `evictableOf` names, then the person's own finished
+passages, as above; then, only once those cannot free enough, marked files outside the offline scope (a marked
 file no reference names first, then backups, then files open for review,
 the most known copies first); never this person's own unsynced recordings,
 another person's on a shared phone, kept units, or a needed nearby file. So
@@ -185,3 +217,36 @@ Load harness: `npx tsx scripts/loadtest.ts 100000` folds a synthetic Bible-scale
 On a laptop, 100k events replay in 0.2 to 1.3 s with a 13 MB snapshot
 (1.1 MB gzipped, which is what HTTP compression sends) and a 250 MB heap.
 The gate is the same run on the slowest partner Android.
+
+## The second copy
+
+R2 holds the first copy of each file. Backblaze B2 holds a second one, in the
+private bucket `langquest-next-second-copy`
+(`docs/decisions/2026-12-29-a-second-copy-of-the-recordings-at-backblaze.md`).
+The job `second-copy` (`server/secondCopy.ts`, `docs/server-jobs.md`) runs at
+05:20, 11:20, 17:20 and 23:20 UTC, once `SECOND_COPY_B2_KEY` is on the app's
+Worker (`docs/environments.md`, The Backblaze key):
+
+- It copies each `<org>/<stream>/<sha256>.<ext>` that Backblaze does not
+  have, under the same name. Nothing is ever deleted there. Exports, uploaded
+  backups, files of content requests and tutorial films are not copied.
+- It stops taking new files after five hours and says how many are `left`;
+  the next run goes on. The first copy of everything takes several runs. A
+  run that Cloudflare stopped goes on five minutes later.
+- It reads 25 files back at random and hashes them.
+- Its `second_copy` job run counts `objects`, `there`, `copied`, `copied_mb`,
+  `left`, `failed`, `corrupt` (R2's bytes do not hash to their name),
+  `read_back`, `read_back_bad` and `only_there` (at Backblaze, not in R2). It
+  is `ok` only when every file has its second copy. `b2_cap_exceeded` or
+  `b2_transaction_cap_exceeded` means the Backblaze account has a cap or no
+  payment card.
+
+To bring files back that R2 lost, export `SUPABASE_SERVICE_ROLE_KEY`,
+`API_URL` and `SECOND_COPY_B2_KEY`, then `npm run second-copy:restore` counts
+them and `npm run second-copy:restore -- --apply` puts them into R2
+(`--prefix <org>/<stream>/` for one language). It goes through the app's
+Worker, which checks and confirms each file as it does a phone's upload.
+
+When a file must go for good (someone asks us to delete it), delete it from
+R2 and then from the bucket on Backblaze's site, every version of it: the
+job's key cannot.

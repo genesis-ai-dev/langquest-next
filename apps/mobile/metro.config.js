@@ -52,7 +52,7 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
     const file = path.join(__dirname, 'src/i18n', `${catalog[1]}.json`);
     if (fs.existsSync(file)) {
       const words = JSON.parse(fs.readFileSync(file, 'utf8'));
-      for (const apart of ['src/nearby/i18n', 'src/backup/i18n']) {
+      for (const apart of ['src/nearby/i18n', 'src/backup/i18n', 'src/ownContent/i18n']) {
         const more = path.join(__dirname, apart, `${catalog[1]}.json`);
         if (fs.existsSync(more)) mergeWords(words, JSON.parse(fs.readFileSync(more, 'utf8')));
       }
@@ -60,6 +60,21 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
       res.end(JSON.stringify(words));
       return;
     }
+  }
+  // pdf.js, which an export copies to the same place (src/ownContent/pdfReader.ts).
+  const pdf = /^\/pdfjs\/(pdf(?:\.worker)?\.min\.mjs)(\?|$)/.exec(req.url ?? '');
+  if (pdf) {
+    res.setHeader('Content-Type', 'text/javascript');
+    fs.createReadStream(path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'legacy/build', pdf[1])).pipe(res);
+    return;
+  }
+  // Mediabunny, the same way (src/ownContent/soundFiles.ts).
+  const sound = /^\/mediabunny\/(mediabunny\.min\.js|aac-encoder\.min\.js)(\?|$)/.exec(req.url ?? '');
+  if (sound) {
+    res.setHeader('Content-Type', 'text/javascript');
+    const [from, file] = sound[1] === 'mediabunny.min.js' ? ['mediabunny', 'mediabunny.min.cjs'] : ['@mediabunny/aac-encoder', 'mediabunny-aac-encoder.min.js'];
+    fs.createReadStream(path.join(path.dirname(require.resolve(from)), file)).pipe(res);
+    return;
   }
   middleware(req, res, next);
 };
@@ -71,14 +86,26 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
 // publishes the fix (test/freezeShim.test.ts says when).
 const FREEZE = path.join(__dirname, 'src/shell/freeze.tsx');
 const resolveBefore = config.resolver.resolveRequest;
+// The web build that films the tutorials (FILM_PHONE=1, film/README.md) takes a phone's own screens, and stand-ins for
+// what a browser has none of, where film/swaps.cjs says so. What people open is never built so (scripts/export-web.mjs).
+const FILM = path.join(__dirname, 'film');
+const swaps = process.env.FILM_PHONE === '1' ? require('./film/swaps.cjs') : {};
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'react-freeze') return { type: 'sourceFile', filePath: FREEZE };
-  return (resolveBefore ?? context.resolveRequest)(context, moduleName, platform);
+  const found = (resolveBefore ?? context.resolveRequest)(context, moduleName, platform);
+  if (platform !== 'web' || found.type !== 'sourceFile') return found;
+  const swap = swaps[path.relative(__dirname, found.filePath)];
+  // A film module names the module it stands in for to build on it, so what it asks for is what it gets.
+  return swap && !context.originModulePath.startsWith(FILM + path.sep) ? { type: 'sourceFile', filePath: path.join(__dirname, swap) } : found;
 };
 
 // A web export numbers its modules by their paths, so a file of it changes
 // only when what is in it does (scripts/lastingModules.cjs).
 if (process.env.WEB_EXPORT === '1') {
+  // The web page loads scripts as UTF-8. Keep multilingual text in that
+  // encoding instead of spending six bytes per escaped character. Let the
+  // minifier write both the code and its matching source map.
+  config.transformer.minifierConfig.output.ascii_only = false;
   const { moduleIds } = require('./scripts/lastingModules.cjs');
   config.serializer.createModuleIdFactory = () => moduleIds(path.resolve(__dirname, '../..'));
 }

@@ -19,6 +19,20 @@
 import { mapRange, type VerseRange, type VersificationDoc } from './versification';
 import type { LanguoidRef } from './libraryDocs';
 
+/** A discussion, never Scripture or a recording of the team's work. */
+export interface DiscussionAudio {
+  hash: string;
+  format: 'm4a';
+  bytes: number;
+  seconds: number;
+}
+
+export function isDiscussionAudio(value: unknown): value is DiscussionAudio {
+  return isObj(value) && isHash(value['hash']) && value['format'] === 'm4a'
+    && count(value['bytes']) && (value['bytes'] as number) > 0 && (value['bytes'] as number) <= 50_000_000
+    && count(value['seconds']) && (value['seconds'] as number) > 0;
+}
+
 /** One note, question or picture, on one place in a book. */
 export interface HelpRow {
   /** The publisher's id for it (stable across their versions), else one made from its place. */
@@ -47,6 +61,8 @@ export interface HelpRow {
    * 2026-12-15). Absent where the publisher gives none, and in sets imported before: the set's credit covers them.
    */
   pictureCredit?: string;
+  /** A recording that explains this passage. Older readers still show the text. */
+  audio?: DiscussionAudio;
 }
 
 /** One book of a set, or one part of a big book (a run of its chapters). */
@@ -214,6 +230,7 @@ export function helpDocError(d: Record<string, unknown>): string | null {
       }
       if (file !== undefined && r['picture'] === undefined) return `row ${String(r['id'])} has a copy of a picture it does not name`;
       if (!optStr(r['pictureCredit']) || (r['pictureCredit'] !== undefined && r['picture'] === undefined)) return `row ${String(r['id'])} credits a picture it does not name`;
+      if (r['audio'] !== undefined && (r['picture'] !== undefined || !isDiscussionAudio(r['audio']))) return 'a recorded note needs its audio file and duration';
       if (ids.has(r['id'] as string)) return `row ${String(r['id'])} is repeated`;
       ids.add(r['id'] as string);
     }

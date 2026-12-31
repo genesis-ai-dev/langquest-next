@@ -10,7 +10,7 @@ import {
   type RequestView, type ReviewView, type SourcedQuestion, type Version
 } from '@langquest-next/core';
 import { currentLanguage, t } from '../i18n';
-import { formatClock, nameInSentence } from '../i18n/format';
+import { formatClock, formatNumber, nameInSentence } from '../i18n/format';
 import { partLabel } from '../recording/model';
 import type { Unheard } from '../audio/clipReachModel';
 
@@ -283,9 +283,9 @@ export function typedWords(stored: string | undefined): string {
 export function storedAnswerText(answer: string): string {
   if (answer === 'Yes' || answer === 'No') return yesNoLabel(answer);
   const said = SAID_ALOUD.exec(answer);
-  if (said) return t('review.capture.saidAloud', { time: formatClock(clockOf(said[1]!, said[2]!)), n: Number(said[3]) });
+  if (said) return t('review.capture.saidAloud', { time: formatClock(clockOf(said[1]!, said[2]!)), n: formatNumber(Number(said[3])) });
   const both = TYPED_AND_SAID.exec(answer);
-  if (both) return t('review.capture.typedAndSaidAloud', { typed: both[1]!, time: formatClock(clockOf(both[2]!, both[3]!)), n: Number(both[4]) });
+  if (both) return t('review.capture.typedAndSaidAloud', { typed: both[1]!, time: formatClock(clockOf(both[2]!, both[3]!)), n: formatNumber(Number(both[4])) });
   return answer;
 }
 

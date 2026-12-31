@@ -43,17 +43,20 @@ on:
         default: ''
       # A tutorial fix's test film (tutorial-review.yml, decisions.md 186 amended 2026-12-14): the videos are
       # filmed and checked from the fix's branch, and nothing goes into the release, to LangQuest or to the issues.
-      # The run passes only when every video named was filmed and passed the frame check.
+      # The run keeps each new film: once the fix is merged, take-test-films.ts puts it in the release, and the
+      # video is not filmed again (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). The run passes only when every video named was filmed and passed the frame check.
       test:
         description: A test film of a fix's branch (nothing goes up)
         type: boolean
         default: false
 
 # The release's files, and the OIDC token that says to the app's Worker this
-# is the filming; nothing else.
+# is the filming; and the test films' runs, read only.
 permissions:
   contents: write
   id-token: write
+  # A merged fix's test film, kept with the run that made it (take-test-films.ts).
+  actions: read
 
 # One night at a time: two runs would both put a language's films in the release. A fix's test film puts
 # nothing there, so it runs beside the night, one at a time for each branch.
@@ -192,15 +195,18 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: bash scripts/ci-background.sh start stack bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start'
+      # FILM_PHONE=1: the filming build, with a phone's screens and a scripted memory card and teammate's phone (apps/mobile/film/README.md).
       - name: Build the web export in the background
-        run: bash scripts/ci-background.sh start export env NO_SPEECH_MODEL=1 npm run export:web -w mobile -- development
+        run: bash scripts/ci-background.sh start export env FILM_PHONE=1 NO_SPEECH_MODEL=1 npm run export:web -w mobile -- development
       - uses: ./.github/actions/playwright
         with: { browsers: chromium }
-      # compose.ts puts a film together with ffmpeg; Noto has the letters of every app language.
+      # compose.ts puts a film together with ffmpeg; Noto has the letters of every app language. Playwright's packages
+      # bring GNU Unifont, a font of dots that Chromium takes for Arabic on a page in Burmese: the Arabic letters of the
+      # Burmese films were uneven (LAN-622), so it goes.
       - name: ffmpeg and the fonts
         run: |
           for try in 1 2 3; do
-            timeout 300 bash -c 'sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-core' && exit 0
+            timeout 300 bash -c 'sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-core && sudo apt-get remove -y -q fonts-unifont && fc-cache -f' && exit 0
             echo "::warning::Installing ffmpeg and the fonts did not finish within 5 minutes (try $try of 3); trying again."
             sudo pkill -f apt-get || true
             sudo dpkg --configure -a || true
@@ -216,6 +222,12 @@ jobs:
           for _ in $(seq 150); do curl -sf "http://localhost:$UI_PORT" > /dev/null && break; sleep 2; done
           curl -sf "http://localhost:$UI_PORT" > /dev/null || { tail -50 "$RUNNER_TEMP/web.log"; exit 1; }
           npm run library:seed -- --sources --timings library/timings/bsb-fs
+      # First the test films of merged fixes that no run took in yet: their videos are then not filmed again.
+      - name: The test films of merged fixes
+        id: taken
+        if: ${{ !inputs.test && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        run: npx tsx e2e/tutorials/take-test-films.ts --language "$LANGUAGE"
       - name: What the release keeps for this language
         run: |
           mkdir -p "$RUNNER_TEMP/release" e2e/results/tutorials
@@ -223,7 +235,15 @@ jobs:
           # shared one, which kept every language's files before 2026-12-18.
           own() { gh release download "tutorials-$1" -D "$2" -p "$3" --clobber 2>/dev/null || gh release download tutorials -D "$2" -p "$3" --clobber; }
           own "$LANGUAGE" "$RUNNER_TEMP/release" "manifest-$LANGUAGE.json" || true
+          own "$LANGUAGE" "$RUNNER_TEMP/release" "status-$LANGUAGE.json" || true
           own "$LANGUAGE" "$RUNNER_TEMP/release" "voice-$LANGUAGE.tgz" || true
+          # The lines translated on earlier runners and not in the repository (said.ts), else those the last run kept.
+          if [ "$LANGUAGE" != en ] && ! gh release download "tutorials-$LANGUAGE" -D "$RUNNER_TEMP/release" -p "lines-$LANGUAGE.json" --clobber 2>/dev/null; then
+            last=$(gh run list -R "$GITHUB_REPOSITORY" -w tutorials.yml -b main -L 30 --json databaseId,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].databaseId // empty' || true)
+            if [ -n "$last" ] && gh run download "$last" -R "$GITHUB_REPOSITORY" -n "lines-$LANGUAGE" -D "$RUNNER_TEMP/last-lines"; then
+              cp "$RUNNER_TEMP/last-lines/$LANGUAGE.json" "$RUNNER_TEMP/release/lines-$LANGUAGE.json"
+            fi
+          fi
           if [ -f "$RUNNER_TEMP/release/voice-$LANGUAGE.tgz" ]; then tar xzf "$RUNNER_TEMP/release/voice-$LANGUAGE.tgz" -C e2e/results/tutorials; fi
           if gh release download tutorials -D "$RUNNER_TEMP" -p pieces-grace.tgz; then tar xzf "$RUNNER_TEMP/pieces-grace.tgz" -C e2e/results/tutorials; fi
           # The trailer records Grace's reading from the English night in every language (trailer/capture.ts).
@@ -234,7 +254,8 @@ jobs:
       # A line no one has translated yet (a script's new line, what Ruth says in
       # the readings) is translated here by Gemini, so the language is still
       # filmed; translate-lines.ts does nothing when every line is translated.
-      # The translated file is kept with the job, to commit. A line that could
+      # The release keeps the line (put-in-release.ts), so that the next filming
+      # says it the same way and films nothing again for it. A line that could
       # not be translated stops only the videos that say it.
       - name: Translate the lines this language lacks
         if: ${{ matrix.language != 'en' }}
@@ -243,10 +264,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           status=0
-          npx tsx e2e/tutorials/translate-lines.ts "$LANGUAGE" || status=$?
-          if ! git diff --quiet -- e2e/tutorials/lines; then
+          npx tsx e2e/tutorials/translate-lines.ts "$LANGUAGE" --kept "$RUNNER_TEMP/release" || status=$?
+          # A language's first file is untracked, which git diff does not see.
+          if [ -n "$(git status --porcelain -- e2e/tutorials/lines)" ]; then
             mkdir -p "$RUNNER_TEMP/lines" && cp "e2e/tutorials/lines/$LANGUAGE.json" "$RUNNER_TEMP/lines/"
-            echo "::notice::Lines translated on the runner: commit e2e/tutorials/lines/$LANGUAGE.json from the job's lines-$LANGUAGE artifact"
+            echo "::notice::Some lines of $LANGUAGE are not in e2e/tutorials/lines/$LANGUAGE.json; its release keeps them (lines-$LANGUAGE.json)"
           fi
           exit "$status"
       - name: Keep the lines translated here
@@ -259,6 +281,12 @@ jobs:
       # The frame check is Claude Code, as Sonnet, signed in with the Claude plan's token (frame-check.ts).
       - name: Claude Code, for the frame check
         run: npm install -g @anthropic-ai/claude-code@2.1.354
+      # The problems of the videos that wait for an answer: each new film is looked at for those of its video, and a
+      # video that Claude changes now waits for that change (docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md).
+      - name: The open problems of the videos
+        if: ${{ !inputs.test && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        run: node e2e/tutorials/films-in.mjs --open "$RUNNER_TEMP/open.json"
       - name: Try every video, and film the ones that changed
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -267,14 +295,14 @@ jobs:
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
           VIDEOS: ${{ inputs.videos }}
         # VIDEOS is split into ids on purpose.
-        run: npx tsx e2e/tutorials/nightly.ts --language "$LANGUAGE" --release "$RUNNER_TEMP/release" --out "$RUNNER_TEMP/out" $VIDEOS
+        run: npx tsx e2e/tutorials/nightly.ts --language "$LANGUAGE" --release "$RUNNER_TEMP/release" --out "$RUNNER_TEMP/out" --open "$RUNNER_TEMP/open.json" ${{ inputs.test && '--test' || '' }} $VIDEOS
       - name: Put the new films in the release
         id: release
         if: ${{ !cancelled() && !inputs.test }}
         run: npx tsx e2e/tutorials/put-in-release.ts "$LANGUAGE" "$RUNNER_TEMP/out"
       # The intake takes them in and the publish puts them up on YouTube now (decision 192).
       - name: Tell LangQuest the new films are in
-        if: ${{ !cancelled() && !inputs.test && github.ref == 'refs/heads/main' && ((steps.release.outputs.films != '' && steps.release.outputs.films != '0') || (steps.release.outputs.held != '' && steps.release.outputs.held != '0')) }}
+        if: ${{ !cancelled() && !inputs.test && github.ref == 'refs/heads/main' && ((steps.taken.outputs.films != '' && steps.taken.outputs.films != '0') || (steps.release.outputs.films != '' && steps.release.outputs.films != '0') || (steps.release.outputs.held != '' && steps.release.outputs.held != '0')) }}
         run: node e2e/tutorials/films-in.mjs
       # A refusal only a person can fix, for the ops dashboard's Needs attention (needs-you.mjs).
       - name: What needs a person
@@ -308,6 +336,17 @@ jobs:
           path: ${{ runner.temp }}/out/status-${{ matrix.language }}.json
           if-no-files-found: ignore
           retention-days: 7
+      # The test film itself, with what the release will say of it, for when the fix is merged (take-test-films.ts).
+      - name: Keep the test film
+        if: ${{ always() && inputs.test }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: new-film-${{ matrix.language }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 7
+          # Films are packed already.
+          compression-level: 0
       # A video that failed or was held turns this job red, and has a problem of its own on the dashboard; the job's
       # own issue is for a night that did not get to the end, and closes when one does (nightly-report.mjs filmsStatus).
       - name: Tell the issues

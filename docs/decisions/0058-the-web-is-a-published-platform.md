@@ -93,3 +93,10 @@ keep opening the web app.
 
 Amended (2026-11-06, Caleb Koster): the web app's address is now
 `app.langquest.org`, with `next.langquest.org` as an alias (210).
+
+Amended (2026-12-23, Carl Sauder): since the web app cannot open without a
+connection, it no longer offers to keep anything for offline: no download
+buttons, no "On this device", and a Sync screen that says to keep the page open
+if the connection drops. It keeps a person's work and their own passages'
+recordings as before
+(docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).

@@ -12,6 +12,8 @@
 // No session reads the web or has a shell: they read the repository and their folder, and write their own file.
 // The old lead started its scouts with the Agent tool, ended its turn, and the job stopped them (12-11 audit).
 
+import { MAY_FILE } from './research-topics.mjs';
+
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const clip = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 
@@ -142,7 +144,7 @@ ${PEOPLE}
 Read ${out}/facts.json, ${out}/plan.json and each scout's notes in ${out}/scouts/ (a scout that ran out of time may have left none). Then:
 1. A scout's place is a claim. Open each place and read the code yourself. Keep only what you can show with file:line.
 2. Look in the items of facts.json before you write: an item an earlier run found keeps its tag. Write it again only when something changed.
-3. Give each thing found a decision and an action, as the skill says. Recommend little.
+3. Give each thing found a decision and an action, as the skill says. ${MAY_FILE}
 
 ${SAFETY}
 

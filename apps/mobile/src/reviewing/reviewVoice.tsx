@@ -6,7 +6,7 @@
 // useRecorder (the clip lands in the blob store and is named only by the
 // review that keeps it, decision 30); playback is useClip's (audio/useClip.ts),
 // so starting one stops every other player.
-import { useRef, type ReactNode } from 'react';
+import { useInsertionEffect, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { AudioLanguage } from '../audio/audioTally';
 import { Text } from '../ui/text';
@@ -22,7 +22,8 @@ import { txt } from '../ui/textStyles';
 import type { VoiceAnswer } from './capture';
 import { lift } from '../ui/shadow';
 import { C, onColor, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { useRecorder, type RecordedCard } from '../recording/useRecorder';
+import { useRecorder } from '../recording/useRecorder';
+import type { RecordedCard } from '../recording/useTakeDelivery';
 import { useRecordingSeconds } from '../recording/useRecordingSeconds';
 import { MicRefused } from '../recording/micRefused';
 import { canSpeak, synth, Utterance } from './speech';
@@ -66,7 +67,7 @@ export function BigMic(props: {
   language?: AudioLanguage | null;
 }) {
   const latest = useRef(props);
-  latest.current = props;
+  useInsertionEffect(() => { latest.current = props; });
   const persist = (card: RecordedCard) => { latest.current.onClip({ hash: card.ref.hash, durationMs: card.durationMs, format: card.ref.format }); };
   const rec = useRecorder(persist, undefined, props.language);
   const elapsed = useRecordingSeconds(rec.manualOn);
@@ -141,6 +142,9 @@ export function AgainBtn(props: { label: string; icon?: IconName; onPress: () =>
  * reads as a choice, not a step. With `tile` the icon sits in a round tile
  * and the label is dark (Ryder's "Record a listener retelling"). `right` is
  * the word at its end, usually "optional" (review.shared.optional) or "Change".
+ * The label is the app's own words and takes the lines it needs: at two,
+ * Tagalog lost the last word of the retelling's (LAN-601). `sub` can be what
+ * the reviewer typed, so it stays at two.
  */
 export function DashedRow(props: { icon: IconName; label: string; sub?: string; right?: string; onPress: () => void; tile?: boolean; done?: boolean; trailing?: ReactNode;
   /** What help mode says tapping it does, where `sub` (its line otherwise) is what was given rather than that. */ help?: string }) {
@@ -152,7 +156,7 @@ export function DashedRow(props: { icon: IconName; label: string; sub?: string; 
         <View style={[styles.tile, props.done && { backgroundColor: TINT.green }]}><Ico name={props.icon} size={22} color={props.done ? TINT.greenText : C.primary} /></View>
       ) : <Ico name={props.icon} size={24} color={props.done ? TINT.greenText : C.muted} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.dashedLabel, props.tile || props.done ? { color: C.dark } : null]} numberOfLines={2}>{props.label}</Text>
+        <Text style={[styles.dashedLabel, props.tile || props.done ? { color: C.dark } : null]}>{props.label}</Text>
         {props.sub ? <Text style={txt.xs} numberOfLines={2}>{props.sub}</Text> : null}
       </View>
       {props.trailing}

@@ -451,8 +451,8 @@ document.addEventListener('keydown', (e) => {
  * tab or a choice the research team asks. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
-export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
-  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
+export const QUEUE_CONTROLS = ['data-decision', 'data-cr-do', 'data-au-set', 'data-au-same', 'data-cr-files', 'data-sg', 'data-keep', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
+  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-day-accept', 'data-day-tick', 'data-day-more', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
   // A report's or an email's mark, Turn into an issue, and the emails' tabs (pageReports.ts reportMarks, contactEmailsHtml).
   'data-rpmark', 'data-rpissue', 'data-cmtab'];
 /**
@@ -460,7 +460,7 @@ export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'dat
  * warning or start a job early (Not an issue, Run now). A new control goes in one list or the other
  * (`test/meters.test.ts`).
  */
-export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
+export const FOLDED_CONTROLS = ['data-cr-id', 'data-shots', 'data-close-shots', 'data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
   'data-mark', 'data-vzoom', 'data-vfit', 'data-vclose', 'data-voice', 'data-goto', 'data-range', 'data-key', 'data-lookup', 'data-h', 'data-s', 'data-t', 'data-l',
   'data-kind', 'data-ver', 'data-langreq', 'data-done', 'data-href', 'data-help', 'data-help-key', 'data-rday', 'data-text', 'data-copy-code', 'data-chart', 'data-tabgo', 'data-close-out', 'data-filming-cancel', 'data-on', 'data-ask-page', 'data-ask-title',
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
@@ -470,8 +470,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-reread', 'data-again-issues', 'data-more-rows', 'data-ptab',
   // The range and Close of the Claude plan window in the top line (pagePlanLine.ts): outside every part.
   'data-pldays', 'data-plclose',
-  // Remove on an address that gets copies of reports by email (pageOpsRender.ts forwarding).
-  'data-fwd-remove',
+  // The grid of the page Emails to the team (pageTeamEmails.ts): Remove, a checkmark, a history and its window's close.
+  'data-fwd-remove', 'data-fwd-kind', 'data-fwd-to', 'data-te-kind', 'data-te-to', 'data-te-close',
   // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.
   'data-ilview', 'data-ilh', 'data-ilzoom', 'data-ilclose',
   // The agents' lanes on a user issue's card (pageFlow.ts): show or hide them.
@@ -480,6 +480,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-lnview', 'data-lnh', 'data-lnzoom', 'data-lnclose',
   // The Uploads page's grid of languages (pageUploads.ts): Show all.
   'data-upall',
+  // Whose numbers the People and organizations page's charts show (pageGrowth.ts).
+  'data-grwho',
   // The line of merges on the Releases page (pageReleaseLineDraw.ts): filters, zoom and the change to look at.
   'data-rl-a', 'data-rl-all', 'data-rl-clear', 'data-rl-g', 'data-rl-ga', 'data-rl-go', 'data-rl-goto', 'data-rl-h', 'data-rl-i', 'data-rl-k', 'data-rl-on', 'data-rl-s', 'data-rl-v',
   'data-rl-za', 'data-rl-zb', 'data-rl-zoom',
@@ -491,10 +493,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-upmode', 'data-upsize', 'data-uplang',
   // The Issues page (pageIssueList.ts): find, the state and label lists, Show all, and the open issue's Close.
   'data-ixq', 'data-ixstate', 'data-ixlabel', 'data-ixall', 'data-ixclose',
-  // Where every tutorial video is (pageVideoStages.ts), in the page's summary: the view, a stage and its panel, a video, a number, and a start.
-  'data-vsview', 'data-stage', 'data-vsclose', 'data-vsall', 'data-vsv', 'data-vsset', 'data-v', 'data-vsstart', 'data-vsrun',
-  // The slider of the videos' last 72 hours (pageVideoReplay.ts).
-  'data-vrplay', 'data-vrnow'];
+  // The videos' stages on the Videos and issues map (pageStageVideos.ts).
+  'data-video'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 

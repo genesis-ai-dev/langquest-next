@@ -380,6 +380,17 @@ export function helpBinRow(rows: readonly SlotRow[]): number {
 }
 
 /**
+ * Whether the bin a row shows is the one at the end of the card, where the +
+ * marks sit: the marks on the lines beside that row are hidden, so none
+ * covers the bin or takes its tap (LAN-645). The bins stay on their sides in
+ * every language (-1: the right-hand one, 1: the left-hand one), while the
+ * marks follow the reading direction. `helpBin`: help shows the left-hand one.
+ */
+export function binUnderMarks(open: -1 | 0 | 1, helpBin: boolean, rtl: boolean): boolean {
+  return rtl ? open === 1 || helpBin : open === -1;
+}
+
+/**
  * A stable key for each row: a part by its recording (a second copy of the
  * same recording counted on), a gap by the part it is before. A part keeps
  * its key when it moves, so its row is moved, not drawn again.

@@ -5,13 +5,19 @@ import { handleBlobs, type BlobDeps } from './blobs';
 import type { Edge } from './edgeCache';
 import { handleHelpAudio } from './helpAudio';
 import { handleTutorialVideo } from './tutorialVideos';
-import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, type ReviewDeps } from './tutorialReview';
+import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, TRUTH_PATH, type ReviewDeps } from './tutorialReview';
 import { handleOrgExports, type ExportDeps } from './orgExports';
 import { handleBackups, isBackupPath, type BackupDeps } from './backups';
+import { handleContentAssistant, isAssistantPath, type AssistantDeps } from './contentAssistant';
+import { handleContentSources, isSourcePath, type SourceDeps } from './contentSources';
+import { handleContentRequests, isContentPath, type ContentDeps } from './contentRequests';
 import { handleDbl, type DblDoorDeps } from './dbl';
 import { FILMED_PATH, handleTutorialFilmed, type FilmedDeps } from './tutorialFilmed';
 import { handleUserIssues, USER_ISSUES_PATH, type UserIssuesDeps } from './userIssues';
+import { FLOW_PATH, handleFlow, type FlowDoorDeps } from './flowDoor';
+import { handleMapChat, MAP_CHAT_PATH, type MapChatDeps } from './mapChatDoor';
 import { CARD_QUESTIONS_PATH, handleCardQuestions, type CardQuestionsDeps } from './cardQuestions';
+import { handleStuckLook, STUCK_LOOK_PATH, type StuckLookDeps } from './stuckLook';
 import { handleIssues, ISSUES_PATH, type IssuesDeps } from './issuesDoor';
 import { handleMergeChecks, MERGE_CHECKS_PATH, type MergeChecksDeps } from './mergeChecks';
 import { handleTimingJobs, TIMING_JOBS_PATH, type TimingJobsDeps } from './timingJobs';
@@ -59,10 +65,22 @@ export interface ApiDeps {
   backups?: BackupDeps;
   /** The Digital Bible Library door (`/api/orgs/:org/dbl/`, dbl.ts): an organization's key and the Bibles it opens; without it those routes answer 503. */
   dbl?: DblDoorDeps;
+  /** The files an organization sends to the LangQuest team (contentRequests.ts); without it those routes answer 503. */
+  contentRequests?: ContentDeps;
+  /** An organization's own website, app or API, read for its admin (contentSources.ts); without it those routes answer 503. */
+  contentSources?: SourceDeps;
+  /** The assistant that writes the rules of an organization's content (contentAssistant.ts); it says it is off while it has no key. */
+  contentAssistant?: AssistantDeps;
   /** The watch for user issues (`/api/user-issues`, userIssues.ts); without it that route answers 503. */
   userIssues?: UserIssuesDeps;
   /** Questions from the ops dashboard's cards (`/api/card-questions`, cardQuestions.ts); without it that route answers 503. */
   cardQuestions?: CardQuestionsDeps;
+  /** Claude's look for stuck work (`/api/stuck-look`, stuckLook.ts); without it that route answers 503. */
+  stuckLook?: StuckLookDeps;
+  /** The GitHub machine that answers in the chat on the dashboard's map (`/api/map-chat/<id>`, mapChatDoor.ts). */
+  mapChat?: MapChatDeps;
+  /** The GitHub machine that checks a draft of that map and merges an approved one (`/api/flow/<id>`, flowDoor.ts). */
+  flow?: FlowDoorDeps;
   /** The after-merge check of the dashboard's open items (`/api/merge-checks`, mergeChecks.ts); without it that route answers 503. */
   mergeChecks?: MergeChecksDeps;
   /** The team's issues for the jobs on GitHub Actions (`/api/issues`, issuesDoor.ts); without it that route answers 503. */
@@ -109,8 +127,8 @@ function withCors(request: Request, res: Response): Response {
   if (!origin || !LOCAL_ORIGIN.test(origin)) return res;
   const headers = new Headers(res.headers);
   headers.set('access-control-allow-origin', origin);
-  headers.set('access-control-allow-headers', 'authorization, if-none-match, content-type, range, x-backup-size');
-  headers.set('access-control-expose-headers', 'etag, x-as-of, content-range, accept-ranges, content-length');
+  headers.set('access-control-allow-headers', 'authorization, if-none-match, content-type, range, x-backup-size, x-crc32');
+  headers.set('access-control-expose-headers', 'etag, x-as-of, content-range, accept-ranges, content-length, x-source');
   headers.set('vary', 'origin');
   return new Response(res.body, { status: res.status, headers });
 }
@@ -142,7 +160,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   }
   if (url.pathname.startsWith('/api/help-audio/')) return handleHelpAudio(request, deps.blobs?.bucket, deps.edge);
   if (url.pathname.startsWith('/api/tutorials/')) return handleTutorialVideo(request, deps.blobs);
-  if (url.pathname === REVIEW_PATH || url.pathname === FIXES_PATH || url.pathname.startsWith(PICTURES_PATH)) {
+  if (url.pathname === REVIEW_PATH || url.pathname === FIXES_PATH || url.pathname === TRUTH_PATH || url.pathname.startsWith(PICTURES_PATH)) {
     return deps.tutorialReview ? handleTutorialReview(request, { ...deps.tutorialReview, pictures: deps.blobs?.bucket }) : json(503, { error: 'The tutorial review is not set up here.' });
   }
   if (url.pathname.startsWith(PICTURE_PATH)) return handleTutorialPicture(request, deps.blobs?.bucket, deps.blobs?.serviceKey);
@@ -157,6 +175,9 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === ISSUES_PATH) return deps.issues ? handleIssues(request, deps.issues) : json(503, { error: 'The issues door is not set up here.' });
   if (url.pathname === MERGE_CHECKS_PATH) return deps.mergeChecks ? handleMergeChecks(request, deps.mergeChecks) : json(503, { error: 'The after-merge check is not set up here.' });
   if (url.pathname === CARD_QUESTIONS_PATH) return deps.cardQuestions ? handleCardQuestions(request, deps.cardQuestions) : json(503, { error: 'Questions from the ops dashboard are not set up here.' });
+  if (url.pathname === STUCK_LOOK_PATH) return deps.stuckLook ? handleStuckLook(request, deps.stuckLook) : json(503, { error: 'Claude\'s look for stuck work is not set up here.' });
+  if (url.pathname.startsWith(MAP_CHAT_PATH)) return deps.mapChat ? handleMapChat(request, deps.mapChat) : json(503, { error: 'The chat on the map is not set up here.' });
+  if (url.pathname.startsWith(FLOW_PATH)) return deps.flow ? handleFlow(request, deps.flow) : json(503, { error: 'The approval of a draft is not set up here.' });
   if (url.pathname === FILMED_PATH) return deps.tutorialFilmed ? handleTutorialFilmed(request, deps.tutorialFilmed) : json(503, { error: 'The tutorial intake is not set up here.' });
   if (url.pathname === JOIN_PATH) return deps.join ? handleJoin(request, deps.join) : json(503, { error: 'Nearby sync is not set up here yet.' });
   if (isNearbyPath(url.pathname)) return deps.nearby ? handleNearby(request, deps.nearby) : json(503, { error: 'Nearby sync is not set up here yet.' });
@@ -167,6 +188,9 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (/^\/api\/orgs\/[^/]+\/dbl\//.test(url.pathname)) {
     return deps.dbl ? handleDbl(request, deps.dbl) : json(503, { error: 'The Digital Bible Library is not set up here.' });
   }
+  if (isContentPath(url.pathname)) return deps.contentRequests ? handleContentRequests(request, deps.contentRequests) : json(503, { error: 'Content requests are not set up here.' });
+  if (isAssistantPath(url.pathname)) return deps.contentAssistant ? handleContentAssistant(request, deps.contentAssistant) : json(200, { on: false });
+  if (isSourcePath(url.pathname)) return deps.contentSources ? handleContentSources(request, deps.contentSources) : json(503, { error: 'Content sources are not set up here.' });
   if (isBackupPath(url.pathname)) return deps.backups ? handleBackups(request, deps.backups) : json(503, { error: 'Backups are not set up here.' });
   if (/^\/api\/orgs\/[^/]+\/exports(\/|$)/.test(url.pathname) || url.pathname.startsWith('/api/org-exports/')) {
     return deps.orgExports ? handleOrgExports(request, deps.orgExports) : json(503, { error: 'Exports are not set up here.' });

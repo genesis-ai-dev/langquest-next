@@ -57,3 +57,9 @@ leave them on a build with a bug that costs more than a copy taken again
 (then look for updates whose runtime and reducer match, or let the person
 choose), or field records show the start look missing updates that
 `ON_LOAD` caught.
+
+Amended (2026-12-23, Carl Sauder): "nothing once it holds anything from the
+server" stays the rule for a person who is set, on Share nearby and the quiet
+room. The join itself no longer follows it: a phone that held the team before
+takes the copy over older data, and keeps newer
+(docs/decisions/2026-12-23-someone-new-can-join-on-a-phone-that-held-the-team-before.md).

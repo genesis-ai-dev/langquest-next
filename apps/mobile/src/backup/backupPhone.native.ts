@@ -19,7 +19,7 @@ import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { backupCryptoOf, type BackupAes } from './backupCryptoModel';
 import { heldOf, heldIn, notHeld, readHeld, type BackupIds } from './backupHeld';
-import { BackupStopped, backupFileName, backupRecords, cardOf, cardsIn, goesWithPhone, pickerStart, type FolderTrouble, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupWaiting, type PreparedSeal, type SaveAsk } from './backupModel';
+import { BackupStopped, backupFileName, backupRecords, cardOf, cardsIn, folderPlace, goesWithPhone, pickerStart, stickStarts, type FolderAt, type FolderTrouble, type BackupOutcome, type BackupRecord, type BackupRecords, type BackupSaved, type BackupWaiting, type PreparedSeal, type SaveAsk, type StickNow } from './backupModel';
 
 /**
  * Backups on an Android phone or an iPhone (docs/backups.md): save one to a folder the person
@@ -171,7 +171,7 @@ function isThere(dir: () => Directory): boolean {
 }
 
 /** The cards and sticks in the phone now (`cardsIn`); null when it does not say, as on an iPhone. */
-export async function cardsHere(): Promise<string[] | null> {
+async function cardsHere(): Promise<string[] | null> {
   if (Platform.OS !== 'android') return null;
   try {
     return cardsIn(await new File('file:///proc/self/mounts').text());
@@ -180,12 +180,62 @@ export async function cardsHere(): Promise<string[] | null> {
   }
 }
 
-/** Where the picker opens for this person's kept folder, or for a backup saved by hand: the last one's folder, or the card or stick that is in. */
+/** The sticks in an iPhone, by name; null where it cannot say (a build made before it could, and Android, which has `cardsHere`). */
+const sticksIn = (): string[] | null => (Platform.OS === 'ios' ? backupNative?.sticks?.() ?? null : null);
+
+/** A folder picked on an iPhone, with the way back to it while it is still open to the app; its address alone opens nothing on a stick. */
+async function folderAt(uri: string): Promise<FolderAt> {
+  const way = Platform.OS === 'ios' ? await backupNative?.keepWay?.(uri).catch(() => null) : null;
+  return { uri, ...(way ? { way } : {}) };
+}
+
+/** That folder open to the app again with no picker; null with its stick out, the folder gone, or no way kept. */
+async function reached(at: FolderAt | null): Promise<string | null> {
+  return Platform.OS === 'ios' && at?.way ? await backupNative?.takeWay?.(at.way).catch(() => null) ?? null : null;
+}
+
+async function startsFor(actorId: string, what: 'kept' | 'saved'): Promise<FolderAt[]> {
+  const { saved } = await readRecords(actorId);
+  return stickStarts(what, await keptFolder(actorId), saved?.dir ? { uri: saved.dir, ...(saved.way ? { way: saved.way } : {}) } : null);
+}
+
+/**
+ * Where the picker opens for this person's kept folder, or for a backup saved by hand: the last one's folder, or the card or stick
+ * that is in. An iPhone's opens on no stick an app has not been let into, so there it is the folder used last on one, once reached.
+ * Without a way to it the iPhone is left to itself: it opens in the folder picked last, a stick's too.
+ */
 async function startFor(actorId: string, what: 'kept' | 'saved'): Promise<string | undefined> {
+  if (Platform.OS !== 'android') {
+    const starts = await startsFor(actorId, what);
+    for (const at of starts) {
+      const uri = await reached(at);
+      if (uri) return uri;
+    }
+    return starts[0] && folderPlace(starts[0].uri) !== 'removable' ? starts[0].uri : undefined;
+  }
   const kept = await keptFolder(actorId);
   const uri = what === 'kept' ? kept?.uri : (await readRecords(actorId)).saved?.dir;
-  if (Platform.OS !== 'android') return what === 'kept' && uri ? uri : undefined;
   return pickerStart(await cardsHere() ?? [], uri ? { uri, there: isThere(() => new Directory(uri)) } : null, what === 'saved' && kept?.on ? kept.uri : null);
+}
+
+/** What the sheet says before the picker opens: whether a stick is in, and whether the picker opens on it (or on Android's card) by itself. */
+export async function stickNow(actorId: string, what: 'kept' | 'saved'): Promise<StickNow> {
+  if (Platform.OS === 'android') return { names: null, opens: !!(await cardsHere())?.length };
+  const names = sticksIn();
+  // Where the build cannot say, one used before is where the iPhone opens by itself.
+  const at = names ? await startFor(actorId, what) : (await startsFor(actorId, what))[0]?.uri;
+  return { names, opens: at !== undefined && folderPlace(at) === 'removable' };
+}
+
+/**
+ * An iPhone's kept folder with no picker, to bring up to date: `out` when its stick is not in, as far
+ * as the phone can say. Null has the person pick it: a build with no way back, or the folder is gone.
+ */
+export async function keptHere(actorId: string): Promise<Directory | 'out' | null> {
+  const kept = await keptFolder(actorId);
+  const uri = await reached(kept);
+  if (uri) return new Directory(uri);
+  return kept && folderPlace(kept.uri) === 'removable' && sticksIn()?.length === 0 ? 'out' : null;
 }
 
 /** The system's folder picker; null when the person backed out. */
@@ -418,7 +468,8 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
     const summary = summaryOf(written.index);
     const kept = await keptFolder(ask.actorId);
     const withPhone = goesWithPhone(dir.uri, kept?.on ? kept.uri : null);
-    await keepRecord(ask.actorId, { at: ask.now, where: 'file', ...summary, parts: written.parts, ...(withPhone ? { withPhone } : {}), ...(cardOf(dir.uri) ? { dir: dir.uri } : {}) });
+    const stick = folderPlace(dir.uri) === 'removable' ? await folderAt(dir.uri) : null;
+    await keepRecord(ask.actorId, { at: ask.now, where: 'file', ...summary, parts: written.parts, ...(withPhone ? { withPhone } : {}), ...(stick ? { dir: stick.uri, ...(stick.way ? { way: stick.way } : {}) } : {}) });
     // One saved on the phone itself is lost with it, so what an older one kept apart holds still counts.
     if (!withPhone) await (await getStore()).setMeta(heldKey(ask.actorId, 'apart'), JSON.stringify(heldOf(ids)));
     diag({ ms: Date.now() - started, kdfMs, ...summary, bytes: written.bytes, parts: written.parts, pieces: written.pieces, ...signing.n }, { event: 'save', outcome: 'ok', ...signing.t });
@@ -435,7 +486,7 @@ export async function saveBackup(ask: SaveAsk, dir: Directory, sealed?: Promise<
 // ---- Keep a backup in a folder ----------------------------------------------------------------
 
 /** `lost`: it stopped by itself, its key gone from this phone, and no one has been told yet. */
-export interface KeptFolder { uri: string; on: boolean; lost?: boolean }
+export interface KeptFolder extends FolderAt { on: boolean; lost?: boolean }
 
 /** What the Keystore keeps for the folder: the header and data key, and whether the header changed since the folder last took it. */
 interface KeptSeal { header: BackupHeader; dataKey: string; newHeader?: boolean }
@@ -523,7 +574,7 @@ export async function keepFolder(ask: SaveAsk, dir: Directory, sealed?: Promise<
   } catch (e) {
     return { outcome: outcomeOf(e, 'gone') };
   }
-  const kept: KeptFolder = { uri: dir.uri, on: true };
+  const kept: KeptFolder = { ...await folderAt(dir.uri), on: true };
   await keptKeys.setItem(folderSealKey(ask.actorId), JSON.stringify(stored));
   await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify(kept));
   // Handed what was just written, not left to read it back: while other reads run, as they do when
@@ -539,8 +590,8 @@ export async function keepFolder(ask: SaveAsk, dir: Directory, sealed?: Promise<
 /** Its address stays, so the picker opens there when it is turned on again. */
 export async function stopFolder(actorId: string, lost = false): Promise<void> {
   await keptKeys.removeItem(folderSealKey(actorId));
-  const uri = (await keptFolder(actorId))?.uri ?? '';
-  await (await getStore()).setMeta(folderKey(actorId), JSON.stringify({ uri, on: false, ...(lost ? { lost } : {}) } satisfies KeptFolder));
+  const { uri, way } = await keptFolder(actorId) ?? { uri: '' };
+  await (await getStore()).setMeta(folderKey(actorId), JSON.stringify({ uri, ...(way ? { way } : {}), on: false, ...(lost ? { lost } : {}) } satisfies KeptFolder));
 }
 
 /** The person has read that the copy stopped by itself: it is off, as one they turned off. */
@@ -594,8 +645,8 @@ export function onKeptUpdated(heard: () => void): () => void {
  * the folder is on but its key is not on this phone, as after a phone is set up again from its
  * maker's own backup, which leaves the key out: it goes off, so the screen offers to turn it on again,
  * where the password opens it. In the background no one hears that, so Me and the fold say it
- * (`lost`). Android finds the folder by its address; an iPhone, which keeps no access to it once
- * the app closes, has the person pick it (`picked`), and the picker starts there next time. On
+ * (`lost`). Android finds the folder by its address; an iPhone keeps no access to it by that once
+ * the app closes, so it is reached first (`keptHere`), or picked by the person (`picked`). On
  * Android a person picks one when the folder was renamed or removed, or for another card.
  */
 export async function updateFolder(ask: Omit<SaveAsk, 'plainNames'>, picked?: Directory): Promise<BackupSaved> {
@@ -672,7 +723,9 @@ async function bringUpToDate(ask: Omit<SaveAsk, 'plainNames'>, kept: KeptFolder,
     if (moved || stored.newHeader === true) await headerTaken(ask.actorId, header);
     await folderKnown(ask.actorId, header.id, wrote.seq);
     await store.setMeta(heldKey(ask.actorId, 'folder'), JSON.stringify(heldOf(ids)));
-    if (picked && picked.uri !== kept.uri) await (await getStore()).setMeta(folderKey(ask.actorId), JSON.stringify({ uri: picked.uri, on: true } satisfies KeptFolder));
+    // Another folder now, or one kept before this build could find its way back to it.
+    const at = picked ? await folderAt(picked.uri) : null;
+    if (at && (at.uri !== kept.uri || (at.way && !kept.way))) await store.setMeta(folderKey(ask.actorId), JSON.stringify({ ...at, on: true } satisfies KeptFolder));
     const summary = summaryOf([wrote.index]);
     const { only } = wrote;
     await keepRecord(ask.actorId, { at: ask.now, where: 'folder', ...summary, parts: 1, ...(only.changes + only.recordings > 0 ? { only } : {}) });

@@ -12,7 +12,7 @@ import {
 } from '@langquest-next/core';
 import { stateLabel } from '../i18n/coreText';
 import { t } from '../i18n';
-import { checkName } from '../flows/kindsModel';
+import { checkName, reviewTeamName } from '../flows/kindsModel';
 import type { IconName } from '../ui/kit';
 import { hiddenText } from '../moderation/model';
 import { storedAnswerText } from '../reviewing/capture';
@@ -318,7 +318,7 @@ export function describeEntry(e: RecordEntry, o: {
       return { icon: 'edit', color: C.primary, title: t('passage.record.entry.revisedAfter', { kind: kindName(kinds, e.review.kindId) }), sub: said(e.response.note ?? ''), who };
     case 'request': {
       const r = e.request;
-      const teamOf = () => r.team?.name || undefined;
+      const teamOf = (teamId: string) => reviewTeamName(teamId, r.team?.name ?? '', kinds) || undefined;
       const status = r.status === 'open' ? t('passage.record.entry.status.open')
         : r.status === 'done' ? t('passage.record.entry.status.done') : t('passage.record.entry.status.withdrawn');
       return {
@@ -489,13 +489,6 @@ export function questionTypeLabel(type: QuestionSpec['type']): string {
 /** Yes/No -> Text -> 1–5 -> Yes/No. */
 export function nextQuestionType(type: QuestionSpec['type']): QuestionSpec['type'] {
   return type === 'yesno' ? 'text' : type === 'text' ? 'rating' : 'yesno';
-}
-
-/** The message someone without the app would get (ASK-3). */
-export function guestMessage(o: { name: string; passage: string; language: string }): string {
-  const name = o.name.trim();
-  return name ? t('passage.record.guestMessage', { name, passage: o.passage, language: o.language })
-    : t('passage.record.guestMessageNoName', { passage: o.passage, language: o.language });
 }
 
 /**

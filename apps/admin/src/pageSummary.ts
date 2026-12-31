@@ -411,8 +411,6 @@ function drawSummary() {
   sumQueued = true;
   requestAnimationFrame(() => {
     sumQueued = false;
-    // While a person drags or plays the videos' last 72 hours, the refresh waits (pageVideoReplay.ts).
-    if (vrBusy()) { setTimeout(drawSummary, 1000); return; }
     drawSummaryNow();
   });
 }
@@ -421,7 +419,7 @@ function drawSummaryNow() {
   const el = $('sum');
   if (!el) return;
   drawFold();
-  if (v.name !== 'group') { if (v.name === 'all' || v.name === 'map') sayVerdict(null); redraw(el, ''); return; }
+  if (v.name !== 'group') { if (v.name === 'all' || v.name === 'map' || v.name === 'stages') sayVerdict(null); redraw(el, ''); return; }
   const g = SECTIONS.find((s) => s.id === v.id);
   if (!g || !g.parts.length) { sayVerdict(null); redraw(el, ''); return; }
   const c = pageActs(g);

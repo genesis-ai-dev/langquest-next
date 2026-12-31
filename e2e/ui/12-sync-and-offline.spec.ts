@@ -9,6 +9,7 @@
 // it waits until the device has caught up with the server (`caughtUp`), as a
 // person's device would have before they set out.
 import type { Page, Route } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   button, byId, expect, expectNothingRefused, expectSent, expectSyncIdle, openAs, screenText, syncNow, tab, test, text, useWorld
 } from './support';
@@ -29,6 +30,8 @@ const updates = (page: Page) => page.getByRole('button', { name: /^Updates/ }).l
 
 test('SYNC-001 The Sync screen, online', async ({ page }) => {
   const w = world();
+  // With Ready for offline, a phone's; the web's own screen is WEB-029.
+  await asPhone(page);
   await openAs(page, w, 'TRANS');
   await caughtUp(page, w, 'TRANS');
   await openSync(page);
@@ -41,9 +44,11 @@ test('SYNC-001 The Sync screen, online', async ({ page }) => {
   await button(page, 'What works offline').click();
   await expect(text(page, 'Always on this device')).toBeVisible();
   await expect(text(page, 'Needs a connection')).toBeVisible();
-  // Two folds, each one line: Uploads, and Ready for offline, which counts what is still coming down until it is here.
+  // The fold's own line says how ready this device is; no card inside it says it again (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
+  await expect(text(page, 'Kept passages')).toHaveCount(0);
+  // Two folds, each one line: Uploads, and Ready for offline, which says what is left and that it downloads until it is here.
   await expect(button(page, /^Uploads\. All uploaded/)).toBeVisible();
-  await expect(button(page, /^Ready for offline\. /)).not.toHaveAccessibleName(/to receive/, { timeout: 60_000 });
+  await expect(button(page, /^Ready for offline\. /)).not.toHaveAccessibleName(/to download|Downloading/, { timeout: 60_000 });
   // Nothing refused, so no fold says so; and nothing is said twice (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
   await expect(button(page, /^(Refused by the server|Downloads|Details)/)).toHaveCount(0);
   const here = await logHere(page, w);
@@ -87,7 +92,11 @@ test('SYNC-003 Waiting work is listed until it goes', async ({ page, context }) 
   await uploads.click();
   // One row, the passage (design principle 11): no event's name, and nothing for each note.
   await expect(text(page, 'Waiting to upload')).toBeVisible();
-  await expect(button(page, new RegExp(`^${w.passages['P-SUBMITTED'].label}`))).toContainText('Saved on this device');
+  // The fold's line says for all of them that they are saved here; the row does not say it again.
+  await expect(uploads).toHaveAccessibleName(/Saved on this device$/);
+  const waitingRow = button(page, new RegExp(`^${w.passages['P-SUBMITTED'].label}`));
+  await expect(waitingRow).toBeVisible();
+  await expect(waitingRow).not.toContainText('Saved on this device');
   expect(await screenText(page)).not.toContain('NoteAdded');
   await setOffline(context, false);
   await expect(uploads).toHaveAccessibleName(/All uploaded/, { timeout: 30_000 });
@@ -135,11 +144,11 @@ test('SYNC-007 My Work\'s sync icon says the state and what waits', async ({ pag
   await addNote(page, w, 'P-SUBMITTED', 'SYNC-007 offline note');
   await toTab(page, 'work');
   const chip = syncChip(page);
-  await expect(chip).toHaveAccessibleName(/^Offline, \d+ to send$/);
+  await expect(chip).toHaveAccessibleName('Offline, 1 passage waiting to upload');
   const box = await chip.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(48);
   await chip.click();
-  await expect(page.getByRole('heading', { name: 'Sync and offline', exact: true }).locator('visible=true')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sync', exact: true }).locator('visible=true')).toBeVisible();
   await setOffline(context, false);
   await expectSent(page, w);
   await toTab(page, 'work');
@@ -190,6 +199,7 @@ test('SYNC-009 A translator records and publishes offline @p0', async ({ page, c
 
 test('SYNC-010 A reviewer reviews offline @p0', async ({ page, context, browser }) => {
   const w = world();
+  await asPhone(page);
   await openAs(page, w, 'REV');
   await caughtUp(page, w, 'REV');
   // P-SUBMITTED is kept because REV was asked to review it: its audio comes down before REV sets out.
@@ -245,6 +255,7 @@ test('SYNC-011 A coordinator asks someone offline', async ({ page, context, brow
 
 test('SYNC-012 A translator answers feedback offline', async ({ page, context, browser }) => {
   const w = world();
+  await asPhone(page);
   await openAs(page, w, 'TRANS');
   await caughtUp(page, w, 'TRANS');
   await openRecord(page, w, 'P-NEEDS');
@@ -321,6 +332,7 @@ test('SYNC-032 The web offers a reload for a new version', async ({ page }) => {
 // Decision 166: offline, every line says only what this device knows.
 test('SYNC-033 Offline, nothing claims a download, an upload or that nothing is new @p0', async ({ page, context }) => {
   const w = world();
+  await asPhone(page);
   await openAs(page, w, 'TRANS');
   await caughtUp(page, w, 'TRANS');
   await setOffline(context, true);
@@ -335,14 +347,14 @@ test('SYNC-033 Offline, nothing claims a download, an upload or that nothing is 
   // Recorded offline: the sync cloud says it waits, offline; never "Uploading". P-Q4: no other test here records on it.
   await recordAndPublish(page, w, 'P-Q4', 1);
   await expect(byId(page, 'toast')).toContainText('Your team gets it when this device is connected.');
-  await expect(byId(page, 'sync-indicator')).toHaveAttribute('aria-label', /^Offline, [\d,]+ to send$/);
+  await expect(byId(page, 'sync-indicator')).toHaveAttribute('aria-label', /^Offline, [\d,]+ passages? waiting to upload$/);
   // No bar above the screen says it too: the cloud alone says what waits (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
   await expect(page.getByTestId('upload-bar')).toHaveCount(0);
-  // Sync: what is new on the server cannot be known offline. Files this
-  // device already knows it must fetch are counted; never "None".
+  // Sync: what is new on the server cannot be known offline. What this device
+  // already knows it must fetch is said, with what would bring it; never that it downloads.
   await openSync(page);
-  await expect(button(page, /^Ready for offline\. /)).toHaveAccessibleName(/^Ready for offline\. (No passages kept on this device yet|[\d,]+ passages? on this device|[\d,]+ of [\d,]+ passages? ready on this device)( · [\d,]+ (recordings?|files?) to receive)?$/);
-  await expect(page.getByLabel(/\/s$|Up to date|Uploading/).locator('visible=true')).toHaveCount(0);
+  await expect(button(page, /^Ready for offline\. /)).toHaveAccessibleName(/^Ready for offline\. (No passages kept on this device yet|[\d,]+ passages? on this device|[\d,]+ of [\d,]+ passages? ready on this device( · [\d.,]+ [KMG]?B of audio to download)? · Connect to finish downloading)$/);
+  await expect(page.getByLabel(/\/s$|Up to date|Uploading|Downloading for offline/).locator('visible=true')).toHaveCount(0);
   await expect(page.getByLabel(/^Uploads\. All uploaded/).locator('visible=true')).toHaveCount(0);
 });
 

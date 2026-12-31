@@ -3,7 +3,7 @@
 // is being kept turns into a check once it is. Wordless, so it explains
 // itself in help mode, and says itself to a screen reader (an image with a
 // name: a wordless mark, which the web may name only with a role).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { HelpInfo, Ico } from './kit';
@@ -13,7 +13,7 @@ import type { SaveStatus } from './savedModel';
 export function SavedMark(props: { status: SaveStatus; testID?: string;
   /** What help mode says it means, where "kept as you go" needs more (a draft only you see). */ help?: string }) {
   const { status } = props;
-  const pop = useRef(new Animated.Value(1)).current;
+  const [pop] = useState(() => new Animated.Value(1));
   const was = useRef(status);
   useEffect(() => {
     if (status === 'saved' && was.current === 'saving') {

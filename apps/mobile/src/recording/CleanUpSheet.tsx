@@ -6,8 +6,8 @@
 // Use or Not used. Several: the slider on top, and each part's
 // Original or Cleaned. The button keeps the picks; Undo takes them back.
 import type { CleanUpChoice } from '@langquest-next/core';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { useInsertionEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
@@ -25,6 +25,7 @@ import { buttonLabel, limitAt, snapPlace, toneBars, type CleanUpPick } from './c
 import { useCleanUp, type CleanStatus, type CleanUp } from './useCleanUp';
 import { a11yState } from '../ui/a11yModel';
 import { touches } from '../ui/touches';
+import { usePanResponder } from '../ui/usePanResponder';
 
 export interface CleanUpPart { hash: string; label: string; durationMs?: number }
 
@@ -206,9 +207,9 @@ function NoiseSlider(props: { work: CleanUp }) {
   const width = useRef(0);
   const from = useRef(0);
   const latest = useRef(work);
-  latest.current = work;
+  useInsertionEffect(() => { latest.current = work; });
   const at = (x: number) => (width.current > THUMB ? snapPlace((x - THUMB / 2) / (width.current - THUMB)) : latest.current.place);
-  const responder = useMemo(() => PanResponder.create({
+  const responder = usePanResponder(() => ({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
     onPanResponderTerminationRequest: () => false,
@@ -216,7 +217,7 @@ function NoiseSlider(props: { work: CleanUp }) {
     onPanResponderMove: (_e, g) => latest.current.setPlace(at(from.current + g.dx), false),
     onPanResponderRelease: (_e, g) => latest.current.setPlace(at(from.current + g.dx), true),
     onPanResponderTerminate: (_e, g) => latest.current.setPlace(at(from.current + g.dx), true)
-  }), []);
+  }));
   const step = (by: number) => work.setPlace(Math.min(1, Math.max(0, work.place + by)), true);
   const label = t('recording.cleanUp.howMuch');
   return (

@@ -1,7 +1,7 @@
 // Sync's Uploads fold: what waits to upload, by passage, and what went up, by day (decisions.md
 // 166; docs/decisions/2026-12-01-sync-counts-work-by-passage.md). Only the Sync screen shows them,
 // and it loads when first opened (screens/sync.tsx), so a first visit carries none of this.
-import { unitTitle, type AnyEvent } from '@langquest-next/core';
+import { unitTitle, unitOrder, type AnyEvent } from '@langquest-next/core';
 import { waitingWork, workOf } from '@langquest-next/sync';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -19,8 +19,8 @@ import { isOffline, waitingWords } from './uploadsModel';
 import { dayKind, sentDays, sentPassages, sentWords, waitingRowWords, waitingRows } from './uploadListsModel';
 
 /**
- * "Waiting to upload": each passage with work waiting, "7 of 9 recordings uploaded" or saved on
- * this device, then the things done about no passage, counted as the sync icon counts them. `events`
+ * "Waiting to upload": each passage with work waiting, "7 of 9 recordings uploaded" where it has
+ * recordings, then the things done about no passage, counted as the sync icon counts them. `events`
  * are this person's own in the language, not yet accepted. `others` are other people's who use this
  * phone: theirs to send (decisions.md 60), so no count has them, and one row says they are here.
  */
@@ -31,7 +31,7 @@ export function WaitingList(props: { ctx: Ctx; events: readonly AnyEvent[]; othe
   const state = ctx.language.state;
   const files = [...status.uploads.keys()].map((unitId) => ({ unitId, mine: true }));
   const units = workOf(state, props.events, files).own;
-  const rows = waitingRows(status.uploads, units, status.work.other + status.orgWork, (id) => state?.units[id]?.order ?? id);
+  const rows = waitingRows(status.uploads, units, status.work.other + status.orgWork, (id) => (state ? unitOrder(state, id) : undefined) ?? id);
   if (rows.length === 0 && elsewhere.length === 0 && others.length === 0) return null;
   const languageId = ctx.language.languageId;
   return (
@@ -40,10 +40,11 @@ export function WaitingList(props: { ctx: Ctx; events: readonly AnyEvent[]; othe
       <Group>
         {rows.map((r, i) => {
           const title = r.unitId && state?.units[r.unitId] ? unitTitle(state, r.unitId) : t('uploads.otherChanges');
+          const sub = waitingRowWords(r);
           const uploaded = r.recordings ? r.recordings.of - r.recordings.waiting : 0;
           const open = r.unitId && languageId && state?.units[r.unitId] ? () => ctx.openPassage(r.unitId!, languageId) : undefined;
           return (
-            <Row key={r.unitId ?? 'other'} testID={`waiting-${r.unitId ?? 'other'}`} icon="upload" iconColor={C.primary} label={title} sub={waitingRowWords(r)}
+            <Row key={r.unitId ?? 'other'} testID={`waiting-${r.unitId ?? 'other'}`} icon="upload" iconColor={C.primary} label={title} {...(sub ? { sub } : {})}
               help={t('account.sync.eventHelp')} last={i === rows.length - 1} {...(open ? { onPress: open } : {})}
               {...(r.recordings ? { below: <PackageBoxes uploaded={uploaded} total={r.recordings.of} offline={isOffline(ctx.language.online)} /> } : {})} />
           );

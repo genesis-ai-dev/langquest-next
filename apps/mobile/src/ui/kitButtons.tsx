@@ -4,13 +4,14 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, type StyleProp, Sty
 import { Text } from './text';
 import type { HelpSpot } from '../helpMode/helpContext';
 import { useHelpInfo, useHelpSpot } from '../helpMode/useHelpMode';
-import { isRtl, t } from '../i18n';
+import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { HelpBadge } from '../helpMode/helpBadge';
-import { alwaysLtr } from './alwaysLtr';
+import { mirroredOnWeb } from './alwaysLtr';
 import { lift } from './shadow';
 import { C, onColor, radius, space, target, TINT, type as T } from './theme';
 import { txt } from './textStyles';
+import { useClearOfArrow } from './useClearOfArrow';
 import { a11yState } from './a11yModel';
 import { Ico, type IconName } from './kitIcons';
 
@@ -148,8 +149,9 @@ export function Chip(props: { label: string; on: boolean; onPress: () => void; i
   /** What help mode says picking it does. */ help?: string }) {
   const spot = useHelpSpot(props.label, props.help, props.onPress);
   const onPress = spot.onPress;
+  const clear = useClearOfArrow();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" {...a11yState({ selected: props.on }, 'button')} accessibilityLabel={props.accessibilityLabel}
+    <Pressable {...clear} onPress={onPress} accessibilityRole="button" {...a11yState({ selected: props.on }, 'button')} accessibilityLabel={props.accessibilityLabel}
       // A chip is a toggle: on the web, a pressed button ("Mark, pressed"). react-native-web drops accessibilityState.selected.
       aria-pressed={props.on}
       style={({ pressed }) => [styles.chip, props.on ? { backgroundColor: C.primary, borderColor: C.primary } : null, pressed && styles.pressed]}>
@@ -157,6 +159,18 @@ export function Chip(props: { label: string; on: boolean; onPress: () => void; i
       <Text style={[styles.chipLabel, { color: props.on ? C.white : C.dark }]}>{props.count !== undefined ? t('shell.kit.chipCount', { label: props.label, number: formatNumber(props.count) }) : props.label}</Text>
       <HelpBadge spot={spot} />
     </Pressable>
+  );
+}
+
+/** A pill of something chosen, with × to take it off; none when it must stay (`onRemove` left out). */
+export function RemovableChip(props: { label: string; removeLabel: string; removeHelp?: string; onRemove?: (() => void) | undefined; disabled?: boolean }) {
+  return (
+    <View style={[styles.chip, styles.removable, !props.onRemove && { paddingRight: space.lg }]}>
+      <Text style={[styles.chipLabel, { color: C.dark }]}>{props.label}</Text>
+      {props.onRemove ? (
+        <IconBtn name="close" label={props.removeLabel} {...(props.removeHelp ? { help: props.removeHelp } : {})} onPress={props.onRemove} disabled={!!props.disabled} bg="transparent" color={C.primary} size={target.min - 3} />
+      ) : null}
+    </View>
   );
 }
 
@@ -203,7 +217,7 @@ export function Toggle(props: { on: boolean; onToggle: () => void; label: string
         // Right to left on the web, react-native-web placed an on switch's knob past its track, over the row's words
         // (the Arabic film of choose-the-app-language, 2026-12-09): the app sets only the page's dir there (start.ts).
         // Drawn left to right and mirrored, the knob sits on the track's left when on, as a right-to-left phone has it.
-        style={Platform.OS === 'web' && isRtl() ? styles.mirroredSwitch : undefined}
+        style={mirroredOnWeb()}
         // On the web an on switch's thumb is react-native-web's teal unless it is given its own colour.
         {...(Platform.OS === 'web' ? ({ activeThumbColor: C.white } as object) : {})} />
       <HelpCover spot={spot} label={props.label} />
@@ -257,7 +271,8 @@ const styles = StyleSheet.create({
   quiet: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target.min, paddingHorizontal: space.sm, flexShrink: 1, maxWidth: '100%' },
   quietLabel: { color: C.muted, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   chip: { minHeight: target.min, borderRadius: radius.full, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.lg, flexShrink: 1 },
+  // What is chosen is filled, with no edge of its own; the × is a full tap and ends the pill.
+  removable: { backgroundColor: C.light, borderColor: C.light, paddingRight: 0, gap: 0 },
   chipLabel: { fontSize: T.sm, fontWeight: '700', flexShrink: 1 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  mirroredSwitch: { ...alwaysLtr, transform: [{ scaleX: -1 }] }
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }
 });

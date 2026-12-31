@@ -6,6 +6,7 @@
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { asPhone } from '../asPhone';
 import { buildWorld, browserStateFor, type AccountKey } from '../ui/fixture';
 import { TUTORIALS } from './all';
 
@@ -19,6 +20,7 @@ writeFileSync(path.join(out, 'world.json'), JSON.stringify(world));
 const browser = await chromium.launch();
 // PEEK_WIDE=1: a computer's window, for what is done on the web.
 const context = await browser.newContext({ viewport: process.env['PEEK_WIDE'] ? { width: 1280, height: 800 } : { width: 430, height: 932 }, deviceScaleFactor: 1 });
+if (!process.env['PEEK_WIDE']) await asPhone(context);
 const page = await context.newPage();
 await page.addInitScript((entries) => {
   for (const [k, v] of Object.entries(entries)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);

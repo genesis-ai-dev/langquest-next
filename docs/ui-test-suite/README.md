@@ -25,25 +25,27 @@ screens follow the simple redesign (decision 71 and its amendments) and
 
 | # | File | Area | IDs | Tests |
 | --- | --- | --- | --- | --- |
-| 01 | [01-getting-in.md](01-getting-in.md) | Sign in, create an account, terms, browsing public work, invites, sign-in codes, Forgot password, welcome | `AUTH` | 67 |
+| 01 | [01-getting-in.md](01-getting-in.md) | Sign in, create an account, terms, browsing public work, invites, sign-in codes, Forgot password, welcome | `AUTH` | 68 |
 | 02 | [02-no-organization.md](02-no-organization.md) | "Join your team", starting an organization, asking to join | `NOORG` | 28 |
 | 03 | [03-home-and-navigation.md](03-home-and-navigation.md) | Tabs per role, My Work, the bell, the Inbox, the viewer's overview, flow gates, the header's sync icon | `NAV` | 40 |
-| 04 | [04-map.md](04-map.md) | All languages, a language's map, books, chapters, search, filter | `MAP` | 23 |
-| 05 | [05-passage-record.md](05-passage-record.md) | The passage record, Something else?, Ask someone, Already happened, versions and history, set aside, checkpoints, Undo and Withdraw in History | `PASS` | 67 |
-| 06 | [06-recording.md](06-recording.md) | The recording workspace, voice detection, parts, Done, interruptions | `REC` | 60 |
-| 07 | [07-reviewing.md](07-reviewing.md) | Review it, questions, verdicts, feedback, back translation, answering feedback | `REV` | 69 |
-| 08 | [08-study-and-reference.md](08-study-and-reference.md) | The study, key words, Bibles beside a passage, reference for one passage | `STUDY` | 43 |
-| 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence | `SETUP` | 79 |
+| 04 | [04-map.md](04-map.md) | All languages, a language's map, books, chapters, search, filter | `MAP` | 25 |
+| 05 | [05-passage-record.md](05-passage-record.md) | The passage record, Something else?, Ask someone, Already happened, versions and history, set aside, checkpoints, Undo and Withdraw in History | `PASS` | 69 |
+| 06 | [06-recording.md](06-recording.md) | The recording workspace, voice detection, parts, Done, interruptions | `REC` | 61 |
+| 07 | [07-reviewing.md](07-reviewing.md) | Review it, questions, verdicts, feedback, back translation, answering feedback | `REV` | 70 |
+| 08 | [08-study-and-reference.md](08-study-and-reference.md) | The study, key words, Bibles beside a passage, reference for one passage | `STUDY` | 44 |
+| 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence, an organization's own content | `SETUP` | 89 |
 | 10 | [10-people-and-roles.md](10-people-and-roles.md) | Members, invites, join requests, editing members, roles, review teams, the limits on granting | `PEOPLE` | 48 |
 | 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, Edit Account, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 64 |
-| 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 36 |
+| 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 37 |
 | 13 | [13-moderation.md](13-moderation.md) | Reporting, blocking, hidden content, removal, reports in the Inbox | `MOD` | 24 |
 | 14 | [14-reports.md](14-reports.md) | The Reports section on wide windows | `RPT` | 22 |
-| 15 | [15-web-and-wide.md](15-web-and-wide.md) | Wide layouts, panes, one tab at a time, browser history, forgetting the browser | `WEB` | 27 |
+| 15 | [15-web-and-wide.md](15-web-and-wide.md) | Wide layouts, panes, one tab at a time, browser history, forgetting the browser | `WEB` | 30 |
 | 16 | [16-role-journeys.md](16-role-journeys.md) | Whole jobs per role, and the passage lifecycle across every role | `JRN` | 14 |
-| 17 | [17-accessibility-and-field-use.md](17-accessibility-and-field-use.md) | Screen readers, target sizes, text size, colour, RTL, outdoor and low-end use | `A11Y` | 24 |
+| 17 | [17-accessibility-and-field-use.md](17-accessibility-and-field-use.md) | Screen readers, target sizes, text size, colour, RTL, outdoor and low-end use | `A11Y` | 26 |
+| 18 | [18-backup.md](18-backup.md) | Saving a backup, the copy kept on a memory card, restoring, uploading one in the web app | `BKUP` | 13 |
+| 19 | [19-share-nearby.md](19-share-nearby.md) | Share nearby's switch and permission, phones sharing with no internet, a new person joining without internet | `NEAR` | 13 |
 
-**745 tests in all.**
+**797 tests in all.**
 
 ## How a test is written
 
@@ -145,8 +147,9 @@ These hold for every test unless the test says otherwise.
 
 **G7. Starting point**
 - The test starts on the role's home screen, with the tab bar showing.
-- Nothing is waiting to send: My Work shows no sync chip, and Me shows no
-  count on "Sync and offline".
+- Nothing is waiting to upload: My Work's sync icon has no number, and Me's
+  "Sync and offline" says how ready the device is (on the web, "Sync" says
+  "All uploaded").
 - No toast is showing.
 
 **G8. Audio**
@@ -203,7 +206,7 @@ Until that script exists, build the fixture by hand:
 | Key | Name | Licence | Notes |
 | --- | --- | --- | --- |
 | ORG | UI Test Org | All rights reserved | Listed publicly with one language (for Explore and Request Access) |
-| ORG2 | UI Second Org | CC BY 4.0 | For switching organization. ADMIN is a Translator here. |
+| ORG2 | UI Second Org | CC BY 4.0 | For switching organization. ADMIN is a Translator here, and OWNER2 its Organization Admin. It has one language, LANG-C (Charlie), with the same passages as LANG-A, none started. On phones, Backup and Share nearby are turned on here and nowhere else (18 and 19). |
 
 ### Languages in ORG
 
@@ -256,6 +259,7 @@ local persona accounts (`src/dev.ts`) may stand in where noted.
 | VIEW | Viewer | Viewer, organization scope (View status only) | viewer |
 | KEPT | Looked-after translator | Translator at LANG-A scope. Joined by a one-person invite labelled "Kept Person". No email and no password. | none |
 | NOORG | No organization | An account with no membership | noorg |
+| OWNER2 | Second owner | Organization Admin of ORG2, and no member of ORG | none |
 | GUEST | Signed out | none | none |
 | NEW | A new address for each run, `ui-<run>-<n>@example.org` | Made by the test that needs it | none |
 
@@ -405,6 +409,10 @@ npm run test:ui:phone -- --platform ios --voice --tags smoke
   is missing, and waits for iptables' lock (`-w`), which Android's netd holds
   as airplane mode comes on (LAN-349). It removes the rules when it exits;
   `adb shell iptables -L OUTPUT` should show none afterwards.
+- On an Android emulator, the runner puts a memory card in for the run
+  (`sm set-virtual-disk`) and takes it out afterwards: the emulator's own card
+  does not count as one that can be taken out, and the app keeps a backup's
+  copy only on such a card (BKUP-006).
 - On the iOS 26.5 simulator the keyboard's space key reads " ", and a tap on
   a title does not close the keyboard. `common/dismiss-keyboard.yaml` closes
   the Map's by putting the cursor in its search and pressing Search
@@ -614,7 +622,6 @@ note, until each is resolved.
 | REC-028 | Suspected: a phone call or other audio interruption is not handled by the native recorder. Only a device run can tell. |
 | JRN-014 | A helper's sign-in code is shown only as a QR code, with no typed form to read out or send. |
 | JRN-005 | Reports does not name a language's template. A new request is counted only after the projection worker's next pass. |
-| PASS-042 | A guest reviewer's link sends nothing to the guest's phone, and their name shows anonymously in summaries. Review by link (REV-7) is not built. |
 | STUDY-036 | Offline, a passage whose Bible never came to the device says "No Bible for this passage yet" instead of naming the Bible and saying its audio needs a connection. |
 | NOORG-001, WEB-006 | On the web, a card or Inbox row marked current is not announced as current to a screen reader. |
 | REV-019, REV-031, REV-047 | The docs and the app disagree. `docs/ux/screen-path.md` still names "Can't answer this?" and "Save back translation"; the app says "Skip" and "Done". An older review footer that can never show is still in the code. |

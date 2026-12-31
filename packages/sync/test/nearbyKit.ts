@@ -75,9 +75,12 @@ export async function testPhone(server: FakeServer, store: EventStore, who: Team
   return { who, client, store, keep: nearbyKeepOf(client, { orgId: ORG, streamId: LANG }), files: testFiles(who.deviceId, client, shelf), people: everyone() };
 }
 
-/** A recording whose file is on this phone's shelf, as the recorder leaves it. */
-export async function record(p: TestPhone, shelf: MemoryFiles, name: string, unitId = 'u1') {
-  const bytes = new TextEncoder().encode(`audio of ${name} by ${p.who.profileId}`);
+/** About 20 seconds of sound: more than two phones move over the Bluetooth pipe (`shortFilesBytes`), so Wi-Fi carries it. */
+export const LONG = 320_000;
+
+/** A recording whose file is on this phone's shelf, as the recorder leaves it: a few bytes, or `size`. */
+export async function record(p: TestPhone, shelf: MemoryFiles, name: string, unitId = 'u1', size = 0) {
+  const bytes = new TextEncoder().encode(`audio of ${name} by ${p.who.profileId}`.padEnd(size, '.'));
   const hash = bytesToHex(fakeSha256(bytes));
   shelf.set(`${p.who.deviceId}/${hash}`, bytes);
   p.files.here.add(hash);
@@ -197,7 +200,7 @@ export function roomFor(
         opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
         older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
         ...(args.onOpened ? { onOpened: o.busy ? () => !o.busy!() && args.onOpened!() : args.onOpened } : {}),
-        otherWaiting: args.otherWaiting, generations, ...(within !== undefined ? { notesMetForMs: within } : {}),
+        otherWaiting: args.otherWaiting, someoneWaits: args.someoneWaits, generations, ...(within !== undefined ? { notesMetForMs: within } : {}),
         ...(o.arrange ? { arrange: { radio, radios: args.radios } } : {}), ...o.session
       });
     },

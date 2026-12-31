@@ -1,5 +1,5 @@
 import { CommonActions } from '@react-navigation/native';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef } from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { takeHardwareBack } from '../ui/hardwareBack';
 import { toastTime } from '../ui/toastTime';
@@ -26,7 +26,7 @@ import type { Session } from './session';
  */
 export function useRootBack(nav: Nav, session: Session, toast: (message: string) => void): () => void {
   const live = useRef({ nav, session, toast });
-  live.current = { nav, session, toast };
+  useInsertionEffect(() => { live.current = { nav, session, toast }; });
   // When the last Back on a first screen said "Press Back again to leave".
   const askedAt = useRef<number | null>(null);
   /** To the first screen; 'leave' when this is it. */

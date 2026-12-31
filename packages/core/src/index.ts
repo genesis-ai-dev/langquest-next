@@ -28,6 +28,7 @@ export * from './unitPlace';
 export * from './inboxUpdates';
 export * from './passageSummary';
 export * from './passageLines';
+export * from './finishedAudio';
 export * from './passageParts';
 export * from './coverage';
 export * from './reports';

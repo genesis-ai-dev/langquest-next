@@ -245,6 +245,9 @@ end $$;
 do $$ begin
   if has_function_privilege('authenticated', 'public.append_events_for_token(uuid, jsonb, int)', 'execute')
      or has_function_privilege('anon', 'public.library_put_document_for_token(uuid, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.library_put_documents_for_token(uuid, text[])', 'execute')
+     or has_function_privilege('authenticated', 'public.library_file_home(text, text)', 'execute')
+     or has_table_privilege('authenticated', 'public.library_files', 'select')
      or has_function_privilege('authenticated', 'public.library_documents_for_token(uuid, text[])', 'execute') then
     raise exception 'a signed-in person or a visitor may call a token''s door';
   end if;
@@ -296,6 +299,31 @@ begin
     perform * from public.library_documents_for_token('00000000-0000-4000-8000-00000000b001'::uuid, (select array_agg(repeat('0', 61) || lpad(g::text, 3, '0')) from generate_series(1, 201) g));
     raise exception '201 documents were asked for in one call';
   exception when invalid_parameter_value then null; end;
+end $$;
+
+-- Many documents in one call: their hashes in order, one that names another after it, and all or none.
+do $$ declare
+  t constant uuid := '00000000-0000-4000-8000-00000000b001';
+  a constant text := '{"deps":[],"format":"material@1","kind":"document","title":"Many: one"}';
+  b text; bad text := '{"deps":[],"format":"song@1"}'; v text[]; c constant text := '{"deps":[],"format":"material@1","kind":"document","title":"Many: never"}';
+begin
+  b := format('{"deps":["%s"],"format":"material@1","kind":"document","title":"Many: two"}', encode(sha256(convert_to(a, 'UTF8')), 'hex'));
+  v := public.library_put_documents_for_token(t, array[a, b]);
+  if v <> array[encode(sha256(convert_to(a, 'UTF8')), 'hex'), encode(sha256(convert_to(b, 'UTF8')), 'hex')] then raise exception 'the hashes are not the documents'', in order: %', v; end if;
+  if public.library_put_documents_for_token(t, array[a, b]) <> v then raise exception 'sent again, they are other documents'; end if;
+  begin
+    perform public.library_put_documents_for_token(t, array[c, bad]);
+    raise exception 'a list with a bad document was stored';
+  exception when invalid_parameter_value then null; end;
+  if exists (select 1 from public.library_documents d where d.body = c) then raise exception 'part of a refused list was stored'; end if;
+  begin
+    perform public.library_put_documents_for_token(t, array_fill(a, array[201]));
+    raise exception '201 documents were stored in one call';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.library_put_documents_for_token('00000000-0000-4000-8000-00000000b002'::uuid, array[a]);
+    raise exception 'a read-only token stored documents';
+  exception when insufficient_privilege then null; end;
 end $$;
 
 -- Another organization's document stays its own: the token reads what its organization holds.

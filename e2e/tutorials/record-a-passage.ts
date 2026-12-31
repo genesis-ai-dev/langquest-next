@@ -43,7 +43,7 @@ export const recordAPassage: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Record.',
+      say: 'To start your recording, tap Record.',
       tap: true,
       until: (page) => shows(page, 'record-button'),
       stay: 0.8
@@ -71,7 +71,7 @@ export const recordAPassage: Tutorial = {
     {
       screen: 'workspace',
       atSpeech: 6.2,
-      say: 'Solid bars are your voice being kept. Faint bars are quiet.',
+      say: 'The solid bars are your voice. The faint bars are the quiet parts.',
       help: 'recording.recorder.nextRecordingHelp'
     },
     {
@@ -91,7 +91,9 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => id(page, 'live-part-1'),
+      // With the handle on its right edge, which stands half outside the part: the light on the part alone cut the handle
+      // in two (the frame check held the film in eight languages, 2026-12-23).
+      part: (page) => [id(page, 'live-part-1'), id(page, 'live-edge-1-to')],
       say: 'Tap a part to hear it.',
       help: 'recording.recorder.stoppedHelp',
       tap: true,
@@ -111,13 +113,13 @@ export const recordAPassage: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => id(page, 'saved-mark'),
-      say: "Your recording is kept on this phone as you go, and only you can see it until you finish. There's nothing to save.",
+      say: 'Your recording is kept on this phone as you go, even when you are not online. Only you can see it until you finish.',
       help: 'saved.draftHelp'
     },
     {
       screen: 'workspace',
       part: (page) => id(page, 'publish-button'),
-      say: "When every part is recorded, tap Done to finish this version and send it to its next check. The video 'Finish and ask for a check' shows how. That video is linked in the description below.",
+      say: 'When every part is recorded, tap Done to finish this version and send it to its next check. To see how to finish and ask for a check, see the video linked in the description below.',
       videos: ['finish-and-ask-for-a-check'],
       help: 'recording.recorder.doneHelp',
       stay: 1.2

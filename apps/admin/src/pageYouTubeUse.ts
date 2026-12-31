@@ -174,6 +174,7 @@ function youtubeUseHtml(d) {
       (s.unitsAvg !== null ? ' Units counted: about ' + num(s.unitsAvg) + ' a day.' : '') + '</small></div>' +
     '<div class="yt-tile"><p data-help-key="Replaced a version less than 7 days old">Replaced a version less than 7 days old</p><b>' + num(s.againShare) + '%</b><small>' + num(s.again) + ' of the ' + num(s.uploads) + ' uploads.</small></div>' +
     '<div class="yt-tile"><p data-help-key="Waits for YouTube now">Waits for YouTube now</p><b>' + num(s.waits) + (s.waits === 1 ? ' video' : ' videos') + '</b>' + (wait ? '<div class="yt-wait">' + wait + '</div>' : '<small>Nothing waits.</small>') + '</div></div>';
+  h += scoreList(d);
   h += '<h3 data-help-key="Videos put on YouTube each day">Videos put on YouTube each day</h3><div class="yt-key">' +
     [...YT_LANGS, 'other'].map((l) => '<span><i class="yt-sw ' + l + '"></i>' + esc(l === 'other' ? 'Other languages' : languageName(l)) + '</span>').join('') +
     '<span><i class="yt-sw again"></i>Replaced a version less than 7 days old</span>' +

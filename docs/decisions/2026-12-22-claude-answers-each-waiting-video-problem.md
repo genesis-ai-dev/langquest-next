@@ -85,3 +85,22 @@ Amended (2026-12-22, Caleb Koster): English words, layout, drawing and
 behaviour of the app no longer wait for a person when they are plainly wrong:
 the look hands them to the agent team
 (`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).
+
+Amended (2026-12-22, Caleb Koster): the look also judges each accepted change
+that stopped, until its third try, and an old question no longer counts as the
+answer to a newer film
+(`docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md`).
+
+Amended (2026-12-24, Caleb Koster): a change for several faults of a
+video passes when at least one is gone and none is new, and its test film is
+the video's new film
+(`docs/decisions/2026-12-24-the-test-film-is-the-new-film.md`).
+
+Amended (2026-12-26, Caleb Koster): each filming looks for the open problems
+in the new film. Its answer that one is gone is proof when a second Claude
+agrees, and `keep` is a new answer
+(`docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md`).
+
+Amended (2026-12-28, Caleb Koster): a new stop in another language is judged
+by its error, and closes the change only when the change can cause it
+(2026-12-28-one-late-answer-stops-nothing).

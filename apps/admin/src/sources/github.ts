@@ -181,7 +181,9 @@ export async function codeSection(env: GitHubEnv & { APP_URL: string }, fetcher:
     .catch((e: unknown) => ({ build: null, error: e instanceof Error ? e.name : 'no answer' }));
   // The latest run on main of each workflow, one call each; a workflow that cannot be read is left out.
   const latestRuns = gh<Workflows>('/actions/workflows?per_page=100', 'GitHub workflows').then((w) => Promise.all(ownWorkflows(w.workflows)
-    .map((f) => gh<Runs>(`/actions/workflows/${f.id}/runs?branch=main&per_page=1`, 'GitHub Actions').then((r) => r.workflow_runs, () => [])))).then((r) => r.flat());
+    .map((f) => gh<Runs>(`/actions/workflows/${f.id}/runs?branch=main&per_page=1`, 'GitHub Actions')
+      // The workflow's name, not the run's: one with a run-name gives each run a name of its own.
+      .then((r) => r.workflow_runs.map((x) => ({ ...x, name: f.name })), () => [])))).then((r) => r.flat());
   const [head, runs, liveBuild] = await Promise.all([gh<Commit>('/commits/main', 'GitHub main'), latestRuns, live]);
   let behind: number | null = null;
   let appChanged: boolean | null = null;

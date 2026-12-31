@@ -1,13 +1,13 @@
 // What Sync and offline says, as pure rules (docs/decisions/2026-11-18-sync-and-offline-one-screen.md):
-// the strip's link, each fold's one line and whether it needs attention, which folds open by
-// themselves, and Me's line for the screen. No React, no I/O: test/syncScreenModel.test.ts.
+// the strip's link, each fold's one line and whether it needs attention, and which folds open by
+// themselves. No React, no I/O: test/syncScreenModel.test.ts. Me's line for the screen is in
+// account/meModel.ts, so that a first visit to the web app does not load these rules.
 import { t } from '../i18n';
+import { formatBytes } from '../i18n/format';
 import { offlineCount } from '../account/meModel';
-import { syncSummary } from '../account/model';
 import type { InstallItem } from '../nearby/carriedApkModel';
 import type { SyncStanding } from './syncStanding';
-import type { RejectCode, WaitingWork } from '@langquest-next/sync';
-import { workCount } from './uploadsModel';
+import type { RejectCode } from '@langquest-next/sync';
 
 /** Where the line between phone and server stands, as the strip draws it (transit.tsx). */
 export type StripLink = 'live' | 'checking' | 'offline' | 'refused';
@@ -20,9 +20,9 @@ export type SyncFold = 'refused' | 'uploads' | 'ready' | 'backup';
 
 /**
  * The strip's link for the screen's standing: a solid line while live, dashed while the live
- * channel is down, broken while offline or while a sign-in waits to be renewed (nothing reaches
+ * channel is down or the connection is not known yet, broken while offline or while a sign-in waits to be renewed (nothing reaches
  * the server either way), and an alert on the server where it refuses this account.
- * Too old to receive still sends its own work, so its line is the dashed one.
+ * An app too old to download the team's changes still uploads its own work, so its line is the dashed one.
  */
 export function stripLink(s: SyncStanding): StripLink {
   return s === 'live' ? 'live' : s === 'offline' || s === 'signIn' ? 'offline' : s === 'refused' ? 'refused' : 'checking';
@@ -34,18 +34,6 @@ export function joined(a: string, b: string | null): string {
 }
 
 /**
- * What is still coming down, or null when this device knows of nothing: online it has it all, and
- * offline what is new on the server cannot be known, so nothing is said of it (decisions.md 166).
- * The speed shows while something comes down. Only recordings: "recordings to receive"; with study
- * files or reference audio among them, "files to receive", the word a book's download counter uses.
- */
-export function comingLine(down: { recordings: number; files: number }, rate: string | null): string | null {
-  const { recordings, files } = down;
-  if (files === 0) return null;
-  return joined(files === recordings ? t('account.sync.down.count', { count: files }) : t('account.sync.down.files', { count: files }), rate);
-}
-
-/**
  * Uploads' line: everything uploaded and when it last went, or what waits and whether it is going
  * up (uploadsSummary), then how fast, while it goes (`rate`).
  */
@@ -54,23 +42,28 @@ export function uploadsLine(summary: { waiting: boolean; title: string; sub: str
 }
 
 /**
- * Ready for offline's line: how many kept passages are on this device, then one thing more. While
- * files come down, how many and how fast (`coming`, comingLine). Else, for someone who can let a
- * new person in, whether the install file is in hand (installFileItem), or, `newer`, that a newer
- * one is ready (keptBehind, which the caller passes only while online). During a language's first
- * download (`fill`) it counts the passages that have arrived: until that ends a passage may not be
- * here at all (decisions.md 147). Amber while any of them still needs doing, so a person packing
- * for a trip sees it before leaving: a newer file counts, since its app may hold fixes the
- * newcomer needs offline (Carl, 2026-11-19).
+ * Ready for offline's line, the one place that says it (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md):
+ * how many kept passages are on this device, how much audio is still to download, then one thing more. While files
+ * come down (`moving`), that they do and how fast (`rate`). Else, offline and short of any, to connect. Else, for
+ * someone who can let a new person in, whether the install file is in hand (installFileItem), or, `newer`, that a newer
+ * one is ready (keptBehind, which the caller passes only while online). During a language's first download (`fill`) it
+ * counts the passages that have arrived: until that ends a passage may not be here at all (decisions.md 147), nor its
+ * audio be known. Amber while any of them still needs doing, so a person packing for a trip sees it before leaving: a
+ * newer file counts, since its app may hold fixes the newcomer needs offline (Carl, 2026-11-19).
  */
-export function readyLine(s: { kept: number; ready: number } | null, install: InstallItem | null,
-  o: { newer?: boolean; coming?: string | null; fill?: Fill | null } = {}): { line: string; tone: FoldTone } {
+export function readyLine(s: { kept: number; ready: number; bytesToFetch: number } | null, install: InstallItem | null,
+  o: { offline: boolean; moving: boolean; rate?: string | null; newer?: boolean; fill?: Fill | null }): { line: string; tone: FoldTone } {
   const filling = isFilling(o.fill) ? { kept: o.fill.total, ready: o.fill.filled } : null;
   const passages = filling ?? s;
-  const passagesShort = !!passages && passages.kept > 0 && passages.ready < passages.kept;
+  const short = !!passages && passages.kept > 0 && passages.ready < passages.kept;
+  const left = short && !filling && s && s.bytesToFetch > 0 ? t('offline.summary.sizeLeft', { size: formatBytes(s.bytesToFetch) }) : null;
   const fresh = !!o.newer && install === 'ready';
   const file = install === null ? null : t(fresh ? 'nearby.installFile.newerShort' : INSTALL_LINE[install]);
-  return { line: joined(offlineCount(passages), o.coming ?? file), tone: passagesShort || (install !== null && install !== 'ready') || fresh ? 'amber' : null };
+  const next = o.offline ? (short ? t('offline.group.statusConnect') : file)
+    : filling ? t('offline.fill.title')
+    : o.moving ? joined(t('offline.downloading'), o.rate ?? null)
+    : file;
+  return { line: joined(joined(offlineCount(passages), left), next), tone: short || (install !== null && install !== 'ready') || fresh ? 'amber' : null };
 }
 
 /** A language's first download: how many of its passages have reached this device (decisions.md 147). */
@@ -145,20 +138,4 @@ export function foldsOpenAtFirst(asked: unknown): Set<SyncFold> {
   const open = new Set<SyncFold>(['refused']);
   if (asked === 'uploads' || asked === 'ready' || asked === 'backup') open.add(asked);
   return open;
-}
-
-/**
- * Me's line for Sync and offline: what needs noticing first (refused, or work waiting to send,
- * the sync icon's own count), else how ready this device is for offline. Live or offline with
- * nothing waiting is the screen's to say, not Me's. On a phone that shares nearby, recordings no
- * teammate's phone holds come before what waits (useOnlyHereNote, docs/nearby-sync-plan.md 15.5).
- */
-export function meSyncLine(p: {
-  refused: string | null; refusedEvents: number; work: WaitingWork; live: boolean; online: boolean | null; lastSync: string;
-  offline: { kept: number; ready: number } | null;
-}): string {
-  if (p.refused) return syncSummary(p);
-  if (p.refusedEvents > 0) return t('account.sync.refusedCount', { n: p.refusedEvents });
-  if (workCount(p.work) > 0) return syncSummary(p);
-  return offlineCount(p.offline);
 }

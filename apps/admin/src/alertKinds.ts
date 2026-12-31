@@ -169,6 +169,7 @@ export const KINDS = {
   'backup-unread': { part: 'storage', title: 'Could not read the database backups', recheck: LIVE, unread: true },
   'r2-missing': { part: 'storage', title: 'Recordings missing from R2', recheck: { daily: ['04:35'], takesMin: 120 } },
   'r2-repaired': { part: 'storage', title: 'Recordings saved under the wrong file type', recheck: { daily: ['04:35'], takesMin: 120 } },
+  'second-copy-bad': { part: 'storage', title: 'The second copy of the recordings has bad files', recheck: { daily: ['05:20', '11:20', '17:20', '23:20'], takesMin: 340 } },
   'files-lost': { part: 'storage', title: 'Phones lost files behind the app\'s back', recheck: { windowH: 336, phones: true } },
   'db-disk-full': { part: 'capacity', title: 'The database disk is nearly full', recheck: LIVE },
   'db-disk-weeks': { part: 'capacity', title: 'The database disk fills soon', recheck: LIVE },
@@ -178,6 +179,10 @@ export const KINDS = {
   'join-requests-waiting': { part: 'people', title: 'Join requests wait', recheck: LIVE, person: true },
   'blue-check-waiting': { part: 'support', title: 'Organizations wait for a blue check', recheck: LIVE, person: true },
   'language-request-waiting': { part: 'support', title: 'Languages wait to be added to the language list', recheck: LIVE, person: true },
+  'content-request-waiting': { part: 'support', title: 'Organizations wait for an answer about their content', recheck: LIVE, person: true },
+  'content-request-late': { part: 'support', title: 'A content request is past its day', recheck: LIVE, person: true },
+  'assistant-key': { part: 'support', title: 'The content assistant cannot answer', recheck: DAY, person: true },
+  'assistant-limit': { part: 'support', title: 'Organizations reach the assistant\'s limit for the day', recheck: LIVE, person: true },
   'content-report-due': { part: 'support', title: 'A content report waits', recheck: LIVE, person: true },
   'staff-only-reports': { part: 'support', title: 'Reports only staff can act on', recheck: LIVE, person: true },
   'device-code-limit': { part: 'security', title: 'The device-code limit refused many requests', recheck: DAY },
@@ -210,13 +215,13 @@ export const KINDS = {
   // Each research item has its Linear issue already (scripts/agent-research.mjs files it): a person acts on these two.
   'research-security-hole': { part: 'research', title: 'A serious security hole waits for a fix', recheck: LIVE, person: true },
   'research-waits': { part: 'research', title: 'Research items wait for a developer', recheck: LIVE, person: true },
-  'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { daily: ['13:23'], takesMin: 60 } },
+  'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { everyMin: 7 * 1440, takesMin: 60 } },
   // The job that copies the emails of contact@langquest.org (contact-emails.yml): a developer sets its password. The
   // line's own words (sources/ops.ts contactFailureSaid) say what a developer does; the staff answer from the mailbox.
   'contact-mailbox-failed': { part: 'contactemails', title: 'Emails to the contact address do not reach the dashboard', recheck: { everyMin: 10 }, person: true,
     act: 'Read and answer new emails in the contact mailbox itself until this line goes.' },
   'contact-mailbox-late': { part: 'contactemails', title: 'The job that reads the contact address is late', recheck: { everyMin: 10 } },
-  'forward-failed': { part: 'forwarding', title: 'Copies of reports and contact emails did not reach every address', recheck: { everyMin: 10 } },
+  'forward-failed': { part: 'forwarding', title: 'Emails to the team did not reach every address', recheck: { everyMin: 10 } },
   'roadmap-suggestions': { part: 'roadmap', title: 'Roadmap suggestions wait for an answer', recheck: LIVE, person: true },
   'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
   'timings-stalled': { part: 'timings', title: 'Verse timing jobs wait, but nothing is timed', recheck: { everyMin: 60 } },
@@ -298,6 +303,23 @@ const DEPLOY_MIN = 30;
  */
 export function settleMinutes(r: Recheck): number {
   return DEPLOY_MIN + (r.windowH ?? 0) * 60 + (r.everyMin ?? 0) + (r.takesMin ?? 0) + (r.daily?.length ? 1440 : 0) + (r.monthly ? 31 * 1440 : 0);
+}
+
+/**
+ * Lines that go by email to the team though they are not urgent on the page: the second copy of the recordings at
+ * Backblaze stopped, and a content report near the day the Terms promise to act on it (server/teamEmails.ts `urgent`).
+ */
+const MAILED_TOO: ReadonlySet<string> = new Set(['job-stopped:second_copy', 'job-failing:second_copy', 'content-report-due']);
+
+/** The faults that go by email to each address with the checkmark for urgent faults (lines.ts faults), each once. */
+export function mailedLines(items: readonly { key: string; id: string; level: string; text: string; link?: string }[]): { line: string; title: string; text: string; link?: string }[] {
+  const out = new Map<string, { line: string; title: string; text: string; link?: string }>();
+  for (const i of items) {
+    const kind = (KINDS as Record<string, AlertKind>)[i.key];
+    if (!kind || kind.unread || out.has(i.id) || !(i.level === 'urgent' || MAILED_TOO.has(i.id))) continue;
+    out.set(i.id, { line: i.id, title: kind.title, text: i.text, ...(i.link?.startsWith('https://') ? { link: i.link } : {}) });
+  }
+  return [...out.values()];
 }
 
 /** At most this many lines go to one watch: a flood of new lines is one look's worth. */

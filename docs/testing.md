@@ -115,6 +115,13 @@ These keep the suite fast enough to run and stable enough to trust.
 - **The export, not Metro.** The web suite runs against `npm run export:web`
   served by the Worker (`e2e/ui-web.sh`), the build people get.
   `UI_TARGET=dev` runs it on Metro for working on a test against live code.
+- **A browser, unless the test says a phone.** The web app offers nothing to
+  keep for offline
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`),
+  so a web test of downloads, "On this device" or Ready for offline calls
+  `asPhone` (`e2e/asPhone.ts`) before the page loads, and a film for phones
+  does too. Only a test build answers it. A test of what people get on the web
+  never does.
 - **Signals, not sleeps.** A test waits on something it can observe: a
   locator, the device log, or the test-state probe the app exposes in test
   builds (`__langquestTestState`: sync idle, pending count, writes the
@@ -209,7 +216,8 @@ These keep the suite fast enough to run and stable enough to trust.
   test server, and its Linear issue says so when it then fails.
 - **A phone flow taps what is in the middle of the screen, once it is
   still.** While a page longer than the screen is at its top, the down arrow
-  (`MoreBelow.tsx`) sits over the foot of it, and a tap on the middle of a
+  (`MoreBelow.tsx`) sits over the foot of it (off the choices, which are
+  `Chip`s, but over rows and wide buttons), and a tap on the middle of a
   row there lands on the arrow, which scrolls the page instead. Maestro taps
   an element's middle, so a flow brings up a row before tapping it
   (`scrollUntilVisible` with `centerElement: true`). A page's last row can
@@ -251,6 +259,7 @@ These keep the suite fast enough to run and stable enough to trust.
 | PR (CI `ui-web`) | `@p0` web tests on the export, in four shards of two browsers, cut by recorded duration | under 20 min |
 | Nightly (CI) | the whole web suite, `@quarantine` apart; the fleet guard (`normalDay`, `membership`, `orgWeek` held to `scripts/fleet/expected.json`); Stryker on core and sync | not blocking; failures filed as issues, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
 | Nightly (CI, `phone-tests`) | every Maestro flow but `voice`, on an Android emulator and an iPhone simulator; a PR that changes the workflow or its scripts runs the `smoke` flows | not blocking; each failure filed in Linear under LAN-210 with its screen (`scripts/phone-tests.mjs`); the ops dashboard's Nightly tests part shows the night (decisions 208, 209) |
+| By hand (CI, `phone-uploads`) | a pile of waiting recordings on an Android emulator ("Thousands of waiting recordings" below); a PR that changes that test runs it | not blocking; its results are the run's artifact |
 | Store release | full web suite, every Maestro flow on both phones, the run sheet | |
 
 The PR jobs start together, so a PR waits for the slowest of them, not for
@@ -362,6 +371,31 @@ the machine, and two parts of it belong to the checkout that started them:
   exports and serves this checkout:
   `EXPO_PUBLIC_API_URL=http://localhost:8797 UI_PORT=8797 npm run test:ui:web -- --grep @p0`.
   Never stop another session's Worker.
+
+## Thousands of waiting recordings
+
+A translator can come back from weeks with no signal with tens of thousands
+of recordings that wait to upload (LAN-58). Three tests play it, each closer
+to life and slower than the one before:
+
+| Command | What is real | What is not |
+| --- | --- | --- |
+| `npm run bench:uploads -- 50000` | the language session on SQLite | the server, the connection, the files, the time |
+| `npm run bench:uploads:server -- 500` | also the server, the Worker, the files, the time | the phone; the connection is made slow (`e2e/uploads/slowLink.ts`) |
+| `npm run test:uploads:phone -- 20000` | also the app as built, on an Android emulator | the phone's hardware; the connection, as above |
+
+The recordings are dated 500 a day, day after day until yesterday, as weeks of
+work are: the server takes at most 20,000 events an account dates any one day
+(decision 169), and refuses the rest.
+
+The last one signs the app in, puts the recordings where the app keeps them,
+and lets the signal come back. The connection goes away every 5 minutes for
+30 seconds, in the middle of files, and the app is closed and opened every 15.
+It passes when the server's own log has every recording once and the app never
+stopped by itself, and keeps a timeline of the files, the app's memory and its
+processor time. Its report says which events the phone still holds back, and
+the server's reason. It ends when nothing arrives for 15 minutes. It runs on GitHub: the workflow `phone-uploads`, by hand, with
+the number of recordings.
 
 ## Adding a test
 

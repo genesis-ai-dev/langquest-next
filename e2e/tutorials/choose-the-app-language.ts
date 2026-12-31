@@ -8,13 +8,17 @@
 import type { Page } from 'playwright';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import type { Tutorial } from './tutorial';
-import { FILM_LANGUAGE, asIs, escape } from './ui';
+import { FILM_LANGUAGE, asIs, escape, uiText } from './ui';
 import { recordAPassage } from './record-a-passage';
 import { button } from './workspace';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).locator('visible=true').first();
 const radio = (page: Page, name: RegExp) => page.getByRole('radio', { name: asIs(name) }).locator('visible=true').first();
-const own = new RegExp(`^${escape(UI_LANGUAGES.find((l) => l.code === FILM_LANGUAGE)!.name)}`);
+const ownName = escape(UI_LANGUAGES.find((l) => l.code === FILM_LANGUAGE)!.name);
+const own = new RegExp(`^${ownName}`);
+// Me's Language row, by its word and then the language showing: "Languages I know", under it, starts with the same
+// word in some languages (Swahili "Lugha" and "Lugha ninazozijua").
+export const languageRow = (page: Page) => button(page, asIs(new RegExp(`^${escape(uiText('uiLanguage.row'))} ${ownName}`)));
 
 export const chooseTheAppLanguage: Tutorial = {
   id: 'choose-the-app-language',
@@ -26,15 +30,15 @@ export const chooseTheAppLanguage: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => tab(page, 'Me'),
-      say: "Here's how to choose the language LangQuest speaks to you in. Tap Me.",
+      say: "Here's how to change the language of the app. To open your settings, tap Me.",
       tap: true,
-      until: (page) => button(page, /^Language(?!s)/).waitFor({ timeout: 30_000 }),
+      until: (page) => languageRow(page).waitFor({ timeout: 30_000 }),
       stay: 0.6
     },
     {
       screen: 'settings_home',
-      part: (page) => button(page, /^Language(?!s)/),
-      say: 'Tap Language.',
+      part: (page) => languageRow(page),
+      say: 'To see the languages, tap Language.',
       tap: true,
       until: (page) => radio(page, own).waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -43,15 +47,19 @@ export const chooseTheAppLanguage: Tutorial = {
       screen: 'settings_home',
       part: (page) => page.getByRole('radio').locator('visible=true').first(),
       // As many as the list has (Tagalog made it sixteen, LAN-223).
-      say: `There are ${UI_LANGUAGES.length} languages. The first one follows the language of your phone.`
+      say: `There are ${UI_LANGUAGES.length} languages. The first one follows the language of your phone, or of your browser on the web.`
     },
     {
       screen: 'settings_home',
       part: (page) => radio(page, /^العربية/),
-      say: 'Tap one. Here, Arabic. LangQuest starts again in it, and your work waits safely while it does.',
+      say: 'Tap the language that you want. In this example, we choose Arabic. The app starts again, and your work is safe.',
       tap: true,
       // Back on Me, in Arabic: the tab bar shows while the app still loads, its Language row only once it is on Me.
-      until: (page) => button(page, /^اللغة/).waitFor({ timeout: 120_000 }),
+      // The sync row counts the passages after that ("0 of 12" for a moment), so also wait for the full count.
+      until: async (page) => {
+        await button(page, /^اللغة/).waitFor({ timeout: 120_000 });
+        await button(page, asIs(/12 مقطعًا على هذا الجهاز$/)).waitFor({ timeout: 30_000 });
+      },
       stay: 1.5
     },
     {
@@ -72,7 +80,7 @@ export const chooseTheAppLanguage: Tutorial = {
       part: (page) => radio(page, own),
       say: 'and choose.',
       tap: true,
-      until: (page) => button(page, /^Language(?!s)/).waitFor({ timeout: 120_000 }),
+      until: (page) => languageRow(page).waitFor({ timeout: 120_000 }),
       stay: 2
     }
   ]

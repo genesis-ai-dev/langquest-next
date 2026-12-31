@@ -94,6 +94,14 @@ export interface Elsewhere {
   notIn?: string[];
   /** The other videos that its voice names (the script's `videos`), each with its title in this language. */
   names?: { tutorial: string; title: string }[];
+  /** The parts of a video made in parts, each with the second it starts at: YouTube makes chapters of them. */
+  chapters?: { t: number; title: string }[];
+}
+
+/** A part's line in the description: YouTube reads "0:00 Title" lines as chapters, the first at 0:00, each 10 seconds or more. */
+export function chapterLines(title: string, chapters: { t: number; title: string }[]): string {
+  const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t) % 60).padStart(2, '0')}`;
+  return [{ t: 0, title }, ...chapters].map((c) => `${clock(c.t)} ${plain(c.title)}`).join('\n');
 }
 
 /**
@@ -108,7 +116,8 @@ export function firstSentence(line: string): string {
 
 /**
  * A video's title and description on YouTube (decisions.md 191): one line on
- * what it shows, then, each group apart, the videos that its voice names
+ * what it shows, then, each group apart, the parts of a video made in parts
+ * (`chapterLines`), the videos that its voice names
  * (first, where "linked in the description below" is looked for:
  * docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md), the link
  * to download it from LangQuest (decisions.md 187), every video and the app,
@@ -130,7 +139,8 @@ export function youtubeText(title: string, summary: string, elsewhere?: Elsewher
   const named = elsewhere?.names?.length
     ? [NAMED_VIDEOS[elsewhere.language] ?? NAMED_VIDEOS['en'], ...elsewhere.names.map((n) => `${plain(n.title)}: ${watchLink(elsewhere.language, n.tutorial)}`)].join('\n')
     : '';
-  const end = ['', ...(named ? [named] : []), links, ...(languages ? [languages] : []), ...(credit ? [plain(credit)] : [])].join('\n\n');
+  const parts = elsewhere?.chapters?.length ? chapterLines(title, elsewhere.chapters) : '';
+  const end = ['', ...(parts ? [parts] : []), ...(named ? [named] : []), links, ...(languages ? [languages] : []), ...(credit ? [plain(credit)] : [])].join('\n\n');
   let first = plain(summary);
   while (first && bytes(first + end) > YOUTUBE_DESCRIPTION_BYTES) first = [...first].slice(0, -1).join('');
   return { title: [...plain(title)].slice(0, YOUTUBE_TITLE).join(''), description: (first + end).trim() };

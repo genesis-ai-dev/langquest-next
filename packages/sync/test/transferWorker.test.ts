@@ -1,5 +1,5 @@
 import type { BlobRef } from '@langquest-next/core';
-import { DOWNLOAD_DEFAULTS, TransferBudget, TransferWorker, UPLOAD_DEFAULTS } from '../src/transferWorker';
+import { DOWNLOAD_DEFAULTS, listPace, TransferBudget, TransferWorker, UPLOAD_DEFAULTS } from '../src/transferWorker';
 
 /** Deterministic timers and clock so backoff and grace are testable. */
 function harness() {
@@ -411,11 +411,11 @@ describe('TransferWorker: what diagnostics may wait for', () => {
       isPulling: () => false,
       ...h
     });
-    expect(await w.untried()).toBe(2);
+    expect(await w.hasUntried()).toBe(true);
     expect(w.oldestWaitingMs()).toBeNull();
     w.start();
     await h.advance(UPLOAD_DEFAULTS.debounceMs);
-    expect(await w.untried()).toBe(0);
+    expect(await w.hasUntried()).toBe(false);
     // First seen by the first pass, after the debounce.
     expect(w.waitingSince('bad')).toBe(UPLOAD_DEFAULTS.debounceMs);
     await h.advance(10 * 60_000);
@@ -423,11 +423,233 @@ describe('TransferWorker: what diagnostics may wait for', () => {
 
     // A new file has not had its turn; once 'good' is confirmed it no longer waits.
     work = ['bad', 'new'];
-    expect(await w.untried()).toBe(1);
+    expect(await w.hasUntried()).toBe(true);
     w.nudge();
     await h.advance(UPLOAD_DEFAULTS.debounceMs);
-    expect(await w.untried()).toBe(0);
+    expect(await w.hasUntried()).toBe(false);
     expect(w.waitingSince('good')).toBeUndefined();
+    w.stop();
+  });
+});
+
+describe('TransferWorker: a pile of thousands (docs/blobs.md rule 13)', () => {
+  /** A worker whose uploads take a second, with a pull that starts after each of them. */
+  function pile(n: number, relistMs: number) {
+    const h = harness();
+    const s = { waiting: Array.from({ length: n }, (_, i) => `f${i}`), lists: 0, sent: [] as string[], pulling: false, online: true, published: [] as number[] };
+    const w = new TransferWorker({
+      ...UPLOAD_DEFAULTS,
+      work: () => { s.lists += 1; return s.waiting.map(ref); },
+      transfer: async (r) => { s.sent.push(r.hash); s.pulling = true; },
+      isOnline: () => s.online,
+      isPulling: () => s.pulling,
+      relistMs: () => relistMs,
+      onChange: (left) => { s.published.push(left); },
+      ...h
+    });
+    /** The pull ends, and the file it confirmed leaves the list. */
+    const pulled = async () => {
+      s.pulling = false;
+      s.waiting = s.waiting.filter((x) => !s.sent.includes(x));
+      await h.advance(2_000);
+    };
+    return { h, s, w, pulled };
+  }
+
+  it('goes on with its list after a pull stopped it, and lists again when the time is up', async () => {
+    // Why: each file that went up brought a pull, and each pull had every file still waiting listed again.
+    const { h, s, w, pulled } = pile(20, 10_000);
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(s.lists).toBe(1);
+    for (let i = 0; i < 3; i += 1) await pulled();
+    expect(s.sent).toEqual(['f0', 'f1', 'f2', 'f3']);
+    expect(s.lists).toBe(1);
+    expect(s.published.at(-1), 'the count goes down without a new list').toBe(16);
+    for (let i = 0; i < 16; i += 1) await pulled();
+    expect(new Set(s.sent).size).toBe(20);
+    expect(s.sent).toHaveLength(20);
+    expect(s.lists).toBeLessThan(8);
+    w.stop();
+  });
+
+  it('lists at once for trigger() and relist(), and a nudge too soon is not lost', async () => {
+    // Why: a passage a person just kept, or a part just recorded, must not wait for the time to be up.
+    const { h, s, w } = pile(0, 60_000);
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    s.waiting = ['kept'];
+    w.relist();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(s.sent).toEqual(['kept']);
+    s.pulling = false;
+    s.waiting = ['recorded'];
+    w.trigger();
+    await h.advance(0);
+    expect(s.sent).toEqual(['kept', 'recorded']);
+    s.pulling = false;
+    s.waiting = ['later'];
+    w.nudge();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(s.sent).toHaveLength(2);
+    await h.advance(60_000);
+    expect(s.sent).toEqual(['kept', 'recorded', 'later']);
+    w.stop();
+  });
+
+  it('answers whether a file has not had its turn without a new list each time', async () => {
+    const { h, s, w } = pile(3, 10_000);
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(await w.hasUntried()).toBe(true);
+    expect(s.lists).toBe(1);
+    w.stop();
+  });
+
+  it('leaves a small pile as it was: every pass lists', () => {
+    expect(listPace(499)).toBe(0);
+    expect(listPace(50_000)).toBe(10_000);
+  });
+});
+
+describe('TransferWorker sending several files at once', () => {
+  /** Files that take what `took` says, on a simulated clock; `most` is how many were on their way at once. */
+  function pile(count: number, took: (n: number) => number | Error, o: Partial<ConstructorParameters<typeof TransferWorker>[0]> = {}) {
+    const h = harness();
+    const left = new Set(Array.from({ length: count }, (_, i) => `f${i}`));
+    const seen = { now: 0, most: 0, widths: [] as number[], started: [] as string[] };
+    const w = new TransferWorker({
+      ...UPLOAD_DEFAULTS,
+      work: () => [...left].map(ref),
+      transfer: async (r) => {
+        const n = seen.started.push(r.hash);
+        seen.now += 1;
+        seen.most = Math.max(seen.most, seen.now);
+        seen.widths.push(seen.now);
+        const ms = took(n);
+        await new Promise<void>((resolve) => { h.setTimer(resolve, typeof ms === 'number' ? ms : 1000); });
+        seen.now -= 1;
+        if (typeof ms !== 'number') throw ms;
+        left.delete(r.hash);
+      },
+      isOnline: () => true,
+      isPulling: () => false,
+      ...h,
+      ...o
+    });
+    return { h, w, seen, left };
+  }
+
+  it('goes from one file to five at once while each goes quickly, and sends each once', async () => {
+    // Why: most of a small file's time is waiting for the server's answer, so 50,000 one after another
+    // took more than 10 hours on a good connection (LAN-58).
+    const { h, w, seen, left } = pile(60, () => 800);
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(seen.now).toBe(1);
+    await h.advance(20_000);
+    expect(seen.most).toBe(5);
+    expect(left.size).toBe(0);
+    expect(new Set(seen.started).size).toBe(60);
+    expect(seen.started).toHaveLength(60);
+    w.stop();
+  });
+
+  it('sends one at a time on a connection where a file takes long, and goes back to one when it turns poor', async () => {
+    // Why: several files only share a poor connection, and a drop loses all of them part-way.
+    const poor = pile(6, () => 12_000);
+    poor.w.start();
+    await poor.h.advance(80_000);
+    expect(poor.seen.most).toBe(1);
+    expect(poor.left.size).toBe(0);
+    poor.w.stop();
+
+    const worse = pile(60, (n) => (n < 30 ? 800 : 12_000));
+    worse.w.start();
+    await worse.h.advance(300_000);
+    expect(worse.seen.most).toBe(5);
+    expect(worse.seen.widths.slice(-8).every((n) => n === 1)).toBe(true);
+    worse.w.stop();
+  });
+
+  it('halves after a failure', async () => {
+    const { h, w, seen } = pile(200, (n) => (n > 20 && n <= 25 ? new Error('lost') : 800));
+    w.start();
+    // The fourth and fifth start together from the twentieth on: five fail at the same moment.
+    while (seen.started.length <= 25) await h.advance(100);
+    expect(seen.now).toBe(1);
+    w.stop();
+  });
+
+  it('with the connection gone, tries a few files of the pile and not all, and goes on soon after it is back', async () => {
+    // Why: each file failed in milliseconds, so the whole pile was tried and then waited out its
+    // backoff: uploads stood still for up to half an hour with the connection back (LAN-58).
+    let gone = false;
+    const { h, w, seen, left } = pile(400, () => (gone ? new Error('no route') : 800), {});
+    w.start();
+    await h.advance(10_000);
+    gone = true;
+    const before = seen.started.length;
+    await h.advance(120_000);
+    expect(seen.started.length - before).toBeLessThan(15);
+    gone = false;
+    const waiting = left.size;
+    await h.advance(60_000 + 10_000);
+    expect(waiting - left.size).toBeGreaterThan(30);
+    w.stop();
+  });
+
+  it('Sync now, and the way back online, end the pause at once', async () => {
+    let gone = true;
+    const { h, w, seen, left } = pile(40, () => (gone ? new Error('no route') : 800));
+    w.start();
+    await h.advance(60_000);
+    gone = false;
+    const before = seen.started.length;
+    w.trigger();
+    await h.advance(1000);
+    expect(seen.started.length).toBeGreaterThan(before);
+    await h.advance(20_000);
+    expect(left.size).toBe(0);
+    w.stop();
+  });
+
+  it('files the server refuses do not hold up the others', async () => {
+    class Refused extends Error { readonly refused = true; }
+    const { h, w, left } = pile(60, (n) => (n <= 20 ? new Refused('403') : 800), { refused: (e) => e instanceof Refused });
+    w.start();
+    // Twenty refused one after another, then forty sent, five at once.
+    await h.advance(UPLOAD_DEFAULTS.debounceMs + 20 * 1000 + 12_000);
+    expect(left.size).toBe(20);
+    w.stop();
+  });
+
+  it('goes on after a pull without waiting for the slowest file on its way', async () => {
+    let pulling = false;
+    const { h, w, seen } = pile(40, (n) => (n === 12 ? 60_000 : 800), { isPulling: () => pulling });
+    w.start();
+    while (seen.started.length < 14) await h.advance(100);
+    pulling = true;
+    await h.advance(3000);
+    const held = seen.started.length;
+    await h.advance(3000);
+    expect(seen.started.length).toBe(held);
+    pulling = false;
+    w.nudge(0);
+    await h.advance(1000);
+    expect(seen.started.length).toBeGreaterThan(held);
+    w.stop();
+  });
+
+  it('a list made while files are on their way does not send them again', async () => {
+    const { h, w, seen } = pile(5, () => 3000);
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs + 100);
+    w.trigger();
+    await h.advance(100);
+    w.trigger();
+    await h.advance(30_000);
+    expect(seen.started.sort()).toEqual(['f0', 'f1', 'f2', 'f3', 'f4']);
     w.stop();
   });
 });

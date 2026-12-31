@@ -21,7 +21,7 @@ test('SETUP-001 Org home shows the organization, its languages and its setup', a
   await expectOnScreen(page, '2 languages · 8 members', 'Invite people', 'Alpha', 'Bravo', 'New language', 'Members', '3 in every language · 8 in all');
   await expectOnScreen(page, /Alpha Standard Bible Flow · \d+ of \d+ recorded · \d+ done/);
   await setup(page);
-  await expectOnScreen(page, 'Content templates', 'Reference material', 'Review flows', 'Roles', '7 roles', 'All rights reserved');
+  await expectOnScreen(page, 'Content templates', 'Reference material', 'Review flows', 'Roles', '7 roles', 'Connect an app', 'All rights reserved');
   // The name and licence are changed beside the name, not in Setup (decision 138).
   await expect(byId(page, 'org-rename')).toBeVisible();
   await expect(text(page, w.orgName).first()).toBeVisible();
@@ -873,7 +873,7 @@ test('SETUP-059 The licence is shown to everyone who manages, changed by an orga
   await setup(coord.page);
   await expectOnScreen(coord.page, 'All rights reserved', 'Only your organization');
   await button(coord.page, /^(License: )?All rights reserved/).click();
-  await expectOnScreen(coord.page, 'Who may use your work', 'Only an organization admin can change this.');
+  await expectOnScreen(coord.page, 'Who may use your work', 'The license for the work that your organization submits or publishes. Drafts, reviews and voice notes are not included.', 'Only an organization admin can change this.');
   await coord.context.close();
 
   await openAs(page, w, 'ADMIN');

@@ -2,6 +2,13 @@
 
 Kind: reference
 
+Every language starts with Open Bible Media. With no guide for a passage,
+**Study** opens available pictures, words, articles and discussions.
+With a guide, **Study** opens its steps and **What helps here** opens
+the other material. An organization admin can turn off **Open Bible Media**
+under **Manage → Setup → Reference material**. See
+[Open Bible Media](./open-bible-media.md) for language choices and downloads.
+
 Everything a translator consults beside the recorder: Bible text and audio
 to read and hear, study guides (FIA and guides an organization writes), and
 notes for translators. Decision 62 in `docs/decisions.md` says why it is
@@ -383,8 +390,8 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
 - **Sync and offline** shows the remembered choice and changes it
   (`apps/mobile/src/sync/ContentMineRow.tsx`). A book already downloaded
   keeps its own list.
-- **A browser** keeps no guide files and plays no kept videos, so its list
-  has neither row.
+- **A browser** has no Download button, so no list
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`).
 
 ### From a teammate's phone
 
@@ -400,8 +407,8 @@ holds, and `fromTeammate` joins them:
 - A document this phone holds names its files, and of a key-word list or a
   set of pictures only those of the passages' chapters, as the server's list
   counts them (`passageFiles`). Those not here are still to fetch, and Sam's
-  phone has the ones its last `lib-held` named (`nearbyLibHeld`,
-  `docs/nearby-sync-plan.md` 5.12). A newcomer keeps no such list from its
+  phone has the ones its last `lib-held` or `lib-list` named (`nearbyLibHeld`,
+  `docs/nearby-sync-plan.md` 5.12 and 15.35). A newcomer keeps no such list from its
   join, whose `lib-held` names only the work it was given: until an ordinary
   session with Sam's phone says what it holds, each row keeps its switch and
   says what is still to fetch.
@@ -694,7 +701,7 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   editions (`langquest.source.*`) also publishes into that item, as above.
   The queue never takes the same recording and books twice
   (`timing_jobs_add_batch`).
-- **Align** (each hour while jobs wait): up to 16 runners (`TIMINGS_RUNNERS`)
+- **Align** (each hour while jobs wait): up to 8 runners (`TIMINGS_RUNNERS`)
   run `scripts/timings/runner.py` with fia-align (`tools/fia-align`, moved
   here from genesis-ai-dev/fia). Each claims a job (a
   person's request first), saves each chapter's `timing@1` as it is made
@@ -718,8 +725,8 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   sample chapter for each language (`timing_samples`: Mark 1, John 3, Luke 2
   or Genesis 1 when timed, else the first chapter timed). A Global Viewer
   plays it, sees each verse light up at its timing, and says good, close or
-  off (`/api/timing-review`, `timing_reviews`). Open it from a tab signed in
-  to the ops dashboard.
+  off (`/api/timing-review`, `timing_reviews`). Open it while a tab is
+  signed in to the ops dashboard.
 
 ## Guide editor
 

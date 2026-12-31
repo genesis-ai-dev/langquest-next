@@ -50,9 +50,11 @@
     ".stryker-tmp",
     "packages/sync",
     "packages/v2-import",
+    "packages/own-content",
     "apps/**",
     "packages/sync/**",
-    "packages/v2-import/**"
+    "packages/v2-import/**",
+    "packages/own-content/**"
   ],
   "ignoreStatic": true
 }

@@ -13,7 +13,8 @@ import {
  * code rejects with a `NearbyNativeError` naming it, so diagnostics and the screen can tell a
  * refused group from a full disk. Events come up field for field. Links are kept by id with
  * what `onLinkDown` said of them, so a call on a link that went rejects at once and never
- * reaches native. Nothing here logs a key, salt or address.
+ * reaches native, but for `receive`: what the other phone said before it left is still read.
+ * Nothing here logs a key, salt or address.
  */
 
 /** A native rejection that is not a drop, by its code (`modules/nearby-link/src/codes.ts`). */
@@ -27,11 +28,12 @@ export class NearbyNativeError extends Error {
 /** How long `host` and `join` may take natively; arguments from JavaScript, because a Kotlin edit needs a store review. */
 interface NearbyRadioOptions {
   hostDeadlineMs: number;
+  /** Where sync gives no time of its own: an iPhone's question has longer (`askMs`, 2026-12-23). */
   joinDeadlineMs: number;
   /**
    * How long an iPhone whose person said no to "wants to join Wi-Fi network" is not asked again. A session tries a
-   * teammate's Wi-Fi Direct group, then the group on any band, then their hotspot, and each asks; and the next session
-   * asks again. Until this has passed, or the person taps a card's button (`forgetDeclined`), a join that would ask ends
+   * teammate's Wi-Fi Direct group (twice with one from before 2026-12-23), then their hotspot, and each asks; and the
+   * next session asks again. Until this has passed, or the person taps a card's button (`forgetDeclined`), a join that would ask ends
    * at once as the no it was, and the session goes on over Bluetooth.
    */
   joinDeclinedMs: number;
@@ -57,7 +59,7 @@ export const NEARBY_PIPE = { pipeLowLatency: true, pipeAckBytes: 16 * 1024 };
  * and two for Wi-Fi. `deadAfterMs`: a teammate who walked away or whose phone went off ends the link within about half
  * a minute, where the system's own times left a file waiting out `fileStallMs`, ten minutes. An Android that is sending
  * to a phone that went still waits on the system (a link sending is not asked whether the other is alive), and for it
- * the stall clock is the limit as before. `freeCheckBytes`: a file being received asks the disk what it has free once
+ * the stall clock is the limit: about a minute and the file's own time (`stallAfter`, 2026-12-23). `freeCheckBytes`: a file being received asks the disk what it has free once
  * each 4 MB, since on an iPhone the question costs more than the write (`PartWriter.swift`).
  */
 export const NEARBY_LINKS = { ...NEARBY_PIPE, deadAfterMs: 30_000, freeCheckBytes: 4 * 1024 * 1024 };
@@ -242,7 +244,16 @@ export function nearbyRadioOver(native: NearbyBinding, options: Partial<NearbyRa
       kind,
       canMoveFiles: kind !== 'bluetooth',
       send: (message) => on(() => native.send(linkId, bytes(message))),
-      receive: () => on(async () => received(await native.receive(linkId))),
+      receive: async () => {
+        const { down } = held;
+        if (down === null || links.get(linkId) !== held) return on(async () => received(await native.receive(linkId)));
+        // Native keeps what came before the other phone ended the link, such as its `busy`, until this phone closes it (2026-12-29).
+        try {
+          return received(await native.receive(linkId));
+        } catch {
+          throw new OfflineError(down);
+        }
+      },
       sendOpening: (b) => on(() => native.sendOpening(linkId, bytes(b))),
       receiveOpening: (size, deadlineMs) => on(async () => received(await native.receiveOpening(linkId, size, deadlineMs))),
       // Copies, because native zeroes what it is given once the keys are in.
@@ -303,14 +314,14 @@ export function nearbyRadioOver(native: NearbyBinding, options: Partial<NearbyRa
     onFindError: (hear) => listen((h) => native.addListener('onFindError', (e) => h(e.code)), hear),
     openPipe: (peer, salt, scan) => call(async () => linkOf(await native.openPipe(peer, salt, scan), 'bluetooth')),
     host: async (kind, opts) => hostedOf(await call(() => native.host(kind, hostOptionsOf(opts), o.hostDeadlineMs)), kind),
-    join: async (kind, details) => {
+    join: async (kind, details, deadlineMs) => {
       const asks = asksToJoin(kind, iphone);
       // An iPhone answers its own person's no as NO_PERMISSION (`WifiJoin.swift`); an Android's hotspot dialog does not say.
       const mayDecline = asks && iphone;
       if (mayDecline && declinedAt !== null && o.now() - declinedAt < o.joinDeclinedMs) throw new NearbyNativeError('NO_PERMISSION');
       if (asks) joining += 1;
       try {
-        const link = linkOf(await call(() => native.join(kind, joinDetailsOf(details), o.joinDeadlineMs)), kind);
+        const link = linkOf(await call(() => native.join(kind, joinDetailsOf(details), deadlineMs ?? o.joinDeadlineMs)), kind);
         if (mayDecline) declinedAt = null;
         return link;
       } catch (error) {

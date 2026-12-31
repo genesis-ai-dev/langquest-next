@@ -119,8 +119,9 @@ export interface BackupRecord extends BackupHolds {
   parts: number;
   /** Saved on the phone itself, or on the card inside it: lost with the phone, so not one kept apart. */
   withPhone?: boolean;
-  /** The folder it was saved in, where the picker opens the next time. */
+  /** The folder it was saved in, where the picker opens the next time; and on an iPhone the way back to it (`FolderAt`). */
   dir?: string;
+  way?: string;
   /** When the kept folder last could not be written, and why; absent once it is written again. */
   folderGone?: number;
   folderWhy?: FolderTrouble;
@@ -187,6 +188,22 @@ export function pickerStart(cards: readonly string[], last: { uri: string; there
   const card = cards.find((c) => c === lastCard) ?? cards.find((c) => c !== (keptUri && cardOf(keptUri))) ?? cards[0];
   return card && at(`${card}%3A`);
 }
+
+/** A folder a person picked: its address, and what an iPhone keeps to reach it once the app has closed (`keepWay`, a build with it). */
+export interface FolderAt { uri: string; way?: string }
+
+/**
+ * The folders an iPhone's picker may open in, the best first: the kept one, and that of the last
+ * backup saved on a stick, each standing in for the other when it cannot be reached. A folder kept
+ * in iCloud or on the phone is no place to start a backup saved by hand.
+ */
+export function stickStarts(what: 'kept' | 'saved', kept: FolderAt | null, saved: FolderAt | null): FolderAt[] {
+  const both = what === 'kept' ? [kept, saved] : [saved, kept && folderPlace(kept.uri) === 'removable' ? kept : null];
+  return both.filter((f): f is FolderAt => !!f?.uri);
+}
+
+/** What the phone says of the stick: the names of those that are in, null where it cannot say; and whether the picker opens on one by itself. */
+export interface StickNow { names: string[] | null; opens: boolean }
 
 /**
  * Whether a backup saved in `uri` goes with the phone: on the phone itself, or on the card its kept

@@ -81,3 +81,8 @@ one language are clear too
 Amended (2026-12-22, Caleb Koster): a fault of the app itself that a film
 shows goes to the agent team with no person, on that team's rule
 (`docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md`).
+
+Amended (2026-12-24, Caleb Koster): the test film is kept, and is the
+video's new film once the fix merges; one fix mends all known problems of its
+video
+(`docs/decisions/2026-12-24-the-test-film-is-the-new-film.md`).

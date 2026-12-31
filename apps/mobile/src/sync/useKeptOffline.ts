@@ -1,11 +1,10 @@
 // How much of each kept passage is on this device, for what shows it. The
 // counts move all through a download, so they are not on `ctx.language`,
 // which every screen reads: only what is drawn from them is drawn again.
-import { useCallback, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { UnitOffline } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
-import { keptOfflineMap, offlineWords, withStudy, type KeptOffline } from './offlineText';
-import { onReferenceOrStudy } from './referenceNews';
+import { keptOfflineMap, type KeptOffline } from './offlineText';
 
 type Counted = ReadonlyMap<string, UnitOffline> | null;
 
@@ -28,17 +27,3 @@ export const useKeptOffline = (ctx: Ctx): Map<string, KeptOffline> => keptOfflin
 /** One passage's count: null until the language has counted, undefined when it is not among those kept. */
 export const useKeptCountOf = (ctx: Ctx, unitId: string): UnitOffline | null | undefined =>
   useKept(ctx, (counted) => counted && counted.get(unitId));
-
-/** Words for a passage's row (`offlineWords`), drawn again only when they change. */
-export function useOfflineWords(ctx: Ctx, unitId: string): string {
-  const { syncStatus } = ctx.language;
-  const get = () => {
-    const counted = syncStatus.get().keptOffline?.get(unitId);
-    return offlineWords(counted && withStudy(counted, unitId));
-  };
-  const subscribe = useCallback((heard: () => void) => {
-    const stops = [syncStatus.subscribe(heard), onReferenceOrStudy(heard)];
-    return () => { for (const stop of stops) stop(); };
-  }, [syncStatus]);
-  return useSyncExternalStore(subscribe, get, get);
-}

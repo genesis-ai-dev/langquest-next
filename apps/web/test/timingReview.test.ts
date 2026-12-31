@@ -95,6 +95,7 @@ describe('the timing samples page draws what the database holds', () => {
       document: { getElementById: el, querySelectorAll: () => [], querySelector: () => null, addEventListener() {} },
       sessionStorage: { getItem: () => JSON.stringify({ access_token: 'gv', expires_at: Date.now() / 1000 + 3600 }), setItem() {} },
       localStorage: { getItem: () => null },
+      BroadcastChannel: undefined,
       fetch: async (path: string, init?: RequestInit) => path === '/api/timing-review'
         ? handleTimingReview(new Request(`https://x${path}`, init), d)
         : Response.json({ url: 'https://audio.example/c.mp3', verses: [] })

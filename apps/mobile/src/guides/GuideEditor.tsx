@@ -49,7 +49,7 @@ import {
 } from './draftModel';
 import { draftKey, dropDraft, guideHistoryKey, loadDraft, parseGuideHistory, saveDraft, unownedDraftKey } from './draftStore';
 import { editKey } from './draftModel';
-import { uploadDraftFiles } from './files';
+import { uploadDraftFiles } from './draftUpload';
 import { FIA_METHOD, methodFromDoc, type Method } from './methods';
 import { DetailsPanel } from './GuideDetailsPanel';
 import { AudioSlot, StepsPanel } from './GuideStepsPanel';

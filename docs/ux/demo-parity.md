@@ -64,7 +64,7 @@ The per-domain briefs the port was done from are in git history
   `passageCrumbs`; task screens pass `close`), `Card`, `Group`, `Row`,
   `SectionLabel`, `Disclosure` (with `ctx.details(key)`), `PrimaryBtn` (one
   per screen), `GhostBtn`, `SmallBtn`, `Chip`, `Sheet`, `ReasonSheet` (with
-  `voiceFor(ctx, unitId, languageId)`), `StateMark`/`StepMarks`, `KindIcon`,
+  `voiceFor(ctx, unitId, languageId)`), `StateMark`, `KindIcon`,
   `NoteCard`, `Banner`, `Field`, `SearchField`, `ShowMore`, `Badge`,
   `ProgressBar`, `EmptyState`. Colours from `C` and `TINT`; status colours
   never carry meaning alone (an icon goes with them).
@@ -118,8 +118,10 @@ Demo-only tools are out of scope (see above). Beyond those:
   passages, FIA's breaks applied, drafts, Review & publish, published
   versions, moving recordings to a changed part. `book_structure` is read-only.
 - Template tasks (TPL-8), custom library templates and outline editing (TPL-9).
-- Review by link (REV-7): the link is never sent and a guest cannot submit;
-  `guest_review` is a preview.
+- Review by link (REV-7): `guest_review` is a preview. Asking someone without
+  the app makes a real review link, answered on the Worker's page, and asks for
+  no name or phone number, unlike the demo's ASK-3
+  (`docs/decisions/2026-12-26-someone-without-the-app-gets-a-review-link.md`).
 - Undo for a review, a note, a new language, a sent invite, a new
   role or material (these events are grow-only or have no inverse yet).
 - A spoken reason for a skipped question (`ReviewRecorded.skipped` is text).
@@ -196,6 +198,7 @@ gone (decision 63).
 | Bottleneck ("3 in Community Check") | passages by the first step not yet complete (`languageProgress.steps`) | reports |
 | Reference material (TMF, Brief, TG, FIA study), key terms | library material (study guides and collections, simple documents, question sets) matched to passages by verses through their versifications; the organization's own working material as `MaterialDefined` + `MaterialFieldSet`; `KeyTerm*` events | a v2 project's source content is imported as material |
 | The fields a key word holds, and which show | Key word fields (`key_word_fields`), from Reference material for admins: built-in fields and fields the organization (`v1.OrgKeyTermField*`) or a language (`v1.KeyTermField*`) adds, each with a switch; values on a word as `v1.KeyTermValueSet` and `v1.KeyTermItemSet`, set by tapping a row on the word's page | **added**, not in the demo (docs/decisions/2026-11-30-key-word-fields.md) |
+| An organization's own files as reference material | Bring in our own content (`own_content`), from the organization's Reference material for admins, on a computer: files, a preview beside them, a count of what is in the app, publish; a phone says to use a computer | **added**, not in the demo (docs/own-content.md) |
 | Shared key words, and links from a language's words to them | Shared key words (`shared_key_words`, `shared_key_word`), from Reference material: the organization's words (`v1.OrgKeyTerm*`) in Key Words in columns, two or more languages, + on every cell (docs/decisions/2026-12-01-key-words-in-two-columns.md), each line a row of words that mean the same thing, with notes; a word's page, its sheet over the recorder and Add a key word show its rows as a small table (`v1.KeyTermRowJoined`, `v1.KeyTermRowNoted`; docs/decisions/2026-12-07-key-words-in-rows.md) | **added**, not in the demo (docs/decisions/2026-11-30-shared-key-words.md) |
 | Inbox | `updatesFor` (core `passage.ts`): what concerns the actor on the record, plus server notifications | read state is per device |
 | Role gates on edges (`when`) | `Gate` on `Edge` in `apps/mobile/src/shell/flow.ts`, `edgeAllowed` in `session.ts` | one privilege per gate (`session.can`) |

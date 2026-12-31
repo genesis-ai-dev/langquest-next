@@ -1,10 +1,10 @@
 /**
- * The queues of the tutorial videos (pageVideoStages.ts,
- * docs/decisions/2026-12-22-the-video-queues-as-a-map-and-a-calendar.md): the stages a video goes through, which
+ * The queues of the tutorial videos (pageStageVideos.ts on the map, pageVideoStages.ts as a calendar,
+ * docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md): the stages a video goes through, which
  * videos wait before each one, which are up to date on YouTube, what each stage did in the last 14 days, and how much
  * each does at a time. Pure: built from the board's rows and what they were read from (sources/videos.ts).
  */
-import { SETTING_DEFAULTS, settingsOf, filmAnswer, type TutorialSettings } from '../../../../server/tutorialStages';
+import { SETTING_DEFAULTS, settingsOf, filmAnswer, filmAt, type TutorialSettings } from '../../../../server/tutorialStages';
 import type { Picture } from '../../../../server/tutorialFeedback';
 import type { Filming } from './filming';
 import type { FixedSuggestion, StatusFile, VideoRow } from './videos';
@@ -17,10 +17,15 @@ import { pacificDay } from './youtubeUse';
 export const STAGES = ['film', 'look', 'person', 'change', 'test', 'tube'] as const;
 export type StageKey = (typeof STAGES)[number];
 
+/** Each line's stage on the Videos and issues map (scripts/flow.json), and that of the videos on YouTube. */
+export const MAP_STAGE = { film: 'film', look: 'look', person: 'vperson', change: 'change', test: 'testfilm', tube: 'tube', up: 'youtube' } as const satisfies Record<StageKey | 'up', string>;
+
 /** diag.ops_tutorial_stages(): the numbers an admin set, and Claude's looks of the last 14 days, newest first. */
 export interface StageRead { settings: (TutorialSettings & { setAt: string | null }) | null; looks: { at: string; runUrl: string; suggested: number }[] }
-/** A look an admin started from the dashboard, as GitHub has it: the newest one. */
-export interface LookRun { status: string; conclusion: string | null; at: string; url: string }
+/** A run of tutorial-review.yml, by the schedule or by Run now, as GitHub has it. */
+export interface ReviewRun { status: string; conclusion: string | null; at: string; url: string }
+/** The newest look, and the newest run that makes the changes and reads the test films; null: none of the last runs is one. */
+export interface ReviewRuns { look: ReviewRun | null; change: ReviewRun | null }
 
 export interface VideoStages {
   /** The videos that wait before each stage, by their place in Videos.videos, the longest wait first, and since when. */
@@ -35,30 +40,40 @@ export interface VideoStages {
   settings: TutorialSettings & { setAt: string | null };
   /** The looks, newest first; null before migration *_tutorial_stage_settings.sql. */
   looks: StageRead['looks'] | null;
-  lookRun: LookRun | null;
-  /** Each video's place now as a few letters (placeCode), by its place in Videos.videos: the last frame of the map's slider. */
+  lookRun: ReviewRun | null;
+  changeRun: ReviewRun | null;
+  /** Each video's place now as a few letters (placeCode), by its place in Videos.videos: what ops.tutorial_places keeps. */
   codes: string[];
-  /** The filming: languages filmed now, those that wait for their turn, and runs that wait for this one to end. */
-  filming: { now: number; wait: number; queued: number; url: string | null };
+  /** How many changes Claude tried on each video, by its place in Videos.videos; a video with none is not here. */
+  tries: Record<number, number>;
+  /** The filming: whether a run works, the languages filmed now, those that wait for their turn, and runs that wait for this one to end. */
+  filming: { on: boolean; now: number; wait: number; queued: number; url: string | null };
 }
 
 const DAYS = 14;
+/** What a stage does on a day it works: the middle of its last 7 days, as stPerDay of the page (pageVideoStages.ts). */
+export const usualDay = (ok: readonly number[]): number => ok.slice(-7).sort((a, b) => a - b)[Math.floor(Math.min(ok.length, 7) / 2)] ?? 0;
 
 /** What the next filming tries for certain: a change to film, a changed screen to check, no film yet, or tried now. */
 const TO_FILM = ['filming', 'tonight', 'slotted', 'new'];
 
 /**
  * The stage a video waits for in the path a problem takes, or null when it waits for none of them. A video can wait
- * for the filming and the upload as well: those lines are apart (`film`, `tube`).
+ * for the filming and the upload as well: those lines are apart (`film`, `tube`). `asks`: a card that waits for a
+ * person is about the video. Without one nobody can answer, so the video is never in the line for a person's answer
+ * (docs/decisions/2026-12-26-one-map-for-the-videos-and-the-issues.md).
  */
-export function stageOf(v: Pick<VideoRow, 'states'>, answer: ReturnType<typeof filmAnswer>): Exclude<StageKey, 'film' | 'tube'> | null {
+export function stageOf(v: Pick<VideoRow, 'states'>, answer: 'live' | 'again' | 'rejected' | null, asks = true): Exclude<StageKey, 'film' | 'tube'> | null {
   const has = (...keys: string[]) => v.states.some((s) => keys.includes(s.key));
   if (has('merge')) return 'test';
   if (has('fixing', 'toFix')) return 'change';
-  if (has('approve', 'fixFailed', 'publish') || v.states.some((s) => s.key === 'upload' && s.level === 'bad')) return 'person';
-  if (has('fails', 'held') && answer !== 'live') return answer === 'rejected' ? 'person' : 'look';
-  // An answer that is on its way in a manner no state names: the next filming shows it, else a person looks.
-  return has('fails', 'held') && !has('tonight') ? 'person' : null;
+  // No look read this film yet: an older question about the video may be about something else.
+  if (has('fails', 'held') && (answer === null || answer === 'again')) return 'look';
+  if ((asks && has('approve', 'fixFailed')) || has('publish') || v.states.some((s) => s.key === 'upload' && s.level === 'bad') || (has('fails', 'held') && answer === 'rejected')) return 'person';
+  // Filmed again since a question was asked: Claude answers it at its next look (server/tutorialRefilm.ts).
+  if (has('look')) return 'look';
+  // The answer to a stopped film is on main, or on its way there: the next filming shows it (videoStages puts it in that line).
+  return null;
 }
 
 /** The letter of each line in a video's place (placeCode, ops.tutorial_places). */
@@ -88,31 +103,40 @@ export function videoStages(input: {
   suggestions: readonly FixedSuggestion[];
   status: Partial<Record<string, StatusFile>>;
   read: StageRead | null;
-  lookRun: LookRun | null;
+  review: ReviewRuns | null;
   filming: Filming | null;
   found: VideoStages['found'];
+  /** Whether a card that waits for a person is about this video; without it, a video's own states say so. */
+  asks?: (v: VideoRow) => boolean;
 }, now = Date.now()): VideoStages {
   const { videos, films, suggestions, status } = input;
   const lines = Object.fromEntries(STAGES.map((k) => [k, []])) as unknown as VideoStages['lines'];
   const up: VideoStages['up'] = { now: [], old: [], none: [] };
+  const tries: VideoStages['tries'] = {};
   videos.forEach((v, i) => {
-    const at = status[v.language]?.at ?? null;
+    const file = status[v.language];
+    const at = file ? filmAt(file, file.videos.find((x) => x.tutorial === v.tutorial)) : null;
     const about = suggestions.filter((s) => s.tutorial === v.tutorial && (!s.language || s.language === v.language));
+    const tried = about.reduce((n, s) => n + (s.fix && s.fix.state !== 'unneeded' ? s.fix.tries ?? 1 : 0), 0);
+    if (tried) tries[i] = tried;
     const stopped = v.states.some((s) => s.key === 'fails' || s.key === 'held');
-    const stage = stageOf(v, stopped && at ? filmAnswer({ tutorial: v.tutorial, language: v.language, at }, about) : null);
+    const stage = stageOf(v, stopped && at ? filmAnswer({ tutorial: v.tutorial, language: v.language, at }, suggestions, now)?.how ?? null : null, input.asks?.(v));
     const oldest = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => !!x).sort()[0] ?? null;
     if (stage) {
       lines[stage].push([i, stage === 'test' ? oldest(about.filter((s) => s.fix?.state === 'open').map((s) => s.fix!.at)) ?? at
         : stage === 'change' ? oldest(about.filter((s) => s.decision === 'accepted' && (!s.fix || s.fix.state === 'working')).map((s) => s.decidedAt)) ?? at
         : stage === 'person' ? oldest(about.filter((s) => !s.decision || s.fix?.state === 'failed').map((s) => s.fix?.at ?? s.madeAt)) ?? at : at]);
     }
-    if (v.states.some((s) => TO_FILM.includes(s.key))) lines.film.push([i, at]);
+    if (v.states.some((s) => TO_FILM.includes(s.key)) || (stopped && !stage)) lines.film.push([i, at]);
     if (v.states.some((s) => s.key === 'upload' && s.level !== 'bad')) lines.tube.push([i, v.film?.madeAt ?? null]);
     (v.youtube ? (v.film?.up && !stopped ? up.now : up.old) : up.none).push(i);
   });
-  // First the videos with no film on YouTube, as each stage takes them; then the longest wait.
+  // First the videos with no film on YouTube, as each stage takes them; then the longest wait. The upload has its own
+  // order, by the score (docs/decisions/2026-12-28-the-upload-order-is-a-score.md).
   const none = new Set(up.none);
   for (const k of STAGES) lines[k].sort((a, b) => Number(!none.has(a[0])) - Number(!none.has(b[0])) || (a[1] ?? '').localeCompare(b[1] ?? '') || a[0] - b[0]);
+  const place = (i: number) => videos[i]!.score?.place ?? Infinity;
+  lines.tube.sort((a, b) => (place(a[0]) === place(b[0]) ? 0 : place(a[0]) - place(b[0])));
 
   const codes = videos.map((_, i) => placeCode(STAGES.filter((k) => lines[k].some(([n]) => n === i)), up.now.includes(i) ? 'now' : up.old.includes(i) ? 'old' : 'none'));
 
@@ -137,6 +161,6 @@ export function videoStages(input: {
   }
   const jobs = (input.filming?.jobs ?? []).filter((j) => j.language);
   const read = input.read?.settings;
-  return { lines, up, codes, found: input.found, days, done, settings: read ? { ...settingsOf(read), setAt: read.setAt ?? null } : { ...SETTING_DEFAULTS, setAt: null }, looks: input.read?.looks ?? null, lookRun: input.lookRun,
-    filming: { now: jobs.filter((j) => j.state === 'running').length, wait: jobs.filter((j) => j.state === 'waiting').length, queued: input.filming?.queued ?? 0, url: input.filming?.run?.url ?? null } };
+  return { lines, up, codes, tries, found: input.found, days, done, settings: read ? { ...settingsOf(read), setAt: read.setAt ?? null } : { ...SETTING_DEFAULTS, setAt: null }, looks: input.read?.looks ?? null, lookRun: input.review?.look ?? null, changeRun: input.review?.change ?? null,
+    filming: { on: !!input.filming?.run && input.filming.run.status !== 'completed', now: jobs.filter((j) => j.state === 'running').length, wait: jobs.filter((j) => j.state === 'waiting').length, queued: input.filming?.queued ?? 0, url: input.filming?.run?.url ?? null } };
 }

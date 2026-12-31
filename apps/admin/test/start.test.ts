@@ -60,7 +60,7 @@ describe('the Overview, what needs you first', () => {
     const plan = logic.startPlan(GROUPS, {
       clients: { state: 'ok', alerts: [{ level: 'watch', text: 'Quiet.' }] }, fleet: okSection,
       jobs: { state: 'ok', alerts: [{ level: 'urgent', text: 'Down.' }] }, container: okSection, cron: okSection, push: okSection, v2: { state: 'error', alerts: [], error: 'timeout' },
-      people: okSection
+      people: okSection, growth: okSection
     }, LEVELS);
     expect(plan.cards.map((c) => c.level)).toEqual(['urgent', 'watch', 'watch']);
     expect(plan.cards[2]).toMatchObject({ group: 'jobs', part: 'v2', text: 'Could not read: timeout.' });

@@ -1,11 +1,12 @@
-import { cutPartway, nearbyKeepOf, nearbyLibraryKeyOf, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
+import { cutPartway, nearbyKeepOf, nearbyLibraryKeyOf, type NearbyKeep, type NearbyLibraryHeld, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
 import { teammateDownloadIs } from '../sync/bookDownload';
 import type { NearbyLanguage } from '../sync/useLanguage';
 import { cardsNow } from './nearbyCards';
 import {
-  askedLibraryOf, askedUnitsOf, heardWithSession, holdersOf, inRangeNow, meetingWith, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_TEXT_SETTLE_MS, saveAfter, saveAskDue, saveAsks, saveNow, saveShareDue, saveTextAre,
+  askedLibraryOf, askedUnitsOf, heardWithSession, holdersOf, inRangeNow, meetingWith, needsSettled, NEARBY_SAVE_PROGRESS_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_TEXT_SETTLE_MS, saveAfter, saveAskDue, saveAsks, saveNow, saveShareDue, saveTextAre,
   transferAfter, transferNow, type LibraryPart, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer
 } from './nearbySaveModel';
+import { answeredBusy } from './nearbyRunModel';
 import { startShareRun } from './shareRun';
 
 /**
@@ -44,6 +45,8 @@ export interface NearbySaveState {
   libLists: ReadonlyMap<string, ReadonlySet<string>>;
   /** Of those, the sizes each teammate's phone said, by the same start of each key, where it said (`lib-held-sizes`, 2026-12-16). */
   libSizes: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  /** When each said them, by this phone's clock: a save's count waits for a list heard since it began (`saveCounts`). */
+  libHeard: ReadonlyMap<string, number>;
   /** What each kept passage lacks of the library, by key (`nearbyLibraryNeeds.native.ts`), as last worked out. */
   libLacking: ReadonlyMap<string, readonly string[]>;
   /** The row of a download's sheet each of `libLacking`'s keys counts in, key for key (`libraryNeedsOf`). */
@@ -62,7 +65,7 @@ export interface NearbySaveState {
 }
 
 const START: NearbySaveState = {
-  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), libLacking: new Map(), libParts: new Map(), libWorkedOut: new Set(), textFrom: new Set(), heldHere: null,
+  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), libHeard: new Map(), libLacking: new Map(), libParts: new Map(), libWorkedOut: new Set(), textFrom: new Set(), heldHere: null,
   save: null, transfer: null, transferWhere: null
 };
 let state: NearbySaveState = START;
@@ -139,12 +142,23 @@ const NO_KEYS: ReadonlySet<string> = new Set();
  * the offers follow it, and a save holding its ask asks once its passages are all worked out.
  */
 export function nearbyLibraryNeedsAre(
-  next: ReadonlyMap<string, readonly string[]>, workedOut: ReadonlySet<string>, parts: ReadonlyMap<string, readonly LibraryPart[]> = new Map()
+  next: ReadonlyMap<string, readonly string[]>, workedOut: ReadonlySet<string>, parts: ReadonlyMap<string, readonly LibraryPart[]> = new Map(), kept = 0
 ): void {
+  keptCounted = kept;
   if (!sameNeeds(state.libLacking, next) || !sameNeeds(state.libParts, parts) || !sameSet(state.libWorkedOut, workedOut)) {
+    needsMoved = Date.now();
     set({ ...state, libLacking: next, libParts: parts, libWorkedOut: workedOut });
   }
   askWhenDue(Date.now());
+}
+
+/** How many passages this phone keeps, as the needs were last worked out, and when what they need last changed. */
+let keptCounted = 0;
+let needsMoved = 0;
+
+/** A session's documents came this long ago: whether what the kept passages need of them is worked out (`needsSettled`, sync's `settled`). */
+export function libraryNeedsSettled(waitedMs: number): boolean {
+  return needsSettled({ waitedMs, kept: keptCounted, workedOut: state.libWorkedOut.size, quietMs: Date.now() - needsMoved });
 }
 
 function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
@@ -201,11 +215,47 @@ async function readFacts(open: NearbyLanguage, orgId: string, languageId: string
     keep.unitsHeld?.() ?? Promise.resolve([]), open.moves?.unitsHeld?.() ?? Promise.resolve(null), keep.libraryHeld?.() ?? Promise.resolve([])
   ]);
   if (state.where !== where) return;
-  set({
-    ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), libLists: new Map(library.map((l) => [l.key, new Set(l.files)])),
-    libSizes: new Map(library.map((l) => [l.key, new Map(l.files.flatMap((f, i): [string, number][] => ((l.sizes?.[i] ?? 0) > 0 ? [[f, l.sizes![i]!]] : [])))])),
-    heldHere: held ? new Set(held) : null
-  });
+  set({ ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), ...libraryFacts(library), heldHere: held ? new Set(held) : null });
+}
+
+/**
+ * What teammates' phones said they hold of the library, as the store keeps it: by install key, the files, their sizes and
+ * when it said so. Every session says it now (`lib-list`, 2026-12-29), mostly unchanged: the same lists stay the same maps,
+ * so the Map's offers, which read every guide of a book, are not worked out again for nothing.
+ */
+function libraryFacts(library: readonly NearbyLibraryHeld[]): Pick<NearbySaveState, 'libLists' | 'libSizes' | 'libHeard'> {
+  const { libLists, libSizes } = state;
+  const lists = new Map<string, ReadonlySet<string>>();
+  const sizes = new Map<string, ReadonlyMap<string, number>>();
+  for (const l of library) {
+    const files = new Set(l.files);
+    const sized = new Map(l.files.flatMap((f, i): [string, number][] => ((l.sizes?.[i] ?? 0) > 0 ? [[f, l.sizes![i]!]] : [])));
+    const [was, wasSized] = [libLists.get(l.key), libSizes.get(l.key)];
+    const same = !!was && sameSet(was, files) && !!wasSized && wasSized.size === sized.size && [...sized].every(([f, n]) => wasSized.get(f) === n);
+    lists.set(l.key, same ? was : files);
+    sizes.set(l.key, same ? wasSized : sized);
+  }
+  const unchanged = lists.size === libLists.size && [...lists].every(([key, files]) => libLists.get(key) === files);
+  return { libLists: unchanged ? libLists : lists, libSizes: unchanged ? libSizes : sizes, libHeard: new Map(library.map((l) => [l.key, l.at])) };
+}
+
+/**
+ * A room's `keep` that says so here as soon as a teammate's phone has said what it holds of the library, early in a
+ * session (`lib-held`), and again once text that came names more. Read only as the session ended, a save from a phone met
+ * for the first time had no total until its last file (Carl, 2026-12-29). `failed` notes a list that could not be read again:
+ * it is kept, so that costs the sheet its total until the session ends, and never the session.
+ */
+export function keepTellingSave(keep: NearbyKeep, orgId: string, languageId: string, failed: (e: unknown) => void): NearbyKeep {
+  const { noteLibraryHeld, libraryHeld } = keep;
+  if (!noteLibraryHeld || !libraryHeld) return keep;
+  return {
+    ...keep,
+    noteLibraryHeld: async (record) => {
+      await noteLibraryHeld.call(keep, record);
+      const library = await libraryHeld.call(keep).catch((e: unknown) => { failed(e); return null; });
+      if (library && state.where === `${orgId}/${languageId}`) set({ ...state, ...libraryFacts(library) });
+    }
+  };
 }
 
 /**
@@ -216,7 +266,7 @@ async function readFacts(open: NearbyLanguage, orgId: string, languageId: string
 export function nearbySaveRoomStarted(r: NearbySaveRoom, open: NearbyLanguage, orgId: string, languageId: string): Promise<void> {
   room = r;
   const where = `${orgId}/${languageId}`;
-  set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), textFrom: new Set(), heldHere: null }) });
+  set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), libHeard: new Map(), textFrom: new Set(), heldHere: null }) });
   const { save } = state;
   if (save && saveAsks(save) && save.asked !== null && `${save.orgId}/${save.languageId}` === where) r.ask(save.key);
   else askWhenDue(Date.now());
@@ -263,12 +313,14 @@ export function nearbySaveHeard(e: NearbyRoomEvent, names: ReadonlyMap<string, s
     const sinceAsk = asked !== null && sessionBegan !== null && sessionBegan >= asked;
     sessionBegan = null;
     const key = peer?.installKey ?? null;
-    const save = state.save
-      ? saveAfter(state.save, { t: 'ended', key, how: report.ended.how, noRoom: report.files.noRoom, sinceAsk, tap: report.files.waiting?.tap ?? null, text: report.topUp?.kept ?? 0 }, now, false)
+    // Turned away before Hello, so only its tag says who: the save waits, and says that phone is busy.
+    const turnedAway = answeredBusy(report) ? [...state.heard].find(([, h]) => h.tag === e.tag)?.[0] ?? null : null;
+    const save = state.save && turnedAway !== null ? saveAfter(state.save, { t: 'busy', key: turnedAway }, now, false) : state.save
+      ? saveAfter(state.save, { t: 'ended', key, how: report.ended.how, noRoom: report.files.noRoom, sinceAsk, tap: report.files.waiting?.tap ?? null, text: report.topUp?.kept ?? 0, turn: report.files.turn === true }, now, false)
       : null;
     const transfer = transferAfter(state.transfer, {
       t: 'ended', tag: peer?.tag || e.tag, key: peer?.installKey ?? null, profileId: peer?.profileId ?? null, got: filesGot(report),
-      cut: cutPartway(report), capped: report.files.capped, noRoom: report.files.noRoom
+      cut: cutPartway(report), capped: report.files.capped, turn: report.files.turn === true, noRoom: report.files.noRoom
     }, now);
     set({ ...state, heard, save, transfer, transferWhere: state.where });
     // The room lets its ask go once a session with that teammate ends done or moves a recording (`NearbyRoom.ask`). A save
@@ -300,9 +352,16 @@ function shareWhenDue(): void {
 /** Files this phone got in a session: recordings and library files. */
 const filesGot = (report: Readonly<NearbySessionReport>): number => report.files.got + (report.libraryFiles?.got ?? 0);
 
-/** A session's progress, as the room reports it: a file that came is the transfer moving, and when. */
+/**
+ * A session's progress, as the room reports it: a file that came is the transfer moving, and when. The first at once, and
+ * then at most every `NEARBY_SAVE_PROGRESS_MS`: each telling redraws the book's map and works its counts out again, which
+ * on an Android took longer than the file did (docs/nearby-stability-plan.md). The session's end says the whole count.
+ */
 export function nearbySaveProgress(report: Readonly<NearbySessionReport>): void {
-  const transfer = transferAfter(state.transfer, { t: 'progress', got: filesGot(report) }, Date.now());
+  const now = Date.now();
+  const last = state.transfer?.phase === 'meeting' ? state.transfer.lastFileAt : null;
+  if (last !== null && now >= last && now - last < NEARBY_SAVE_PROGRESS_MS) return;
+  const transfer = transferAfter(state.transfer, { t: 'progress', got: filesGot(report) }, now);
   if (transfer !== state.transfer) set({ ...state, transfer });
 }
 

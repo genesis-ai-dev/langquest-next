@@ -1,8 +1,7 @@
-import { downloadsNow } from '../src/sync/syncStanding';
 import { t } from '../src/i18n';
-import { syncSummary } from '../src/account/model';
-import { offlineCount } from '../src/account/meModel';
-import { comingLine, foldsOpenAtFirst, installBlock, joined, meSyncLine, readyLine, refusedLine, refusedRows, stripLink, uploadsLine } from '../src/sync/syncScreenModel';
+import { meSyncLine, offlineCount } from '../src/account/meModel';
+import { waitingWords } from '../src/sync/uploadsModel';
+import { foldsOpenAtFirst, installBlock, joined, readyLine, refusedLine, refusedRows, stripLink, uploadsLine } from '../src/sync/syncScreenModel';
 
 /**
  * Sync and offline (docs/decisions/2026-11-18-sync-and-offline-one-screen.md). Why these tests: the
@@ -14,6 +13,7 @@ import { comingLine, foldsOpenAtFirst, installBlock, joined, meSyncLine, readyLi
 describe('the strip', () => {
   it('draws the standing: solid while live, dashed while polling or too old, broken while nothing reaches the server, an alert where it refuses', () => {
     expect(stripLink('live')).toBe('live');
+    expect(stripLink('connected')).toBe('checking');
     expect(stripLink('checking')).toBe('checking');
     expect(stripLink('tooOld')).toBe('checking');
     expect(stripLink('offline')).toBe('offline');
@@ -36,61 +36,55 @@ describe('each fold\'s line', () => {
     expect(uploadsLine({ waiting: false, title: t('uploads.allUploaded'), sub: null }, false, '120 KB/s').line).toBe(t('uploads.allUploaded'));
   });
 
-  it('says what is still coming down, and nothing where this device knows of nothing: offline that is not "Up to date" (decision 166)', () => {
-    expect(comingLine({ recordings: 0, files: 0 }, null)).toBeNull();
-    expect(comingLine({ recordings: 4, files: 4 }, null)).toBe('4 recordings to receive');
-    expect(comingLine({ recordings: 12, files: 12 }, '120 KB/s')).toBe('12 recordings to receive · 120 KB/s');
-  });
-
-  it("counts a kept passage's study files and reference audio coming down, not only its recordings (Caleb, 2026-12-03)", () => {
-    // Asked to record a passage: its recordings came in seconds, and its study files and Bible audio kept coming.
-    const down = downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 13, reference: 2 });
-    expect(down).toEqual({ recordings: 0, files: 15, moving: true });
-    expect(comingLine(down, null)).toBe('15 files to receive');
-    expect(comingLine(downloadsNow({ pendingDown: 1, recordingsMoving: true, study: 0, reference: 0 }), null)).toBe('1 recording to receive');
-    expect(comingLine(downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 1, reference: 0 }), null)).toBe('1 file to receive');
-    expect(downloadsNow({ pendingDown: 3, recordingsMoving: true, study: 2, reference: 0 })).toEqual({ recordings: 3, files: 5, moving: true });
-    // Recordings known to be missing while nothing is fetched (offline): counted, and no package moves.
-    expect(downloadsNow({ pendingDown: 3, recordingsMoving: false, study: 0, reference: 0 })).toEqual({ recordings: 3, files: 3, moving: false });
-    expect(downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 0, reference: 0 })).toEqual({ recordings: 0, files: 0, moving: false });
-  });
+  const still = { offline: false, moving: false };
+  const all = { kept: 14, ready: 14, bytesToFetch: 0 };
+  const some = { kept: 14, ready: 12, bytesToFetch: 0 };
+  const READY = '14 passages on this device';
+  const SOME = '12 of 14 passages ready on this device';
 
   it('packs for a trip: passages and, for someone who can let a new person in, the install file; amber while either still needs doing', () => {
-    const all = { kept: 14, ready: 14 };
-    const some = { kept: 14, ready: 12 };
-    expect(readyLine(all, null)).toEqual({ line: offlineCount(all), tone: null });
-    expect(readyLine(some, null)).toEqual({ line: offlineCount(some), tone: 'amber' });
-    expect(readyLine(all, 'ready')).toEqual({ line: joined(offlineCount(all), t('nearby.installFile.readyShort')), tone: null });
-    expect(readyLine(all, 'not-got')).toEqual({ line: joined(offlineCount(all), t('nearby.installFile.notGot')), tone: 'amber' });
-    expect(readyLine(some, 'older').tone).toBe('amber');
+    expect(readyLine(all, null, still)).toEqual({ line: READY, tone: null });
+    expect(readyLine(some, null, still)).toEqual({ line: SOME, tone: 'amber' });
+    expect(readyLine(all, 'ready', still)).toEqual({ line: joined(READY, t('nearby.installFile.readyShort')), tone: null });
+    expect(readyLine(all, 'not-got', still)).toEqual({ line: joined(READY, t('nearby.installFile.notGot')), tone: 'amber' });
+    expect(readyLine(some, 'older', still).tone).toBe('amber');
     // Downloaded is not in hand: the file is still to choose, so the line stays amber.
-    expect(readyLine(all, 'downloaded')).toEqual({ line: joined(offlineCount(all), t('nearby.installFile.notChosen')), tone: 'amber' });
+    expect(readyLine(all, 'downloaded', still)).toEqual({ line: joined(READY, t('nearby.installFile.notChosen')), tone: 'amber' });
     // A kept copy behind this phone's app, while online: amber on the folded line, since the newer app
     // may hold fixes the newcomer needs (Carl, 2026-11-19). The caller says so only while online.
-    expect(readyLine(all, 'ready', { newer: true })).toEqual({ line: joined(offlineCount(all), t('nearby.installFile.newerShort')), tone: 'amber' });
-    expect(readyLine(all, 'ready', { newer: false })).toEqual(readyLine(all, 'ready'));
-    expect(readyLine(all, 'older', { newer: true })).toEqual(readyLine(all, 'older'));
+    expect(readyLine(all, 'ready', { ...still, newer: true })).toEqual({ line: joined(READY, t('nearby.installFile.newerShort')), tone: 'amber' });
+    expect(readyLine(all, 'ready', { ...still, newer: false })).toEqual(readyLine(all, 'ready', still));
+    expect(readyLine(all, 'older', { ...still, newer: true })).toEqual(readyLine(all, 'older', still));
     // Nothing kept is nothing to finish, and an unread count is not a problem yet.
-    expect(readyLine({ kept: 0, ready: 0 }, null).tone).toBeNull();
-    expect(readyLine(null, null).tone).toBeNull();
+    expect(readyLine({ kept: 0, ready: 0, bytesToFetch: 0 }, null, still).tone).toBeNull();
+    expect(readyLine(null, null, still).tone).toBeNull();
   });
 
-  // Downloads was a fold of its own that repeated this one and never opened (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
-  it('says what is still coming down, in place of the install file until it is here, and stays amber for the file', () => {
-    const all = { kept: 14, ready: 14 };
-    const some = { kept: 14, ready: 12 };
-    expect(readyLine(some, null, { coming: '12 files to receive · 120 KB/s' })).toEqual({ line: '12 of 14 passages ready on this device · 12 files to receive · 120 KB/s', tone: 'amber' });
-    expect(readyLine(some, 'not-got', { coming: '12 files to receive' }).line).toBe('12 of 14 passages ready on this device · 12 files to receive');
-    expect(readyLine(all, 'not-got', { coming: '1 file to receive' }).tone).toBe('amber');
-    expect(readyLine(all, null, { coming: null })).toEqual(readyLine(all, null));
+  // The fold's line and a card inside it said this twice, the second with a bar, the size and "Connect to finish" (docs/decisions/2026-12-23-each-status-is-true-and-said-once.md).
+  it('says how much audio is still to download, and that files come only while they do, in place of the install file until they are here', () => {
+    const left = { ...some, bytesToFetch: 3 * 1024 * 1024 };
+    expect(readyLine(left, null, still).line).toBe(`${SOME} · 3 MB of audio to download`);
+    expect(readyLine(left, null, { ...still, moving: true, rate: '120 KB/s' })).toEqual({ line: `${SOME} · 3 MB of audio to download · Downloading for offline · 120 KB/s`, tone: 'amber' });
+    expect(readyLine(some, 'not-got', { ...still, moving: true }).line).toBe(`${SOME} · Downloading for offline`);
+    expect(readyLine(all, 'not-got', { ...still, moving: true }).tone).toBe('amber');
+    // Every passage is ready: what is left of some other count is not theirs to wait for.
+    expect(readyLine({ ...all, bytesToFetch: 5 }, null, still)).toEqual(readyLine(all, null, still));
+  });
+
+  it('offline, says to connect only while a passage is short, and never that anything downloads', () => {
+    const left = { ...some, bytesToFetch: 3 * 1024 * 1024 };
+    expect(readyLine(left, 'ready', { offline: true, moving: false })).toEqual({ line: `${SOME} · 3 MB of audio to download · Connect to finish downloading`, tone: 'amber' });
+    expect(readyLine(all, 'ready', { offline: true, moving: false })).toEqual(readyLine(all, 'ready', still));
   });
 
   it("counts a language's first download while it runs: until it ends a passage may not be here at all (decision 147)", () => {
-    const none = { kept: 0, ready: 0 };
-    expect(readyLine(none, null, { fill: { filled: 3, total: 40 } })).toEqual({ line: offlineCount({ kept: 40, ready: 3 }), tone: 'amber' });
-    expect(readyLine(null, null, { fill: { filled: 0, total: 40 } }).tone).toBe('amber');
-    expect(readyLine({ kept: 2, ready: 2 }, null, { fill: { filled: 40, total: 40 } })).toEqual(readyLine({ kept: 2, ready: 2 }, null));
-    expect(readyLine({ kept: 2, ready: 2 }, null, { fill: { filled: 0, total: 0 } })).toEqual(readyLine({ kept: 2, ready: 2 }, null));
+    const none = { kept: 0, ready: 0, bytesToFetch: 0 };
+    expect(readyLine(none, null, { ...still, moving: true, fill: { filled: 3, total: 40 } })).toEqual({ line: joined(offlineCount({ kept: 40, ready: 3 }), t('offline.fill.title')), tone: 'amber' });
+    expect(readyLine(none, null, { offline: true, moving: false, fill: { filled: 3, total: 40 } }).line).toBe(joined(offlineCount({ kept: 40, ready: 3 }), 'Connect to finish downloading'));
+    expect(readyLine(null, null, { ...still, fill: { filled: 0, total: 40 } }).tone).toBe('amber');
+    const here = { kept: 2, ready: 2, bytesToFetch: 0 };
+    expect(readyLine(here, null, { ...still, fill: { filled: 40, total: 40 } })).toEqual(readyLine(here, null, still));
+    expect(readyLine(here, null, { ...still, fill: { filled: 0, total: 0 } })).toEqual(readyLine(here, null, still));
   });
 
   it('says of the install file only what is so, and offers the step that is next', () => {
@@ -156,14 +150,23 @@ describe('which folds open by themselves', () => {
 });
 
 describe('Me\'s row for Sync and offline', () => {
-  const quiet = { refused: null, refusedEvents: 0, work: { passages: 0, teammates: 0, other: 0 }, live: true, online: true, lastSync: 'up to date', offline: { kept: 14, ready: 12 } };
+  const none = { passages: 0, teammates: 0, other: 0 };
+  const quiet = { refused: null, refusedEvents: 0, work: none, offline: { kept: 14, ready: 12 }, offersOffline: true };
   it('says first what needs noticing, then how ready this device is for offline', () => {
-    expect(meSyncLine({ ...quiet, refused: 'NOT_MEMBER', work: { passages: 0, teammates: 0, other: 2 } })).toBe(t('account.more.syncRefused'));
-    expect(meSyncLine({ ...quiet, refusedEvents: 2, work: { passages: 0, teammates: 0, other: 3 } })).toBe(t('account.sync.refusedCount', { n: 2 }));
-    expect(meSyncLine({ ...quiet, work: { passages: 2, teammates: 0, other: 0 } })).toBe(syncSummary({ ...quiet, work: { passages: 2, teammates: 0, other: 0 } }));
-    expect(meSyncLine({ ...quiet, work: { passages: 0, teammates: 0, other: 5 } })).toBe(syncSummary({ ...quiet, work: { passages: 0, teammates: 0, other: 5 } }));
-    // Live or offline with nothing waiting: the screen says so; Me says what comes along.
+    expect(meSyncLine({ ...quiet, refused: 'NOT_MEMBER', work: { ...none, other: 2 } })).toBe(t('account.more.syncRefused'));
+    expect(meSyncLine({ ...quiet, refusedEvents: 2, work: { ...none, other: 3 } })).toBe(t('account.sync.refusedCount', { n: 2 }));
+    // What waits in the words of the sync icon and the Uploads fold (UI audit, finding 118), whatever the connection (decisions.md 166).
+    expect(meSyncLine({ ...quiet, work: { ...none, passages: 2 } })).toBe('2 passages waiting to upload');
+    expect(meSyncLine({ ...quiet, work: { ...none, other: 5 } })).toBe('5 changes waiting to upload');
+    expect(meSyncLine({ ...quiet, work: { ...none, passages: 2, other: 5 } })).toBe(waitingWords({ ...none, passages: 2, other: 5 }));
+    // Nothing waiting: the screen says live or offline; Me says what comes along.
     expect(meSyncLine(quiet)).toBe(offlineCount(quiet.offline));
-    expect(meSyncLine({ ...quiet, online: false, live: false })).toBe(offlineCount(quiet.offline));
+  });
+  it('in a browser, which offers nothing to keep, says that all is uploaded once it has counted', () => {
+    const web = { ...quiet, offersOffline: false };
+    expect(meSyncLine(web)).toBe('All uploaded');
+    expect(meSyncLine({ ...web, offline: null })).toBe(t('map.me.checking'));
+    expect(meSyncLine({ ...web, work: { ...none, passages: 2 } })).toBe('2 passages waiting to upload');
+    expect(meSyncLine({ ...web, refusedEvents: 2 })).toBe(t('account.sync.refusedCount', { n: 2 }));
   });
 });

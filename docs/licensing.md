@@ -84,6 +84,11 @@ translation.
   people, not the translation, and stay inside the organization whatever the
   license. Opening the license must never publish a person.
 
+The app says so where an admin chooses the license (`shell.license.subChoose`),
+where a member reads it (`shell.license.subView`) and in the Terms of Use
+(`entry.terms.yourWork`). A change to what the license covers changes all three,
+in every language, with a new `TERMS_VERSION`.
+
 Library items already have their own per-item sharing (decision 36). Until
 the open question below is settled, that stays as it is and the license
 does not change it.

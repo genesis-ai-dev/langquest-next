@@ -35,7 +35,8 @@ teammate:
 
 - the passages they hold whole (`nearbyUnits`, decision of 2026-11-30 on saving from a
   teammate's phone);
-- the library files they hold (`nearbyLibHeld`, 2026-12-01);
+- the library files they hold (`nearbyLibHeld`, 2026-12-01; said over Bluetooth too since
+  2026-12-29);
 - whether the quiet room heard them in the last two minutes (`NEARBY_IN_RANGE_MS`).
 
 Today the "Save from Sam's phone" offer counts recordings only. A book whose recordings are all
@@ -91,6 +92,8 @@ place of today's single "Waiting for a teammate's phone":
 
 - "Waiting for a teammate who has it, or a connection": nobody nearby has any of it.
 - "Sam's phone is nearby but doesn't have these": a teammate is in range, none of it held.
+- "Sam's phone is nearby but hasn't said what it has yet" (2026-12-29): a teammate is in range
+  whose phone never said what it holds, so it may have it. The two meet to find out.
 - "Coming from Sam's phone · 340 of 672": a session is bringing them now.
 - "12 files can come only with a connection": all else is here.
 
@@ -158,6 +161,13 @@ ends with the same results as a book's (section 3), in the same words.
   only the recordings of passages it holds whole and the library files its `nearbyLibHeld` names. Bible text comes as
   documents ahead of any file, so only what came counts. A file it did not name that comes all the same counts once
   here. A newcomer's Genesis from Carl's phone had ended "39 of 1,821 files here", most of which that phone never had.
+  It says "Checking this device…" while it has no total to count towards (`saveCounts`, Carl, 2026-12-29): until that
+  phone has said what it holds, seconds into the first session over Wi-Fi and taken in as it is said
+  (`keepTellingSave`); while this phone works out what the passages need, 30 seconds at most; and while every file known
+  of is here, which would read as finished, but more may be named: text the save needs is still to come, or that phone
+  last said what it holds before the save, when the two met earlier, and may hold more since. The total can still grow by
+  the files that text names. Before, that list was read only as the session ended, and a save that needed text counted
+  nothing until then: a newcomer's Matthew, 442 files, had no total for its two minutes.
   Done or partial is still every file of the passages: partial says "928 of the 928 files it had are here".
 - **The store** (`sync/bookDownload.native.ts`): the one server download, which book a teammate's save is saving (one at a
   time: a second download is said in a toast and waits), whether the sheet is open, and the books kept "Get when
@@ -178,6 +188,10 @@ ends with the same results as a book's (section 3), in the same words.
   `packages/sync/src/nearbyFiles.ts`). A guide file that lands from a teammate's phone moves the counts: the guide
   files pass hears the file store, as the sources pass does for its chapters (`guideFilesAhead.native.ts`, 2026-12-16).
   Before, nothing told the counts, and Genesis stayed at 39 files after 928 had come.
+- **Offered when it helps** (2026-12-23, docs/nearby-sync-plan.md 15.31). A book whose passages are not all kept is
+  offered from a teammate's phone that holds its guides' files, though every recording is here already
+  (`useNearbyBringer`; a book's page only, not an outline's sections). Nothing is offered while a session is bringing a
+  book whose passages are all kept (`comingAlready`): its progress shows.
 - **The line's reasons** (`groupLook`'s `wait`): "Coming from Sam's phone", "Sam's phone is nearby but doesn't have
   these", "Waiting for a teammate who has it, or a connection". A passage's own line says the same, after its files here
   of all ("3 of 12 files here · coming from Sam's phone"), or alone while it has none to count (`offlineLook`'s `wait`,

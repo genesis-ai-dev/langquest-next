@@ -1,10 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
-  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, filmsModeOf, nextStep, OPEN_HOURS,
-  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
+  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate as gateOf, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODELS, filmsMergeAlone, MERGE_TRIES, nextStep, OPEN_HOURS,
+  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, smallBudgetRaise, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded as reviewNeededOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TEAM_WORKS, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
+import { FLOW } from './flow.mjs';
+import type { Flow } from './flow-code.mjs';
 import * as model from '../server/userIssues';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
 
 /** The agent team's rule, in code (docs/agent-team.md, docs/decisions/2026-11-19-an-agent-team-fixes-user-issues.md). */
 
@@ -18,18 +24,47 @@ const PASSED = { typecheck: 'passed', tests: 'passed' };
 const AGREES = { ok: true, why: 'The change does what it says.' };
 const all = (over: Record<string, unknown> = {}) => ({ mode: 'on', verdict: verdict(), changes: CHANGES, checks: PASSED, vet: AGREES, ...over });
 
-describe('the mode', () => {
-  it('is ask on main until a person changes the file, and ask for anything odd', () => {
-    expect(MODES).toEqual(['on', 'ask', 'off']);
-    expect(modeOf(read(MODE_FILE))).toBe('ask');
-    expect(modeOf('{"mode":"on"}')).toBe('on');
-    expect(modeOf('{"mode":"off"}')).toBe('off');
-    for (const odd of ['', 'on', '{"mode":"ON"}', '{"mode":true}', '[]', 'null', '{']) expect(modeOf(odd), odd).toBe('ask');
-  });
+/** The approved flow with another end for a good fix: `mode` on, it merges alone when no rule sends it to a person; `films` off, a film fault too waits. */
+function flowWith({ mode = 'ask', films }: { mode?: unknown; films?: unknown }): Flow {
+  const flow = structuredClone(FLOW);
+  const may = flow.stages.find((s) => s.id === 'may')!;
+  if (mode === 'on') may.otherwise = 'alone';
+  if (films !== 'on') may.rules = may.rules!.map((g) => ({ ...g, any: g.any.filter((r) => r.is !== 'film') }));
+  return flow;
+}
+type Input = Record<string, unknown> & { mode?: unknown; films?: unknown };
+const gate = ({ mode, films, ...input }: Input) => gateOf(input, flowWith({ mode, films }));
+const reviewNeeded = ({ mode, films, ...input }: Input) => reviewNeededOf(input, flowWith({ mode, films }));
 
+describe('the flow', () => {
   it('is a file no draft fix may change, nor the rule itself', async () => {
     const { fixRefusal } = await import('./user-issues.mjs');
-    for (const p of [MODE_FILE, 'scripts/agent-team.mjs', '.github/workflows/user-issues.yml']) expect(fixRefusal([p], 10), p).toMatch(/which a draft fix may not$/);
+    for (const p of ['scripts/flow.json', 'scripts/flow.mjs', 'scripts/flow-code.mjs', 'scripts/flow-code.d.mts', 'scripts/agent-team.mjs', '.github/workflows/user-issues.yml']) expect(fixRefusal([p], 10), p).toMatch(/which a draft fix may not$/);
+  });
+
+  it('says where a change goes, and the limits', () => {
+    // As approved on main: a good fix waits for a person, a plain film fault merges alone.
+    expect(gateOf(all({ mode: undefined })).reason).toBe('mode');
+    expect(filmsMergeAlone()).toBe(true);
+    expect(filmsMergeAlone(flowWith({ films: 'off' }))).toBe(false);
+    expect([TEAM_WORKS, TRIES, PLAN_TRIES, MERGE_TRIES, OPEN_HOURS]).toEqual([true, 3, 3, 3, 24]);
+    const change = (to: (flow: Flow) => void) => { const flow = flowWith({ mode: 'on' }); to(flow); return flow; };
+    const stage = (flow: Flow, id: string) => flow.stages.find((s) => s.id === id)!;
+    // A rule that leaves the flow holds nothing any more.
+    const noClaim = change((f) => { stage(f, 'may').rules![0]!.any = stage(f, 'may').rules![0]!.any.filter((r) => r.is !== 'claimed'); });
+    expect(gateOf({ ...all(), claimed: true }, noClaim).merge).toBe(true);
+    // With no check "May it merge", each good fix goes to a person.
+    const noMay = change((f) => { stage(f, 'tests').exits.find((e) => e.id === 'yes')!.to = 'yes'; f.stages = f.stages.filter((s) => s.id !== 'may'); });
+    expect(gateOf(all(), noMay)).toMatchObject({ merge: false, reason: 'mode' });
+    // Whatever the flow says, a change to what keeps the teams' data safe does not merge alone.
+    const open = change((f) => { stage(f, 'may').rules = []; });
+    expect(gateOf({ ...all(), changes: [...CHANGES, { file: 'supabase/migrations/1_x.sql', lines: 3 }] }, open).reason).toBe('paths');
+    // A fix that did not pass goes where the line goes.
+    const toPerson = change((f) => { stage(f, 'tests').exits.find((e) => e.id === 'no')!.to = 'yes'; });
+    const refused = { decision: { merge: false, reason: 'reviewer', why: 'x' }, verdict: verdict() };
+    expect(retryOf(refused, toPerson)).toBeNull();
+    expect(retryOf(refused)).not.toBeNull();
+    expect(retryOf({ ...refused, tryNo: 3 }, change((f) => { stage(f, 'fix').settings['tries'] = '5'; }))).not.toBeNull();
   });
 });
 
@@ -258,11 +293,6 @@ describe('the gate', () => {
     expect(gate(all({ ...film, claimed: true })).reason).toBe('claimed');
   });
 
-  it('reads films as on only when the file says so', () => {
-    expect(filmsModeOf('{"mode":"ask","films":"on"}')).toBe('on');
-    for (const odd of ['', '{"mode":"on"}', '{"films":"ON"}', '{"films":true}', 'null', '{']) expect(filmsModeOf(odd), odd).toBe('ask');
-  });
-
   it('reads "ask me first" in an admin\'s words', () => {
     for (const t of ['Ask me first.', 'Fix it but wait for my yes', 'show me before it merges', 'Don\'t merge it, I want to look', 'Do not auto-merge this one',
       'Let me see the change first', 'I need my approval on this', 'hold the merge', 'Check with me before it goes in']) expect(saysAskFirst([t]), t).toBe(true);
@@ -315,6 +345,9 @@ describe('the gate', () => {
       'apps/mobile/src/disguise/model.ts', 'packages/core/src/nearbySigning.ts', 'packages/core/src/snapshot.ts', 'apps/admin/src/db.ts']) {
       expect(pathRefusal(p), p).not.toBeNull();
     }
+    // The web app's UI tests and the list that names them: a fix of a screen must change both. Never what every UI test runs on.
+    for (const p of ['e2e/ui/06-recording.spec.ts', 'e2e/ui/06-recording-helpers.ts', 'e2e/ui/17-a11y-helpers.ts', 'docs/ui-test-suite/README.md', 'docs/ui-test-suite/17-accessibility-and-field-use.md']) expect(pathRefusal(p), p).toBeNull();
+    for (const p of ['e2e/ui/support.ts', 'e2e/ui/fixture.ts', 'e2e/ui/auth-helpers.ts', 'e2e/ui/account-helpers.ts', 'e2e/ui.config.ts', 'e2e/web.sh', 'docs/agent-team.md', 'docs/ui-test-suite/run-sheets/x.md']) expect(pathRefusal(p), p).not.toBeNull();
     expect(isTest('apps/mobile/test/a.test.ts')).toBe(true);
     expect(isTest('apps/mobile/src/a.ts')).toBe(false);
   });
@@ -323,6 +356,24 @@ describe('the gate', () => {
     expect(changesOf('3\t2\tapps/mobile/src/a.ts\0-\t-\tapps/mobile/src/b.png\0')).toEqual([{ file: 'apps/mobile/src/a.ts', lines: 5 }, { file: 'apps/mobile/src/b.png', lines: 999 }]);
     expect(changesOf('1\t1\t\0apps/mobile/src/server/a.ts\0apps/mobile/src/a.ts\0')).toEqual([{ file: 'apps/mobile/src/server/a.ts', lines: 2 }, { file: 'apps/mobile/src/a.ts', lines: 0 }]);
     expect(changesOf('')).toEqual([]);
+  });
+
+  it('lets a fix raise the web app\'s size limit by a little, and nothing else in that file', () => {
+    const patch = (was: string, now: string) => `diff --git a/apps/mobile/src/a.ts b/apps/mobile/src/a.ts\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/apps/mobile/webBudget.json b/apps/mobile/webBudget.json\nindex 1..2 100644\n--- a/apps/mobile/webBudget.json\n+++ b/apps/mobile/webBudget.json\n@@ -1,4 +1,4 @@\n {\n${was}${now} }\n`;
+    const was = '-  "firstVisitBytes": 4601600,\n-  "allChunksBytes": 5985000\n';
+    const now = (first: number, all: number) => `+  "firstVisitBytes": ${first},\n+  "allChunksBytes": ${all}\n`;
+    expect(smallBudgetRaise(patch(was, now(4602400, 5985500)))).toBe(true);
+    expect(smallBudgetRaise(patch(was, now(4602601, 5985500)))).toBe(false);
+    expect(smallBudgetRaise(patch(was, now(4602400, 5985500) + '+  "note": 1\n'))).toBe(false);
+    expect(smallBudgetRaise(patch(was, ''))).toBe(false);
+    expect(smallBudgetRaise('')).toBe(false);
+    const changed = (text: string) => changesOf('2\t2\tapps/mobile/webBudget.json\0', text)[0]!;
+    expect(pathRefusal('apps/mobile/webBudget.json', changed(patch(was, now(4602400, 5985500))))).toBeNull();
+    expect(pathRefusal('apps/mobile/webBudget.json', changed(patch(was, now(9602400, 5985500))))).toContain('more than 1000 bytes');
+    // A plain film fault with its UI test, its line in the list and a small raise merges once the reviewer agrees.
+    const film = { verdict: verdict(), checks: PASSED, go: true, byClaude: true, changes: [...CHANGES, { file: 'e2e/ui/06-recording.spec.ts', lines: 9 }, { file: 'docs/ui-test-suite/06-recording.md', lines: 1 }, { file: 'apps/mobile/webBudget.json', lines: 4, smallRaise: true }] };
+    expect(reviewNeeded(film)).toBe(true);
+    expect(gate(all(film)).merge).toBe(true);
   });
 
   it('asks the reviewer only for a change that would merge with its word', () => {
@@ -377,6 +428,17 @@ describe('a pull request of the team', () => {
     // Checks failed: first a rerun (a flaky test); failed again after a rerun: the manager changes the code.
     expect(pr({ runs: [run('failure')] })).toEqual({ act: 'rerun', why: 'Its checks failed (gate: failure).', count: 1 });
     expect(pr({ runs: [run('failure')], tries: { count: 1, last: 'rerun', at: '2026-11-20T11:00:00Z' } })).toEqual({ act: 'fix', why: 'Its checks failed (gate: failure).', count: 2 });
+    // The branch is behind main: main is merged in first, since a rerun tests the same old main again (PR 1487,
+    // 2026-12-23). Failed again with main in it, the manager changes the code, also when main moved on since.
+    const last = (act: string, count: number) => ({ count, last: act, at: '2026-11-20T11:00:00Z' });
+    expect(pr({ runs: [run('failure')], behind: true })).toEqual({ act: 'update', why: 'Its checks failed (gate: failure).', count: 1 });
+    expect(pr({ runs: [run('failure')], behind: true, tries: last('rerun', 1) })).toMatchObject({ act: 'update', count: 2 });
+    for (const behind of [true, false]) expect(pr({ runs: [run('failure')], behind, tries: last('update', 1) })).toMatchObject({ act: 'fix', count: 2 });
+    expect(pr({ runs: [run('failure')], behind: true, tries: last('update', 3) })).toMatchObject({ act: 'waits' });
+    // Behind main and no trouble: nothing. A conflict is the manager's, since main does not merge in.
+    expect(pr({ behind: true })).toBeNull();
+    expect(pr({ behind: true, runs: [run(null)] })).toBeNull();
+    expect(pr({ behind: true, mergeable: 'dirty' })).toMatchObject({ act: 'fix' });
     // The newest run counts: a failed first run, then a green one.
     expect(pr({ runs: [run('failure', '2026-11-20T09:00:00Z'), run('success')] })).toBeNull();
     // A conflict with main: the manager writes the fix again on main.

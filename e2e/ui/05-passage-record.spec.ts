@@ -11,7 +11,7 @@
 // 05-passage-checks.spec.ts, each with a world of its own.
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { back, button, byId, expect, screenText, test, text, type AccountKey } from './support';
+import { back, button, byId, expect, screenText, tab, test, text, type AccountKey } from './support';
 import { offerExampleGuides, useRunWorld } from './reviewing-helpers';
 import {
   actAs, closeSheet, expand, header, id, mainButton, openTeamRow, pathStep, recordAs, sheet, sheetButtons, sheetText, shows, somethingElse,
@@ -84,6 +84,22 @@ test('PASS-003 TRANS P-SUBMITTED: Version 1, Peer check asked of REV @p0', async
   await expect(header(page)).toHaveText('Ask for a check');
   await byId(page, 'header-close').click();
   await expect(header(page)).toHaveText(L);
+});
+
+test("PASS-003 TRANS P-SUBMITTED: the Map's badge counts the numbers on the page @p0", async ({ browser }) => {
+  const L = label('P-SUBMITTED');
+  const page = await recordAs(browser, world(), 'TRANS', 'P-SUBMITTED');
+  await expect(pathStep(page, 'Study')).toHaveAttribute('aria-label', /^1\. Study\./, { timeout: 30_000 });
+  const last = /^(\d+)\. Final approval/.exec((await teamRowsNumbered(page)).at(-1)!)![1];
+  expect(last).toBe('6');
+  await expect(async () => {
+    if (!await tab(page, 'map').isVisible()) await back(page).click();
+    await tab(page, 'map').click();
+    await expect(byId(page, 'map-search')).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await byId(page, 'map-search').fill('Luke 15');
+  // Study was left behind and Record is done: past 2 of the 6.
+  await expect.poll(() => screenText(page)).toContain(`2/${last} ${L}`);
 });
 
 test('PASS-003 REV P-SUBMITTED: Do the peer check opens the review @p0', async ({ browser }) => {
@@ -265,8 +281,8 @@ test('PASS-021 REV What a step offers', async ({ browser }) => {
 
 test('PASS-026 TRANS Something else? on a passage nobody has recorded', async ({ browser }) => {
   const page = await recordAs(browser, world(), 'TRANS', 'P-NEW');
-  // Whether it comes along offline is at the top of the passage now, not under Something else? (decisions.md 166).
-  await expect(byId(page, 'passage-offline')).toHaveAttribute('aria-label', /^(On this device|Download for offline|Downloading for offline|Only \d+ of \d+ files|Not on this device yet|Checking this device…)/);
+  // Whether it comes along offline is at the top of the passage on a phone (MAP-035), not under Something else? (decisions.md 166); a browser offers none of it (WEB-029).
+  await expect(byId(page, 'passage-offline')).toHaveCount(0);
   await somethingElse(page);
   const all = await screenText(page);
   expect(all).toContain(`Something else? ${label('P-NEW')} · Record`);

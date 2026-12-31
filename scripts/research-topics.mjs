@@ -4,27 +4,35 @@
 // scouts work side by side, one on each part, and the lead checks their notes and writes the topic's
 // report. The topic's model is its scouts' model.
 //
-// `every`: 'day' runs every day; 'sun' to 'sat' once a week; '<day>-even' and '<day>-odd' every two weeks,
-// on that day of even or odd ISO weeks. Haiku reads and sorts long lists (release notes, rules); Sonnet
+// `every`: 'sun' to 'sat' once a week; '<day>-even' and '<day>-odd' every two weeks, on that day of even or odd
+// ISO weeks; 'asked' only when a person starts it. The research runs each Sunday, and only for lost work, privacy
+// and security (Caleb Koster, 2026-12-26: docs/decisions/2026-12-26-teams-first-and-less-work-for-a-person.md). Haiku
+// reads and sorts long lists (release notes, rules); Sonnet
 // judges (does a hole reach our code, can work be lost). `minutes` is a scout's time at most. `parts` are
 // what the scouts split: one scout for each part, unless the lead's plan joins or skips parts.
 // apps/admin/src/researchTeam.ts draws the same list; scripts/researchTeam.test.ts holds the two together.
 
+/**
+ * What may become an issue, for every topic that runs by itself and for the search for the same mistake in other places
+ * (`every` other than 'asked'): each issue costs a fix, its checks and often a person's time.
+ */
+export const MAY_FILE = 'Recommend an item only when it can make a person lose work, show private data to someone who must not see it, or open a security hole. Give each other thing you find the decision "watch": the team keeps it, and files no issue.';
+
 export const BEATS = {
   security: {
-    title: 'Security holes', every: 'day', model: 'sonnet', effort: 'high', minutes: 22,
+    title: 'Security holes', every: 'sun', model: 'sonnet', effort: 'high', minutes: 22,
     asks: 'Which known holes (CVE, GHSA, OSV) touch a package or tool that we ship or build with, and does each one reach our code?',
     parts: [
       'The holes in facts.md in packages that ship: in the app (phones and web), in the Worker (apps/web/worker) and in the server jobs (server, supabase/functions).',
-      'The holes in facts.md in packages that run only in the build, the tests or GitHub Actions; and new advisories of the last 3 days for our main stack that OSV may not have yet.'
+      'The holes in facts.md in packages that run only in the build, the tests or GitHub Actions; and new advisories of the last 8 days for our main stack that OSV may not have yet.'
     ],
     brief: `1. Read "Known holes" in facts.md. For each one, find how the package gets in (its "via" path) and where it runs: in the app (phones and web), in the Worker (apps/web/worker), in the server jobs (server, supabase/functions), only in the build or the tests, or only in GitHub Actions.
 2. Judge whether our code can reach the hole: read the advisory (WebFetch), then grep our code for the function or option it names. A hole in a test tool that runs only in GitHub Actions and that nothing outside can call is low. A malicious package (an OSV id MAL-...) is critical: say it first.
 3. Find the fix: the first fixed version, and whether it is on the same major version or needs a major step. A package change is always action "ask". Several advisories with one fix are one item, tagged with the worst advisory's id.
-4. Search the GitHub Advisory Database for holes of the last 3 days in our main stack that OSV may not have yet: Expo, React Native, React, @supabase/supabase-js, Supabase Auth and Storage, PostgreSQL, Cloudflare Workers (wrangler, workerd).`
+4. Search the GitHub Advisory Database for holes of the last 8 days in our main stack that OSV may not have yet: Expo, React Native, React, @supabase/supabase-js, Supabase Auth and Storage, PostgreSQL, Cloudflare Workers (wrangler, workerd).`
   },
   versions: {
-    title: 'New versions', every: 'day', model: 'haiku', effort: 'medium', minutes: 18,
+    title: 'New versions', every: 'asked', model: 'haiku', effort: 'medium', minutes: 18,
     asks: 'Which packages and tools that we use have a new version, what changed in it, and should we take it now, later or never?',
     parts: [
       'Packages with a new version on the same major version: read the release notes of each.',
@@ -36,7 +44,7 @@ export const BEATS = {
 4. Read "GitHub Actions" and "Tools" in facts.md: an Action or tool far behind is an "ask" item, because workflows wait for a developer.`
   },
   packages: {
-    title: 'Package health', every: 'mon-even', model: 'haiku', effort: 'medium', minutes: 18,
+    title: 'Package health', every: 'asked', model: 'haiku', effort: 'medium', minutes: 18,
     asks: 'Is each package that we depend on still kept up? Look for deprecated, abandoned, far-behind, unused, doubled and heavy packages.',
     parts: [
       'Deprecated, abandoned (no change in 18 months) and far-behind (2 or more major versions) packages.',
@@ -46,7 +54,7 @@ export const BEATS = {
 2. Write one item for each real problem, with the fix: remove it (unused), replace it, or step it up. A package change is always action "ask".`
   },
   offline: {
-    title: 'Offline and sync safety', every: 'tue', model: 'sonnet', effort: 'high', minutes: 24,
+    title: 'Offline and sync safety', every: 'sun', model: 'sonnet', effort: 'high', minutes: 24,
     asks: 'Where can a person lose work, or the app hang, after months offline, on a 2 GB phone, or with a big language?',
     parts: [
       'The phone side of sync: packages/sync/src (the outbox, uploads, downloads, the event store) and apps/mobile/src/storage and apps/mobile/src/sync.',
@@ -59,20 +67,20 @@ export const BEATS = {
 4. Write an item only for what you can show with the exact lines and why it fails. A defect you proved is action "fix" when the change is small and outside sync and the server; anything in sync, the server or an event's shape is action "ask".`
   },
   'code-security': {
-    title: 'Code security', every: 'wed', model: 'sonnet', effort: 'high', minutes: 22,
-    asks: 'Did the code of the last 7 days open a hole, or send what a person wrote where it must not go?',
+    title: 'Code security', every: 'sun-even', model: 'sonnet', effort: 'high', minutes: 22,
+    asks: 'Did the code of the last 2 weeks open a hole, or send what a person wrote where it must not go?',
     parts: [
-      'Database functions, grants and tables changed in the last 8 days (supabase/migrations).',
-      'Worker routes, edge functions, server jobs and the ops dashboard changed in the last 8 days (apps/web/worker, supabase/functions, server, apps/admin/src).'
+      'Database functions, grants and tables changed in the last 15 days (supabase/migrations).',
+      'Worker routes, edge functions, server jobs and the ops dashboard changed in the last 15 days (apps/web/worker, supabase/functions, server, apps/admin/src).'
     ],
-    brief: `1. Read "Changed in the last 8 days" in facts.md, then each changed file of your part.
+    brief: `1. Read "Changed in the last 15 days" in facts.md, then each changed file of your part.
 2. For each database function: is it security definer with search_path = ''; does it check the caller; is execute revoked from public and anon and granted only where it must be; does each new table have row level security?
 3. For each route of the Worker: does it check who calls; does it put a key, a token or what a person wrote in a log, a reply or GitHub; does it check the size of what it reads?
 4. Diagnostics (packages/sync/src/diagnostics.ts) record counts and codes only, never content: check that no change breaks this.
 5. Write an item for each hole, with the lines. A clear, small fix in apps/admin/src or apps/mobile/src is action "fix"; a change of who may see or do what is action "ask". Never write a working attack: say what is wrong and where.`
   },
   speed: {
-    title: 'Performance', every: 'thu', model: 'sonnet', effort: 'high', minutes: 22,
+    title: 'Performance', every: 'asked', model: 'sonnet', effort: 'high', minutes: 22,
     asks: 'What makes the app, the sync or the server slower, bigger or more costly than it needs to be, and which change makes the biggest difference?',
     parts: [
       'The phone and the web app: slow screens, renders that redo heavy work, long lists, heavy imports, the web build budget (scripts/web-budget*), app start time.',
@@ -85,7 +93,7 @@ export const BEATS = {
 4. A small, clear change in our own code that tests cover is action "fix". A change to sync, the server, an event's shape, the database or a package is action "ask".`
   },
   platform: {
-    title: 'Store and platform rules', every: 'fri', model: 'haiku', effort: 'medium', minutes: 18,
+    title: 'Store and platform rules', every: 'asked', model: 'haiku', effort: 'medium', minutes: 18,
     asks: 'Which rule, deadline or end of support from Apple, Google Play, Expo, Supabase, Cloudflare or GitHub touches the app in the next 6 months?',
     parts: [
       'Google Play and Apple: rules and deadlines in the next 6 months, and the answers in docs/play-store-declarations.md and docs/app-store-declarations.md.',
@@ -101,7 +109,7 @@ Read docs/play-store-declarations.md and docs/app-store-declarations.md: say whe
 Write an item for each one with its date ("deadline") and what we must do. Say "reject" in one line for a rule that does not touch us.`
   },
   alternatives: {
-    title: 'Better packages', every: 'sat-even', model: 'sonnet', effort: 'medium', minutes: 20,
+    title: 'Better packages', every: 'asked', model: 'sonnet', effort: 'medium', minutes: 20,
     asks: 'Is there a more reliable, safer or lighter package for something that we use, and is the move worth its cost?',
     parts: [
       'The app\'s packages: audio, storage, navigation, translations (apps/mobile/package.json).',
@@ -112,7 +120,7 @@ Write an item for each one with its date ("deadline") and what we must do. Say "
 3. Most moves are not worth it: say "reject" with the reason. Recommend (always action "ask") only a move with a clear gain over its cost.`
   },
   'supply-chain': {
-    title: 'Supply chain and licenses', every: 'mon-odd', model: 'haiku', effort: 'medium', minutes: 18,
+    title: 'Supply chain and licenses', every: 'asked', model: 'haiku', effort: 'medium', minutes: 18,
     asks: 'Can a package or a GitHub Action that we use change under us or be taken over, and does each license fit?',
     parts: [
       'Install scripts and licenses: "Install scripts" and "Licenses" in facts.md.',
@@ -128,7 +136,7 @@ Write an item for each one with its date ("deadline") and what we must do. Say "
   // robin." Performance is the topic `speed` above (its id stays, so earlier items keep their topic).
   // The topics after these two come from prayer-robin's research team.
   tests: {
-    title: 'Test coverage', every: 'wed', model: 'sonnet', effort: 'medium', minutes: 22,
+    title: 'Test coverage', every: 'asked', model: 'sonnet', effort: 'medium', minutes: 22,
     asks: 'Which code that people depend on has no test, or tests that would not catch a real mistake, and which test should come first?',
     parts: [
       'packages/core and packages/sync: the reducer, validation, sync and storage.',
@@ -142,7 +150,7 @@ Write an item for each one with its date ("deadline") and what we must do. Say "
 5. A test the fix team can write in one file with the tools we have is action "fix": describe the test in "found". A change to how tests run (a new tool, a new job) is action "ask".`
   },
   cleanup: {
-    title: 'Separation of concerns and dead code', every: 'thu', model: 'sonnet', effort: 'medium', minutes: 22,
+    title: 'Separation of concerns and dead code', every: 'asked', model: 'sonnet', effort: 'medium', minutes: 22,
     asks: 'Which code is dead, copied, or does the job of another part, and which cleanup is worth it with no change in what the app does?',
     parts: [
       'Dead code: files, exports and branches that nothing uses. Start from "Source files that no other file imports" in facts.md.',
@@ -155,10 +163,10 @@ Write an item for each one with its date ("deadline") and what we must do. Say "
 4. Action "fix" only when the change is small (about 200 lines at most), changes nothing that people see, touches no migration, no event's shape, no sync and no public name, and tests cover the code. Say "No change in what the app does." in "found". A bigger move is action "ask"; a cleanup not worth its risk now is "watch".`
   },
   react: {
-    title: 'React patterns', every: 'mon', model: 'sonnet', effort: 'high', minutes: 22,
+    title: 'React patterns', every: 'asked', model: 'sonnet', effort: 'high', minutes: 22,
     asks: 'Where does the app\'s React code use a pattern that causes bugs or slow screens: effects with wrong dependencies, state that copies props, missing keys, updates after a screen closes, renders that redo heavy work?',
     parts: [
-      'Files changed in the last 8 days under apps/mobile/src (see facts.md).',
+      'Files changed in the last 15 days under apps/mobile/src (see facts.md).',
       'The screens people use most: recording (apps/mobile/src/recording), the map (map), review (reviewing) and the passage (passage).'
     ],
     brief: `1. Read apps/mobile/AGENTS.md and .agents/skills/react-native-best-practices/SKILL.md, then the files of your part.
@@ -167,7 +175,7 @@ Write an item for each one with its date ("deadline") and what we must do. Say "
 4. A pattern that causes a bug you can show is kind "bug", action "fix" when the change is small. A pattern with no bug yet is "watch". A change of how the app is built (a new state library, a new list) is "ask".`
   },
   'pen-auth': {
-    title: 'Pen test: sign-in and access', every: 'sun', model: 'sonnet', effort: 'high', minutes: 24,
+    title: 'Pen test: sign-in and access', every: 'sun-even', model: 'sonnet', effort: 'high', minutes: 24,
     asks: 'Can a person sign in as someone else, keep access after it should end, or see or change what another person, organization or language owns?',
     parts: [
       'Sign-in, sessions, account deletion and invites: supabase/functions (sign-in-code, join, send-invite, password-reset, change-email, v2-sign-in), supabase/config.toml, apps/web/worker.',
@@ -181,7 +189,7 @@ Write an item for each one with its date ("deadline") and what we must do. Say "
 5. Write an item for each hole with the exact lines. Say what is wrong and where; never write the steps of an attack. Severity "critical" when a stranger can read or change a person's work now. A small, clear fix outside the database is action "fix"; a change of who may see or do what, or any database change, is "ask".`
   },
   'pen-server': {
-    title: 'Pen test: Worker and server', every: 'tue', model: 'sonnet', effort: 'high', minutes: 24,
+    title: 'Pen test: Worker and server', every: 'sun-odd', model: 'sonnet', effort: 'high', minutes: 24,
     asks: 'Can a person send the Worker, the edge functions or the server jobs input that they do not expect: injection, too-large bodies, too many calls, forged calls, a fetch of an address they choose?',
     parts: [
       'The Worker\'s routes (apps/web/worker): who may call, input checks and size limits, the OIDC door of the agents, uploads of blobs.',
@@ -195,7 +203,7 @@ Write an item for each one with its date ("deadline") and what we must do. Say "
 5. Write an item for each hole with the exact lines. Never write the steps of an attack. A small, clear fix is action "fix"; a change to who may call, or to the server's behavior for people, is "ask".`
   },
   'pen-web': {
-    title: 'Pen test: website and ops dashboard', every: 'fri', model: 'sonnet', effort: 'high', minutes: 22,
+    title: 'Pen test: website and ops dashboard', every: 'sun-odd', model: 'sonnet', effort: 'high', minutes: 22,
     asks: 'Can a web page, a link or a stored text attack the web app, the website or the ops dashboard: script injection, open redirects, deep links, public files, missing security headers?',
     parts: [
       'The ops dashboard (apps/admin/src): does every value go through an escape before it goes into the page; does every link from data start with https; does the server check who may see each page?',
@@ -209,33 +217,33 @@ Write an item for each one with its date ("deadline") and what we must do. Say "
 5. Write an item for each hole with the exact lines. Never write the steps of an attack. A small, clear fix is action "fix"; a change that people see is "ask".`
   },
   'data-safety': {
-    title: 'Data safety', every: 'sun', model: 'sonnet', effort: 'high', minutes: 22,
+    title: 'Data safety', every: 'sun-even', model: 'sonnet', effort: 'high', minutes: 22,
     asks: 'Where can production data, backups, keys or what a person recorded be lost, leaked or damaged: migrations that drop data, deletes with no limit, words in logs, no tested backup, jobs with too much access?',
     parts: [
       'Migrations and the scripts that run them: drop, truncate, a delete or an update with no where, a change of type that can cut data; and what the repository says about backups and a tested restore.',
       'Jobs, agents and logs: which workflows, scripts and agents can write to production; do logs, diagnostics, Linear issues or GitHub keep what a person wrote or recorded, an email or a token?'
     ],
     brief: `Read; never call the live database or a web address of LangQuest, and never read keys or environment variables.
-1. Read docs/production-reads.md, .agents/skills/infrastructure-as-code/SKILL.md and the files of your part (supabase/migrations of the last 8 days first, .github/workflows, scripts).
+1. Read docs/production-reads.md, .agents/skills/infrastructure-as-code/SKILL.md and the files of your part (supabase/migrations of the last 15 days first, .github/workflows, scripts).
 2. For each risk, show the exact lines and what can go wrong, and for whom.
 3. Event-sourced data is never deleted by design (PLAN.md section 4): a change that deletes or rewrites events is critical.
 4. Severity "critical" for data that can be lost or leaked now. A small, clear fix is action "fix"; a change that costs money, needs a hosted setting or changes the database is "ask".`
   },
   privacy: {
-    title: 'Privacy promises', every: 'sat', model: 'sonnet', effort: 'high', minutes: 22,
+    title: 'Privacy promises', every: 'sun-odd', model: 'sonnet', effort: 'high', minutes: 22,
     asks: 'Which data does the app collect now (code, database, services that get it) that the privacy policy or the store answers do not list, or list wrongly?',
     parts: [
       'What the app collects and sends: the tables and columns about a person (supabase/migrations), what diagnostics and crash reports send (packages/sync/src/diagnostics.ts), the permissions and SDKs in apps/mobile/app.json or app.config, and each outside service that gets data.',
       'What the promises say: docs/play-store-declarations.md, docs/app-store-declarations.md and the privacy page (https://next.langquest.org/privacy, in apps/web/worker). Look also the other way: a promise the code does not keep.'
     ],
     brief: `Read; never call the live app or the database, and never read keys or environment variables.
-1. Read "Changed in the last 8 days" in facts.md first: new data comes with new code. Then the files of your part.
+1. Read "Changed in the last 15 days" in facts.md first: new data comes with new code. Then the files of your part.
 2. Compare: for each piece of data, is it in the policy (what and why) and in each store answer, with the right type and purpose? Does the policy say how long we keep it and how a person deletes it, and does the code do that?
 3. Write one item for each gap, with the exact lines of the code and of the promise. Kind "risk". Severity "high" when we collect or share data that a promise says we do not; "medium" for data missing from a list; "low" for wording.
 4. A store answer is changed by a person in a console: action "ask", with the exact Play Console or App Store Connect field and value. A wrong line in docs/*-declarations.md that names data the code already collects is action "fix".`
   },
   'plain-words': {
-    title: 'Plain words', every: 'sat-odd', model: 'sonnet', effort: 'medium', minutes: 20,
+    title: 'Plain words', every: 'asked', model: 'sonnet', effort: 'medium', minutes: 20,
     asks: 'Which dashboard cards, app words or emails use an inside word with no plain words, or leave the reader with no clear next step (wait, or do what)?',
     parts: [
       'The ops dashboard and its agents\' words: docs/card-words.md, scripts/card-words.mjs, the prompts and skills that write cards (.agents/skills), and apps/admin/src.',

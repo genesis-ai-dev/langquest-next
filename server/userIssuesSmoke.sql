@@ -533,6 +533,14 @@ begin
   -- An item whose repair needs a choice goes to the fix team too: it fixes it or asks a developer.
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'needs-a-choice', 'action', 'ask', 'issue', 'LAN-311', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-311/x'))));
   assert public.ops_research_waiting() = '["LAN-311"]'::jsonb, 'the recommended ask waits for the fix team';
+  -- The most serious first, then the oldest: a new one of high severity does not wait behind older, smaller ones.
+  perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(
+    item || jsonb_build_object('tag', 'order-low', 'issue', 'LAN-312', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-312/x', 'severity', 'low'),
+    item || jsonb_build_object('tag', 'order-medium', 'issue', 'LAN-313', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-313/x', 'severity', 'medium'),
+    item || jsonb_build_object('tag', 'order-high', 'issue', 'LAN-314', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-314/x', 'severity', 'high'))));
+  update ops.research_items set first_at = now() - interval '9 days' where tag = 'order-low';
+  assert public.ops_research_waiting() = '["LAN-314", "LAN-313", "LAN-311", "LAN-312"]'::jsonb, 'the most serious first, one with no severity before a low one';
+  delete from ops.research_items where tag in ('order-low', 'order-medium', 'order-high');
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'handed', jsonb_build_array('LAN-311')));
   delete from ops.research_items where tag = 'needs-a-choice';
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item - 'issue' - 'issueUrl' || jsonb_build_object('title', 'Words are cut off'))));
@@ -816,6 +824,29 @@ do $$ begin
   assert public.ops_user_issue_plans_due(2) = '["LAN-901", "LAN-902"]'::jsonb, 'at the limit, still due';
 end $$;
 reset role;
+-- The limits of the approved flow (migration 20261224224500_flow_limits.sql): 3 until the Worker writes them, and only
+-- the service role writes them. Where an open issue came from.
+do $$ begin
+  assert ops._user_issue_plan_tries() = 3 and ops._merge_check_tries() = 3 and ops._note_tries(true) = 3 and ops._note_tries(false) = 2 and ops._tutorial_change_tries() = 3, 'the limits before the Worker wrote them';
+end $$;
+set local role service_role;
+do $$ begin
+  perform public.ops_flow_limits_set('{"tries": 4, "checks": 2, "changes": 5}');
+  assert public.ops_user_issue_families() -> 'LAN-901' is not null, 'the families of an open issue: %', public.ops_user_issue_families();
+end $$;
+reset role;
+do $$ begin
+  assert ops._user_issue_plan_tries() = 4 and ops._merge_check_tries() = 2 and ops._note_tries(true) = 4 and ops._note_tries(false) = 2 and ops._tutorial_change_tries() = 5, 'the limits the Worker wrote';
+  begin
+    perform public.ops_flow_limits_set('{"tries": 300}');
+    raise exception 'a limit out of its range was kept';
+  exception when check_violation then null;
+  end;
+end $$;
+set local role service_role;
+do $$ begin perform public.ops_flow_limits_set('{"tries": 3, "checks": 3, "changes": 3}'); end $$;
+reset role;
+
 -- The third try stops the timer (migration 20261217053000_plan_tries_stop.sql): only a new fact starts the next try. A try
 -- an admin's instruction started counts no try. The run's own plan keeps a stopped plan stopped.
 update ops.user_issue_plans set tries = 2 where issue = 'LAN-901';

@@ -12,6 +12,13 @@ import { localServer } from '../ui/fixture';
 
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const publish = (page: Page) => button(page, /^Publish \d+ items?$/);
+// The import sheet's own status: the importer's row, behind the sheet, says the same words.
+const building = (page: Page) =>
+  page.getByRole('dialog').locator('visible=true').last().getByText(/^(Waiting to start|Importing)$/).locator('visible=true').first();
+
+// The languages to choose, by their place in the sheet: English is first, and the rest are in the order of their names
+// in the film's language, so a row found by its name is next to English in one language and far below it in another.
+const choices = (page: Page) => page.getByRole('dialog').locator('visible=true').last().getByRole('checkbox');
 
 /** Build the import that is waiting to its end, as the app Worker's schedules do a minute at a time (`publisher-import step`). */
 async function buildImports(): Promise<void> {
@@ -34,7 +41,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how a publisher brings its own material into LangQuest, once LangQuest has turned on an importer for it. Tap Manage.",
+      say: "Here's how a publisher brings its own material into LangQuest, once LangQuest has turned on an importer for it. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => button(page, /^Setup\. /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -42,7 +49,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Setup\. /),
-      say: 'Open Setup,',
+      say: 'To see how your organization is set up, tap Setup.',
       tap: true,
       until: (page) => button(page, /^Reference material /).waitFor({ timeout: 10_000 }),
       stay: 0.4
@@ -50,7 +57,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Reference material /),
-      say: 'then Reference material.',
+      say: 'Then tap Reference material.',
       tap: true,
       until: (page) => id(page, 'import-fia').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -65,20 +72,20 @@ export const bringInYourOwnMaterial: Tutorial = {
     },
     {
       screen: 'reference_home',
-      part: (page) => [words(page, 'English'), words(page, 'Bislama')],
+      part: (page) => [choices(page).nth(0), choices(page).nth(3)],
       say: 'Choose the languages to bring in.'
     },
     {
       screen: 'reference_home',
       part: (page) => button(page, /^Import \d+ language/),
-      say: 'Tap Import.',
+      say: 'To start, tap Import.',
       tap: true,
-      until: (page) => words(page, /^(Waiting to start|Importing)$/).waitFor({ timeout: 30_000 }),
+      until: (page) => building(page).waitFor({ timeout: 30_000 }),
       stay: 0.6
     },
     {
       screen: 'reference_home',
-      part: (page) => words(page, /^(Waiting to start|Importing)$/),
+      part: building,
       say: 'LangQuest builds the guides on its server. It takes a few minutes. You can close this and come back.',
       stay: 0.6,
       // The sheet asks again every 15 seconds.
@@ -97,7 +104,7 @@ export const bringInYourOwnMaterial: Tutorial = {
     {
       screen: 'reference_home',
       part: publish,
-      say: 'Tap Publish.',
+      say: 'To put the guides in your library, tap Publish.',
       tap: true,
       until: (page) => words(page, /^Published \d+ items?$/).waitFor({ timeout: 60_000 }),
       stay: 0.6

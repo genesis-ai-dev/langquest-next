@@ -7,6 +7,7 @@ import { recordUserEvent } from '../account/accountData';
 import { GlobalViewerLink } from '../account/GlobalViewerLink';
 import { useAccountSync, useDisplayNames, useProfileName } from '../account/useAccount';
 import { useGlobalViewer, useGlobalViewerNames } from '../account/useGlobalViewer';
+import { useKnownLanguages } from '../account/useKnownLanguages';
 import { useWelcomeBack } from '../account/useWelcomeBack';
 import { hasWelcome } from '../account/welcomeBack';
 import { FeedbackHost } from '../feedback/FeedbackSheet';
@@ -22,12 +23,15 @@ import type { FirstContactView } from '../session/firstContactModel';
 import { ReadOnlyContext } from '../session/useReadOnly';
 import { useSourceOffline } from '../sources/useSourceOffline';
 import { useHelpsAhead } from '../helps/useHelpsAhead';
+import { useOpenMedia } from '../reference/useOpenMedia';
 import { StudyPrefetch } from '../study/StudyPrefetch';
 import { BookDownloadWatch } from '../sync/BookDownloadWatch';
 import { LostFilesAlert } from '../sync/lostFiles';
 import { SyncEffects } from './SyncEffects';
+import { syncTitle } from '../sync/offersOffline';
 import { SyncIndicator } from '../sync/SyncIndicator';
 import { useLanguage } from '../sync/useLanguage';
+import { useNoneKept } from '../sync/useNoneKept';
 import type { OrgHandle } from '../sync/useOrg';
 import { SyncStatusContext } from '../sync/useSyncStatus';
 import { HeaderExtraContext } from '../ui/headerExtra';
@@ -39,7 +43,7 @@ import { Waiting } from './boundaries';
 import { chromeVisible, showsGlobalViewerLink, TASK_SCREENS } from './chromeModel';
 import type { Ctx } from './ctx';
 import { DevMenu } from './DevMenu';
-import { MAP_SCREENS, PASSAGE_READING, SCREEN_IDS, TAB_SCREENS, titleFor, type ScreenId } from './flow';
+import { MAP_SCREENS, PASSAGE_READING, SCREEN_IDS, TAB_SCREENS, titleFor, titleOf, type ScreenId } from './flow';
 import { HeaderNearby } from '../nearby/HeaderNearby';
 import { navRef, type StackParams } from './nav';
 import { NavChrome } from './NavChrome';
@@ -54,7 +58,7 @@ import { useActions } from './useActions';
 import { useAppLockSignOut } from './useAppLockSignOut';
 import { useDetails } from './useDetails';
 import { useInbox } from '../account/useInbox';
-import { useAppIconBadge } from '../notifications/useAppIconBadge';
+import { usePhoneAlerts } from '../notifications/usePhoneAlerts';
 import { useIncoming } from './useIncoming';
 import { useNav } from './useNav';
 import { useNavActions } from './useNavActions';
@@ -97,6 +101,7 @@ export function OrgWork(props: Who & {
   const { languageId, setLanguage, languages } = useWorkingLanguage(liveOrg.state, props.actorId, props.orgId, nav.current.params?.['languageId'],
     globalViewer === 'on');
   const liveLanguage = useLanguage(props.orgId, languageId, props.actorId, liveOrg.membershipEpoch);
+  useNoneKept(liveLanguage);
   usePassagesInMemory(liveLanguage, nav.current.params?.['unitId']);
   useAccountSync(props.actorId);
   useProfileName(props.actorId, props.email);
@@ -126,7 +131,10 @@ export function OrgWork(props: Who & {
   );
   // A read-only session (a Global Viewer looking in) writes nothing, from any screen or hook (readOnly.ts).
   const { readOnly } = session;
-  const { org, language } = useReadOnlyHandles(readOnly, liveOrg, liveLanguage);
+  const { org: current, language } = useReadOnlyHandles(readOnly, liveOrg, liveLanguage);
+  const { chosen, loaded } = useKnownLanguages(props.actorId);
+  const media = useOpenMedia(current, language, chosen, loaded && props.serverSession && !readOnly);
+  const org = useMemo(() => ({ ...current, media }), [current, media]);
   // Members' names, which a Global Viewer's own directory does not hold.
   const viewedNames = useGlobalViewerNames(props.orgId, session.viewingAsGlobalViewer);
   // Languages follow the library versions their template and flow are at (docs/library.md).
@@ -147,8 +155,8 @@ export function OrgWork(props: Who & {
     return people[id] ?? viewedNames[id] ?? t(lower ? 'shell.person.someoneInSentence' : 'shell.person.someone');
   }, [people, viewedNames, props.actorId]);
   const inbox = useInbox({ language, actorId: props.actorId, orgId: props.orgId, session, blocks, signedIn: props.serverSession });
-  // The bell's number on the app icon too (iPhone).
-  useAppIconBadge(inbox.unread);
+  // The bell's number on the app icon too (iPhone), and the app's language for the words of a phone's alerts.
+  usePhoneAlerts(inbox.unread);
 
   const { goFrom, go, openPassage, openTask } = useNavActions({ nav, session, toast, remember });
   useRouting({
@@ -337,7 +345,7 @@ export function OrgWork(props: Who & {
             {/* The open language is removed: who did it, and Restore (docs/decisions/2026-12-03-an-admin-removes-a-language.md). */}
             {showTabs ? <LanguageRemovedBanner org={ctx.org} languageId={ctx.language.languageId} actorId={props.actorId} name={ctx.name} toast={ctx.toast} /> : null}
             <NavigationContainer ref={navRef} onReady={nav.onReady} onStateChange={nav.onStateChange}
-              documentTitle={{ formatter: (_options, route) => (route ? titleFor(route.name as ScreenId) : 'LangQuest') }}>
+              documentTitle={{ formatter: (_options, route) => (!route ? 'LangQuest' : route.name === 'sync_status' ? titleOf(syncTitle()) : titleFor(route.name as ScreenId)) }}>
               <Stack.Navigator
                 initialRouteName={nav.initial.screen}
                 // Screens under the top one are frozen: they keep their state but skip renders until shown again (react-native-screens).

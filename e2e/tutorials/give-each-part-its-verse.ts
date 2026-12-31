@@ -7,7 +7,7 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button, divider, id, partRow, recordOffCamera, verseSpace } from './workspace';
+import { button, divider, id, recordOffCamera, verseSpace } from './workspace';
 
 const tile = (page: Page, verse: number) => page.getByRole('button', { name: new RegExp(`^Verse ${verse}$`) }).locator('visible=true').last();
 
@@ -22,8 +22,10 @@ export const giveEachPartItsVerse: Tutorial = {
   steps: [
     {
       screen: 'workspace',
-      part: (page) => [button(page, /^Parts 1–5, 5 parts · /), ...partRow(page, 4)],
-      say: "Here's how to give each part its verse.",
+      // The whole list of parts, as the pane that scrolls them: the last part runs on below it until the divider
+      // is dragged, and the + buttons hang off the card's edge, so a light round rows or the card cuts them.
+      part: (page) => page.getByLabel('Your recording', { exact: true }).locator('visible=true').first(),
+      say: "Here's how to say which verse each part is. Then your team can see where each verse is in your recording.",
       stay: 0.3
     },
     {
@@ -57,14 +59,14 @@ export const giveEachPartItsVerse: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => verseSpace(page, 3),
-      say: 'Part three goes on with verse thirty-two. A tap gives it the next verse,',
+      say: 'Part three is more of verse thirty-two. The first tap gives it the next verse,',
       tap: true,
       stay: 0.6
     },
     {
       screen: 'workspace',
       part: (page) => verseSpace(page, 3),
-      say: 'and a second tap gives it the same verse as the part above. A hollow number means more of the verse above.',
+      say: 'and a second tap gives it the same verse as the part above. The number is then hollow, because this part continues the verse above.',
       help: 'recording.verses.spaceSameHelp',
       tap: true,
       stay: 1
@@ -103,7 +105,7 @@ export const giveEachPartItsVerse: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => [button(page, 'Auto'), button(page, 'None')],
-      say: 'Auto works out the verse from the parts around it. None leaves the part without a verse.',
+      say: 'If you tap Auto, the app works out the verse for you. If you tap None, the part has no verse.',
       help: 'recording.verses.autoHelp'
     },
     {

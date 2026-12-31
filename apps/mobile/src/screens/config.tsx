@@ -39,7 +39,7 @@ import { SharedWordPage, SharedWordsPage } from '../keyTerms/lazyShared';
 import { LanguageChecks } from '../checks/LanguageChecks';
 import { HelpRow } from '../helpMode/helpBadge';
 import { newRoleId, defineRole } from '../config/configCommands';
-import { privilegesOn, roleDefinition, roleDirty, flipSwitch, ROLE_SWITCHES, switchState, holdersOf, levelLabel, PRIVILEGE_INFO, roleRows, scopeName, viewLevelFrom } from '../roles/model';
+import { privilegesOn, roleDefinition, roleDirty, roleHeading, flipSwitch, ROLE_SWITCHES, switchState, holdersOf, levelLabel, PRIVILEGE_INFO, roleRows, scopeName, viewLevelFrom } from '../roles/model';
 import { FlowsHomePage } from '../flows/FlowsHomePage';
 import { LibraryFlowEditor } from '../flows/LibraryFlowEditor';
 import { ReferenceHomePage } from '../reference/ReferenceHomePage';
@@ -153,12 +153,12 @@ export function RoleEditor(ctx: Ctx) {
   // The role's permissions as three groups of switches in the admin's words (decision 71, demo ADR-039).
   return (
     <Screen
-      header={<Header title={label || (isNew ? t('config.roleEditor.newRole') : t('config.roleEditor.title'))} sub={isNew ? t('config.roleEditor.aNewRole') : t('config.roleEditor.people', { count: people })} onBack={ctx.back} />}
+      header={<Header {...roleHeading(isNew, label, people)} onBack={ctx.back} />}
       bodyStyle={{ gap: space.sm }}
       footer={readOnly ? undefined : <PrimaryBtn label={t('common.save')} icon="check" help={t('config.roleEditor.saveHelp')} onPress={() => void save()} disabled={!label.trim() || !dirty} busy={busy} />}>
       {inherited ? <Banner icon="lock" title={t('common.viewOnly')} body={t('config.roleEditor.inheritedBody')} /> : null}
       {readOnly && !inherited ? <Banner icon="lock" title={t('common.viewOnly')} body={t('config.roleEditor.noPermission')} /> : null}
-      {isNew && !readOnly ? <Field label={t('config.roleEditor.nameLabel')} value={label} onChangeText={setName} placeholder={t('config.roleEditor.namePlaceholder')} autoCapitalize="words" /> : null}
+      {isNew && !readOnly ? <Field help={t('help.stock.roleName')} label={t('config.roleEditor.nameLabel')} value={label} onChangeText={setName} placeholder={t('config.roleEditor.namePlaceholder')} autoCapitalize="words" /> : null}
       {ROLE_SWITCHES.map((g) => (
         <View key={g.title} style={{ gap: space.sm }}>
           <SectionLabel label={g.title} />

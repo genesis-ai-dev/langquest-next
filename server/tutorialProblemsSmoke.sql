@@ -11,6 +11,8 @@ declare
   admin constant uuid := '0d000000-0000-0000-0000-0000000000aa';
   lead uuid;
   rep uuid;
+  told uuid;
+  again uuid;
   v jsonb;
   r jsonb;
 begin
@@ -64,6 +66,33 @@ begin
   values ('screen', 'key-words', 'fr', 'Old', 'Old problem.', now() - interval '10 days'),
          ('screen', 'key-words', 'es', 'Very old', 'Very old problem.', now() - interval '100 days');
   assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 2, 'the old problem is filed, the very old one not';
+
+  -- "Keep the video as it is" on the card of a failed change ends the stopped change, and its issue waits to close (migration *_tutorial_stopped_ends.sql).
+  rep := (select id from ops.tutorial_suggestions where title = 'Another video');
+  perform public.ops_suggestion_filed(rep, 'LAN-902', 'https://linear.app/frontierrnd/issue/LAN-902');
+  assert public.ops_problem_issues_to_close() = '[]'::jsonb, 'a stopped change still waits';
+  assert public.ops_suggestion_decide(rep, 'accepted', null, null, admin)->>'result' = 'decided', 'accepted once only';
+  v := public.ops_suggestion_decide(rep, 'rejected', null, 'Keep the video as it is.', admin);
+  assert v->>'result' = 'rejected' and v->>'issue' = 'LAN-902', format('kept as it is: %s', v);
+  assert (select fix_state = 'unneeded' and decision = 'accepted' and gone_at is null from ops.tutorial_suggestions where id = rep), 'the stopped change ended';
+  assert public.ops_problem_issues_to_close() = '["LAN-902"]'::jsonb, 'its issue waits to close';
+  assert public.ops_suggestion_decide(rep, 'rejected', null, null, admin)->>'result' = 'decided', 'ended once';
+
+  -- An instruction from the card of a stopped change: when its change merges, both end, through an instruction that stopped too.
+  update ops.tutorial_suggestions set fix_state = 'failed', fix_at = now(), issue_closed_at = null where id = rep;
+  told := public.ops_tutorial_instruct('key-words', 'es', 'Another video', 'Shorten step 2.', '{}', admin);
+  again := public.ops_tutorial_instruct('key-words', 'es', 'Another video', 'Step 2, not step 3.', '{}', admin);
+  assert public.ops_tutorial_instruct_answers(told, rep), 'the instruction answers the stopped change';
+  assert not public.ops_tutorial_instruct_answers(told, rep), 'linked once';
+  assert not public.ops_tutorial_instruct_answers(again, lead), 'only a stopped change of the same video';
+  update ops.tutorial_suggestions set fix_state = 'failed', fix_at = now() where id = told;
+  assert (select fix_state = 'failed' from ops.tutorial_suggestions where id = rep), 'an instruction that stopped ends nothing';
+  assert public.ops_tutorial_instruct_answers(again, told), 'the next instruction answers that one';
+  assert public.ops_tutorial_fixed(again, 'working', null, null, null) = 'ok' and public.ops_tutorial_fixed(again, 'open', 77, null, null) = 'ok'
+    and public.ops_tutorial_fixed(again, 'merged', 77, null, null) = 'ok', 'its change merged';
+  assert (select count(*) = 2 from ops.tutorial_suggestions where id in (told, rep) and fix_state = 'unneeded' and gone_at is not null), 'both ended as mended';
+  assert (select fix_note like '%pull request 77%' from ops.tutorial_suggestions where id = rep), 'the note names the pull request';
+  assert public.ops_problem_issues_gone()->0->>'issue' = 'LAN-902', format('the issue closes as done: %s', public.ops_problem_issues_gone());
 end $$;
 
 do $$ begin

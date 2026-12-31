@@ -1,9 +1,9 @@
 // The research team that looks ahead (docs/research-team.md,
 // docs/decisions/2026-11-21-a-research-team-looks-ahead.md). Plain Node, no packages.
 //
-// One time each day, in the job `research` of .github/workflows/user-issues.yml, a team for each topic of the
-// day looks at what can break next: known security holes in the packages, new versions, and two more topics
-// each day (scripts/research-topics.mjs). Code collects the facts first (this file), so the agents spend their
+// One time each week, in the job `research` of .github/workflows/user-issues.yml, a team for each topic of the
+// week looks at where a person can lose work, where private data can show, and where a stranger can get in
+// (scripts/research-topics.mjs). Code collects the facts first (this file), so the agents spend their
 // time on judgment. scripts/research-run.mjs runs each topic team and waits for it: the topic's lead plans,
 // its scouts work side by side, the lead checks each claim; then an editor joins the topics' reports.
 // scripts/agent-research.mjs checks the day's report here (checkTeamReport), files each recommended item in
@@ -25,19 +25,21 @@ import { BEATS } from './research-topics.mjs';
 
 export { BEATS };
 export const BEAT_IDS = Object.keys(BEATS);
-/** The older search for the same mistake in other places: its own step, every day (docs/agent-team.md). */
-export const TWINS = { id: 'twins', title: 'Same mistake in other places', every: 'day', model: 'opus' };
-/** The whole team, as the Research page draws it: the daily beats and the twins search first. */
+/** The older search for the same mistake in other places: its own step, with each run (docs/agent-team.md). */
+export const TWINS = { id: 'twins', title: 'Same mistake in other places', every: 'sun', model: 'opus' };
+const inTurn = (of) => BEAT_IDS.filter(of).map((id) => ({ id, title: BEATS[id].title, every: BEATS[id].every, model: BEATS[id].model }));
+/** The whole team, as the Research page draws it: what runs each week first, then every two weeks, then what a person starts. */
 export const TEAM = [
-  ...BEAT_IDS.filter((b) => BEATS[b].every === 'day').map((id) => ({ id, title: BEATS[id].title, every: BEATS[id].every, model: BEATS[id].model })),
+  ...inTurn((b) => !BEATS[b].every.includes('-') && BEATS[b].every !== 'asked'),
   TWINS,
-  ...BEAT_IDS.filter((b) => BEATS[b].every !== 'day').map((id) => ({ id, title: BEATS[id].title, every: BEATS[id].every, model: BEATS[id].model }))
+  ...inTurn((b) => BEATS[b].every.includes('-')),
+  ...inTurn((b) => BEATS[b].every === 'asked')
 ];
 /**
- * At most this many topic teams in one run: the two daily topics and the two of the day. The teams work side by
- * side, so a fourth adds Claude usage but no time.
+ * At most this many topic teams in one run: the two of each week and the three of its even or odd week. The teams
+ * work side by side, so a fifth adds Claude usage but no time.
  */
-export const MAX_TEAMS = 4;
+export const MAX_TEAMS = 5;
 /** The old name: at most this many topics in one run. */
 export const MAX_SCOUTS = MAX_TEAMS;
 /**
@@ -61,11 +63,10 @@ export function isoWeek(date) {
   return Math.ceil(((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
 }
 
-/** Does a beat run on this day (UTC)? 'day', a day ('mon'), or a day of even or odd ISO weeks ('sat-even'). */
+/** Does a beat run on this day (UTC)? A day ('sun'), or a day of even or odd ISO weeks ('sun-even'); never 'asked'. */
 export function beatDue(beat, date) {
   const every = BEATS[beat]?.every;
   if (!every) return false;
-  if (every === 'day') return true;
   const [day, weeks] = String(every).split('-');
   if (DAYS[date.getUTCDay()] !== day) return false;
   if (!weeks) return true;
@@ -74,13 +75,13 @@ export function beatDue(beat, date) {
 
 /**
  * The beats of one run: the day's schedule, or the ones a person asked for ("security,platform"), at
- * most MAX_TEAMS, the daily ones first. Unknown names are dropped.
+ * most MAX_TEAMS, the ones of each week first. Unknown names are dropped.
  * @returns {string[]}
  */
 export function beatsFor(date, asked = '') {
   const want = String(asked || '').split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
   const list = want.length ? BEAT_IDS.filter((b) => want.includes(b)) : BEAT_IDS.filter((b) => beatDue(b, date));
-  return list.sort((a, b) => Number(BEATS[b].every === 'day') - Number(BEATS[a].every === 'day')).slice(0, MAX_TEAMS);
+  return list.sort((a, b) => Number(BEATS[a].every.includes('-')) - Number(BEATS[b].every.includes('-'))).slice(0, MAX_TEAMS);
 }
 
 // ------------------------------------------------------------------------------------------ the report
@@ -390,7 +391,7 @@ export async function gatherFacts({ root, githubToken = '', fetch: get = globalT
   };
   const scripts = entries.filter(([, p]) => p.hasInstallScript).map(([k, p]) => `${nameOf(k)}@${p.version}`).sort();
   const licenses = entries.filter(([, p]) => !p.dev && ODD_LICENSE(p.license)).map(([k, p]) => `${nameOf(k)}@${p.version} (${p.license ?? 'no license'})`).sort().slice(0, 40);
-  const changed = await soft('git log', async () => run('git', ['log', '--since=8 days ago', '--name-only', '--format=--- %h %ad %s', '--date=short', '--no-merges']).split('\n').slice(0, 1500).join('\n'), '');
+  const changed = await soft('git log', async () => run('git', ['log', '--since=15 days ago', '--name-only', '--format=--- %h %ad %s', '--date=short', '--no-merges']).split('\n').slice(0, 3000).join('\n'), '');
 
   const code = await soft('the code map', async () => repoCodeMap(root, run), null);
   log(`facts: ${direct.size} direct dependencies, ${entries.length} packages in the lockfile, ${audit?.length ?? '?'} audit rows, ${osv?.length ?? '?'} OSV ids, ${outdated.length} with a new version, ${actions.length} Actions`);
@@ -409,7 +410,7 @@ export function factsMarkdown(f) {
   L.push('## Tools', '', ...Object.entries(f.tools).map(([k, v]) => `- ${k}: ${v ?? '?'}`), '');
   L.push(`## Install scripts (${f.scripts.length})`, '', ...(f.scripts.length ? f.scripts.map((s) => `- ${s}`) : ['None.']), '');
   L.push(`## Licenses that may not fit (${f.licenses.length})`, '', ...(f.licenses.length ? f.licenses.map((s) => `- ${s}`) : ['None.']), '');
-  L.push('## Changed in the last 8 days', '', '```', f.changed || '(nothing)', '```', '');
+  L.push('## Changed in the last 15 days', '', '```', f.changed || '(nothing)', '```', '');
   L.push(...codeMapMarkdown(f.code));
   if (f.notes.length) L.push('## What code could not find out', '', ...f.notes.map((n) => `- ${n}`), '');
   return `${L.join('\n')}\n`;

@@ -6,7 +6,7 @@ import ts from 'typescript';
 import {
   API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
   fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, lookedOf, mergesOf,
-  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, notesWhilePullsWait, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
+  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, filmsToTake, notesToTake, raiseForTeams, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
@@ -20,6 +20,10 @@ import { FAMILIES, FOUND_LABEL, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, is
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
 import * as plan from './user-issues-plan.mjs';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
 
 /** The script around Claude in the watch for user issues (decisions.md 202). */
 
@@ -126,20 +130,20 @@ describe('user-issues.mjs', () => {
     expect(fix.find((s) => s.includes('fix-patch'))).toContain('FIX_NOTES: ${{ runner.temp }}/notes.json');
     expect(claude).toContain('When an admin sent an instruction');
     expect(read('.agents/skills/user-issues/SKILL.md')).toContain('### When an admin sent an instruction');
-    // The research: one time each day in place of the watch, in a line of its own. Its teams have no key and no
+    // The research: one time each week in place of the watch, in a line of its own. Its teams have no key and no
     // shell; the report is checked with the scripts and the repository copied before them.
     const research = jobs['research']!.split(/\n {6}- /);
     const lead = research.find((s) => s.includes('research-run.mjs" twins'))!;
     expect(perms('research')).toEqual(['contents: read', 'id-token: write']);
-    expect(yml).toContain("- cron: '23 13 * * *'");
+    expect(yml).toContain("- cron: '23 13 * * 0'");
     // `follow` runs after `plan`, also when it failed: without its answer the plan counts as having room.
     expect(jobs['follow']).toContain('needs: plan');
-    expect(jobs['follow']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
+    expect(jobs['follow']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * 0' && !inputs.research && !inputs.card_again }}");
     // The watch runs after `follow`, also when it failed, so a pull request it hands back reaches the fix jobs.
     expect(jobs['watch']).toContain('needs: [plan, follow]');
-    expect(jobs['watch']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
-    expect(jobs['research']).toContain("if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}");
-    expect(yml).toContain("group: user-issues${{ (github.event.schedule == '23 13 * * *' || inputs.research) && '-research' || '' }}");
+    expect(jobs['watch']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * 0' && !inputs.research && !inputs.card_again }}");
+    expect(jobs['research']).toContain("if: ${{ github.event.schedule == '23 13 * * 0' || inputs.research }}");
+    expect(yml).toContain("group: user-issues${{ (github.event.schedule == '23 13 * * 0' || inputs.research) && '-research' || '' }}");
     // The agent team signs in with its own token, billed to the organization; without it, it does nothing.
     expect(jobs['fix']).toContain('AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
     expect(jobs['vet']).toContain('claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
@@ -151,7 +155,7 @@ describe('user-issues.mjs', () => {
     expect(jobs['watch']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
     expect(jobs['research']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
     // Nor while the team's Claude plan is full: nothing is handed to the fix jobs, so no instruction is taken.
-    expect(read('scripts/user-issues.mjs')).toContain("const off = modeHere() === 'off' || noToken || planFull;");
+    expect(read('scripts/user-issues.mjs')).toContain("const off = !TEAM_WORKS || noToken || planFull;");
     expect(read('scripts/agent-research.mjs')).toContain("process.env.HAS_TEAM_TOKEN !== 'true'");
     // The twins team: its own sessions, run and waited on by the script, as the agents' user, with no web.
     expect(lead).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
@@ -221,7 +225,10 @@ describe('user-issues.mjs', () => {
     expect(watchSteps.find((s) => s.includes('file .user-issues'))).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
     expect(jobs['fix']).toContain('node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues');
     // Each manager has a machine of its own and a coding thread's time, so the issues of a run go side by side.
-    expect(jobs['fix']).toContain('max-parallel: 3');
+    // How many and how long: from the approved flow, through the step `file`.
+    expect(jobs['fix']).toContain('max-parallel: ${{ fromJSON(needs.watch.outputs.parallel) }}');
+    expect(jobs['fix']).toContain('AGENT_MINUTES: ${{ needs.watch.outputs.minutes }}');
+    for (const out of ['parallel', 'minutes', 'jobMinutes', 'relayMinutes']) expect(jobs['watch']).toContain(`${out}: \${{ steps.file.outputs.${out} }}`);
     // The checks hold no secret and share no cache that the patch could write to; setup-node caches on
     // its own when package.json names a packageManager, so the job turns that off (decisions.md 247).
     // The paths are refused before anything of the patch runs.
@@ -612,15 +619,17 @@ describe('when the cause is not proven yet', () => {
     expect(planRecord('LAN-9', checkFix({ verdict: 'decision', noFix: 'A choice.' }), '', 'decision')).toEqual({ issue: 'LAN-9', next: null });
   });
 
-  it('starts no new fix but what a person sent while more than 10 fix pull requests wait', async () => {
+  it('starts no new fix but what a person sent and what can hurt the teams while more than 10 fix pull requests wait', async () => {
     const { FIX_PULLS_MAX, fixPullsWaiting, orderWhilePullsWait } = await import('./user-issues-fix.mjs');
     const pull = (ref: string, state = 'open') => ({ state, head: { ref } });
     const pulls = [...Array.from({ length: 11 }, (_, i) => pull(`user-issue/lan-${500 + i}`)), pull('claude/project-thread-x'), pull('user-issue/lan-9', 'closed'), pull('user-issue/lan-9-x'), null];
-    expect(fixPullsWaiting(pulls)).toBe(11);
-    expect(fixPullsWaiting(null)).toBe(0);
-    const order = [{ issue: 'LAN-1', from: 'untried', sent: true }, { issue: 'LAN-2', from: 'back', sent: false }, { issue: 'LAN-3', from: 'research' }];
+    expect(fixPullsWaiting(pulls)).toHaveLength(11);
+    // A pull request whose issue is closed waits for no one.
+    expect(fixPullsWaiting(pulls, ['LAN-500', 'LAN-510'])).toEqual(Array.from({ length: 9 }, (_, i) => `LAN-${501 + i}`));
+    expect(fixPullsWaiting(null)).toEqual([]);
+    const order = [{ issue: 'LAN-1', from: 'untried', sent: true }, { issue: 'LAN-2', from: 'back', sent: false }, { issue: 'LAN-3', from: 'research', priority: 3 }, { issue: 'LAN-4', from: 'research', priority: 2 }, { issue: 'LAN-5', from: 'untried', priority: 0 }];
     expect(orderWhilePullsWait(order, FIX_PULLS_MAX)).toBe(order);
-    expect(orderWhilePullsWait(order, FIX_PULLS_MAX + 1).map((o) => o.issue)).toEqual(['LAN-1']);
+    expect(orderWhilePullsWait(order, FIX_PULLS_MAX + 1).map((o) => o.issue)).toEqual(['LAN-1', 'LAN-4']);
     expect(orderWhilePullsWait(null, 99)).toEqual([]);
   });
 
@@ -843,14 +852,14 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(notesToTake([{ issue: 'LAN-284', ids: [A] }, { issue: 'LAN-292', ids: [B] }], ['LAN-300', 'LAN-301'])).toEqual({ fixes: ['LAN-300', 'LAN-301', 'LAN-284'], taken: [A] });
     // Before the Worker sends any, and for what is not an issue or an id.
     expect(notesToTake(undefined, ['LAN-300'])).toEqual({ fixes: ['LAN-300'], taken: [] });
-    // A fault that a film check found comes after what people wrote, one in a run.
+    // A fault that a film check found comes after what people wrote and what can hurt the teams, one in a run, and none
+    // while more than 10 fixes wait.
     const film = (issue: string, id: string) => ({ issue, ids: [id], claude: true });
-    expect(notesToTake([film('LAN-1', A), film('LAN-2', B), { issue: 'LAN-3', ids: [C] }], [])).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [C, A] });
-    // While more than 10 fixes wait, it starts only when its fix may merge alone; a person's instruction always does.
-    const both = [film('LAN-1', A), { issue: 'LAN-3', ids: [C], claude: false }];
-    expect(notesWhilePullsWait(both, 11, 'ask')).toEqual([both[1]]);
-    expect(notesWhilePullsWait(both, 11, 'on')).toEqual(both);
-    expect(notesWhilePullsWait(both, 10, 'ask')).toEqual(both);
+    const found = [film('LAN-1', A), film('LAN-2', B), { issue: 'LAN-3', ids: [C], claude: false }];
+    expect(notesToTake(found, [])).toEqual({ fixes: ['LAN-3'], taken: [C] });
+    expect(filmsToTake(found, ['LAN-3'], 10)).toEqual({ fixes: ['LAN-3', 'LAN-1'], taken: [A] });
+    expect(filmsToTake(found, ['LAN-3'], 11)).toEqual({ fixes: ['LAN-3'], taken: [] });
+    expect(filmsToTake(found, ['LAN-3', 'LAN-4', 'LAN-5'], 0).taken).toEqual([]);
     expect(notesToTake([{ issue: 'x; rm', ids: [A] }, { issue: 'LAN-284', ids: ['x'] }, null, { issue: 'LAN-292' }], [])).toEqual({ fixes: [], taken: [] });
     expect(noteIdsOf({ ids: [A, A, 'LAN-9', 7, B] })).toEqual([A, B]);
     expect(noteIdsOf(null)).toEqual([]);
@@ -1012,7 +1021,7 @@ describe("an admin's instructions from the ops dashboard", () => {
     const held = team.indexOf("if (step.act === 'fix' && planFull) {");
     expect(held).toBeGreaterThan(0);
     expect(held).toBeLessThan(team.indexOf("if (step.act === 'fix' && repairs.length >= REPAIR_MAX) {"));
-    expect(team).toContain("const team = modeHere() !== 'off' && process.env.HAS_TEAM_TOKEN === 'true';");
+    expect(team).toContain("const team = TEAM_WORKS && process.env.HAS_TEAM_TOKEN === 'true';");
     expect(read('scripts/agent-research.mjs')).toContain("process.env.CLAUDE_PLAN_FULL === 'true'");
   });
 
@@ -1603,9 +1612,29 @@ describe('the strategist\'s plan (docs/agent-team.md "The strategist\'s plan")',
     expect(got.groups[1]).toEqual({ issues: ['LAN-20'], lead: 'LAN-20', area: null, cause: null, why: null });
     expect(got.groups).toHaveLength(2);
     expect(got.count).toBe(3);
+    expect(got.teams).toEqual([]);
     expect(plan.readPlan('no plan', order)).toBeNull();
     const coded = plan.readPlan('{"groups": [{"issues": ["LAN-12"], "lead": "LAN-12", "cause": "The function save_twice() runs twice."}]}', order)!;
     expect(coded.groups[0]!.cause).toBeNull();
+  });
+
+  it('raises the priority of what can hurt the teams to High, one time for an issue', async () => {
+    const answer = '{"teams": ["LAN-15", "lan-20", "LAN-99", "LAN-12"], "groups": [{"issues": ["LAN-12"], "lead": "LAN-12"}]}';
+    expect(plan.planPrompt('x')).toContain('5. Teams.');
+    const { teams } = plan.readPlan(answer, order)!;
+    expect(teams).toEqual(['LAN-15', 'LAN-20', 'LAN-12']);
+    const read = [{ identifier: 'LAN-12', priority: 2 }, { identifier: 'LAN-15', priority: 3 }, { identifier: 'LAN-20', priority: 0 }];
+    expect(plan.toRaise(teams, read)).toEqual(['LAN-15', 'LAN-20']);
+    expect(plan.toRaise(null, read)).toEqual([]);
+    // A person set LAN-20 lower after Claude raised it: the person has the last word.
+    const did: string[] = [];
+    const api = {
+      comments: async (id: string) => (id === 'LAN-20' ? [plan.raisedComment('https://run')] : ['A word.']),
+      comment: async (id: string, body: string) => { did.push(`${id} ${body.includes(plan.RAISED_MARK)}`); },
+      update: async (id: string, change: object) => { did.push(`${id} ${JSON.stringify(change)}`); }
+    };
+    expect(await raiseForTeams(api, ['LAN-15', 'LAN-20'], 'https://run')).toEqual(['LAN-15']);
+    expect(did).toEqual(['LAN-15 true', 'LAN-15 {"priority":2}']);
   });
 
   it('hands the manager the open others of its group, with their titles, and nothing when Linear cannot be read', async () => {

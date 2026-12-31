@@ -1,0 +1,28 @@
+# Back out to a screen with the tabs, one screen at a time, each once the
+# screen has settled (P0-signout-handover says why).
+appId: com.frontierrnd.langquestnext
+---
+- waitForAnimationToEnd:
+    timeout: 5000
+- repeat:
+    while:
+      notVisible:
+        id: "tab-me"
+    times: 4
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: "header-close"
+          commands:
+            - tapOn:
+                id: "header-close"
+      - runFlow:
+          when:
+            notVisible:
+              id: "header-close|tab-me"
+          commands:
+            - tapOn:
+                id: "header-back"
+      - waitForAnimationToEnd:
+          timeout: 5000

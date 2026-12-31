@@ -1268,7 +1268,8 @@ const styles = StyleSheet.create({
   visionIcon: { width: 96, height: 96, borderRadius: 32, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
   viewfinder: { height: 280, borderRadius: radius.sheet, backgroundColor: C.dark, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   corner: { position: 'absolute', width: 32, height: 32 },
-  viewfinderHint: { position: 'absolute', bottom: 18, left: 0, right: 0, textAlign: 'center', fontSize: T.xs, fontWeight: '600', color: withAlpha(C.white, 0.75) },
+  // Between the two bottom corner marks (16 in, 32 wide), so a long hint wraps upward and never crosses them.
+  viewfinderHint: { position: 'absolute', bottom: 18, left: 16 + 32 + space.sm, right: 16 + 32 + space.sm, textAlign: 'center', fontSize: T.xs, fontWeight: '600', color: withAlpha(C.white, 0.75) },
   hero: { alignItems: 'center', gap: space.md, paddingVertical: space.md },
   heroCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
   heroTile: { width: 64, height: 64, borderRadius: 24 }

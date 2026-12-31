@@ -27,7 +27,7 @@ export function useNewLanguageKept(o: {
   const value: NewLanguageKept = {
     v: 1, step: w.step, languagePage: w.languagePage, name: w.name, code: w.code, picked: w.picked, filled: w.filled, many: w.many,
     joins: w.joins, newCluster: w.newCluster, clusterTitle: w.clusterTitle, batch: w.batch, existing: [...w.existing], scope: w.scope,
-    chosenBooks: [...w.chosenBooks], materialPage: w.materialPage, ticked: w.ticked, flowPage: w.flowPage, flowKey: w.flowKey,
+    chosenBooks: [...w.chosenBooks], ticked: w.ticked, flowPage: w.flowPage, flowKey: w.flowKey,
     moreFlows: w.moreFlows, readsPicked: w.readsPicked, translate: translate.answers, checks: o.checks,
     made: [...w.madeRef.current].map(([key, m]) => ({ key, ...m })), created: w.created
   };
@@ -35,7 +35,7 @@ export function useNewLanguageKept(o: {
     if (!keepRestoring(k, savedAt, Date.now())) return;
     w.setStep(k.step); w.setLanguagePage(k.languagePage); w.setName(k.name); w.setCode(k.code); w.setPicked(k.picked); w.setFilled(k.filled);
     w.setMany(k.many); w.setJoins(k.joins); w.setNewCluster(k.newCluster); w.setClusterTitle(k.clusterTitle); w.setBatch(k.batch);
-    w.setExisting(new Set(k.existing)); w.setScope(k.scope); w.setChosenBooks(new Set(k.chosenBooks)); w.setMaterialPage(k.materialPage);
+    w.setExisting(new Set(k.existing)); w.setScope(k.scope); w.setChosenBooks(new Set(k.chosenBooks));
     w.setTicked(k.ticked); w.setFlowPage(k.flowPage); w.setFlowKey(k.flowKey); w.setMoreFlows(k.moreFlows); w.setReadsPicked(k.readsPicked);
     w.madeRef.current = new Map(k.made.map(({ key, ...m }) => [key, m]));
     w.setCreated(k.created);

@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import { buildWorld, clientAs, send, signIn, type UiWorld } from './fixture';
 import { button, byId, expect, languageArrived, openAs, tab, test, text, type AccountKey, type PassageKey } from './support';
 
@@ -285,10 +286,11 @@ export async function sawToast(page: Page, message: string | RegExp, timeout = 2
 }
 
 /** A second person on their own device (as support.ts deviceFor), with the dev server kept quiet. */
-export async function device(browser: Browser, world: UiWorld, who: AccountKey): Promise<{ context: BrowserContext; page: Page }> {
+export async function device(browser: Browser, world: UiWorld, who: AccountKey, opts: { asPhone?: boolean } = {}): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ viewport: { width: 430, height: 932 }, permissions: ['microphone'] });
   await quiet(context);
   await context.addInitScript(logToasts);
+  if (opts.asPhone) await asPhone(context);
   const page = await context.newPage();
   await openAs(page, world, who);
   return { context, page };

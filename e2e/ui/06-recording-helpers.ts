@@ -269,6 +269,15 @@ export async function swipePart(page: Page, n: number, by = 110): Promise<void> 
   await page.mouse.up();
 }
 
+/** The corners of an open row's bin where a tap would land on something else, such as a + mark. */
+export async function coveredCorners(bin: Locator): Promise<string[]> {
+  return bin.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const at = { 'top left': [b.left + 4, b.top + 4], 'top right': [b.right - 4, b.top + 4], 'bottom left': [b.left + 4, b.bottom - 4], 'bottom right': [b.right - 4, b.bottom - 4] };
+    return Object.entries(at).filter(([, [x, y]]) => !el.contains(document.elementFromPoint(x!, y!))).map(([name]) => name);
+  });
+}
+
 /** Delete a part as a person does: slide its row aside, and tap the bin it shows (Caleb, 2026-10-16). */
 export async function deletePart(page: Page, n: number, by = 110): Promise<void> {
   await swipePart(page, n, by);

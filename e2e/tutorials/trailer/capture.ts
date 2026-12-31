@@ -12,6 +12,7 @@
 import { chromium, type BrowserContext, type Locator, type Page } from 'playwright';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { asPhone } from '../../asPhone';
 import { buildWorld, browserStateFor, type AccountKey } from '../../ui/fixture';
 import { giveAddresses } from '../addresses';
 import { steadyWords } from '../look';
@@ -53,6 +54,7 @@ async function open(take: string, as: AccountKey, signedIn: boolean): Promise<{ 
   const context = await browser.newContext({ viewport, deviceScaleFactor: SCALE, permissions: ['microphone'], reducedMotion: 'no-preference' });
   const page = await context.newPage();
   await page.addInitScript({ content: 'globalThis.__name ??= (f) => f;' });
+  await asPhone(page);
   const passage = readFileSync(path.join(speechDir, 'passage.wav'));
   await page.route('**/__tutorial/speech-0.wav', (r) => r.fulfill({ body: passage, contentType: 'audio/wav' }));
   await page.addInitScript(installTutorialMic, ['/__tutorial/speech-0.wav']);

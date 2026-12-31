@@ -333,6 +333,7 @@ export const TEAMMATE_WORDS = {
   done: 'nearby.state.done',
   waiting: 'nearby.state.waiting',
   shared: 'nearby.state.shared',
+  busy: 'nearby.state.busy',
   missed: 'nearby.state.missed'
 } as const satisfies Record<TeammateState, string>;
 
@@ -386,7 +387,7 @@ export const CAME_WORDS = [
  * heard only by their advert have no name and look alike.
  */
 export function teammatesShown(teammates: readonly NearbyTeammate[], tapCoversAll = false): NearbyTeammate[] {
-  const shown = teammates.filter((m) => !(m.state === 'missed' && m.profileId === null));
+  const shown = teammates.filter((m) => !((m.state === 'missed' || m.state === 'busy') && m.profileId === null));
   if (!tapCoversAll) return shown;
   const firstMaybe = shown.findIndex((m) => m.state === 'maybe');
   return shown.filter((m, i) => m.state !== 'maybe' || i === firstMaybe);
@@ -441,11 +442,33 @@ export function teammateRowsOf(heard: readonly NearbyTeammate[], held: readonly 
       named.add(m.profileId);
     }
     const quiet = m.state === 'here' || m.state === 'done';
-    const state = quiet && m.profileId !== null && waiting?.has(m.profileId) ? 'waiting' : m.state === 'here' && level ? 'done' : m.state;
+    const state = quiet && m.profileId !== null && waiting?.has(m.profileId) ? 'waiting' : (m.state === 'here' || m.state === 'busy') && level ? 'done' : m.state;
     rows.push({ key: m.profileId ?? `@${m.tag}`, profileId: m.profileId, tag: m.tag, state, held: m.profileId ? heldOf.get(m.profileId) ?? null : null, came: cameOf(m, sessions, current) });
   };
   for (const m of teammatesShown(heard, tapCoversAll)) add(m);
   for (const l of [...sessions].reverse()) if (l.profileId !== null) add({ profileId: l.profileId, tag: null, state: null });
   for (const m of held) add({ profileId: m.profileId, tag: null, state: null });
   return rows;
+}
+
+/**
+ * What a share the person tapped for says it is doing (`ShareUnderWay`): with whom the phone is sharing now, whoever it
+ * was tapped for, since a full-speed share meets every teammate here; else, tapped for one teammate and nothing across
+ * yet, that it waits for their phone, and whether that phone is busy with another. Carl's test of three phones,
+ * 2026-12-23: the card named the teammate tapped for while files moved with another, and for the three minutes that
+ * teammate was sharing with someone else.
+ */
+export function sharingNow(view: Pick<NearbyView, 'sharing' | 'teammates' | 'current' | 'level'>): { title: 'nearby.share.title' | 'nearby.share.titleAll' | 'nearby.save.waitingTitle'; profileId: string | null; busy: boolean } {
+  const all = { title: 'nearby.share.titleAll', profileId: null, busy: false } as const;
+  const { current } = view;
+  if (current) {
+    const profileId = view.teammates.find((m) => m.tag === current.tag)?.profileId ?? null;
+    return profileId === null ? all : { title: 'nearby.share.title', profileId, busy: false };
+  }
+  const keys = view.sharing?.keys ?? [];
+  if (keys.length !== 1) return all;
+  const one = view.teammates.find((m) => m.key === keys[0]);
+  const profileId = one?.profileId ?? null;
+  const met = one !== undefined && (one.state === 'done' || one.state === 'shared' || one.state === 'waiting' || view.level);
+  return met ? { title: 'nearby.share.title', profileId, busy: false } : { title: 'nearby.save.waitingTitle', profileId, busy: one?.state === 'busy' };
 }

@@ -16,12 +16,14 @@ import { sourceLine } from '../library/model';
 import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '../library/useLibrary';
 import { materialScopeName, sortQuestionSets } from './materialModel';
 import { joinAnd } from '../i18n/format';
+import { listedMedia } from './openMediaModel';
 import { languageLabel } from './languages';
-import { libraryMaterialLine, questionCount, questionCountLabel, referenceKindName, referenceView, setKindName } from './model';
+import { fieldsShownLine, libraryMaterialLine, questionCount, questionCountLabel, referenceKindName, referenceView, setKindName } from './model';
 import { openLanguageName, orgName, versificationNameOf, withCount } from '../config/screenHelpers';
 import { Capped, Intro } from '../config/configParts';
 import { SharedItems } from '../library/SharedItems';
 import { ContentTypesRow } from './ContentTypesRow';
+import { OpenMediaRow } from './OpenMediaRow';
 import { orgLevelCan } from './model';
 
 export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
@@ -38,7 +40,7 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
   const materials = lib.items('material');
   const shared = useSharedItems('material', lib.orgId);
   const { updates } = useLibraryUpdates(lib.orgId);
-  const docs = useLibraryDocs(lib.orgId, [...materials.map((m) => m.current), ...shared.rows.map((s) => s.latest_hash)]);
+  const docs = useLibraryDocs(lib.orgId, [...materials.map((m) => m.current), ...shared.rows.filter(s => !listedMedia(s)).map((s) => s.latest_hash)]);
   const termCount = useMemo(() => (state && languageId ? keyTermsFor(state).length : 0), [state, languageId]);
   // What translators are offered at this level (screens/reference.tsx).
   const offered = useMemo(() => recommendedFor(ctx.org.state?.recommendations, languageView ? state : null), [ctx.org.state, state, languageView]);
@@ -92,6 +94,7 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
       <Intro>{own ? t('config.reference.introLanguage', { language: own }) : t('config.reference.introOrg')}</Intro>
 
       <SectionLabel label={t('config.reference.offered')} />
+      {!languageView ? <OpenMediaRow ctx={ctx} /> : null}
       <OfferedRows ctx={ctx} languageId={own ? languageId : null} offered={offered} materials={materials} get={docs.get} />
 
       {/* Which types of it phones may download: the organization limits, a language narrows (docs/offline-content-plan.md section 4). */}
@@ -108,7 +111,7 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
           onPress={languageId ? () => ctx.go('key_terms', { languageId }) : undefined} />
         {canManage ? (
           <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')}
-            sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
+            sub={fieldsShownLine(wordFields)}
             help={own ? t('keyWordFields.row.helpLanguage', { language: own }) : t('keyWordFields.row.helpOrg')}
             current={beside?.screen === 'key_word_fields'} onPress={() => ctx.go('key_word_fields', params)} />
         ) : null}
@@ -122,10 +125,16 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
       <SectionLabel label={withCount(t('config.reference.libraryOrg'), materials.length)} />
       <Capped items={materials} render={libraryRow}
         empty={t('config.reference.libraryEmpty')} />
+      {mayWrite && !own ? (
+        <Group>
+          <Row testID="own-content" icon="upload" label={t('screens.own_content')} sub={t('ownContent.row.sub')} help={t('ownContent.row.help')} last onPress={() => ctx.go('own_content')} />
+        </Group>
+      ) : null}
       <ImportRows ctx={ctx} canManage={mayWrite} orgName={orgName(ctx)} />
       <MoveOffers ctx={ctx} kinds={['material']} canManage={mayWrite} />
       <SharedItems ctx={ctx} lib={lib} shared={shared} canManage={mayWrite}
         detail={(s) => {
+          if (listedMedia(s)) return <Text style={txt.xs}>{s.description}</Text>;
           const doc = docs.get(s.latest_hash);
           const what = libraryMaterialLine(doc, versificationNameOf(docs, doc), kinds);
           return <Text style={txt.xs}>{what?.line ?? t('common.loading')}</Text>;

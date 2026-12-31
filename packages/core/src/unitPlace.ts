@@ -37,10 +37,10 @@ export function unitPlace(state: LanguageState, unitId: string): UnitPlace {
   const canon = bookId ? BIBLE_BOOKS.findIndex((b) => b.itemId === bookId) : -1;
   // What the language calls the book (decisions 74, 193), else its template's name for it (the book unit's label).
   const lib = libraryUnitRange(unitId);
-  const ownBook = lib ? bookNameOf(state, lib.book) || state.units[state.units[unitId]?.parentUnitId ?? unitId]?.label : undefined;
+  const ownBook = lib ? bookNameOf(state, lib.book) || unitLabel(state, unitParent(state, unitId) ?? unitId) : undefined;
   return {
     bookId,
-    bookLabel: ownBook ?? (canon >= 0 ? BIBLE_BOOKS[canon]!.label : state.units[state.units[unitId]?.parentUnitId ?? '']?.label ?? 'Other'),
+    bookLabel: ownBook ?? (canon >= 0 ? BIBLE_BOOKS[canon]!.label : unitLabel(state, unitParent(state, unitId) ?? '') ?? 'Other'),
     chapters: chapters.map((c) => c.chapter),
     canon: canon >= 0 ? canon : 999,
     testament: canon < 0 ? null : canon < 39 ? 'ot' : 'nt'
@@ -63,8 +63,45 @@ export function unitLabelVerses(state: LanguageState, unitId: string): { bookId:
 
 /** A unit's reference as people say it: "Luke 15:11-32", "Genesis 3", with the book as the language names it. */
 export function unitTitle(state: LanguageState, unitId: string): string {
-  const label = state.units[unitId]?.label ?? unitId;
+  const label = unitLabel(state, unitId) ?? unitId;
   return withBookName(state, unitId, label);
+}
+
+/**
+ * A unit's label: the team's own title for it (`v1.UnitTitleSet`), else its
+ * template's (`templateLabel`). Undefined for a unit the language does not have.
+ */
+export function unitLabel(state: LanguageState, unitId: string): string | undefined {
+  return state.unitTitles?.[unitId]?.value || templateLabel(state, unitId);
+}
+
+/**
+ * What the language's template calls a unit: the name a later version gave it
+ * (`v1.UnitRenamed`, a folder or story renamed on the map), else the one it
+ * was added with.
+ */
+export function templateLabel(state: LanguageState, unitId: string): string | undefined {
+  return state.unitLabels?.[unitId]?.value || state.units[unitId]?.label;
+}
+
+/** The team's own title for a unit said aloud, or null (`v1.UnitTitleRecordingSet`). */
+export function unitTitleRecording(state: LanguageState, unitId: string): { blobHash: string; durationMs: number } | null {
+  const said = state.unitTitleRecordings?.[unitId]?.value;
+  return said?.blobHash ? said : null;
+}
+
+/** What says where units sit: a language's state, or a file plan's part of it. */
+export interface UnitTree { units: LanguageState['units']; unitPlaces?: LanguageState['unitPlaces'] | undefined }
+
+/** What a unit is in: where a later template version put it (`v1.UnitPlaced`), else where it was added. Null at the top, or for a unit the language does not have. */
+export function unitParent(state: UnitTree, unitId: string): string | null {
+  const placed = state.unitPlaces?.[unitId]?.value;
+  return placed ? placed.parentUnitId : state.units[unitId]?.parentUnitId ?? null;
+}
+
+/** A unit's place among the others, compared as text: where a later template version put it, else where it was added. */
+export function unitOrder(state: UnitTree, unitId: string): string | undefined {
+  return state.unitPlaces?.[unitId]?.value.order ?? state.units[unitId]?.order;
 }
 
 /**

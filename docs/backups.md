@@ -44,8 +44,9 @@ npm run org-feature -- grant <org> backup
 
 The phone learns of it from `get_user_state`'s `orgFeatures` (`apps/mobile/src/nearby/nearbyFlag.ts`)
 and keeps the answer (`backupOrgs:<profileId>` in the log's meta), so Backup works offline. A
-build saves a backup only when it carries the server's public key (`EXPO_PUBLIC_BACKUP_KEYS`);
-development has none, as it has no nearby key (`docs/environments.md`, The backup key).
+build saves a backup only when it carries the server's public key (`EXPO_PUBLIC_BACKUP_KEYS`):
+`docs/environments.md`, The backup key. The local stack and the phone test build have a pair of
+their own (The local stack's keys, there).
 
 ## What a backup holds
 
@@ -59,7 +60,8 @@ development has none, as it has no nearby key (`docs/environments.md`, The backu
 `unsentStreams`). A change goes up before its recording, and a phone syncs only the language it
 has open, so the second kind matters: each language's session keeps its upload list in the
 store's meta (`packages/sync/src/unsentFiles.ts`), and a save, the count in the fold and the kept
-copy's update all read every language's from there. The list is all the server lacks, a teammate's
+copy's update all read every language's from there. A long list is kept in parts, so that one
+file sent writes one small part. The list is all the server lacks, a teammate's
 file this person may not send among it. A restore adds the recordings it brought back to it, and
 those it found here already, since a restore the phone stopped may have brought them; else
 nothing would say they are here while their language is closed. One open on screen is read again
@@ -193,6 +195,20 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   JavaScript until done, and the picker closed on the password sheet, which stood there. A picker
   closed with no folder, or a wrong one, goes back to the password, and the next try uses the seal
   already made. A moving bar follows while the phone gathers the work.
+  An iPhone's picker opens on an empty page the first time, with its button greyed out, and one tap
+  from there is the phone's own storage, where a backup is lost with the phone. No app can change
+  that, nor open it on a stick the person has not picked from before (tried on an iPhone with iOS 27).
+  So a step comes before it, **Choose the USB stick** (`StickSteps.tsx`): whether the stick is in, as
+  it is plugged in (`useStick`); a drawing of the picker with three numbers where to tap; and a line
+  for each, with the stick's own name (`sticks` in the backup-native module, from the phone's list of
+  what is mounted). The lines name a place and a colour, not the picker's own words, which are in the
+  phone's language and not always the app's; the drawing flips in Arabic as the picker does. The
+  scrypt runs while the person reads, and a picker closed with no folder comes back to this step.
+  Restore shows the same steps under its two buttons. After the first time the phone keeps the way back
+  to the folder on the stick (Apple's security-scoped bookmark, `keepWay` and `takeWay`: that one
+  folder, for this app on this phone), and the picker opens in it, for saving, keeping and restoring
+  (`stickStarts`). A build without the module's part says less: it cannot tell that a stick is in, and
+  leaves the iPhone to open where it was last.
 - **A kept folder**, one backup kept up to date: **Keep a copy on this phone's memory card** on
   Android, **Keep one backup up to date** on an iPhone. The two buttons say in sight, under each,
   what they are for, since they do not guard against the same thing: Save, kept apart, is for a
@@ -221,8 +237,10 @@ offers Try again, with the password still typed (`useBackupWork`, `mayWorkAgain`
   (`useCopySoon`): once nothing more was saved for 15 seconds, or a minute at most while work goes on,
   and never with the microphone open. That one writes nothing when the folder has all of it. An app
   swiped away at once is closed by Android before the first can finish; the second leaves it less to lose. An iPhone has **Update the backup**:
-  the picker opens at the folder, the person taps Open, and what is new is written, with no
-  password; an iPhone keeps no access to a folder once the app closes. Turned on again
+  with the stick in, what is new is written at once, with no password and no picker (`keptHere`);
+  with it out, the fold says to plug it in, and a second tap opens the picker. An iPhone lets an app into a folder only until the app
+  closes, so without the way back (a build before it, or a folder kept before it) the picker opens and
+  the person taps its blue button, which keeps the way for the next time. Turned on again
   in a folder that holds the person's own backup, the phone goes on with it: it opens it with the
   password and keeps that backup's key. It goes on only with a folder it wrote itself or has
   restored all of (`backupFoldersKnown:<profileId>`); otherwise the card may hold the only copy of a
@@ -287,7 +305,7 @@ only with this fold (`docs/localization.md`), and in English only the two sectio
 
 ## Through the web app
 
-**Upload a backup** on the web app's Sync and offline (`apps/mobile/src/backup/BackupFold.web.tsx`),
+**Upload a backup** on the web app's Sync screen (`apps/mobile/src/backup/BackupFold.web.tsx`),
 shown to a member of an organization where backups are on. A browser saves and restores no
 backup, since it forgets everything on sign-out (decision 11); it brings in a teammate's when
 their phone is lost or taken. The person chooses every file of the backup; each goes up whole in
@@ -371,10 +389,14 @@ took, sizes and counts. No name, password, key or content.
 - `apps/web/test/backups.test.ts` and `backupOpen.test.ts`: the routes and the job.
 - `server/backupSmoke.sql`: the feature, the uploads table and its parts, `backup_append_events`,
   `backup_file_events`.
+- `apps/mobile/test/backupSend.test.ts`: uploading parts, going on where it stopped, and each answer
+  of the server; `backupUpkeep.test.ts`: when the kept copy is written, and what a sign-out or a new
+  password does to it.
+- `docs/ui-test-suite/18-backup.md`: in the web app, a backup written by a phone without a screen
+  (`e2e/ui/offline-phone.ts`) is uploaded and opened by the real Worker and job
+  (`e2e/ui/18-backup-upload.spec.ts`); on the Android emulator, save, wipe and restore, and the copy
+  on a memory card (`BKUP-005`, `BKUP-006`).
 
-**Before release, on real phones:** an SD card and a USB-C stick on Android, and a stick on an
-iPhone, kept as a folder and updated after the stick was out and back (whether the picker
-reopens at the folder); a backup of over 4 GB onto a FAT32 stick; a card pulled out while a backup is written; a
-restore before the language has downloaded; a restore with no internet on a new phone signed in
-once in town; one backup restored twice; a backup uploaded through the web app by a teammate
-after the old phone's key was revoked; and how long scrypt takes on the cheapest field phone.
+**Before release, on real phones:** BKUP-007 to BKUP-013 in the same file, which are in each release's
+run sheet (`docs/ui-test-suite/run-sheets/`). Seen so far: a stick on an iPhone with iOS 27, formatted
+APFS, kept as a folder and updated after it was out and back.

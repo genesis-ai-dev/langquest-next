@@ -376,7 +376,7 @@ Expected:
   - lists align right
   - the tab bar runs right to left
 - Progress bars fill from the right.
-- Audio timelines and Back 10 / play keep the media convention: time runs left to right, as platform players do. Record the convention the build uses, and check it is the same on every player.
+- Audio timelines and Back 10 / play keep the media convention: time runs left to right, as platform players do, and the same on every player (A11Y-026).
 - Help mode numbers parts right to left along each line.
 - Bible text in a left-to-right language stays left to right inside the right-to-left screen.
 - The app restarted at most twice: once for the language, and once more for the direction.
@@ -396,6 +396,7 @@ Expected:
 - No screen shows English mixed in, except names and Bible text.
 - Labels on buttons and tabs are not cut off mid-word.
 - Scripts render with the right font: Ethiopic, Devanagari, Bengali, Thai and Myanmar, with no tofu (□).
+- Arabic, Hindi, Nepali and Bengali words keep their letters joined, small headings too.
 
 Web: the test picks each language from Me → Language and reads My Work, the
 passage record (with Something else?), the workspace, a check's choices on
@@ -406,8 +407,9 @@ and REV's back translation
 whole text that is an English catalog word the language translates, and on
 words cut off (decision 139): any text running past its box or the screen's
 side, and any of the app's own words shortened with "…" or a clamp (people's
-names and notes may be shortened in a list). Fonts stay a person's check on
-the screenshots.
+names and notes may be shortened in a list). It also fails on space between
+the joined letters of an Arabic, Hindi, Nepali or Bengali word (LAN-638).
+Fonts stay a person's check on the screenshots.
 
 ### A11Y-020 Choosing the phone's language picks the app's
 Roles: GUEST · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
@@ -417,13 +419,49 @@ Steps:
    web, open it in a browser whose language is `sw`.
 2. Set the device language to Chinese (Traditional) and fresh-install the
    app. On the web, a browser whose language is `zh-TW`.
+3. On the web, open it in a browser whose language is `ar`. Open Create
+   Account, then sign in as TRANS and open the Map.
 
 Expected:
 - Step 1: Sign In is in Kiswahili ("Ingia"). Its language chip names it.
 - Step 2: the app is in English, because zh-Hant has no catalog. The Language sheet offers "Same as this phone" ("Same as this browser" on the web), with "Now English".
+- Step 3: the password boxes and the Map's search box keep the same room at the right edge as English has at the left.
 
 Web is automated. Changing a simulator's language needs a device restart,
 so on phones this runs by hand.
+
+### A11Y-025 An Arabic line keeps its count whole beside a Latin name
+Roles: COORD · Priority: P2 · Platforms: Web · Run: Auto
+
+A browser reads a text in the direction of its first letter, so an Arabic
+line that began with an English name ran from the left, its count out of
+order, and a search box lost the first words of its hint (LAN-599).
+
+Steps:
+1. Me → Language → "العربية".
+2. Manage → Alpha → "Reference material" (in Arabic).
+3. Type "FIA" in the search box.
+
+Expected:
+- Step 2: Alpha's row reads, from the right, "Standard Bible Flow", then how
+  many passages are recorded. "Study guides" reads "FIA", then "1 of 2".
+- The search box shows the first words of its hint, beside the magnifier.
+- Step 3: "FIA" runs from the left.
+
+### A11Y-026 In Arabic a recording plays from left to right on every player
+Roles: TRANS, REV · Priority: P1 · Platforms: Web · Run: Auto
+
+Steps:
+1. In "العربية", open a passage with a version. Look at its player, then tap near the right end of the bar.
+2. Open the check. Play the version, and pause it in its first part.
+3. Tap "الخلفية" (Background) and look at the Bible's player.
+4. Open a draft with two parts.
+
+Expected:
+- Step 1: "0:00" is at the left end and the handle is beside it. The length is at the right end. The tap moves the handle to where it was.
+- Step 2: the part's row fills from its left.
+- Step 3: the handle is at the left, on the side of "0:00".
+- Step 4: each part's bars run from left to right, as the recording timeline does.
 
 ## Low-end devices and hard conditions
 

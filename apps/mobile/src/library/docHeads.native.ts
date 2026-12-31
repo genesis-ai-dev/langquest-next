@@ -11,14 +11,14 @@ const toWrite = new Map<string, DocHead>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 const WRITE_MS = 2_000;
 
-/** Read a shape's kept heads into `into`, once a run once there are any. */
+/** Read a shape's kept heads into `into`, once a run: what this run adds is in `into` already, so a file made later holds no more. */
 export function headsFromDisk(keptAs: string, dir: () => Directory, into: Map<string, DocHead>): Promise<void> {
   const known = read.get(keptAs);
   if (known) return known;
-  const file = new File(dir(), `heads-${keptAs}.json`);
-  if (!file.exists) return Promise.resolve();
   const once = (async () => {
     try {
+      const file = new File(dir(), `heads-${keptAs}.json`);
+      if (!file.exists) return;
       const raw = JSON.parse(await file.text()) as unknown;
       if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
         for (const [h, head] of Object.entries(raw as Record<string, DocHead>)) {

@@ -80,6 +80,11 @@ export function blobDeps(
       if (error) throw new Error(`blob_named_by: ${error.message}`);
       return data === true;
     },
+    homeOf: async (key, profileId) => {
+      const { data, error } = await serviceClient(env).rpc('library_file_home', { p_name: key, p_profile: profileId });
+      if (error) throw new Error(`library_file_home: ${error.message}`);
+      return typeof data === 'string' ? data : null;
+    },
     tally: shared.tally
   };
 }

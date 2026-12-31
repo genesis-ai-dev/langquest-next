@@ -26,6 +26,7 @@ The design and the data
 - [blobs.md](./blobs.md) — Recordings and other files: uploads, downloads, confirmation by the server, and what a phone may delete
 - [backups.md](./backups.md) — Backups: the phone's unsent work sealed to a card or a stick, kept in a folder on Android, restored on the person's phone or delivered through the web app
 - [library.md](./library.md) — The library: templates, flows and reference material as versioned documents
+- [open-bible-media.md](./open-bible-media.md) — Public media releases, portable downloads and compatibility
 - [reference-material.md](./reference-material.md) — Reference material: Bible text and audio, study guides and notes, as library documents placed by where they apply (decision 62)
 - [source-bible-audio.md](./source-bible-audio.md) — Source Bible audio beside the recorder, and the source Bibles an organization manager adds
 - [languoids.md](./languoids.md) — Languages and regions: v2's reference tables filled from Glottolog, the explorer, search, and the interface-language proposal
@@ -46,6 +47,7 @@ People, organizations and outside apps
 
 - [global-viewers.md](./global-viewers.md) — Global Viewers: LangQuest support who read every organization, as its admins see it, on an authenticator-verified session; making one on a call, revoking, a lost authenticator, how it works
 - [verified-organizations.md](./verified-organizations.md) — The blue check after an organization's name: an admin asks with a code emailed to its domain, staff grant it on the ops dashboard, and where it shows
+- [own-content.md](./own-content.md) — An organization brings in its own files on a computer: how they are read, the saved rules, the preview, the count of what is in the app, publishing, and asking the LangQuest team to do it
 - [publisher-imports.md](./publisher-imports.md) — Importers staff turn on for a publisher's organization: its admins bring in their own material (FIA from Bible Aquifer), the server builds it, they publish it
 - [org-export.md](./org-export.md) — The organization export: one zip of every recording, its metadata, progress sheets and the raw log, and who may take it
 - [agent-api.md](./agent-api.md) — The LangQuest API, review links and MCP: how partner apps, AI agents and people without an account take part in a review
@@ -55,10 +57,11 @@ Running it
 - [environments.md](./environments.md) — Development and production: where public settings and secrets live, `npm run secrets`, setup
 - [cloudflare.md](./cloudflare.md) — Workers Builds: what merging to main deploys; builds hold no secrets
 - [admin.md](./admin.md) — The ops dashboard: what it shows staff, where each part comes from, who may open it, and what is not built yet
+- [stage-map.md](./stage-map.md) — The map of the tutorial videos and the issues on the ops dashboard: its stages and rules, how lines work, the drafts, and Claude in its chat
 - [diagnostics.md](./diagnostics.md) — Field diagnostics: the content-free records a phone keeps and sends, so support can answer a field report from records (decision 39)
 - [production-reads.md](./production-reads.md) — Read-only SQL on the production database for Claude's cloud threads and the agent teams: the two logins, the read gate, the logs it hands out (build, Worker, Supabase, EAS, GitHub job), where each key lives
 - [agent-team.md](./agent-team.md) — The agent team: Claude agents that write a fix for each user issue, the rule that decides whether it merges without a person, and the research that looks for the same mistake in other places
-- [research-team.md](./research-team.md) — The research team that looks ahead: each day a lead and its scouts look at known security holes, new versions and one more subject, and write a report for the ops dashboard's Research page
+- [research-team.md](./research-team.md) — The research team that looks ahead: each Sunday teams of Claude agents look for lost work, private data that shows and security holes, and write a report for the ops dashboard's Research page
 - [routines/](./routines/README.md) — The routines that run the Linear board without a person: each one's prompt, when it runs and what it may change
 - [play-store-declarations.md](./play-store-declarations.md) — Every answer given to Google Play (data safety, content rating, permissions, the listing), kept true in the same change as the app (decision 49)
 - [app-store-declarations.md](./app-store-declarations.md) — Its counterpart for Apple: the App Store Connect answers that Share nearby on iPhones touches (decision 256)
@@ -78,10 +81,12 @@ LangQuest v2
 ## Plans
 
 - [nearby-sync-plan.md](./nearby-sync-plan.md) — Nearby sync: phones near each other swap events and audio with no internet, a new person joins offline, and sharing while the app is open
+- [nearby-stability-plan.md](./nearby-stability-plan.md) — Share nearby with three or more phones: what good enough means, how it is tested without a team meeting, and what was fixed
 - [ops-dashboard-plan.md](./ops-dashboard-plan.md) — The ops dashboard, phase by phase (how it works now: admin.md)
 - [streams-and-languages.md](./streams-and-languages.md) — Below an organization only languages, each its own stream (decision 63)
 - [book-download-plan.md](./book-download-plan.md) — Downloading a book says how it goes and how it ended, from the server or a teammate's phone
 - [offline-content-plan.md](./offline-content-plan.md) — A person chooses what reference material downloads, by type and with its size, from the server or a teammate's phone; admins turn types on and off
+- [open-bible-media-plan.md](./open-bible-media-plan.md) — Open Bible Media in passages and key words, default choices, gaps in other resources and offline sizes
 - [backup-files-plan.md](./backup-files-plan.md) — Backup files: a person saves the phone's unsent work to a card or a stick, and brings it back on their own phone after signing in, or through the web app
 - [big-languages-plan.md](./big-languages-plan.md) — Big languages on a 2 GB phone (decisions 143 and 147)
 - [issues-plan.md](./issues-plan.md) — The team's issues move from Linear into the database and the ops dashboard, step by step

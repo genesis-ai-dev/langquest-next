@@ -28,7 +28,7 @@
     "askForNew": "Peça um novo a quem o enviou.",
     "linkClosed": "Este link de revisão foi encerrado. Peça um novo a quem o enviou.",
     "audioFailed": "O áudio não carregou. Recarregue a página para tentar de novo.",
-    "tapPlayAgain": "Toque em tocar de novo para ouvir.",
+    "tapPlayAgain": "Toque de novo no botão Tocar para ouvir.",
     "tooManyClips": "Este é o máximo de áudios que uma resposta aceita. Remova um para adicionar outro.",
     "micBlocked": "O microfone não foi permitido. Você ainda pode escrever um comentário.",
     "clipNotKept": "Não foi possível guardar esse áudio. Tente de novo, ou escreva um comentário.",
@@ -154,16 +154,16 @@
     "privacy": "Privacidade"
   },
   "roadmap": {
-    "pageTitle": "Roteiro · LangQuest",
+    "pageTitle": "Próximos passos · LangQuest",
     "language": "Idioma",
-    "title": "Roteiro",
+    "title": "Próximos passos",
     "done": "Concluído",
     "suggest": "Sugerir",
     "progress": "Em andamento",
     "planned": "Planejado",
     "considering": "Em análise",
     "none": "Ainda não há nada aqui.",
-    "failed": "O roteiro não carregou. Recarregue a página para tentar de novo.",
+    "failed": "Os próximos passos não carregaram. Recarregue a página para tentar de novo.",
     "question": "Quão importante isto é para você?",
     "imp0": "Não é importante",
     "imp1": "Seria bom",
@@ -177,5 +177,22 @@
     "sendFailed": "Não foi enviado. Tente de novo.",
     "close": "Fechar",
     "privacy": "Privacidade"
+  },
+  "contentKey": {
+    "pageTitle": "Digite a chave",
+    "language": "Idioma",
+    "lead": "{{org}} quer mostrar o seu conteúdo no LangQuest, um aplicativo para equipes que traduzem a Bíblia. O LangQuest precisa de uma chave para ler o conteúdo.",
+    "address": "Endereço do site ou da API",
+    "key": "Chave",
+    "keyHint": "Uma chave, ou um nome e uma senha: nome:senha",
+    "save": "Salvar a chave",
+    "private": "Ninguém pode ler a chave depois que você a salva. O LangQuest a usa só para ler este conteúdo.",
+    "saved": "A chave está salva",
+    "savedMore": "Avisamos {{org}}. Você pode fechar esta página.",
+    "refused": "Este endereço não aceitou a chave. Confira a chave e o endereço.",
+    "unreachable": "Este endereço não respondeu. Confira o endereço.",
+    "gone": "Este link não funciona mais",
+    "goneMore": "Um link funciona uma vez, por 7 dias. Peça um novo link à pessoa que o enviou.",
+    "busy": "Muitas tentativas. Espere um minuto."
   }
 }

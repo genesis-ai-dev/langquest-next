@@ -16,6 +16,7 @@ import { AudioClip } from '../audio/audioClip';
 import type { Ctx } from '../shell/ctx';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Chip, ChipWrap, SmallBtn } from '../ui/kit';
 import type { Noting } from './notesModel';
 import { firstName } from '../ui/people';
@@ -61,7 +62,7 @@ function PartNoting(props: NotingProps & { noting: Noting; part: PartChoices }) 
 /** The part to play, then a chip for the whole part and one for each verse it holds; only this part's verses, however long the passage. */
 function PartTop(props: { ctx: Ctx; part: PartChoices; verse: string | null; onTap: (verse: string | null) => void }) {
   const { part, verse } = props;
-  const name = t('recording.parts.part', { n: String(part.partN) });
+  const name = t('recording.parts.part', { n: formatNumber(part.partN) });
   return (
     <View style={styles.on} testID="note-on">
       <AudioClip language={props.ctx.language} hashes={[part.part]} label={t('recording.player.playTitle', { title: name })} />

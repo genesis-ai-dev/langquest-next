@@ -3,7 +3,7 @@ import { pushPermission, requestPushToken, setAppBadge } from './push';
 import * as server from '../server/notifications';
 import { RpcError } from '../session/authOutcome';
 
-/** Who wants to know when this phone's notifications turn on: the app icon's number (useAppIconBadge.ios.ts). */
+/** Who wants to know when this phone's notifications turn on: the app icon's number (useAppIconBadge.ios.ts) and the alerts' language (usePushLanguage.native.ts). */
 const turnedOn = new Set<() => void>();
 export function onNotificationsOn(listener: () => void): () => void {
   turnedOn.add(listener);

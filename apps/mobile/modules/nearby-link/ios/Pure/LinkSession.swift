@@ -52,6 +52,8 @@ final class LinkSession {
     let done = Future<PartWriter.Result>()
     /** Read and written by the reader thread only. */
     var started = false
+    /** Bytes written; the reader thread's own. */
+    var got: Int64 = 0
 
     init(_ writer: PartWriter) { self.writer = writer }
   }
@@ -59,6 +61,8 @@ final class LinkSession {
   private final class Outgoing {
     /** -1 while it runs; a `Frame` reason once the other side cancelled; `local` once this side did. */
     let stop = Locked(-1)
+    /** Bytes the other side said came, under `state`. */
+    var got: Int64 = 0
   }
 
   private static let local = 1000
@@ -78,6 +82,8 @@ final class LinkSession {
 
   var isSecured: Bool { sealer.get != nil }
   var isEnded: Bool { ended.get != nil }
+  /** This phone closed it, so what the other said is not read any more. */
+  var isClosedHere: Bool { closedHere.get }
   /** The other side has proven it holds the keys given to `secure`: a frame of its opened. */
   var isProven: Bool { proven.get }
   /** Whole messages read and not yet taken, for tests. */
@@ -217,6 +223,7 @@ final class LinkSession {
         cancelOut(transferId, Frame.unreadable)
         throw NearbyError(NearbyCode.FILE_SIZE_MISMATCH, "the file grew")
       }
+      try roomFor(out, sent, data.count)
       try frame(Frame.fileData, try Frame.fileDataBody(transferId, data))
       sent += Int64(data.count)
     }
@@ -260,6 +267,7 @@ final class LinkSession {
     var tell = false
     state.lock()
     _ = outgoing[transferId]?.stop.compareAndSet(-1, LinkSession.local)
+    state.broadcast()
     let held = incoming.removeValue(forKey: transferId)
     skipped.insert(transferId)
     if let held {
@@ -279,14 +287,16 @@ final class LinkSession {
    * `byeDrainMs` passes), so nothing is left unread to turn the close into a reset. No goodbye on a
    * link the other side has not proven: awdl and a hotspot hand up every connection under one
    * attempt's keys, so one sealed on a stranger's would repeat the real link's nonce under the same key.
+   * The goodbye goes next after a frame being written, and waits `waitMs` (`byeWaitMs` unless given)
+   * for that one at most.
    */
-  func close() {
+  func close(waitMs: Int64? = nil) {
     if !closedHere.compareAndSet(false, true) { return }
     state.lock()
     state.broadcast()
     state.unlock()
     var said = false
-    if let s = sealer.get, proven.get, ended.get == nil, writeLock.lock(before: dateIn(tune.byeWaitMs)) {
+    if let s = sealer.get, proven.get, ended.get == nil, writeLock.lock(before: dateIn(waitMs ?? tune.byeWaitMs)) {
       do {
         try transport.write(try s.seal(Frame.bye, []))
         transport.shutdownOutput()
@@ -297,6 +307,20 @@ final class LinkSession {
     if said, let r = reader.get, r !== Thread.current {
       _ = try? readerDone.get(ms: max(1, tune.byeDrainMs), timeout: NearbyCode.INTERNAL)
     }
+    end(NearbyCode.LINK_CLOSED)
+  }
+
+  /** Waits until this link has ended, for `ms` at most: a second `close` returns at once, while the first still says goodbye. */
+  func awaitEnd(ms: Int64) {
+    let deadline = dateIn(ms)
+    state.lock()
+    while ended.get == nil && state.wait(until: deadline) {}
+    state.unlock()
+  }
+
+  /** The stream goes now, also under a `close` still saying its goodbye. */
+  func cut() {
+    closedHere.set(true)
     end(NearbyCode.LINK_CLOSED)
   }
 
@@ -319,6 +343,7 @@ final class LinkSession {
         case Frame.fileData: try fileData(body)
         case Frame.fileEnd: try fileEnd(body)
         case Frame.fileCancel: try fileCancelled(body)
+        case Frame.fileGot: try fileGot(body)
         case Frame.bye:
           clean.set(true)
           return stop(NearbyCode.LINK_DROPPED)
@@ -409,8 +434,30 @@ final class LinkSession {
     do {
       try held.writer.write(f.rest, from: f.restFrom, count: f.rest.count - f.restFrom)
     } catch let e as NearbyError {
-      failIncoming(f.transferId, held, e, tell: true)
+      return failIncoming(f.transferId, held, e, tell: true)
     }
+    held.got += Int64(f.rest.count - f.restFrom)
+    if tune.fileAhead > 0 { try? frame(Frame.fileGot, try Frame.fileGotBody(f.transferId, UInt64(held.got))) }
+  }
+
+  /** The other side has this much of a file of ours: its sender may go on. */
+  private func fileGot(_ body: [UInt8]) throws {
+    let f = try Frame.readFileBody(body)
+    if f.rest.count - f.restFrom != 8 { throw NearbyError(NearbyCode.LINK_DROPPED, "a broken count of a file") }
+    let got = Int64(bitPattern: Bytes.readU64(f.rest, f.restFrom))
+    state.lock()
+    if let out = outgoing[f.transferId] { out.got = max(out.got, got) }
+    state.broadcast()
+    state.unlock()
+  }
+
+  /** Until the next `n` bytes keep the sender within `fileAhead` of the other side, or the file or the link stops. */
+  private func roomFor(_ out: Outgoing, _ sent: Int64, _ n: Int) throws {
+    if tune.fileAhead <= 0 { return }
+    state.lock()
+    while sent > out.got && sent + Int64(n) - out.got > Int64(tune.fileAhead) && ended.get == nil && !closedHere.get && out.stop.get == -1 { state.wait() }
+    state.unlock()
+    try stopped(out)
   }
 
   private func fileEnd(_ body: [UInt8]) throws {
@@ -433,6 +480,7 @@ final class LinkSession {
     let reason = f.rest.count > f.restFrom ? Int(f.rest[f.restFrom]) : Int(Frame.cancelled)
     state.lock()
     _ = outgoing[f.transferId]?.stop.compareAndSet(-1, reason)
+    state.broadcast()
     let held = incoming.removeValue(forKey: f.transferId)
     state.unlock()
     if let held {
@@ -483,6 +531,8 @@ final class LinkSession {
     writeLock.lock()
     defer { writeLock.unlock() }
     if ended.get != nil { throw endedError() }
+    // Its turn came once this side was closing: the goodbye goes before it, or would wait behind every message queued.
+    if closedHere.get { throw NearbyError(NearbyCode.LINK_CLOSED, "closed here") }
     guard let s = sealer.get else { throw NearbyError(NearbyCode.NOT_SECURED, "no frame is ever plain: secure first") }
     // Sealed under the lock, so the order of nonces is the order on the wire. A link that ended
     // since the check above has forgotten its keys, and the sealer refuses: the link's own end.

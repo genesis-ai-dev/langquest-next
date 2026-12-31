@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { APP_LINK, firstSentence, NAMED_VIDEOS, OTHER_LANGUAGES, PLAYLISTS, watchLink, youtubeText } from './playlists';
 import { videosNamed } from './tutorial';
 import { TUNE, tuneChain } from './tune';
-import { TUTORIALS } from './all';
+import { SCRIPTS, TUTORIALS } from './all';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import { CHANNELS, downloadLink, WORDS } from '../../server/youtube';
 
@@ -99,6 +99,18 @@ describe('a video on YouTube', () => {
     for (const line of description.split('\n').filter((l) => l.includes('langquest.org'))) expect(line).toMatch(/ https:\/\/next\.langquest\.org\S*$/);
   });
 
+  it('lists the parts of a video made in parts, each with its start, so YouTube makes chapters of them', () => {
+    const chapters = [{ t: 41.7, title: 'Part 1: Start' }, { t: 125.2, title: 'Part 2: Join' }];
+    const groups = youtubeText('Create your account', 'Here it is.', { language: 'en', tutorial: 'record-a-passage', chapters }).description.split('\n\n');
+    expect(groups[1]).toBe('0:00 Create your account\n0:41 Part 1: Start\n2:05 Part 2: Join');
+    // YouTube makes none of fewer than three; a part's step lights nothing, so its title shows beside the phone.
+    for (const t of Object.values(TUTORIALS)) {
+      const parts = t.steps.filter((s) => s.chapter);
+      if (parts.length) expect(parts.length, t.id).toBeGreaterThanOrEqual(2);
+      expect(parts.filter((s) => s.part), t.id).toEqual([]);
+    }
+  });
+
   it("takes the first sentence of the voice's first line, in every script", () => {
     expect(firstSentence("Here's how to record a passage. My Work shows what's next for you.")).toBe("Here's how to record a passage.");
     expect(firstSentence('这是录制段落的方法。“我的工作”显示接下来要做什么。')).toBe('这是录制段落的方法。');
@@ -134,7 +146,7 @@ describe('a video on YouTube', () => {
     // Why: Caleb, 2026-11-18, on "The path of a passage" as first written: it gave "the impression that every single passage
     // that's submitted in LangQuest by every language and every organization goes through the exact same checks, and that's
     // the exact opposite of what we're trying to communicate".
-    const said = Object.values(TUTORIALS).flatMap((t) => t.steps.flatMap((s) => (s.say ? [s.say] : [])));
+    const said = Object.values(SCRIPTS).flatMap((t) => t.steps.flatMap((s) => (s.say ? [s.say] : [])));
     expect(said.filter((line) => /\bthe same (path|checks?|steps)\b/i.test(line))).toEqual([]);
     // A video that shows a passage's checks says whose they are.
     for (const id of ['how-langquest-works', 'the-path-of-a-passage']) {
@@ -153,11 +165,13 @@ describe('a video on YouTube', () => {
     expect(Object.keys(NAMED_VIDEOS).sort()).toEqual(Object.keys(PLAYLISTS).sort());
   });
 
-  it('never sends the viewer to "another video": a line that speaks of a video names it, says where its link is, and the script links it', () => {
+  it('never sends the viewer to "another video": a line that speaks of a video says what it shows and where its link is, and the script links it', () => {
     // Why: Caleb, 2026-11-19: "Our videos need to say more than just look at how to do this in another video [...] the video
     // should say, "This video is linked in the description below," and then the video creation pipeline should actually put
     // a link to that video in the description for that video."
-    for (const tutorial of Object.values(TUTORIALS)) {
+    for (const tutorial of Object.values(SCRIPTS)) {
+      // A video that is out names only videos that are out. One that waits for a feature (released.ts) may name another that waits with it.
+      const out = TUTORIALS[tutorial.id] ? TUTORIALS : SCRIPTS;
       for (const step of tutorial.steps) {
         const where = `${tutorial.id}: "${step.say}"`;
         if (/\bvideos?\b/i.test(step.say ?? '')) {
@@ -167,10 +181,10 @@ describe('a video on YouTube', () => {
         }
         if (!step.videos) continue;
         expect(step.say, where).toMatch(/linked in the description below\.$/);
-        // One or two videos are named by their titles. More are counted, not listed: the description lists them.
-        if (step.videos.length <= 2) for (const id of step.videos) expect(step.say, where).toContain(`'${TUTORIALS[id]?.title}'`);
+        // It says what they show, never a title, which tells a new viewer nothing: the description has the titles (Caleb, 2026-12-30).
+        for (const id of step.videos) expect(step.say, where).not.toContain(`'${out[id]?.title}'`);
         for (const id of step.videos) {
-          const named = TUTORIALS[id];
+          const named = out[id];
           // It is a video on YouTube, another one, made in every language this one is made in.
           expect(named, `${where} names ${id}`).toBeDefined();
           expect(id, where).not.toBe(tutorial.id);
@@ -179,18 +193,9 @@ describe('a video on YouTube', () => {
         }
       }
     }
-    // In each language the line says the named video's title as that language's title has it (translate-lines.ts tells Gemini the titles).
-    for (const { code } of UI_LANGUAGES) {
-      const file = `e2e/tutorials/lines/${code}.json`;
-      if (code === 'en' || !existsSync(file)) continue;
-      const lines = JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>;
-      for (const step of Object.values(TUTORIALS).flatMap((t) => t.steps)) {
-        if (!step.videos || step.videos.length > 2 || !lines[step.say!]) continue;
-        for (const id of step.videos) if (lines[TUTORIALS[id]!.title]) expect(lines[step.say!], `${code}: "${step.say}"`).toContain(lines[TUTORIALS[id]!.title]);
-      }
-    }
     expect(videosNamed(TUTORIALS['the-path-of-a-passage']!)).toEqual(['record-a-passage', 'finish-and-ask-for-a-check', 'do-a-check', 'answer-feedback']);
-    expect(videosNamed(TUTORIALS['create-your-account-and-look-around']!)).toEqual(['start-an-organization', 'record-a-passage', 'do-a-check']);
+    expect(videosNamed(TUTORIALS['create-your-account-and-look-around']!)).toEqual(['add-a-language', 'invite-your-team', 'record-a-passage', 'do-a-check', 'find-your-way-around']);
+    expect(videosNamed(TUTORIALS['how-langquest-works']!)).toEqual(['create-your-account-and-look-around', 'start-an-organization', 'record-a-passage', 'do-a-check', 'the-path-of-a-passage']);
     expect(videosNamed(TUTORIALS['do-a-check']!)).toEqual([]);
   });
 

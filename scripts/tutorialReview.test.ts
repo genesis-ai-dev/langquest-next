@@ -2,9 +2,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, fixScope, fixedElsewhereOf, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal, knownPictures, namedFiles, OPEN_HOURS, openVerdict, pictureLabel, refilmInputs, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
+import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, fixScope, fixedElsewhereOf, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal, knownPictures, namedFiles, OPEN_HOURS, openVerdict, pictureLabel, landedInstead, refilmInputs, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
 import { FIXES_PATH, PICTURES_PATH, REVIEW_PATH, REVIEW_RULE } from '../apps/web/worker/tutorialReview';
 import { FIXABLE_KINDS, parseReview, PICTURE_MAX } from '../server/tutorialFeedback';
+
+// The limits and the rules of a flow that stays as it is: the approved one changes with no code (testFlow.ts).
+vi.mock('./flow.mjs', () => import('./testFlow'));
+vi.mock('./flow.json', () => import('./testFlow.json'));
 
 /** The scripts around Claude's nightly look at the tutorial videos' feedback (decisions.md 186). */
 
@@ -21,9 +25,15 @@ describe('tutorial-review.mjs', () => {
     expect(yml).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
     expect(yml).toContain('node scripts/tutorial-review.mjs fetch .tutorial-review');
     // After Claude, the script as checked out, from a copy made before Claude: Claude can write in the checkout.
-    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/tutorial-review-gone.mjs scripts/tutorial-review-test.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/look/scripts/"');
+    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/tutorial-review-gone.mjs scripts/tutorial-review-keep.mjs scripts/tutorial-review-test.mjs scripts/tutorial-review-group.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/flow.mjs scripts/flow-code.mjs scripts/flow.json scripts/gh.mjs scripts/claude-plan.mjs scripts/claude-usage.mjs "$RUNNER_TEMP/look/scripts/"');
     expect(copy).toBeGreaterThan(0);
-    expect(yml).toContain('cp server/tutorialFeedback.ts server/tutorialStages.ts "$RUNNER_TEMP/look/server/"');
+    // The copies hold every script they load, or the steps after Claude stop at an import.
+    for (const [first, folder] of [['tutorial-review-gone', 'look/scripts'], ['tutorial-review-fix', 'fix'], ['tutorial-review-fix', 'vet']] as const) {
+      const copied = new Set([...(yml.split('\n').find((l) => l.includes('cp scripts/tutorial-review.mjs') && l.includes(`"$RUNNER_TEMP/${folder}/"`)) ?? '').matchAll(/scripts\/([\w-]+\.mjs)/g)].map((m) => m[1]!));
+      const loads = (file: string): string[] => [...read(`scripts/${file}`).matchAll(/^import .*from '\.\/([\w-]+\.mjs)'/gm)].map((m) => m[1]!);
+      for (const file of [`${first}.mjs`, 'tutorial-review.mjs', ...copied]) for (const needs of loads(file)) expect([...copied], `${file} in ${folder}`).toContain(needs);
+    }
+    expect(yml).toContain('cp server/tutorialFeedback.ts server/tutorialStages.ts server/tutorialRefilm.ts "$RUNNER_TEMP/look/server/"');
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
     expect(yml).toContain('node "$RUNNER_TEMP/look/scripts/tutorial-review.mjs" check .tutorial-review');
     expect(yml).toContain('node "$RUNNER_TEMP/look/scripts/tutorial-review.mjs" send .tutorial-review');
@@ -248,7 +258,11 @@ describe('tutorial-review.mjs', () => {
     it('runs every 30 minutes, the look only at 10:00, at the Worker\'s door for fixes', () => {
       expect(yml).toContain("- cron: '0 10 * * *'");
       expect(yml).toContain("- cron: '20,50 * * * *'");
-      expect(jobs.look).toContain("if: github.event_name != 'schedule' || github.event.schedule == '0 10 * * *'");
+      // A run is the look or the changes, each in a line of its own; Run now on the dashboard starts either.
+      const changes = "github.event.schedule == '20,50 * * * *' || inputs.changes";
+      expect(jobs.look).toContain(`if: \${{ !(${changes}) }}`);
+      expect(jobs.queue).toContain(`if: \${{ ${changes} }}`);
+      expect(yml).toContain(`group: \${{ (${changes}) && 'tutorial-review-changes' || 'tutorial-review-look' }}`);
       expect(FIXES_PATH).toBe(`${REVIEW_PATH}/fixes`);
       expect([...FIXABLE_KINDS]).toEqual(['script', 'screen', 'voice', 'instruction']);
       expect(FIXABLE).toEqual([...FIXABLE_KINDS]);
@@ -260,7 +274,7 @@ describe('tutorial-review.mjs', () => {
       // The queue asks the plan only when a change waits, and then takes none (`working` counts a try).
       expect(jobs.queue).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
       expect(script).toContain('const full = fixable.length ? await planFull() : null;');
-      expect(script).toContain('const take = full ? [] : fixable;');
+      expect(script).toContain('const take = full ? [] : takeOf(');
       // A session the plan refused before it did any work: the fix job says so, also when Claude's step failed,
       // and the job `open` tells the Worker nothing, so the change is taken again and not marked failed.
       const patch = jobs.fix.split(/\n {6}- /).find((s) => s.startsWith('name: The change, as a patch'))!;
@@ -269,7 +283,7 @@ describe('tutorial-review.mjs', () => {
       const open = script.slice(script.indexOf('async function fixOpen('));
       const waits = open.indexOf("if (existsSync(join(dir, 'fix', NO_START))) return");
       expect(waits).toBeGreaterThan(0);
-      expect(waits).toBeLessThan(open.indexOf("return tell('unneeded'"));
+      expect(waits).toBeLessThan(open.indexOf('leftOut('));
       expect(waits).toBeLessThan(open.indexOf("return tell('failed'"));
     });
 
@@ -285,7 +299,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.check).toContain('package-manager-cache: false');
       expect(jobs.open).not.toMatch(/npm (ci|install)|npx /);
       expect(jobs.open).toContain('node scripts/tutorial-review.mjs fix-open .tutorial-fix');
-      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/fix/"');
+      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/flow.mjs scripts/flow-code.mjs scripts/flow.json scripts/gh.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/fix/"');
     });
 
     it('has a second Claude read only the change, with no key but its own, before the App opens a pull request that merges itself', () => {
@@ -294,7 +308,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.vet).not.toMatch(/id-token|contents: write|pull-requests|secrets\.(?!CLAUDE_CODE_OAUTH_TOKEN)/);
       expect(jobs.vet).toContain('persist-credentials: false');
       expect(jobs.vet).not.toMatch(/suggestion\.json|tutorial-fix-input|npm (ci|install)|npx /);
-      expect(jobs.vet.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/vet/"')).toBeLessThan(jobs.vet.indexOf('anthropics/claude-code-action'));
+      expect(jobs.vet.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/flow.mjs scripts/flow-code.mjs scripts/flow.json scripts/gh.mjs "$RUNNER_TEMP/vet/"')).toBeLessThan(jobs.vet.indexOf('anthropics/claude-code-action'));
       expect(jobs.vet).toContain('node "$RUNNER_TEMP/vet/tutorial-review.mjs" vet-out .tutorial-vet');
       // The opener: after the second Claude, with LangQuest's GitHub App, whose pull requests start the checks.
       expect(jobs.open).toContain('needs: [queue, fix, check, vet]');
@@ -305,6 +319,12 @@ describe('tutorial-review.mjs', () => {
       // The queue closes a pull request whose checks failed, with the built-in token, and reads the checks.
       expect(jobs.queue).toContain('pull-requests: write');
       expect(jobs.queue).toContain('checks: read');
+      // The test film of a merged fix is the video's new film: main's own code takes it in, with no key.
+      const taking = yml.slice(yml.indexOf('\n  films:\n'), yml.indexOf('\n  fix:\n'));
+      expect(taking).toContain("if: ${{ needs.queue.outputs.merged == 'yes' }}");
+      expect(taking).toContain('run: npx tsx e2e/tutorials/take-test-films.ts');
+      expect(taking.indexOf('take-test-films.ts\n')).toBeLessThan(taking.indexOf('node e2e/tutorials/films-in.mjs'));
+      expect(taking).not.toMatch(/secrets\.|claude-code-action|ref: /);
     });
 
     it('closes a fix whose checks failed, or that has not merged in a day, and leaves one that runs', () => {
@@ -445,6 +465,11 @@ describe('tutorial-review.mjs', () => {
       expect(yml).toContain("if: ${{ !cancelled() && !inputs.test && github.ref == 'refs/heads/main'");
       expect(yml).toContain("if: ${{ always() && !inputs.test }}");
       expect(yml).toContain('if [ "$TEST" != true ] && [ -f e2e/results/tutorials/gemini-usage.jsonl ]');
+      // Its run keeps the film, and a filming takes those of merged fixes in before it reads the release.
+      expect(yml.slice(yml.indexOf('name: Keep the test film'))).toMatch(/^name: Keep the test film\n\s+if: \$\{\{ always\(\) && inputs\.test \}\}\n.*\n\s+with:\n\s+name: new-film-\$\{\{ matrix\.language \}\}/);
+      // Lines translated on earlier runners are there before Gemini is asked (said.ts).
+      expect(yml.indexOf('-p "lines-$LANGUAGE.json"')).toBeLessThan(yml.indexOf('translate-lines.ts "$LANGUAGE" --kept "$RUNNER_TEMP/release"'));
+      expect(yml.indexOf('take-test-films.ts --language')).toBeLessThan(yml.indexOf('name: What the release keeps for this language'));
     });
 
     it('takes Claude\'s summary or why there is none, and only the check\'s fixed words', () => {
@@ -473,6 +498,16 @@ describe('tutorial-review.mjs', () => {
       // A suggestion for every language films the nightly list.
       expect(refilmInputs([{ tutorial: 'consultant-check', language: 'fr' }, { tutorial: 'record-a-passage', language: null }])).toEqual({ languages: '', videos: 'consultant-check record-a-passage' });
       expect(refilmInputs([{ tutorial: '../x; rm', language: 'fr; rm' }, { tutorial: 'a', language: 'fr' }])).toEqual({ languages: 'fr', videos: 'a' });
+    });
+
+    it('finds the pull request that landed a fix in the place of the agent team\'s closed one', () => {
+      const closed = { number: 640, created_at: '2026-12-20T10:00:00Z', head: { ref: 'user-issue/lan-40' } };
+      const pull = (number: number, title: string, merged_at: string | null, body = '') => ({ number, title, body, merged_at });
+      const day = (n: number) => `2026-12-${n}T10:00:00Z`;
+      expect(landedInstead(closed, [pull(700, 'Two faults of the films', day(22), 'Fixes LAN-40'), pull(701, 'LAN-40: again', day(23))])).toBe(700);
+      // Not merged, merged before the fix was written, another issue, or the closed one itself.
+      expect(landedInstead(closed, [pull(700, 'LAN-40', null), pull(699, 'LAN-40', day(19)), pull(701, 'LAN-400', day(22)), pull(640, 'LAN-40', day(22))])).toBeNull();
+      expect(landedInstead({ ...closed, head: { ref: 'claude/x' } }, [pull(700, 'LAN-40', day(22))])).toBeNull();
     });
 
     it('reads the files Claude named in why a change failed', () => {
@@ -542,10 +577,19 @@ describe('tutorial-review.mjs', () => {
       expect(hidden).not.toMatch(/calculator/i);
     });
 
+    it('opens one pull request for all the problems of a video, each with its own words and issue', () => {
+      const one = (n: number, o = {}) => ({ id: `0d000000-0000-4000-8000-00000000000${n}`, kind: 'screen', tutorial: 'answer-feedback', title: `Problem ${n}`, detail: `Detail ${n}`, inputs: [], issue: `LAN-${n}`, ...o });
+      const { title, body } = fixPull({ ...one(1), also: [one(2), one(3, { title: 'x'.repeat(300), detail: 'Show the calculator.', issue: null })] }, { summary: 's', noFix: '' }, { typecheck: 'passed', tests: 'passed' }, 'https://x', { ok: true, why: 'w' });
+      expect(title).toBe('Tutorial video answer-feedback: Problem 1 (and 2 more)');
+      for (const part of ['for 3 known problems of the video', '> Detail 1', '> Detail 2', 'Fixes LAN-1\n', 'Fixes LAN-2\n', 'Suggestion 0d000000-0000-4000-8000-000000000003', 'the test film becomes the video\'s new film']) expect(body).toContain(part);
+      expect(body).not.toMatch(/calculator/i);
+    });
+
     it('gives Claude the film of the instruction\'s language: its pictures, log, failure screens, frame check and state', () => {
+      expect(jobs.fix).toContain('film_of "$language" .tutorial-fix\n');
       expect(jobs.fix).toContain('-n "tutorials-$language"');
       expect(jobs.fix).toContain('const language = s.language ?? "en";');
-      for (const part of ['.tutorial-fix/pictures', '.tutorial-fix/film/log.txt', '"$from"/failed-*', '"$from/check.json"', '.tutorial-fix/status.json', 'status-$language.json']) {
+      for (const part of ['"$to/pictures"', '"$to/film/log.txt"', '"$from"/failed-*', '"$from/check.json"', '"$to/status.json"', 'status-$language.json']) {
         expect(jobs.fix).toContain(part);
       }
     });

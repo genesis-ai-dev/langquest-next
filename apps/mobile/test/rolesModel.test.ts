@@ -1,8 +1,11 @@
 // The role editor's rules: when Save is enabled, and what a save and its
 // Undo append (ORG-3, ORG-4).
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
 import { PRIVILEGES } from '@langquest-next/core';
-import { privilegesOn, roleDefinition, roleDirty } from '../src/roles/model';
+import { addCatalog, showLanguage, t } from '../src/i18n';
+import { UI_LANGUAGES } from '../src/i18n/languages';
+import { privilegesOn, roleDefinition, roleDirty, roleHeading } from '../src/roles/model';
 import { ORG } from './sessions';
 
 const translator = ORG.roles['translator']!;
@@ -26,6 +29,26 @@ describe('roleDirty', () => {
 
   it('a role that is not there has nothing to save', () => {
     expect(roleDirty(false, undefined, 'Ghost', ['review'])).toBe(false);
+  });
+});
+
+describe('the header of the role editor', () => {
+  afterEach(() => showLanguage('en'));
+
+  it('says a new role once, in every language, and keeps its second line under a typed name', () => {
+    expect(roleHeading(true, '', 0)).toEqual({ title: 'New role', sub: 'A new role' });
+    for (const { code } of UI_LANGUAGES) {
+      addCatalog(code, JSON.parse(readFileSync(new URL(`../src/i18n/${code}.json`, import.meta.url), 'utf8')) as object);
+      showLanguage(code);
+      const empty = roleHeading(true, '', 0);
+      expect(empty.title, code).toBe(t('config.roleEditor.newRole'));
+      expect(empty.sub, code).not.toBe(empty.title);
+      expect(roleHeading(true, 'Elder', 0), code).toEqual({ title: 'Elder', sub: t('config.roleEditor.aNewRole') });
+    }
+  });
+
+  it('counts the people of a role that is there', () => {
+    expect(roleHeading(false, 'Translator', 2)).toEqual({ title: 'Translator', sub: '2 people' });
   });
 });
 

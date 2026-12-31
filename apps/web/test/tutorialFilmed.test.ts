@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GITHUB_ISSUER, githubOidc } from '../worker/githubOidc';
-import { FILMED_RULE, handleTutorialFilmed } from '../worker/tutorialFilmed';
+import { FILMED_RULE, handleTutorialFilmed, TAKEN_RULE } from '../worker/tutorialFilmed';
+import { ISSUES_AUDIENCE } from '../worker/issuesDoor';
 import { REVIEW_RULE } from '../worker/tutorialReview';
 
 /** The filming saying its films are in (decisions.md 192): who gets in, and what it starts. */
@@ -24,6 +25,7 @@ async function token(claims: Record<string, unknown> = {}) {
   return `${head}.${body}.${b64(sig)}`;
 }
 
+const OPEN = { items: [{ id: 's1', tutorial: 'record-a-passage', language: 'fr', title: 'Light the card', detail: 'x' }], coming: [] };
 function door(answer: 'started' | 'running' | 'disabled' = 'started') {
   let intakes = 0;
   const deps = {
@@ -33,7 +35,8 @@ function door(answer: 'started' | 'running' | 'disabled' = 'started') {
       return answer;
     },
     languages: async () => ['en', 'es', 'fr', 'tl'],
-    atOnce: async () => 6
+    atOnce: async () => 6,
+    open: async () => OPEN
   };
   const knock = (headers: Record<string, string> = {}, method = 'POST') =>
     handleTutorialFilmed(new Request('https://next.langquest.org/api/tutorial-filmed', { method, headers }), deps);
@@ -55,11 +58,20 @@ describe('the filming saying its films are in', () => {
     expect(await (await d.knock({ authorization: `Bearer ${await token()}` })).json()).toEqual({ intake: 'running' });
   });
 
-  it('refuses no token, the review workflow, a branch and another audience, and starts nothing', async () => {
+  it('lets the fix run on main say that a test film is in the release, and nothing else', async () => {
+    const d = door();
+    const headers = { authorization: `Bearer ${await token({ workflow_ref: TAKEN_RULE.workflowRef })}` };
+    expect(await (await d.knock(headers)).json()).toEqual({ intake: 'started' });
+    expect((await d.knock(headers, 'GET')).status).toBe(401);
+  });
+
+  it('refuses no token, another workflow, a branch and another audience, and starts nothing', async () => {
     const d = door();
     const refused = [
       {},
-      { authorization: `Bearer ${await token({ workflow_ref: REVIEW_RULE.workflowRef })}` },
+      { authorization: `Bearer ${await token({ workflow_ref: 'genesis-ai-dev/langquest-next/.github/workflows/user-issues.yml@refs/heads/main' })}` },
+      { authorization: `Bearer ${await token({ workflow_ref: TAKEN_RULE.workflowRef, aud: ISSUES_AUDIENCE })}` },
+      { authorization: `Bearer ${await token({ ref: 'refs/heads/try-it', workflow_ref: TAKEN_RULE.workflowRef.replace('main', 'try-it') })}` },
       { authorization: `Bearer ${await token({ ref: 'refs/heads/try-it', workflow_ref: 'genesis-ai-dev/langquest-next/.github/workflows/tutorials.yml@refs/heads/try-it' })}` },
       { authorization: `Bearer ${await token({ aud: REVIEW_RULE.audience })}` },
       { authorization: 'Bearer not-a-token' }
@@ -70,11 +82,11 @@ describe('the filming saying its films are in', () => {
     expect(d.intakes()).toBe(0);
   });
 
-  it('answers the filming the languages the dashboard turned on, and starts nothing', async () => {
+  it('answers the filming the languages the dashboard turned on and the open problems, and starts nothing', async () => {
     const d = door();
     const response = await d.knock({ authorization: `Bearer ${await token()}` }, 'GET');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ languages: ['en', 'es', 'fr', 'tl'], atOnce: 6 });
+    expect(await response.json()).toEqual({ languages: ['en', 'es', 'fr', 'tl'], atOnce: 6, open: OPEN });
     expect(d.intakes()).toBe(0);
   });
 });

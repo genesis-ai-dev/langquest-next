@@ -53,6 +53,8 @@ export function docCodes(doc: LibraryDoc | null | undefined): string[] {
 
 /** Is a library document, by its own code or its languoid's, in one of these languages? Material that says none is. */
 export function docInLanguages(doc: LibraryDoc | null | undefined, languages: readonly (string | null | undefined)[]): boolean {
+  // ISO zxx marks pictures with no linguistic content.
+  if (doc?.format === 'helps@1' && doc.kind === 'pictures' && doc.language === 'zxx') return true;
   const codes = docCodes(doc);
   return !codes.length || codes.some((c) => languages.some((l) => sameLanguage(l, c)));
 }

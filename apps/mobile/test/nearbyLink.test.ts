@@ -235,7 +235,7 @@ describe('a drop rejects with OfflineError', () => {
     expect(refused).toBeInstanceOf(NearbyNativeError);
   });
 
-  it('refuses at once, without native, every call on a link onLinkDown named', async () => {
+  it('refuses at once, without native, every call but a read on a link onLinkDown named', async () => {
     const f = fakeBinding();
     const radio = nearbyRadioOver(f.native);
     const a = await pipe(radio);
@@ -243,12 +243,27 @@ describe('a drop rejects with OfflineError', () => {
     f.emit('onLinkDown', { linkId: 'link-1', code: 'LINK_DROPPED' });
     const before = f.calls.length;
     await expect(a.send(new Uint8Array(1))).rejects.toBeInstanceOf(OfflineError);
-    await expect(a.receive()).rejects.toBeInstanceOf(OfflineError);
     await expect(a.receiveFile({ transferId: 't', stagingUri: 'u', maxBytes: 1, minFreeBytes: 1 })).rejects.toBeInstanceOf(OfflineError);
     expect(f.calls.length).toBe(before);
     // Another link is untouched.
     await b.send(new Uint8Array(1));
     expect(f.calls.at(-1)?.[1]).toBe('link-2');
+  });
+
+  it('still reads what the other phone said last on a link that went, until this phone closes it', async () => {
+    // Why: `busy` and the end of the link came together in Carl's test (2026-12-29), and the answer was never read.
+    const f = fakeBinding();
+    const link = await pipe(nearbyRadioOver(f.native));
+    f.emit('onLinkDown', { linkId: 'link-1', code: 'LINK_DROPPED' });
+    f.answers.set('receive', [1, 2]);
+    expect(await link.receive()).toEqual(new Uint8Array([1, 2]));
+    // Nothing more, or a build whose native code forgets the link: a drop, named by how the link went.
+    f.fail.set('receive', coded('LINK_UNKNOWN'));
+    await expect(link.receive()).rejects.toEqual(new OfflineError('LINK_DROPPED'));
+    await link.close();
+    const before = f.calls.length;
+    await expect(link.receive()).rejects.toBeInstanceOf(OfflineError);
+    expect(f.calls.length).toBe(before);
   });
 
   it('closes a link once, and it takes no call after', async () => {
@@ -331,6 +346,9 @@ describe('hosting and joining', () => {
     f.fail.set('join', coded('JOIN_TIMEOUT'));
     await expect(radio.join('hotspot', { kind: 'hotspot' })).rejects.toMatchObject({ code: 'JOIN_TIMEOUT' });
     expect(radio.joiningHotspot()).toBe(false);
+    // Sync's own time where it gives one: an iPhone's person reads the question first (2026-12-23).
+    await expect(radio.join('hotspot', { kind: 'hotspot' }, 50_000)).rejects.toMatchObject({ code: 'JOIN_TIMEOUT' });
+    expect(f.calls.at(-1)!.at(-1)).toBe(50_000);
   });
 
   // The audit of 2026-12-11: one Cancel on "wants to join Wi-Fi network" brought the next network's question, and the next session's.

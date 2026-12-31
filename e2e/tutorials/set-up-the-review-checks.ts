@@ -18,7 +18,7 @@ export const setUpTheReviewChecks: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to set up how recordings get checked. Tap Manage.",
+      say: "Here's how to choose the checks that a recording goes through before it is done. This is called a review flow, and it is optional. To start, tap Manage.",
       tap: true,
       until: until(recordAPassage.names.org!, 30_000),
       stay: 0.8
@@ -26,7 +26,7 @@ export const setUpTheReviewChecks: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => words(page, 'Lumari'),
-      say: 'Tap the language.',
+      say: 'To see the settings of this language, tap the language.',
       tap: true,
       until: until('Review flow', 30_000),
       stay: 0.8
@@ -34,7 +34,7 @@ export const setUpTheReviewChecks: Tutorial = {
     {
       screen: 'language_home',
       part: (page) => words(page, 'Review flow'),
-      say: 'Then Review flow.',
+      say: 'Then tap Review flow.',
       tap: true,
       until: until('All review flows', 30_000),
       stay: 0.8
@@ -43,7 +43,7 @@ export const setUpTheReviewChecks: Tutorial = {
       screen: 'flows_home',
       // Lumari's own flow: the card with Edit in it (the ready-made ones under it are the radios).
       part: (page) => button(page, 'Edit').locator('..'),
-      say: "These are Lumari's checks. Under them are other ready-made ways to check. To change Lumari's own, tap Edit.",
+      say: 'These are the checks of Lumari now. Below them are other ready-made review flows. To change the checks of Lumari, tap Edit.',
     },
     {
       screen: 'flows_home',
@@ -60,7 +60,7 @@ export const setUpTheReviewChecks: Tutorial = {
     {
       screen: 'flow_editor',
       part: (page) => page.getByRole('switch', { name: 'Consultant check must pass before the next steps' }).locator('visible=true').first(),
-      say: 'A lock means the check must pass before the next ones start.'
+      say: 'A lock means that a recording must pass this check before the next checks can start. You decide which checks have a lock.'
     },
     {
       screen: 'flow_editor',
@@ -91,7 +91,7 @@ export const setUpTheReviewChecks: Tutorial = {
     {
       screen: 'flow_editor',
       part: (page) => words(page, 'Add a question'),
-      say: 'Then Add a question.',
+      say: 'Then tap Add a question.',
       tap: true,
       until: (page) => page.getByPlaceholder('The question').locator('visible=true').first().waitFor({ timeout: 10_000 }),
       stay: 0.6
@@ -99,7 +99,7 @@ export const setUpTheReviewChecks: Tutorial = {
     {
       screen: 'flow_editor',
       part: (page) => page.getByPlaceholder('The question').locator('visible=true').first(),
-      say: 'Type it.',
+      say: 'Type your question.',
       type: 'Is it clear to a child?',
       stay: 0.5
     },
@@ -116,7 +116,7 @@ export const setUpTheReviewChecks: Tutorial = {
     {
       screen: 'flow_editor',
       part: (page) => button(page, 'Save'),
-      say: 'Tap Save.',
+      say: 'To keep your question, tap Save.',
       tap: true,
       until: (page) => words(page, 'Is it clear to a child?').waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -124,7 +124,7 @@ export const setUpTheReviewChecks: Tutorial = {
     {
       screen: 'flow_editor',
       part: (page) => words(page, 'Is it clear to a child?'),
-      say: 'Whoever does the Peer check now answers it.',
+      say: 'From now on, each person who does the Peer check answers this question.',
       stay: 2
     }
   ]

@@ -3,7 +3,7 @@
 // at the slider's place; and the chosen mix kept as a recording's file when
 // the person picks. Nothing is kept until then: closing the sheet forgets
 // every part, and the module's files go with it.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import MicrophoneEnergy from '../../modules/microphone-energy';
@@ -45,7 +45,7 @@ export function useCleanUp(language: LanguageHandle, hashes: readonly string[] |
   const [preview, setPreview] = useState<Record<string, string>>({});
   const run = useRef<{ ids: Map<string, string>; sums: Map<string, CleanSums> } | null>(null);
   const live = useRef(language);
-  live.current = language;
+  useInsertionEffect(() => { live.current = language; });
   const key = hashes?.join(':') ?? '';
 
   useEffect(() => {

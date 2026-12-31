@@ -53,6 +53,9 @@ function viewOf(hash, sections) {
   if (h === 'all') return { name: 'all' };
   // The Map, and the one page of the menu's folded group (pageShell.ts NAV fold).
   if (h === 'map') return { name: 'map' };
+  // The map of the videos and the issues, which a person can change; #stages/<id> opens it at a stage or an area (pageStageMap.ts).
+  const stage = /^stages(?:\/([\w-]+))?$/.exec(h);
+  if (stage) return stage[1] ? { name: 'stages', at: stage[1] } : { name: 'stages' };
   if (h === 'systems') return { name: 'fold', id: 'systems' };
   const g = /^g\/([a-z0-9_]+)(?:\/(.+))?$/.exec(h);
   if (g && sections.some((s) => s.id === g[1])) {
@@ -64,7 +67,7 @@ function viewOf(hash, sections) {
 }
 
 /** A line's steps, as ISSUE_STEPS: the last is the line going from the page when its check runs after the merge. */
-const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (each 15 minutes)'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge'], ['Gone', 'the line goes when its check runs']];
+const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (each 15 minutes)'], ['Fix written', 'no fix yet'], ['Merged', 'the fix waits on its merge', 'sure'], ['Gone', 'the line goes when its check runs']];
 /**
  * Where a line is (f from pageFixes.ts lineFix): the pill [words, level], the
  * step it waits at (0 when the steps do not apply) and the steps' words.

@@ -235,9 +235,9 @@ function nearbyView(d) {
 /** Each server job in plain words; its code name stays in its help and in All the details. */
 const JOB_WORDS = {
   account_delete: 'Delete accounts people asked to delete', blob_reconcile: 'Nightly check of recordings against the log', daily_totals: 'Daily totals for the charts',
-  fold_canary: 'Nightly check that saved copies are right', issues_copy: 'Copy the Linear issues into the database (ended on 2026-12-22)', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard',
+  fold_canary: 'Nightly check that saved copies are right', issues_copy: 'Copy the Linear issues into the database (ended on 2026-12-22)', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard', ops_growth: 'Count new people and who stays',
   projection: 'Bring each language up to date', projection_large: 'Bring the large languages up to date', push_delivery: 'Send phone notifications',
-  snapshot: 'Make the downloads for each language', snapshot_purge: 'Remove old downloads', tutorial_comments: 'Read comments on the tutorial videos',
+  second_copy: 'Copy new recordings to Backblaze', snapshot: 'Make the downloads for each language', snapshot_purge: 'Remove old downloads', tutorial_comments: 'Read comments on the tutorial videos',
   tutorial_intake: 'Take in new tutorial films', tutorial_publish: 'Put tutorial videos on YouTube', tutorial_review: 'Claude’s look at the tutorial videos',
   user_issue_look: 'Claude’s look at user issues', user_issue_watch: 'Watch for user issues', webhook_dispatch: 'Send webhooks to partners',
   worker_cron: 'The web app’s timed jobs', worker_requests: 'Count the web app’s requests', v2_import: 'Import from LangQuest v2'
@@ -357,10 +357,11 @@ function storeBlocks() {
 
 // ---- People and organizations --------------------------------------------------------------
 PAGE_BLOCKS.people = () => {
-  const d = okData(results, 'people');
-  if (!d) return '';
+  // New people and who stays come first (pageGrowth.ts).
+  const d = okData(results, 'people'), grown = growthBlocks();
+  if (!d) return grown;
   const fact = (n, label, warn) => '<div class="fact' + (warn ? ' warn' : '') + '"><b>' + esc(num(n)) + '</b><span>' + esc(label) + '</span></div>';
-  return block('All together', 0, '', '<div class="facts">' +
+  return grown + block('All together', 0, '', '<div class="facts">' +
     fact(d.accounts.total, 'accounts') + fact(d.orgs.total, 'organizations') + fact(d.languages.total, 'languages') +
     fact(d.activeProfiles.week, 'active this week') + fact(d.joining.pendingRequests, d.joining.oldestRequestAt ? 'wait to join, oldest ' + ago(d.joining.oldestRequestAt) : 'wait to join', d.joining.pendingRequests > 0) +
     fact(d.globalViewers.active, 'Global Viewers') + (d.accounts.suspended ? fact(d.accounts.suspended, 'suspended accounts') : '') + '</div>');
@@ -486,7 +487,7 @@ PAGE_BLOCKS.tutorials = () => {
     '<span class="lchip' + (l.issues ? ' warn' : !l.nightly ? ' off' : ' ok') + '" data-help="' + esc((!l.nightly ? 'Filming is paused.' + (l.issues ? ' ' : '') : '') + (l.issues ? countOf(l.issues, 'thing waits', 'things wait') + ' on you.' : l.nightly ? 'Every video is in order.' : '')) + '">' +
     esc(l.language) + (l.issues ? ' · ' + num(l.issues) : '') + '</span>').join('') + '</div>') : '';
   const stages = videoStagesHtml(d);
-  return (stages ? block('Where every video is', 0, '', stages) : '') + tabStrip('Where the work is', 'vtab', VIDEO_TABS, t.count, 'you') + langs;
+  return (stages ? block('When each stage works next', 0, '', stages) : '') + tabStrip('Where the work is', 'vtab', VIDEO_TABS, t.count, 'you') + langs;
 };
 PAGE_YOU.tutorials = () => { const d = okData(results, 'videos'); return d ? videoTabs(d, null).count.you || 0 : null; };
 PAGE_SAY.tutorials = () => {
@@ -568,6 +569,7 @@ PAGE_BLOCKS.storage = () => {
   const keep = st ? block('Kept safe', 0, '', '<div class="facts">' +
     (b && !b.error ? '<div class="fact' + (!b.latest || Date.now() - Date.parse(b.latest) > 36 * 36e5 ? ' warn' : '') + '"><b>' + esc(b.latest ? ago(b.latest) : 'none') + '</b><span>newest backup' + (b.pitr ? ', any moment can be restored' : '') + '</span></div>' : '') +
     (st.reconcile ? '<div class="fact' + (st.reconcile.outcome !== 'ok' ? ' warn' : '') + '"><b>' + esc(ago(st.reconcile.at)) + '</b><span>nightly check of recordings' + esc(({ ok: ', in order', partial: ', did part of the check', error: ', failed' })[st.reconcile.outcome] || ': ' + st.reconcile.outcome) + '</span></div>' : '') +
+    (st.secondCopy ? '<div class="fact' + (st.secondCopy.outcome === 'error' ? ' warn' : '') + '"><b>' + esc(ago(st.secondCopy.at)) + '</b><span>second copy at Backblaze' + esc(st.secondCopy.outcome === 'ok' ? ', every file has one' : st.secondCopy.outcome === 'error' ? ', failed' : ', ' + num((st.secondCopy.n.left || 0) + (st.secondCopy.n.failed || 0)) + ' files wait for one') + '</span></div>' : '') +
     (st.r2 && !st.r2.error ? '<div class="fact"><b>' + esc(num(st.r2.objects)) + '</b><span>recordings and files kept</span></div>' : '') + '</div>') : '';
   return plan + keep;
 };
@@ -583,6 +585,6 @@ PAGE_BLOCKS.access = () => {
 `;
 
 /** The widths a meter takes, a class for each step of 2% (the page's policy allows no style attribute). */
-export const WIDTH_CSS = Array.from({ length: 51 }, (_, i) => `.meter > i.w${i * 2}, .stack > i.w${i * 2} { width: ${i * 2}%; }`).join('\n') +
+export const WIDTH_CSS = Array.from({ length: 51 }, (_, i) => `.meter > i.w${i * 2}, .stack > i.w${i * 2}, .grbar > i.w${i * 2} { width: ${i * 2}%; }`).join('\n') +
   '\n.stack > i { flex: none; }\n.meter > u.at50 { left: 50%; }\n' +
   Array.from({ length: 12 }, (_, i) => `.track.cols${i + 1} { grid-template-columns: repeat(${i + 1}, minmax(0, 1fr)); }`).join('\n');

@@ -124,3 +124,7 @@ files that text names, since a session brings text last. And a type that needs a
 now brings it: Bible audio its Bible's books, and videos their guides, which offline were never
 asked for when only Bible audio or only videos were on. Reverse if people take the button for a
 way to change the list and are surprised that a download starts.
+
+Amended (2026-12-23, Carl Sauder): a browser no longer shows the
+list, since it has no Download button to open it
+(docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md).

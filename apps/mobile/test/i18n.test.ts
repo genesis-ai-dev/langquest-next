@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addCatalog, currentLanguage, showLanguage, t } from '../src/i18n';
 import { elide } from '../src/i18n/elision';
-import { formatClock, formatDay, formatNumber, joinAnd } from '../src/i18n/format';
+import { formatClock, formatDay, formatNumber, joinAnd, nameInSentence } from '../src/i18n/format';
 import { lowerOwnWords } from '../src/i18n/ownWords';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
@@ -22,6 +22,7 @@ const DIR = join(ROOT, 'src/i18n');
 const DISGUISE_DIR = join(ROOT, 'src/disguise/i18n');
 const NEARBY_DIR = join(ROOT, 'src/nearby/i18n');
 const BACKUP_DIR = join(ROOT, 'src/backup/i18n');
+const OWN_CONTENT_DIR = join(ROOT, 'src/ownContent/i18n');
 type Tree = { [k: string]: string | Tree };
 const catalog = (code: string, dir = DIR): Tree => JSON.parse(readFileSync(join(dir, `${code}.json`), 'utf8')) as Tree;
 
@@ -46,6 +47,8 @@ const nearbyEn = leaves(catalog('en', NEARBY_DIR));
 const nearbyBases = basesOf(nearbyEn);
 const backupEn = leaves(catalog('en', BACKUP_DIR));
 const backupBases = basesOf(backupEn);
+const ownContentEn = leaves(catalog('en', OWN_CONTENT_DIR));
+const ownContentBases = basesOf(ownContentEn);
 const placeholders = (s: string) => new Set([...s.matchAll(/\{\{\s*([\w.]+)[^}]*\}\}/g)].map((m) => m[1]!));
 const tags = (s: string) => [...s.matchAll(/<\/?(\w+)\s*\/?>/g)].map((m) => m[0]).sort();
 
@@ -66,6 +69,11 @@ describe('the app writes no words into its code (LAN-42)', { timeout: 30_000 }, 
     expect(direct.map((p) => p.slice(ROOT.length + 1))).toEqual([]);
   });
 
+  it('draws letters in a drawing through src/ui/SvgText.tsx, so the web shows them in the app font', () => {
+    const direct = files.filter((path) => !path.endsWith('src/ui/SvgText.tsx') && /import[^;]*\{[^}]*(?<![\w.])Text(?![\w])[^}]*\}\s*from\s*'react-native-svg'/.test(readFileSync(path, 'utf8')));
+    expect(direct.map((p) => p.slice(ROOT.length + 1))).toEqual([]);
+  });
+
   it('never calls t() at module scope, before the language is known', () => {
     const found = files.flatMap((path) => findModuleScopeT(path, readFileSync(path, 'utf8'), path.slice(ROOT.length + 1)));
     expect(found.map((f) => `${f.file}:${f.line} ${f.text}`)).toEqual([]);
@@ -83,11 +91,11 @@ describe('the app writes no words into its code (LAN-42)', { timeout: 30_000 }, 
     }
     // A string literal that is a key is a use (t('a.b'), or a key kept in a table and passed to t later).
     // `native.*` is read by iOS from apps/mobile/locales (checked below), not by the code.
-    const unused = [...enBases, ...disguiseBases, ...nearbyBases, ...backupBases].filter((k) => !k.startsWith('native.') && !literals.has(k) && ![...prefixes].some((p) => k.startsWith(p)));
+    const unused = [...enBases, ...disguiseBases, ...nearbyBases, ...backupBases, ...ownContentBases].filter((k) => !k.startsWith('native.') && !literals.has(k) && ![...prefixes].some((p) => k.startsWith(p)));
     expect(unused).toEqual([]);
     // Every `t('…')` names a key English has (the typecheck says so too, unless a key is built at run time).
     const tCalls = files.flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/\bt\(\s*'([^'$]+)'/g)].map((m) => m[1]!));
-    expect(tCalls.filter((k) => !enBases.has(k) && !disguiseBases.has(k) && !nearbyBases.has(k) && !backupBases.has(k))).toEqual([]);
+    expect(tCalls.filter((k) => !enBases.has(k) && !disguiseBases.has(k) && !nearbyBases.has(k) && !backupBases.has(k) && !ownContentBases.has(k))).toEqual([]);
     // The disguise's words are used only where an iPhone build never goes (disguiseIphone.test.ts).
     const disguiseUsers = files.filter((path) => [...readFileSync(path, 'utf8').matchAll(/\bt\(\s*'([^'$]+)'/g)].some((m) => disguiseBases.has(m[1]!)));
     expect(disguiseUsers.map((p) => p.slice(ROOT.length + 1)).filter((p) => !p.startsWith('src/disguise/'))).toEqual([]);
@@ -137,6 +145,15 @@ describe('the catalogs', () => {
     expect(readFileSync(join(ROOT, 'src/backup/BackupFold.web.tsx'), 'utf8')).toContain("import './backupWords';");
   });
 
+  it("has the words of an organization's own content for each language too, on the web alone, and none in the catalogs every visit carries", () => {
+    const files = readdirSync(OWN_CONTENT_DIR).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
+    expect(files).toEqual(UI_LANGUAGES.map((l) => l.code).sort());
+    for (const l of UI_LANGUAGES) expect([...leaves(catalog(l.code)).keys()].filter((k) => ownContentBases.has(k.replace(PLURAL, ''))), l.code).toEqual([]);
+    expect(readFileSync(join(ROOT, 'src/ownContent/OwnContentPage.web.tsx'), 'utf8')).toContain("import './ownContentWords';");
+    // A phone has the page that says to use a computer, whose words are in the app's catalogs.
+    for (const file of ['OwnContentPage.tsx', 'UseAComputer.tsx']) expect(readFileSync(join(ROOT, 'src/ownContent', file), 'utf8'), file).not.toMatch(/ownContentWords|own-content'/);
+  });
+
   it("gives the web backups' upload and outcome words as the catalog has them, and its fold shows no others", () => {
     const full = catalog('en', BACKUP_DIR).backup as Tree;
     const web = JSON.parse(readFileSync(join(ROOT, 'src/backup/webWords.json'), 'utf8')) as Tree;
@@ -151,14 +168,14 @@ describe('the catalogs', () => {
     // Both put words under the same sections ("offline"): a shallow join replaced the catalog's section with nearby sync's.
     for (const l of UI_LANGUAGES) {
       if (l.code === 'en') continue;
-      const merged = leaves(mergeWords(mergeWords(catalog(l.code), catalog(l.code, NEARBY_DIR)), catalog(l.code, BACKUP_DIR)) as Tree);
-      const lost = [DIR, NEARBY_DIR, BACKUP_DIR].flatMap((dir) => [...leaves(catalog(l.code, dir)).keys()]).filter((k) => !merged.has(k));
+      const merged = leaves(mergeWords(mergeWords(mergeWords(catalog(l.code), catalog(l.code, NEARBY_DIR)), catalog(l.code, BACKUP_DIR)), catalog(l.code, OWN_CONTENT_DIR)) as Tree);
+      const lost = [DIR, NEARBY_DIR, BACKUP_DIR, OWN_CONTENT_DIR].flatMap((dir) => [...leaves(catalog(l.code, dir)).keys()]).filter((k) => !merged.has(k));
       expect(lost, l.code).toEqual([]);
     }
     for (const file of ['scripts/export-web.mjs', 'metro.config.js']) {
       const source = readFileSync(join(ROOT, file), 'utf8');
       expect(source, file).toContain('mergeWords(words, ');
-      expect(source, file).toContain("'src/nearby/i18n', 'src/backup/i18n'");
+      expect(source, file).toContain("'src/nearby/i18n', 'src/backup/i18n', 'src/ownContent/i18n'");
       expect(source, file).not.toContain('Object.assign(words');
     }
   });
@@ -185,7 +202,7 @@ describe('the catalogs', () => {
 
   it("names the review's Feedback card with the word its Inbox filter uses, in every language", () => {
     // French had "Retours" on the card and "Avis" in the Inbox, and the frame check held the film of do-a-check
-    // (2026-12-09); Hausa, Hindi, Burmese and Thai had the same. Arabic's card adds the article: الملاحظات, ملاحظات.
+    // (2026-12-09); Hausa, Hindi, Burmese and Thai had the same. Arabic's card adds the article: التعليقات, تعليقات.
     const word = (s = '') => s.toLowerCase().replace(/^ال/, '').replace(/’/g, "'");
     const apart = UI_LANGUAGES.map(({ code }) => [code, leaves(catalog(code))] as const)
       .filter(([, w]) => word(w.get('review.feedback.title')) !== word(w.get('account.inbox.actions.feedback')))
@@ -197,7 +214,8 @@ describe('the catalogs', () => {
     { where: 'src/i18n', dir: DIR, en, enBases, pluralBases: pluralsOf(en) },
     { where: 'src/disguise/i18n', dir: DISGUISE_DIR, en: disguiseEn, enBases: disguiseBases, pluralBases: pluralsOf(disguiseEn) },
     { where: 'src/nearby/i18n', dir: NEARBY_DIR, en: nearbyEn, enBases: nearbyBases, pluralBases: pluralsOf(nearbyEn) },
-    { where: 'src/backup/i18n', dir: BACKUP_DIR, en: backupEn, enBases: backupBases, pluralBases: pluralsOf(backupEn) }
+    { where: 'src/backup/i18n', dir: BACKUP_DIR, en: backupEn, enBases: backupBases, pluralBases: pluralsOf(backupEn) },
+    { where: 'src/ownContent/i18n', dir: OWN_CONTENT_DIR, en: ownContentEn, enBases: ownContentBases, pluralBases: pluralsOf(ownContentEn) }
   ];
   for (const { where, dir, en, enBases, pluralBases } of sources) for (const lang of UI_LANGUAGES.filter((l) => l.code !== 'en')) {
     describe(`${lang.english} (${lang.code}) in ${where}`, () => {
@@ -284,6 +302,27 @@ describe('plurals, dates and numbers', () => {
       expect(rule.resolvedOptions().pluralCategories.sort(), lang.code).toEqual([...intl.resolvedOptions().pluralCategories].sort());
       for (const n of samples) expect(`${lang.code} ${n} ${rule.select(n)}`).toBe(`${lang.code} ${n} ${intl.select(n)}`);
     }
+  });
+
+  it("says one passage of a language's review flow in the singular (LAN-474)", () => {
+    // French said "1 passés" for a step one passage had passed, and the frame check held the film of
+    // reports-on-the-web (2026-11-16); seven more languages had a plural verb there too.
+    const lines = (code: string, count: number) => {
+      addCatalog(code, catalog(code));
+      showLanguage(code);
+      try {
+        return [t('reports.flow.cleared', { count }), t('reports.flow.waiting', { count }), t('reports.flow.bar', { count, name: 'X', share: `${count}%` })];
+      } finally {
+        showLanguage('en');
+      }
+    };
+    expect(lines('fr', 1)).toEqual(['1 passé', '1 en attente', 'X\u00a0: 1% passé']);
+    expect(lines('fr', 0)).toEqual(['0 passé', '0 en attente', 'X\u00a0: 0% passé']);
+    expect(lines('fr', 2)).toEqual(['2 passés', '2 en attente', 'X\u00a0: 2% passés']);
+    expect(lines('es', 1)).toEqual(['1 pasó', '1 espera', 'X: 1% pasó']);
+    expect(lines('es', 2)).toEqual(['2 pasaron', '2 esperan', 'X: 2% pasaron']);
+    expect(lines('pt', 1)).toEqual(['1 passou', '1 esperando', 'X: 1% passou']);
+    for (const code of ['am', 'ha', 'hi', 'ne', 'sw']) expect(lines(code, 1)[0]!.replace('1', '2'), code).not.toBe(lines(code, 2)[0]);
   });
 
   it('formats in the language showing, and comes back to English', () => {
@@ -389,6 +428,18 @@ describe('the app\'s own words in small letters inside a sentence', () => {
     expect(lowerOwnWords('se pidió a Alguien', { who: 'Alguien' }, es)).toBe('se pidió a alguien');
   });
 
+  it('joins Portuguese "a" to the article of the app\'s own phrase', () => {
+    const pt = { people: [], languages: [], beforeLanguage: /^$/, joined: ['a equipe ', 'a organização'] };
+    expect(lowerOwnWords('Pedir a a equipe Peer check de novo', { target: 'a equipe Peer check' }, pt)).toBe('Pedir à equipe Peer check de novo');
+    expect(lowerOwnWords('Kabwa adicionado a a organização.', { org: 'a organização' }, pt)).toBe('Kabwa adicionado à organização.');
+    // After another word, alone, or after a word that only ends in "a".
+    expect(lowerOwnWords('Enviar para a equipe Peer check', { target: 'a equipe Peer check' }, pt)).toBe('Enviar para a equipe Peer check');
+    expect(lowerOwnWords('a equipe Peer check', { target: 'a equipe Peer check' }, pt)).toBe('a equipe Peer check');
+    // A person's name, and a word a team gave.
+    expect(lowerOwnWords('Pedir a Ana', { target: 'Ana' }, pt)).toBe('Pedir a Ana');
+    expect(lowerOwnWords('Vincula a a mutu.', { word: 'a mutu' }, pt)).toBe('Vincula a a mutu.');
+  });
+
   it('leaves a name standing alone, and one a team gave', () => {
     expect(lower('Langue : Anglais. La changer', { language: 'Anglais' })).toBe('Langue : Anglais. La changer');
     expect(lower('Mots en Kabwa', { language: 'Kabwa' })).toBe('Mots en Kabwa');
@@ -420,12 +471,28 @@ describe('the app\'s own words in small letters inside a sentence', () => {
   it('is done in French, on what t() returns', () => {
     expect(inLanguage('fr', lines)).toMatchObject({
       records: expect.stringMatching(/^Ruth l’enregistre en anglais —/) as string,
-      make: 'Enregistrer x de Kabwa vers anglais',
+      make: 'Enregistrer x de Kabwa vers l’anglais',
       guide: 'Pas de guide en français pour ce passage. Il montre l’anglais.',
       bibles: 'Bibles en anglais, Kabwa et français', team: 'Bibles en Kabwa', asked: 'demandé à quelqu’un',
       alone: expect.stringMatching(/^Vous \/ Anglais \/ Langue\s: Anglais\. /) as string
     });
     expect(inLanguage('fr', () => t('passage.path.status.askedWho', { who: t('common.you') }))).toBe('demandé à vous');
+  });
+
+  it('puts the French article after "vers", before a language the app names', () => {
+    const into = (name: () => string) => inLanguage('fr', () => t('passage.path.madeName', { what: 'x', from: 'Kabwa', into: name() }));
+    expect(into(english)).toBe('x de Kabwa vers l’anglais');
+    expect(into(() => t('uiLanguage.names.fr'))).toBe('x de Kabwa vers le français');
+    expect(into(() => t('uiLanguage.names.zhHans'))).toBe('x de Kabwa vers le chinois (simplifié)');
+    // The app knows its own names in h: two keep "le", one takes "l’".
+    expect(into(() => t('uiLanguage.names.ha'))).toBe('x de Kabwa vers le haoussa');
+    expect(into(() => t('uiLanguage.names.hi'))).toBe('x de Kabwa vers le hindi');
+    expect(into(() => t('admin.languageNames.heb'))).toBe('x de Kabwa vers l’hébreu');
+    // A team's own name, as typed.
+    expect(into(() => 'Adele')).toBe('x de Kabwa vers Adele');
+    // A check's saved name, read back inside a sentence (format.ts), keeps the article it has.
+    expect(inLanguage('fr', () => nameInSentence('Vérifier x de Kabwa vers l’anglais'))).toBe('vérification de x de Kabwa vers l’anglais');
+    expect(inLanguage('fr', () => nameInSentence('Vérifier x de Kabwa vers le français'))).toBe('vérification de x de Kabwa vers le français');
   });
 
   it('is done in Spanish', () => {
@@ -453,5 +520,17 @@ describe('the app\'s own words in small letters inside a sentence', () => {
   it('is not done in a language that writes them with a capital', () => {
     expect(t('passage.record.sub.recordsItIn', { who: 'Ruth', language: english() })).toMatch(/^Ruth records it in English/);
     expect(inLanguage('sw', lines).records).toContain('kwa Kiingereza');
+  });
+});
+
+describe('an Arabic line that starts with a name', () => {
+  // Why: a browser runs a line in the direction of its first letter, so "UI Team (الحالية)" ran from the left (LAN-621).
+  it("runs from the right under Switch Organization, whatever letters the organization's name has", () => {
+    const firstStrong = (line: string) => /[\u200f\p{L}]/u.exec(line)?.[0] ?? '';
+    const ar = leaves(catalog('ar'));
+    for (const key of ['account.more.switchActive', 'account.more.switchOrStart']) {
+      const line = ar.get(key)!.replace('{{org}}', 'Kabwa Team');
+      expect(firstStrong(line), key).toMatch(/[\u0590-\u08ff\u200f]/);
+    }
   });
 });

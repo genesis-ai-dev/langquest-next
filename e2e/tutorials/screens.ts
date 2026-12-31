@@ -2,13 +2,15 @@
 // (docs/tutorial-videos.md "Why a video is filmed again"). The app's screen
 // table (SCREENS in apps/mobile/App.tsx) names the module of each screen id;
 // a module's code is the files it imports, and the files they import, inside
-// apps/mobile, resolved as the web export resolves them (a .web.tsx first),
-// since the videos are filmed on the web. A file that many screens' modules
+// apps/mobile, resolved as the filming export resolves them (a .web.tsx first,
+// then a phone's screen where apps/mobile/film/swaps.cjs names one), since the
+// videos are filmed on the web. A file that many screens' modules
 // import (the kit, the theme, the catalogs, the shell) is shared code: a
 // change to it is every screen's, so it slots no video by itself, and is
 // named only when a video's words changed and no screen's own code did.
 //
 // Read from the files, not imported: the filming must not load the app.
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Tutorial } from './tutorial';
 
@@ -20,6 +22,9 @@ const APP = 'apps/mobile/App.tsx';
 const PACKAGES = ['apps/mobile/package.json', 'package-lock.json'];
 /** As Metro resolves an import for the web: the web's own file first, then the file any platform takes. */
 const ENDINGS = ['.web.tsx', '.web.ts', '.tsx', '.ts', '.web.js', '.js', '.json', '/index.web.tsx', '/index.web.ts', '/index.tsx', '/index.ts', '/index.js'];
+
+/** What the filming build shows in the browser's place, by paths from apps/mobile (apps/mobile/film/README.md). */
+const SWAPS = createRequire(import.meta.url)('../../apps/mobile/film/swaps.cjs') as Record<string, string>;
 
 export interface Files {
   /** A file's text, or null when there is no such file. Paths are from the repository's root, with `/`. */
@@ -58,7 +63,9 @@ function resolve(files: Files, from: string, specifier: string, cache: Map<strin
     if (ending === '' && !/\.(tsx?|jsx?|json)$/.test(file)) continue;
     let there = cache.get(file);
     if (there === undefined) cache.set(file, (there = files.read(file) !== null));
-    if (there) return file;
+    if (!there) continue;
+    const film = from.startsWith('apps/mobile/film/') ? undefined : SWAPS[file.slice('apps/mobile/'.length)];
+    return film && files.read(`apps/mobile/${film}`) !== null ? `apps/mobile/${film}` : file;
   }
   return null;
 }

@@ -19,7 +19,7 @@ import {
   mayRenameLanguage, membershipsOf, privilegesFor, SEED_ROLES, type EventSpec, type Scope, type ScopeLevel
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { View } from 'react-native';
 import { Text } from '../ui/text';
@@ -528,8 +528,8 @@ export function InviteMember(ctx: Ctx) {
       <Sheet visible={!!email} title={t('org.invite.emailTitle')} sub={email ? `${roleName(ctx, email.roleId)} · ${email.scope.level === 'org' ? v.orgName : v.label(email.scope.languageId)}` : undefined}
         onClose={() => setEmail(null)}
           problem={error ? <Banner icon="flag" tone="amber" title={t('org.invite.notSent')} body={error} /> : undefined}
-        footer={<PrimaryBtn label={t('org.invite.send')} icon="send" busy={busy} disabled={!looksLikeEmail(address)} onPress={() => void send()} />}>
-        <Field label={t('org.invite.emailLabel')} value={address} onChangeText={setAddress} placeholder={t('org.invite.emailPlaceholder')} keyboardType="email-address" autoCapitalize="none" />
+        footer={<PrimaryBtn help={t('help.stock.sendInvite')} label={t('org.invite.send')} icon="send" busy={busy} disabled={!looksLikeEmail(address)} onPress={() => void send()} />}>
+        <Field help={t('help.stock.inviteEmail')} label={t('org.invite.emailLabel')} value={address} onChangeText={setAddress} placeholder={t('org.invite.emailPlaceholder')} keyboardType="email-address" autoCapitalize="none" />
       </Sheet>
     </>
   );
@@ -596,7 +596,7 @@ function JoinRequest(ctx: Ctx) {
       bodyStyle={{ paddingHorizontal: 20, gap: space.md }}
       footer={allowed ? (
         <>
-          <PrimaryBtn label={t('org.join.letIn', { name: first })} icon="check" busy={busy} disabled={!roleId || !scope} onPress={() => void decide(true)} />
+          <PrimaryBtn help={t('help.stock.letIn')} label={t('org.join.letIn', { name: first })} icon="check" busy={busy} disabled={!roleId || !scope} onPress={() => void decide(true)} />
           <QuietLinks items={[{ label: t('org.join.sayNo'), icon: 'close', help: t('org.join.sayNoHelp'), onPress: () => void decide(false) }]} />
         </>
       ) : undefined}>
@@ -719,7 +719,7 @@ function MemberEditor(ctx: Ctx) {
     <Screen header={<Header title={pending ? t('org.member.assignRole') : who} sub={sub} onBack={ctx.back} />}
       footer={allowed ? (
         <>
-          <PrimaryBtn label={pending ? t('org.member.assignRole') : t('org.member.saveAssignment')} disabled={!ready} busy={busy} onPress={() => void save()} />
+          <PrimaryBtn help={t('help.stock.saveRole')} label={pending ? t('org.member.assignRole') : t('org.member.saveAssignment')} disabled={!ready} busy={busy} onPress={() => void save()} />
           {pending ? <GhostBtn label={t('org.member.decline')} tone="red" help={t('org.member.declineHelp')} onPress={() => void decline()} disabled={busy} /> : null}
         </>
       ) : undefined}>
@@ -802,7 +802,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   const {
     step, setStep, languagePage, setLanguagePage, name, code, picked, filled, many, joins, newCluster,
     clusterTitle, batch, existing, madeRef, scope, chosenBooks,
-    materialPage, setMaterialPage, ticked, flowPage, setFlowPage, flowKey,
+    ticked, flowPage, setFlowPage, flowKey,
     setStartAgain, making, setMaking, created, setCreated, busy, setBusy, setError, readsPicked
   } = wizard;
   // A name of the person's own with the picked language in it searches for that language, so Change finds it again (LAN-141).
@@ -958,7 +958,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   useEffect(() => { if (pastOverview) libraryReady(); }, [pastOverview, libraryReady]);
   // Leaving the invite page, the last step, finishes it: nothing is left to come back to.
   const finished = useRef(false);
-  finished.current = !!created;
+  useInsertionEffect(() => { finished.current = !!created; });
   const { clear: clearKept } = kept;
   useEffect(() => () => { if (finished.current) clearKept(); }, [clearKept]);
   const [leaving, setLeaving] = useState(false);
@@ -985,9 +985,8 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   function goBack() {
     if (making) { ctx.toast(t('org.newLanguage.making.wait', { language: title })); return; }
     if (step === 2 && tq.retreat()) return;
-    const to = backTarget(step, { languagePage, materialPage, flowPage });
+    const to = backTarget(step, { languagePage, flowPage });
     if (to.languagePage) setLanguagePage(to.languagePage);
-    if (to.materialPage) setMaterialPage(to.materialPage);
     if (to.flowPage) setFlowPage(to.flowPage);
     if (to.step !== undefined) setStep(to.step);
   }
@@ -999,7 +998,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   useHardwareBack(!!making || (step > 1 && step < 5) || (step === 1 && (entered || !onName)), () => (onName && !making ? leave() : goBack()));
   const bodyStyle = { paddingHorizontal: 20, gap: 14 } as const;
   // Every page opens at its top, not as far down as the page before was scrolled.
-  const page = pageOf(step, { languagePage, materialPage, flowPage }, tq.pageId, !!making);
+  const page = pageOf(step, { languagePage, flowPage }, tq.pageId, !!making);
   const frame: StepFrame = { header, bodyStyle, page };
 
   // What was kept on this phone is read before the first page is drawn.
@@ -1026,7 +1025,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
 
   // Reference material: what its team will have, in its translators' languages; those can be changed from here too.
   if (step === 3) {
-    return <NewLanguageMaterialStep frame={frame} w={wizard} refs={refs} readsAll={readsAll} reader={reader} title={title} back={back}
+    return <NewLanguageMaterialStep ctx={ctx} frame={frame} w={wizard} refs={refs} readsAll={readsAll} reader={reader} title={title} back={back}
       doc={doc} material={material} isOn={isOn} />;
   }
 

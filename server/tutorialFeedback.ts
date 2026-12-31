@@ -7,7 +7,7 @@
  * the checks on what that look sends back. Pure: no database, no network.
  */
 
-import { DISGUISE } from '../scripts/watch-model.mjs';
+import { DISGUISE, parseChosenSteps, type ChosenSteps } from '../scripts/watch-model.mjs';
 
 const INPUT_KINDS = ['comment', 'code', 'note'] as const;
 type InputKind = (typeof INPUT_KINDS)[number];
@@ -83,8 +83,15 @@ export interface Suggestion {
    * newer film or in a change merged since, and why. The problem ended, and its issue closes as done.
    */
   gone?: { at: string; why: string } | null;
-  /** Why it waits on a person, as the last nightly look says: what only a person can choose. Null once answered. */
+  /** Why it waits on a person, as the last nightly look says: what only a person can choose. Null once answered; also of a change that stopped. */
   waits?: { at: string; why: string } | null;
+  /**
+   * The change on main that already mended it, as the last look says, when no film shows that yet: nobody has to answer,
+   * and the next look judges it against the new film (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+   */
+  mended?: { at: string; sha: string } | null;
+  /** The languages whose film a look saw this same fault in, each with when. */
+  seenIn?: Record<string, string>;
   /** Where the fix in the app is, once an admin said "Fix it" (`ops.tutorial_app_json`); null before. */
   app?: AppFix | null;
   inputs: FeedbackInput[];
@@ -160,6 +167,9 @@ interface Fix {
   /** The Actions run that wrote it. */
   run: string | null;
   note: string | null;
+  /** How many times Claude started it, and when a nightly look started it again after it stopped (scripts/watch-model.mjs triesAgain). */
+  tries?: number;
+  again?: string | null;
 }
 /**
  * The changes Claude makes once a person accepts them, and an admin's instruction (accepted as written); a code
@@ -234,7 +244,7 @@ const noDisguise = (s: string, where: string): string => {
   return s;
 };
 /** More than a night could bring; a look past them is refused whole. */
-const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200, gone: 200, waits: 200 } as const;
+const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200, gone: 200, waits: 200, mended: 200, sameFault: 400 } as const;
 
 /** A code change Claude found, under a key its suggestions can name. */
 interface CodeInput { key: string; sha: string; tutorial: string; pr: number | null; title: string; english: string; at: string }
@@ -266,9 +276,10 @@ export interface Review {
    * database takes only one about one video that `clearKind` allows, that no admin edited, and that no comment asked
    * for (`ops_tutorial_reviewed`). `language`: for a `code` suggestion that names none, whose words it changes.
    * `app`: the cause is in the app, so the agent team changes the app and not the video
-   * (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md).
+   * (docs/decisions/2026-12-22-film-checks-hand-app-faults-to-the-fix-team.md). Also a change that stopped before its
+   * third try, which starts again: `how` says what the next try does another way.
    */
-  accept: { suggestion: string; language: string | null; app: boolean }[];
+  accept: { suggestion: string; language: string | null; app: boolean; how: string | null }[];
   /**
    * Suggestions whose fault is no longer there, and how the look saw it: the newest film shows it right, or the
    * change `sha` merged into main since mended it. The workflow checks each (`goneRefusal` in
@@ -277,6 +288,10 @@ export interface Review {
   gone: { suggestion: string; why: string; sha: string | null }[];
   /** Why each other waiting suggestion needs a person: what only a person can choose, in plain words for its card. */
   waits: { suggestion: string; why: string }[];
+  /** Suggestions that a change on main already mended, which no film shows yet, and when that change was made (the workflow says). */
+  mended: { suggestion: string; sha: string; at: string }[];
+  /** The films that show the fault of an older suggestion again. */
+  sameFault: { suggestion: string; language: string }[];
 }
 
 export class ReviewError extends Error {
@@ -430,7 +445,9 @@ export function parseReview(input: unknown): Review {
     if (language !== null && (typeof language !== 'string' || !LANGUAGE.test(language))) throw new ReviewError(`${where}.language: an app language's code, or leave it out`);
     const app = a['app'] ?? false;
     if (typeof app !== 'boolean') throw new ReviewError(`${where}.app: true or false`);
-    return { suggestion: a['suggestion'], language: language as string | null, app };
+    // Of a change that stopped: what the next try does another way (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+    const how = a['how'] === undefined || a['how'] === null ? null : noDisguise(text(a, 'how', where, 300), `${where}.how`);
+    return { suggestion: a['suggestion'], language: language as string | null, app, how };
   });
   const answered = (field: 'gone' | 'waits', max: number) => list(input, field, REVIEW_MAX[field]).map((a, n) => {
     const where = `${field}[${n}]`;
@@ -442,7 +459,22 @@ export function parseReview(input: unknown): Review {
     return { ...g, sha: g.sha as string | null };
   });
   const waits = answered('waits', 300).map(({ suggestion, why }) => ({ suggestion, why }));
-  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept, gone, waits };
+  // Those about a film alone (no `suggestion`) are the look's own check (scripts/tutorial-review.mjs filmProblems): nothing keeps them.
+  const mended = list(input, 'mended', REVIEW_MAX.mended).flatMap((m, n) => {
+    const where = `mended[${n}]`;
+    if (!isObj(m) || typeof m['sha'] !== 'string' || !SHA.test(m['sha'])) throw new ReviewError(`${where}.sha: the change on main that mended it`);
+    if (m['suggestion'] === undefined || m['suggestion'] === null) return [];
+    if (typeof m['suggestion'] !== 'string' || !UUID.test(m['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    if (typeof m['at'] !== 'string' || Number.isNaN(Date.parse(m['at']))) return [];
+    return [{ suggestion: m['suggestion'], sha: m['sha'], at: m['at'] }];
+  });
+  const sameFault = list(input, 'sameFault', REVIEW_MAX.sameFault).map((m, n) => {
+    const where = `sameFault[${n}]`;
+    if (!isObj(m) || typeof m['suggestion'] !== 'string' || !UUID.test(m['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    if (typeof m['language'] !== 'string' || !LANGUAGE.test(m['language'])) throw new ReviewError(`${where}.language: an app language's code`);
+    return { suggestion: m['suggestion'], language: m['language'] };
+  });
+  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept, gone, waits, mended, sameFault };
 }
 
 // ---- where each fix is, as the fix jobs say it (POST /api/tutorial-review/fixes) -------------------
@@ -465,8 +497,14 @@ const FILE = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+){0,15}$/;
 /** More than a run could send; a list past it is refused whole. */
 export const FIX_UPDATES_MAX = 50;
 
+/**
+ * What Claude reads an admin's instruction as and the steps it chose, before the change begins
+ * (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
+ */
+export type FixPlan = { id: string } & ChosenSteps;
+
 /** What a fix run sent: the run it is, and each suggestion's move. A ReviewError says the first thing wrong. */
-export function parseFixUpdates(input: unknown): { runUrl: string; updates: FixUpdate[]; refilmed: Refilmed[]; fixedElsewhere: FixedElsewhere[] } {
+export function parseFixUpdates(input: unknown): { runUrl: string; updates: FixUpdate[]; refilmed: Refilmed[]; fixedElsewhere: FixedElsewhere[]; plans: FixPlan[] } {
   if (!isObj(input)) throw new ReviewError('not an object');
   if (typeof input['runUrl'] !== 'string' || !RUN.test(input['runUrl'])) throw new ReviewError(`runUrl: a run of ${REPOSITORY}`);
   const updates = list(input, 'updates', FIX_UPDATES_MAX).map((u, n) => {
@@ -501,5 +539,10 @@ export function parseFixUpdates(input: unknown): { runUrl: string; updates: FixU
     if (file !== null && (typeof file !== 'string' || !FILE.test(file) || file.split('/').some((x) => x === '.' || x === '..'))) throw new ReviewError(`${where}.file: a path in the repository, or null`);
     return { id: r['id'], pr: pr as number, mergedAt, file: file as string | null };
   });
-  return { runUrl: input['runUrl'], updates, refilmed, fixedElsewhere };
+  const plans = (input['plans'] === undefined ? [] : list(input, 'plans', FIX_UPDATES_MAX)).map((p, n) => {
+    const where = `plans[${n}]`;
+    if (!isObj(p) || typeof p['id'] !== 'string' || !UUID.test(p['id'])) throw new ReviewError(`${where}.id: a suggestion's id`);
+    return { id: p['id'], ...parseChosenSteps(p, (m) => new ReviewError(`${where}.${m}`)) };
+  });
+  return { runUrl: input['runUrl'], updates, refilmed, fixedElsewhere, plans };
 }

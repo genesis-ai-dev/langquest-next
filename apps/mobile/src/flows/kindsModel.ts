@@ -5,7 +5,7 @@
 // it is tested (test/adminModel.test.ts). It loads with the first visit, as
 // the passage, review and My Work screens name checks; the flow editor's own
 // model (model.ts here) loads with the configuration screens.
-import type { KindDef } from '@langquest-next/core';
+import { checkTeamId, type KindDef } from '@langquest-next/core';
 import { currentLocale, t } from '../i18n';
 import { joinAnd } from '../i18n/format';
 
@@ -82,6 +82,15 @@ interface PlainStep {
 /** One check's name, the same on every screen (decisions.md 91): "Peer check", or the name an organization gave its own. */
 export function checkName(kindId: string, kinds: readonly KindDef[]): string {
   return plainKind(kindId, kinds).step;
+}
+
+/**
+ * A review team's name. A check's own team is called by its check (decisions.md 91), in the language showing:
+ * its `saved` name is in the language of whoever put its people there. An older team keeps the name it was given.
+ */
+export function reviewTeamName(teamId: string, saved: string, kinds: readonly KindDef[]): string {
+  const kind = kinds.find((k) => checkTeamId(k.id) === teamId);
+  return kind ? checkName(kind.id, kinds) : saved;
 }
 
 /**

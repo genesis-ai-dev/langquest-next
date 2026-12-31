@@ -114,7 +114,7 @@ export function wholeFileUri(orgId: string, streamId: string, ref: StoredFile): 
       staged.delete();
       throw new Error(`hash mismatch for ${ref.hash}: got ${actual}`);
     }
-    if (file.exists) staged.delete(); else staged.move(file);
+    if (file.exists) staged.delete(); else staged.moveSync(file);
     trimHeard(dir, file);
     return { bytes: bytes.byteLength, uri: file.uri };
   }).then((got) => got.uri).finally(() => fetching.delete(ref.hash));

@@ -4,11 +4,14 @@
  * a menu on the left and a top line with the page's title, Ask Claude, Look
  * up and Refresh. The menu has a line for each page of the product and of
  * care, one line Systems for the pages behind the scenes (its pages show
- * under it while one of them is open), and the Map. A line's number is how
+ * under it while one of them is open), and the Map. The map of the videos
+ * and the issues (pageStageMap.ts) has a line under Care. A line's number is how
  * many rows of its page wait on a person, the same number its page and the
  * Overview say; its dot is its most urgent level, so the state of every page
- * is on every page. Plain JavaScript run inside page.ts's script, like
- * pageStart.ts; everything shown is escaped.
+ * is on every page. A button beside the name makes the menu a narrow strip of
+ * drawings, for more room, and back; the browser remembers it. Plain
+ * JavaScript run inside page.ts's script, like pageStart.ts; everything shown
+ * is escaped.
  */
 import { GROUPS } from './pageOps';
 
@@ -20,7 +23,7 @@ type GroupId = (typeof GROUPS)[number]['id'];
  */
 export const NAV: readonly { title: string; ids: readonly GroupId[]; fold?: string }[] = [
   { title: 'The product', ids: ['releases', 'phones', 'people', 'uploads', 'safety', 'roadmap'] },
-  { title: 'Care', ids: ['userreports', 'userissues', 'issues', 'research', 'support', 'tutorials', 'nightly'] },
+  { title: 'Care', ids: ['userreports', 'userissues', 'issues', 'research', 'support', 'teamemails', 'tutorials', 'nightly'] },
   { title: 'Systems', ids: ['jobs', 'database', 'traffic', 'storage', 'access', 'timings'], fold: 'systems' }
 ];
 
@@ -39,6 +42,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   research: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   roadmap: '<path d="M4 6h9M4 12h13M4 18h6"/><circle cx="17" cy="6" r="2"/><circle cx="20" cy="18" r="2"/>',
   support: '<path d="M4 5h16v11H9l-5 4z"/>',
+  teamemails: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>',
   tutorials: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
   nightly: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
   jobs: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
@@ -48,6 +52,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   access: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
   all: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   systems: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
+  stages: '<rect x="3" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="4" width="7" height="5" rx="1.2"/><rect x="14" y="15" width="7" height="5" rx="1.2"/><path d="M10 6.5h4M17.5 9v6M14 17.5H8.5a2 2 0 01-2-2V9"/>',
   map: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6 7.7l5 8.6M18 7.7l-5 8.6"/>',
   ask: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M9.5 9a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 15v.01"/>',
   web: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
@@ -58,6 +63,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   gauge: '<path d="M4 17a8 8 0 1116 0"/><path d="M12 17l4-5"/><path d="M4 20h16"/>',
   bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 004 0"/>',
   person: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/>',
+  menu: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16M16.5 9.5L14 12l2.5 2.5"/>',
   merge: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-6 2-9 4.5"/>'
 };
 
@@ -67,6 +73,9 @@ export const SHELL_CSS = String.raw`
 .shell:has(#board[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .shell:has(#board[hidden]) .menu, .shell:has(#board[hidden]) #start-look { display: none; }
 .menu { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 18px 12px 14px; background: var(--card); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.menutop { display: flex; align-items: center; gap: 4px; } .menutop .brand { flex: 1; min-width: 0; }
+#menu-size { flex: none; width: 40px; padding: 0; border-color: transparent; background: none; color: var(--muted); display: grid; place-items: center; }
+#menu-size:hover, #menu-size:focus-visible { background: var(--soft); color: var(--ink); } #menu-size svg.i { width: 18px; height: 18px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; text-decoration: none; color: var(--ink); }
 .brand .mark { width: 30px; height: 30px; border-radius: 8px; flex: none; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
 .brand b { font-size: 16px; display: block; line-height: 1.15; } .brand small { display: block; font-size: 12px; }
@@ -92,7 +101,24 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 main { padding: 20px clamp(16px, 3vw, 40px) 72px; }
 /* A section's own page: the top line has its title, so the card keeps only its source line and its state. */
 .view-group .card > .head h2 { display: none; } .view-group .card > .head { cursor: default; }
+/* The menu made small: a strip of drawings, each with its number or dot at its corner. A phone's menu is a row at the top, so it has no small form. */
+@media (min-width: 901px) {
+  .menu-small .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .menu-small .menu { padding-inline: 10px; }
+  .menu-small .menutop { flex-direction: column; gap: 8px; } .menu-small .menutop .brand { flex: none; padding: 0; }
+  .menu-small .brand > span:not(.mark) { display: none; }
+  .menu-small #menu-size svg.i { transform: scaleX(-1); }
+  .menu-small .nav .group { height: 0; padding: 0; margin: 6px 8px; overflow: hidden; border-top: 1px solid var(--line); }
+  .menu-small .nav a { position: relative; justify-content: center; padding: 5px 0; } .menu-small .nav a svg.i { width: 18px; height: 18px; }
+  .menu-small .nav a.sub svg.i { width: 15px; height: 15px; }
+  /* The page's name stays for a screen reader; a pointer or the keyboard shows it beside the drawing (menuName). */
+  .menu-small .nav a > span:first-of-type { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .menu-small .nav a .count { position: absolute; top: 1px; inset-inline-end: 0; padding: 0 4px; font-size: 10px; line-height: 15px; box-shadow: 0 0 0 2px var(--card); }
+  .menu-small .nav a[aria-current="page"] .count { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .menu-small .nav a .dot { position: absolute; top: 5px; inset-inline-end: 7px; } .menu-small .nav a .count + .dot { display: none; }
+}
 @media (max-width: 900px) {
+  #menu-size { display: none; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .menu { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 6px; border-inline-end: 0; border-bottom: 1px solid var(--line); }
   .brand small { display: none; }
@@ -108,7 +134,8 @@ main { padding: 20px clamp(16px, 3vw, 40px) 72px; }
 /** The menu, inside page.ts's .shell before the main column. */
 export const SHELL_HTML = String.raw`
 <aside class="menu" id="menu">
-  <a class="brand" href="#" aria-label="LangQuest Next operations, overview"><span class="mark" aria-hidden="true">LQ</span><span><b>LangQuest Next</b><small>Operations</small></span></a>
+  <div class="menutop"><a class="brand" href="#" aria-label="LangQuest Next operations, overview"><span class="mark" aria-hidden="true">LQ</span><span><b>LangQuest Next</b><small>Operations</small></span></a>
+  <button id="menu-size" type="button" aria-controls="nav" aria-expanded="true" aria-label="Collapse the menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS.menu}</svg></button></div>
   <nav class="nav" id="nav" aria-label="Pages"></nav>
 </aside>`;
 
@@ -185,13 +212,51 @@ function drawNav() {
       // One line for the group; its pages show under it while one of them, or the group's page, is open.
       ? '<div class="group sep"></div>' + navLine('#' + grp.fold, grp.fold, grp.title, v.name === 'fold' && v.id === grp.fold, navFold(grp.ids, st, LEVELS)) +
         (inFold(grp) ? grp.ids.map((id) => page(id, true)).join('') : '')
-      : '<div class="group">' + esc(grp.title) + '</div>' + grp.ids.map((id) => page(id)).join('')).join('') +
+      : '<div class="group">' + esc(grp.title) + '</div>' + grp.ids.map((id) => page(id)).join('') +
+        // The map of how the videos and the issues go through their stages stands with their pages.
+        (grp.ids.includes('issues') ? navLine('#stages', 'stages', STAGES_TITLE, v.name === 'stages') : '')).join('') +
     navLine('#map', 'map', 'Map', v.name === 'map');
-  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
+  const title = v.name === 'start' ? 'Overview' : v.name === 'all' ? 'All sections' : v.name === 'map' ? 'Map' : v.name === 'stages' ? STAGES_TITLE : v.name === 'fold' ? (NAV.find((n) => n.fold === v.id) || {}).title || v.id : titleOf(v.id);
   $('view-title').textContent = title;
   document.title = title + ' · LangQuest operations';
   document.body.classList.toggle('view-group', v.name === 'group');
+  document.body.classList.toggle('view-stages', v.name === 'stages');
   // Ask Claude about the page in view, from the top line (pageAsk.ts).
   drawAskTop();
 }
+`;
+
+/** The button that makes the menu a strip of drawings and back. It runs after pageHover.ts, whose box says each drawing's name. */
+export const MENU_SCRIPT = String.raw`
+/** The menu whole or as a strip of drawings. The browser keeps the choice for the next visit. */
+const MENU_KEY = 'lq-ops-menu';
+const menuSmall = () => document.body.classList.contains('menu-small');
+function menuSize(small) {
+  document.body.classList.toggle('menu-small', small);
+  const b = $('menu-size');
+  b.setAttribute('aria-expanded', String(!small));
+  b.setAttribute('aria-label', small ? 'Expand the menu' : 'Collapse the menu');
+}
+try { menuSize(localStorage.getItem(MENU_KEY) === 'small'); } catch { /* the menu opens whole */ }
+$('menu-size').addEventListener('click', () => {
+  menuSize(!menuSmall());
+  hvHide();
+  try { localStorage.setItem(MENU_KEY, menuSmall() ? 'small' : 'whole'); } catch { /* only this visit */ }
+  // The timelines measure their room when the window changes size, and their room just changed.
+  window.dispatchEvent(new Event('resize'));
+});
+/** What a drawing of the small menu, or the button, is: its words beside it, in the box charts use (pageHover.ts). */
+function menuName(el) {
+  const button = el.id === 'menu-size';
+  if (hvNow && hvNow.node === el) return;
+  if ((!button && !menuSmall()) || !matchMedia('(min-width: 901px)').matches) { hvHide(); return; }
+  hvClear();
+  const r = el.getBoundingClientRect(), said = button ? el.getAttribute('aria-label') : el.querySelector('span').textContent;
+  hvKeep({ node: el, i: -1 });
+  hvPut('<div class="r"><span>' + esc(said) + '</span></div>', r.right, r.top, r.bottom);
+  const box = hvBox();
+  box.style.left = (r.right + 8) + 'px'; box.style.top = (r.top + (r.height - box.offsetHeight) / 2) + 'px';
+}
+hvOn('#menu-size, #nav a', menuName);
+$('menu').addEventListener('focusin', (e) => { const el = e.target.closest('.nav a, #menu-size'); if (el && el.matches(':focus-visible')) menuName(el); });
 `;

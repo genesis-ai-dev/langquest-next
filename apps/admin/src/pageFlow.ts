@@ -112,7 +112,7 @@ function flFixSaid(d) {
 }
 /** What an after-merge check found, short. */
 const FL_FOUND = { fixed: ['Proves it fixed', 'proven fixed'], gone: ['Proves the problem is gone', 'gone'], still: ['Finds it still a problem', 'still there'],
-  wait: ['Cannot prove it yet. Looks again later', 'not proven'], not: ['Finds that this merge does not fix it', 'not fixed'], unproven: ['Could not prove it after 3 tries', 'not proven'],
+  wait: ['Cannot prove it yet. Looks again later', 'not proven'], not: ['Finds that this merge does not fix it', 'not fixed'], unproven: ['Could not prove it in its last try', 'not proven'],
   closed: ['Finds the issue closed', 'closed'] };
 const FL_TAKEN = 'Starts on the instruction';
 /** One step (ops.user_issue_steps) as a box's lane, title and what passes on; null for a step with no box. */

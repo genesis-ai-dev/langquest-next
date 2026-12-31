@@ -11,7 +11,7 @@ import { OfflineError } from './types';
 
 /** The other phone said goodbye. */
 export class HeardBye extends Error {
-  constructor(readonly reason: ByeReason) {
+  constructor(readonly reason: ByeReason, readonly why?: 'not-kept') {
     super(reason);
   }
 }

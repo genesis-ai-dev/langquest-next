@@ -79,8 +79,9 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: bash scripts/ci-background.sh start stack bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start'
+      # FILM_PHONE=1: the filming build, with a phone's screens and a scripted memory card and teammate's phone (apps/mobile/film/README.md).
       - name: Build the web export in the background
-        run: bash scripts/ci-background.sh start export env NO_SPEECH_MODEL=1 npm run export:web -w mobile -- development
+        run: bash scripts/ci-background.sh start export env FILM_PHONE=1 NO_SPEECH_MODEL=1 npm run export:web -w mobile -- development
       - uses: ./.github/actions/playwright
         with: { browsers: chromium }
       - name: Wait for the web export
@@ -111,7 +112,8 @@ jobs:
         run: |
           report="$RUNNER_TEMP/walk.jsonl"
           status=0
-          TUTORIAL_REPORT="$report" TUTORIAL_AT_ONCE=1 npx tsx e2e/tutorials/make-videos.ts --dry --language "$LANGUAGE" $VIDEOS || status=$?
+          # TUTORIAL_STRICT: a step also stops when what it lights is off the screen or behind something (film.ts, litFault).
+          TUTORIAL_STRICT=1 TUTORIAL_REPORT="$report" TUTORIAL_AT_ONCE=1 npx tsx e2e/tutorials/make-videos.ts --dry --language "$LANGUAGE" $VIDEOS || status=$?
           node -e '
             const fs = require("fs");
             const rows = fs.existsSync(process.argv[1]) ? fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];

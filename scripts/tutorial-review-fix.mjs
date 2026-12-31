@@ -2,6 +2,7 @@
 // queue, fix-patch, fix-paths, vet-out and fix-open run it). Plain Node with no packages, as every file the workflow copies
 // before Claude runs.
 import { CLAUDE_WHY } from './card-words.mjs';
+import { limit } from './flow.mjs';
 import { DISGUISE } from './watch-model.mjs';
 
 // ---- an accepted change, written by Claude as a pull request that merges itself ----------------------
@@ -9,15 +10,17 @@ import { DISGUISE } from './watch-model.mjs';
 // The nightly look found a clear fix to a video and accepted it itself, a person accepted a suggestion
 // to change a video's script, screens or voice on the ops dashboard, or an admin wrote there what
 // Claude must do with a video (an instruction, accepted as written). Every 30 minutes `queue` asks
-// the Worker for those that wait and starts at most three; `fix` has Claude change the video in a
+// the Worker for those that wait and starts a few; `fix` has Claude change the video in a
 // checkout with no key and no shell; `check` applies the patch and runs typecheck and the videos'
 // tests with no key at all; `vet` has a second Claude read only the patch, never what was asked;
 // `open` runs nothing of the patch, pushes it, opens its pull request with LangQuest's GitHub App
 // (whose pull requests start the checks) and films the changed video from its branch, as a test that
-// puts nothing on YouTube. A later `queue` turns on auto-merge once that film passed the frame check (or
-// closes it, and the fix is tried again, up to 3 times: decisions.md 186, amended 2026-12-14): no person
-// reads it, and the merge queue merges it when guardrails pass. The merge films the video again (183). A
-// pull request whose checks fail, or that has not merged within a day, is closed by a later `queue`.
+// puts nothing on YouTube. A later `queue` turns on auto-merge once that film shows the fault gone (or
+// closes it, and the fix is tried again, as often as scripts/flow.json says: decisions.md 186, amended 2026-12-14): no person
+// reads it, and the merge queue merges it when guardrails pass. The test film is then the video's new film
+// (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). One change mends all the accepted problems of a
+// video that wait (tutorial-review-group.mjs). A
+// pull request whose checks fail, or that has not merged in the flow's hours, is closed by a later `queue`.
 
 /** The changes Claude makes; a code change becomes an issue and a new video is made by a person (server/tutorialFeedback.ts FIXABLE_KINDS). */
 export const FIXABLE = ['script', 'screen', 'voice', 'instruction'];
@@ -29,8 +32,8 @@ export const clearKind = (kind, language) => ['script', 'screen', 'voice'].inclu
 /** Whether the fix run makes this accepted suggestion: one of FIXABLE, or the app's words Claude found clear. */
 export const makes = (s) => FIXABLE.includes(s?.kind) || (s?.kind === 'code' && s.clear === true && clearKind(s.kind, s.language));
 export const FIX_LIMITS = { files: 20, bytes: 200_000, summary: 3000, noFix: 1000, already: 1000, why: 1000, plain: 300 };
-/** A fix's pull request that has not merged in this long is closed, and its fix failed. */
-export const OPEN_HOURS = 24;
+/** A fix's pull request that has not merged in this long is closed, and its fix failed: the approved flow's number. */
+export const OPEN_HOURS = limit('vmerge', 'limit');
 export const VIDEO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
@@ -113,7 +116,7 @@ export function fixScope(suggestion) {
  * words). A fix that needs one of these needs a person.
  */
 export const FILM_PIPELINE = ['affected', 'all', 'compose', 'frame-check', 'look', 'make-readings', 'make-videos', 'nightly', 'playlists', 'put-in-release',
-  'readings', 'screen-videos', 'screens', 'translate-lines', 'tune', 'tutorial', 'voices', 'why'];
+  'readings', 'said', 'screen-videos', 'screens', 'take-test-films', 'test-films', 'translate-lines', 'tune', 'tutorial', 'voices', 'why'];
 const FILM_FILE = /^e2e\/tutorials\/([a-z0-9]+(?:-[a-z0-9]+)*)(\.test)?\.ts$/;
 /** An app language's words, other than English (the app's own words are written in English first). */
 export const WORDS_FILE = /^apps\/mobile\/src\/i18n\/([a-z]{2,3}(?:-[A-Z][a-z]{3})?)\.json$/;
@@ -287,6 +290,12 @@ export function codeRefusal(patch, video) {
  */
 export function checkFix(raw) {
   const o = isObj(raw) ? raw : {};
+  // The problems of the video that this change does not mend, each with its own `noFix` or `already`.
+  const problems = (Array.isArray(o.problems) ? o.problems : []).filter((p) => isObj(p) && ID.test(p.suggestion ?? '') && (said(p.noFix) || said(p.already)))
+    .slice(0, 20).map((p) => ({ suggestion: p.suggestion, ...oneFix(p) }));
+  return { ...oneFix(o), ...(problems.length ? { problems } : {}) };
+}
+function oneFix(o) {
   const already = cut(said(o.already), FIX_LIMITS.already);
   if (already) return { summary: '', noFix: '', already };
   const summary = cut(said(o.summary), FIX_LIMITS.summary);
@@ -343,40 +352,52 @@ export function picturesMarkdown(pictures) {
 /** Where the pictures are served, as the PR body links them. */
 const PICTURE_ORIGIN = 'https://next.langquest.org';
 
-/**
- * The pull request's title and body: the suggestion as accepted (by Claude as a clear fix, by a person, or an
- * admin's instruction), what it answers, Claude's change, its checks and the second check's verdict.
- */
-export function fixPull(suggestion, fix, checks, run, vet) {
-  const title = `Tutorial video ${suggestion.tutorial}: ${suggestion.title}`.slice(0, 200);
-  const inputs = Array.isArray(suggestion.inputs) ? suggestion.inputs : [];
-  const instruction = suggestion.kind === 'instruction';
-  const detail = String(suggestion.detail ?? '');
-  const from = instruction ? 'from an instruction an admin wrote on the ops dashboard'
-    : suggestion.clear ? "from a clear fix Claude found in its nightly look and accepted itself, with no person's yes"
-    : 'from a suggestion a person accepted on the ops dashboard';
-  const body = [
-    `Claude's change to the tutorial video \`${suggestion.tutorial}\`, ${from} (docs/tutorial-videos.md "Feedback", decisions.md 186).`,
-    '',
-    instruction ? `**The problem**${suggestion.language ? ` (${suggestion.language})` : ''}: ${suggestion.title}` : `**The suggestion** (${suggestion.kind}): ${suggestion.title}`,
+/** One problem as its pull request says it: what was asked, what it answers, and its pictures. */
+function askedLines(s) {
+  const inputs = Array.isArray(s.inputs) ? s.inputs : [];
+  const instruction = s.kind === 'instruction';
+  const detail = String(s.detail ?? '');
+  return [
+    instruction ? `**The problem**${s.language ? ` (${s.language})` : ''}: ${s.title}` : `**The suggestion** (${s.kind}): ${s.title}`,
     '',
     ...(instruction ? ['**The instruction:**', ''] : []),
     // The phone's disguise is never written where the public reads (decisions.md 171).
     ...(DISGUISE.test(detail) ? ['> (Not quoted here: read it on the ops dashboard.)'] : detail.split('\n').map((l) => `> ${l}`)),
     ...(inputs.length ? ['', '**What it answers:**', '', ...inputs.map((i) => `- ${inputLine(i)}`)] : []),
-    ...picturesMarkdown(suggestion.pictures),
+    ...picturesMarkdown(s.pictures)
+  ];
+}
+
+/**
+ * The pull request's title and body: the suggestion as accepted (by Claude as a clear fix, by a person, or an
+ * admin's instruction), what it answers, Claude's change, its checks and the second check's verdict.
+ */
+export function fixPull(suggestion, fix, checks, run, vet) {
+  // The video's other problems that this change mends too (tutorial-review-group.mjs).
+  const others = Array.isArray(suggestion.also) ? suggestion.also : [];
+  const all = [suggestion, ...others];
+  const more = others.length ? ` (and ${others.length} more)` : '';
+  const title = `${`Tutorial video ${suggestion.tutorial}: ${suggestion.title}`.slice(0, 200 - more.length)}${more}`;
+  const instruction = suggestion.kind === 'instruction';
+  const from = others.length ? `for ${all.length} known problems of the video, which Claude's nightly look or a person accepted`
+    : instruction ? 'from an instruction an admin wrote on the ops dashboard'
+    : suggestion.clear ? "from a clear fix Claude found in its nightly look and accepted itself, with no person's yes"
+    : 'from a suggestion a person accepted on the ops dashboard';
+  const body = [
+    `Claude's change to the tutorial video \`${suggestion.tutorial}\`, ${from} (docs/tutorial-videos.md "Feedback", decisions.md 186).`,
     '',
+    ...all.flatMap((s) => [...askedLines(s), '']),
     `**The change:** ${fix.summary}`,
     '',
     `**In the workflow:** ${result(checks.typecheck, 'typecheck')}; ${result(checks.tests, "the videos' tests")} ([run](${run})).`,
     '',
     `**The second check** (a Claude that read only this change, never what was asked): ${vet?.why ?? 'not run'}`,
     '',
-    'First the video is filmed from this branch, as a test that puts nothing on YouTube. When the fault is gone in that film and the change made no new one, this pull request merges itself once its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16, 2026-12-14 and 2026-12-22). When the test film does not pass, the pull request is closed and Claude tries again, up to 3 times. When it is merged into main, the video is filmed again at once, and its film names this pull request as the cause. To stop it, close it.',
+    'First the video is filmed from this branch, as a test that puts nothing on YouTube. When the fault is gone in that film and the change made no new one, this pull request merges itself once its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16, 2026-12-14 and 2026-12-22). When the test film does not pass, the pull request is closed and Claude tries again, up to 3 times. When it is merged into main, the test film becomes the video\'s new film (docs/decisions/2026-12-24-the-test-film-is-the-new-film.md). To stop it, close it.',
     '',
-    // The problem's own Linear issue (migration 20261216011500_tutorial_problems.sql): the pipeline moves it when this merges.
-    ...(typeof suggestion.issue === 'string' && /^LAN-\d{1,6}$/.test(suggestion.issue) ? [`Fixes ${suggestion.issue}`, ''] : []),
-    `Suggestion ${suggestion.id}`
+    // Each problem's own issue (migration 20261216011500_tutorial_problems.sql): the pipeline moves it when this merges.
+    ...[...new Set(all.map((s) => s.issue))].filter((i) => typeof i === 'string' && /^LAN-\d{1,6}$/.test(i)).flatMap((i) => [`Fixes ${i}`, '']),
+    ...all.map((s) => `Suggestion ${s.id}`)
   ].join('\n');
   return { title, body };
 }
@@ -441,15 +462,35 @@ export function refilmInputs(list) {
   return { languages, videos: videos.join(' ') };
 }
 
+/**
+ * The pull request that landed a fix in the place of `closed`, the agent team's own: merged into main after it was
+ * opened, and naming its issue. A thread that repairs a fix lands it so, since the team's branch is not its own.
+ */
+export function landedInstead(closed, pulls) {
+  const issue = /^user-issue\/(lan-\d{1,6})$/.exec(closed?.head?.ref ?? '')?.[1];
+  if (!issue) return null;
+  const named = new RegExp(`\\b${issue}\\b`, 'i');
+  return pulls.filter((p) => p.merged_at && p.number !== closed.number && Date.parse(p.merged_at) > Date.parse(closed.created_at) && named.test(`${p.title} ${p.body ?? ''}`))
+    .sort((a, b) => Date.parse(a.merged_at) - Date.parse(b.merged_at))[0]?.number ?? null;
+}
+
 export async function refilm(list) {
   const merged = [];
+  let closed;
   for (const r of list.filter((x) => isObj(x) && ID.test(x.id ?? '') && Number.isInteger(x.pr) && VIDEO.test(x.tutorial ?? ''))) {
     const got = await github('GET', `/pulls/${r.pr}`);
     if (got.status !== 200) {
       console.log(`::warning::PR ${r.pr}: GitHub answered ${got.status}`);
       continue;
     }
-    if (got.json.merged_at) merged.push(r);
+    if (got.json.merged_at) {
+      merged.push(r);
+      continue;
+    }
+    if (got.json.state !== 'closed') continue;
+    closed ??= await github('GET', '/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100');
+    const pr = closed.status === 200 && Array.isArray(closed.json) ? landedInstead(got.json, closed.json) : null;
+    if (pr) merged.push({ ...r, pr });
   }
   if (!merged.length) return [];
   for (const status of ['in_progress', 'queued', 'waiting', 'pending']) {

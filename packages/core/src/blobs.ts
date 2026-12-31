@@ -42,7 +42,8 @@ const VOICE_NOTE_FIELD: Partial<Record<EventType, string>> = {
   'v1.KeyTermAdjusted': 'blobHash',
   'v1.MaterialFieldSet': 'blobHash',
   'v1.KeyTermLinkNoted': 'blobHash',
-  'v1.KeyTermRowNoted': 'blobHash'
+  'v1.KeyTermRowNoted': 'blobHash',
+  'v1.UnitTitleRecordingSet': 'blobHash'
 };
 
 /**
@@ -118,6 +119,7 @@ export interface FilePlan {
   /** The server's latest verdict on a file. */
   verdict(hash: string): Verdict | undefined;
   units: LanguageState['units'];
+  unitPlaces: LanguageState['unitPlaces'] | undefined;
   /** Per offline scope asked about with this plan: the files its passages need, and those the server has, in order. */
   scoped: Map<string, Scoped>;
   /** The same answers by the scope's own identity: a caller that asks again with the same Set skips the sort and join. */
@@ -160,7 +162,7 @@ function planOf(state: LanguageState): FilePlan {
  * and the units they sit in.
  */
 export function filePlan(
-  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'sharedLinks'>,
+  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'unitPlaces' | 'unitTitleRecordings' | 'sharedLinks'>,
   refs: ReadonlyMap<string, BlobRef>,
   verdict: (hash: string) => Verdict | undefined,
   played: ReadonlySet<string> = new Set()
@@ -172,7 +174,7 @@ export function filePlan(
 }
 
 function planWith(
-  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'sharedLinks'>,
+  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'unitPlaces' | 'unitTitleRecordings' | 'sharedLinks'>,
   refs: ReadonlyMap<string, BlobRef>,
   order: ReadonlyMap<string, number>,
   verdict: (hash: string) => Verdict | undefined,
@@ -181,7 +183,7 @@ function planWith(
   const aside = new Set<string>();
   // A part as recorded that a version or draft still plays is not set aside (`playedParts`).
   for (const ref of refs.values()) if (ref.replaces && !played.has(ref.replaces)) aside.add(ref.replaces);
-  return { refs, order, aside, idx: audioIndex(state, refs, aside), verdict, units: state.units, scoped: new Map(), byScope: new WeakMap() };
+  return { refs, order, aside, idx: audioIndex(state, refs, aside), verdict, units: state.units, unitPlaces: state.unitPlaces, scoped: new Map(), byScope: new WeakMap() };
 }
 
 /**
@@ -306,12 +308,13 @@ const ADJUSTMENTS = 3;
 const RENDERINGS = 4;
 const LINK_NOTES = 5;
 const ROW_NOTES = 6;
-const RESPONSES = 7;
-const NOTES = 8;
-const DEPARTURES = 9;
-const REQUESTS = 10;
-const REVIEWS = 11;
-const KINDS = 12;
+const TITLES = 7;
+const RESPONSES = 8;
+const NOTES = 9;
+const DEPARTURES = 10;
+const REQUESTS = 11;
+const REVIEWS = 12;
+const KINDS = 13;
 
 /**
  * One file a record names: its kind, hash and passage, its format (null: a
@@ -388,6 +391,8 @@ function walkFiles(state: LanguageState, emit: Emit): void {
   for (const n of Object.values(state.sharedLinks?.notes ?? {})) if (n.blobHash) emit(LINK_NOTES, n.blobHash, '', null);
   // So does a voice note on a row (docs/decisions/2026-12-07-key-words-in-rows.md).
   for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash) emit(ROW_NOTES, n.blobHash, '', null);
+  // A title said aloud shows on the map, whichever passages a phone keeps.
+  for (const r of Object.values(state.unitTitleRecordings ?? {})) if (r.value.blobHash) emit(TITLES, r.value.blobHash, '', null);
   for (const id of Object.keys(state.responses)) recordFiles(state, 'responses', id, emit);
   for (const id of Object.keys(state.notes)) recordFiles(state, 'notes', id, emit);
   for (const id of Object.keys(state.departures)) recordFiles(state, 'departures', id, emit);
@@ -690,7 +695,7 @@ interface AudioIndex {
   everywhere: string[];
 }
 
-function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'sharedLinks'>, refs: ReadonlyMap<string, BlobRef>, aside: ReadonlySet<string>): AudioIndex {
+function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'unitTitleRecordings' | 'sharedLinks'>, refs: ReadonlyMap<string, BlobRef>, aside: ReadonlySet<string>): AudioIndex {
   const own = new Map<string, string[]>();
   const byScope = new Map<string, string[]>();
   const everywhere: string[] = [];
@@ -728,6 +733,8 @@ function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'share
   }
   // A voice note on a row has no word of its own to follow: every phone of the language keeps it.
   for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash) everywhere.push(n.blobHash);
+  // Nor has a title said aloud: the map lists every passage, kept or not.
+  for (const r of Object.values(state.unitTitleRecordings ?? {})) if (r.value.blobHash) everywhere.push(r.value.blobHash);
   return { own, byScope, everywhere };
 }
 
@@ -882,6 +889,18 @@ export interface UnitOffline {
   notSent: number;
   /** Kept, and every file that can be fetched is here. */
   ready: boolean;
+  /** Which of these files other passages may play too; absent when none. `countTogether` counts them once. */
+  shared?: SharedFiles;
+}
+
+/**
+ * The files of a passage's counts that are not its alone, by hash: material and key words' recordings of an outline
+ * section, of several passages or of the whole language. Each is among the passage's own counts as well.
+ */
+export interface SharedFiles {
+  here: readonly string[];
+  toFetch: readonly string[];
+  notSent: readonly string[];
 }
 
 /** Why a person keeps passages: those asked of them, and those they keep by default (asked of them or worked in). */
@@ -898,38 +917,73 @@ export function offlineCountsOf(
   chosen: ReadonlySet<string>,
   why: OfflineReasons
 ): Map<string, UnitOffline> {
-  // What the whole language shares is the same for every passage: count it once.
-  const shared = new Set(plan.idx.everywhere);
-  const sharedCount = tally(plan, shared, present);
+  // What the whole language shares is the same for every passage: look it up once.
+  const everywhere = new Set(plan.idx.everywhere);
+  const everywhereCount = tally(plan, everywhere, present);
+  const everywhereFiles = everywhere.size ? sharedOf(everywhereCount) : undefined;
   const out = new Map<string, UnitOffline>();
   for (const unitId of unitIds) {
     if (out.has(unitId)) continue;
     const reason: OfflineReason | null = why.asked.has(unitId) ? 'asked' : why.mine.has(unitId) ? 'worked' : chosen.has(unitId) ? 'chosen' : null;
     const own = unitHashes(plan, unitId);
-    for (const hash of shared) own.delete(hash);
+    for (const hash of everywhere) own.delete(hash);
+    const scoped = new Set<string>();
+    for (const at of unitAncestry(plan, unitId)) for (const hash of plan.idx.byScope.get(at) ?? []) if (own.delete(hash)) scoped.add(hash);
     const c = tally(plan, own, present);
-    const audio = own.size + shared.size;
-    const toFetch = c.toFetch + sharedCount.toFetch;
+    // Few passages have audio of an outline section's or a key word's own; the rest share one list, the language's.
+    const s = scoped.size ? tally(plan, [...everywhere, ...scoped], present) : everywhereCount;
+    const audio = own.size + scoped.size + everywhere.size;
+    const toFetch = c.toFetch.length + s.toFetch.length;
     out.set(unitId, {
-      reason, audio, here: c.here + sharedCount.here, toFetch, bytesToFetch: c.bytesToFetch + sharedCount.bytesToFetch,
-      notSent: c.notSent + sharedCount.notSent, ready: reason !== null && toFetch === 0
+      reason, audio, here: c.here.length + s.here.length, toFetch, bytesToFetch: c.bytesToFetch + s.bytesToFetch,
+      notSent: c.notSent.length + s.notSent.length, ready: reason !== null && toFetch === 0,
+      ...(scoped.size ? { shared: sharedOf(s) } : everywhereFiles ? { shared: everywhereFiles } : {})
     });
   }
   return out;
 }
 
-function tally(plan: FilePlan, hashes: Iterable<string>, present: ReadonlySet<string>) {
-  let here = 0;
-  let toFetch = 0;
-  let bytesToFetch = 0;
-  let notSent = 0;
+const sharedOf = (s: SharedFiles): SharedFiles => ({ here: s.here, toFetch: s.toFetch, notSent: s.notSent });
+
+function tally(plan: FilePlan, hashes: Iterable<string>, present: ReadonlySet<string>): { [K in keyof SharedFiles]: string[] } & { bytesToFetch: number } {
+  const out = { here: [] as string[], toFetch: [] as string[], notSent: [] as string[], bytesToFetch: 0 };
   for (const hash of hashes) {
     const verdict = plan.verdict(hash);
-    if (present.has(hash)) here++;
-    else if (verdict?.stored) { toFetch++; bytesToFetch += verdict.size; }
-    else notSent++;
+    if (present.has(hash)) out.here.push(hash);
+    else if (verdict?.stored) { out.toFetch.push(hash); out.bytesToFetch += verdict.size; }
+    else out.notSent.push(hash);
   }
-  return { here, toFetch, bytesToFetch, notSent };
+  return out;
+}
+
+/**
+ * Passages' audio counted together, as one download: a file several of them play counts once (`UnitOffline.shared`).
+ * Adding the passages' own counts counted a key word's recording once for each passage of a book.
+ */
+export function countTogether(units: Iterable<Pick<UnitOffline, 'here' | 'toFetch' | 'notSent' | 'shared'>>): { here: number; toFetch: number; notSent: number } {
+  const own = { here: 0, toFetch: 0, notSent: 0 };
+  const shared = { here: new Set<string>(), toFetch: new Set<string>(), notSent: new Set<string>() };
+  for (const u of units) for (const k of ['here', 'toFetch', 'notSent'] as const) {
+    own[k] += u[k] - (u.shared?.[k].length ?? 0);
+    for (const hash of u.shared?.[k] ?? []) shared[k].add(hash);
+  }
+  return { here: own.here + shared.here.size, toFetch: own.toFetch + shared.toFetch.size, notSent: own.notSent + shared.notSent.size };
+}
+
+/**
+ * The audio files on this phone that each passage plays, by hash: its recordings and what it inherits, as its counts
+ * have them (`UnitOffline.here`). A file several passages play is named by each, so a caller adding sizes up counts
+ * it once.
+ */
+export function filesHereOf(plan: FilePlan, unitIds: Iterable<string>, present: ReadonlySet<string>): Map<string, string[]> {
+  const everywhere = plan.idx.everywhere.filter((hash) => present.has(hash));
+  const out = new Map<string, string[]>();
+  for (const unitId of unitIds) {
+    const files = new Set(everywhere);
+    for (const hash of unitHashes(plan, unitId)) if (present.has(hash)) files.add(hash);
+    out.set(unitId, [...files]);
+  }
+  return out;
 }
 
 /** The whole offline scope at a glance: how many kept passages are ready, and what is left to fetch. */

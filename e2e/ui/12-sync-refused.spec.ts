@@ -70,11 +70,11 @@ test('SYNC-019 Work refused after a role change is kept and shown @p0', async ({
   // The rest still syncs, so the status says so; "Not syncing" would be untrue.
   await expect(text(page, /^(Live|Connected)$/)).toBeVisible();
 
-  // Outside the Sync screen too (PLAN.md invariant 1): My Work's chip "Refused · n" and Me's Sync and offline row say it.
+  // Outside the Sync screen too (PLAN.md invariant 1): My Work's chip "Refused · n" and Me's Sync row say it.
   await toTab(page, 'work');
   await expect.soft(syncChip(page), 'My Work\'s chip says work was refused').toHaveAccessibleName(/, Refused · \d/, { timeout: 10_000 });
   await toTab(page, 'me');
-  await expect.soft(page.getByRole('button', { name: /^Sync and offline[.,]? Refused · \d/ }).locator('visible=true'), 'Me\'s Sync and offline row says work was refused')
+  await expect.soft(page.getByRole('button', { name: /^Sync[.,]? Refused · \d/ }).locator('visible=true'), 'Me\'s Sync row says work was refused')
     .toBeVisible({ timeout: 5_000 });
 
   // The refused version leaves the passage on this device; Device 2 never had it.

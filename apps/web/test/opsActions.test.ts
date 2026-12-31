@@ -1,7 +1,7 @@
 import { readBeside } from '../../../scripts/testFiles';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
+vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {}, DurableObject: class {} }));
 const { ACTION_NAMES, act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
 const { CHANNELS, signState } = await import('../../../server/youtube');
 type Deps = Parameters<typeof act>[0];
@@ -28,7 +28,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
   const runs: string[] = [];
   return {
     rows, done, runs,
-    startRun: async (workflow) => { runs.push(workflow); return 'started'; },
+    startRun: async (workflow, inputs) => { runs.push(inputs ? `${workflow} ${JSON.stringify(inputs)}` : workflow); return 'started'; },
     whoIs: async (token) => (token === 'aal2' ? { profileId: VIEWER, aal: 'aal2' } : token === 'aal1' ? { profileId: VIEWER, aal: 'aal1' } : null),
     globalViewerOn: async (_profile, aal) => aal === 'aal2',
     setFeedbackStatus: async (id, status) => { done.push(`feedback ${id} ${status}`); return id === FEEDBACK; },
@@ -36,6 +36,9 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     decideVerification: async (id, grant, profileId) => { done.push(`verification ${id} ${grant ? 'grant' : 'decline'} by ${profileId}`); return id === REQUEST ? (grant ? 'granted' : 'declined') : 'not_found'; },
     decideLanguageRequest: async (id, add, profileId) => { done.push(`language ${id} ${add ? 'add' : 'decline'} by ${profileId}`); return id === REQUEST ? (add ? 'added' : 'declined') : 'not_found'; },
     record: async (row) => { rows.push(row); },
+    contentRequest: async (a, by) => { done.push(`content ${a.do} ${a.id} by ${by}`); return a.id === REQUEST ? 'ok' : 'not_found'; },
+    assistantLimit: async (org, usd, by) => { done.push(`limit ${org} ${usd} by ${by}`); return org === 'gone' ? 'not_found' : 'ok'; },
+    contentFiles: async (id) => (id === REQUEST ? ['/api/content-files/x/zip'] : null),
     youtube: null,
     connectChannel: async (row) => { done.push(`connect ${row.language} ${row.channelId} ${row.title} ${row.refreshToken} by ${row.by} section ${row.section}`); },
     approveTutorials: async (items, by) => { done.push(`approve ${items.length} by ${by}`); return items.length; },
@@ -62,8 +65,13 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       done.push(`forward ${add ? 'add' : 'remove'} ${email} by ${by}`);
       return email === 'full@example.org' ? 'full' : email === 'on@example.org' ? (add ? 'exists' : 'removed') : add ? 'added' : 'missing';
     },
+    forwardKind: async (email, what, on) => {
+      done.push(`emails ${what} ${on} ${email}`);
+      return email === 'gone@example.org' ? 'missing' : on ? 'on' : 'off';
+    },
     instruct: async (row, by) => { done.push(`instruct ${JSON.stringify(row)} by ${by}`); return SUGGESTION; },
     instructIssue: async (issue, text, by) => { done.push(`issue ${issue} ${text} by ${by}`); return issue === 'LAN-284' ? SUGGESTION : issue === 'LAN-285' ? 'full' : 'not_found'; },
+    instructNamed: async (issue, text, by) => { done.push(`named ${issue} ${text} by ${by}`); return SUGGESTION; },
     resolveLines: async (lines, by) => { done.push(`resolve ${JSON.stringify(lines)} by ${by}`); return lines.length; },
     showLines: async (lines, by) => { done.push(`show ${lines.join(',')} by ${by}`); return lines.length; },
     askCard: async (row, by) => { done.push(`ask ${row.card} ${row.page} ${row.title} [${row.context}] ${row.text} by ${by}`); return row.card === 'page:full' ? 'full' : row.card === 'page:many' ? 'many' : SUGGESTION; },
@@ -82,6 +90,8 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       done.push(`suggestion ${id} ${decision} ${item ?? '-'} by ${by}`);
       return id === ANSWERED ? 'not_found' : decision === 'hide' ? 'hidden' : item ?? ITEM;
     },
+    saveMap: async (a, by) => { done.push(`map ${a.draft} ${a.name} ${a.version.id} after ${a.after} by ${by}`); return a.after === ANSWERED ? 'changed' : 'saved'; },
+    removeMap: async (id, by) => { done.push(`map off ${id} by ${by}`); return id === ITEM; },
     // Marks and Turn into an issue: reportActions.test.ts tests them.
     markReport: async () => 'marked', reportForIssue: async () => null, createIssue: async () => null, reportFiled: async () => 'filed',
     now: () => NOW,
@@ -116,15 +126,33 @@ describe('the ops dashboard\'s actions', () => {
     expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_setting', target: 'lookFilms=60', result: 'ok' }]);
   });
 
-  it('starts Claude\'s look or the filming now, and says when GitHub did not', async () => {
+  it('keeps a version of a drawn map for the team, says when somebody else saved first, and takes a draft off the list', async () => {
+    const save = { kind: 'map-save', draft: ITEM, name: ' Draft 1 ', version: { id: SUGGESTION, claude: false, name: null, what: ['Moved "Film"'] }, after: null, map: { v: 3, stages: [], areas: [] } };
+    for (const bad of [{ draft: 'x' }, { name: '' }, { name: 'x'.repeat(61) }, { version: { ...save.version, id: '1' } }, { version: { ...save.version, what: 'x' } }, { after: 'x' }, { map: [] }, { map: { stages: [], areas: [], x: 'y'.repeat(240_000) } }]) {
+      expect(parseAction({ ...save, ...bad })).toBeNull();
+    }
+    const d = deps();
+    expect(await act(d, 'aal2', save)).toEqual({ ok: true, result: 'saved' });
+    expect(await act(d, 'aal2', { ...save, after: ANSWERED })).toEqual({ ok: true, result: 'changed' });
+    expect(await act(d, 'aal2', { kind: 'map-remove', draft: ITEM })).toEqual({ ok: true, result: 'removed' });
+    expect(await act(d, 'aal2', { kind: 'map-remove', draft: ANSWERED })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done[0]).toBe(`map ${ITEM} Draft 1 ${SUGGESTION} after null by ${VIEWER}`);
+    expect((d.rows as { action: string; result: string; detail?: string }[]).map((r) => [r.action, r.result, r.detail])).toEqual([['map_save', 'ok', undefined], ['map_save', 'refused', 'changed'], ['map_remove', 'ok', undefined], ['map_remove', 'refused', 'not_found']]);
+  });
+
+  it('starts Claude\'s look, the filming or the changes that wait now, and says when GitHub did not', async () => {
     expect(parseAction({ kind: 'tutorial-start', what: 'guardrails' })).toBeNull();
     const d = deps();
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'look' })).toEqual({ ok: true, result: 'started' });
     expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'film' })).toEqual({ ok: true, result: 'started' });
-    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml']);
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'change' })).toEqual({ ok: true, result: 'started' });
+    expect(await act(d, 'aal2', { kind: 'tutorial-start', what: 'stuck' })).toEqual({ ok: true, result: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml', 'tutorials.yml', 'tutorial-review.yml {"changes":"true"}', 'stuck-look.yml']);
     expect(d.rows).toEqual([
       { profileId: VIEWER, action: 'tutorial_look', target: 'tutorial-review.yml', result: 'ok', detail: 'started' },
-      { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' }
+      { profileId: VIEWER, action: 'tutorial_film', target: 'tutorials.yml', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'run_job', target: 'tutorial-changes', result: 'ok', detail: 'started' },
+      { profileId: VIEWER, action: 'run_job', target: 'stuck-look', result: 'ok', detail: 'started' }
     ]);
     expect((await act(deps(), 'aal1', { kind: 'tutorial-start', what: 'look' })).ok).toBe(false);
     expect(await act(deps({ startRun: async () => 'refused_403' }), 'aal2', { kind: 'tutorial-start', what: 'look' })).toMatchObject({ ok: false, status: 502 });
@@ -207,6 +235,16 @@ describe('the ops dashboard\'s actions', () => {
     const r = await act(e, 'aal2', { kind: 'run', key: 'projection' });
     expect(r).toMatchObject({ ok: false, status: 502, error: 'It did not work (TypeError).' });
     expect(e.rows).toEqual([{ profileId: VIEWER, action: 'run_job', target: 'projection', result: 'error', detail: 'TypeError' }]);
+  });
+
+  it("sets the content assistant's dollars a day, for one organization or for all", async () => {
+    expect(parseAction({ kind: 'assistant-limit', org: '*', usd: 7.5 })).toEqual({ kind: 'assistant-limit', org: '*', usd: 7.5 });
+    for (const bad of [{ org: '*', usd: null }, { org: 'hope', usd: -1 }, { org: 'hope', usd: '5' }, { org: 'a b', usd: 5 }, { org: 'hope', usd: 2000 }]) expect(parseAction({ kind: 'assistant-limit', ...bad })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'assistant-limit', org: 'hope', usd: null })).toEqual({ ok: true, result: 'set' });
+    expect(await act(d, 'aal2', { kind: 'assistant-limit', org: 'gone', usd: 2 })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done).toEqual([`limit hope null by ${VIEWER}`, `limit gone 2 by ${VIEWER}`]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'assistant_limit', target: 'hope', result: 'ok', detail: 'same as all' }, { profileId: VIEWER, action: 'assistant_limit', target: 'gone', result: 'refused', detail: 'not_found' }]);
   });
 
   it('adds a missing language to the language list, or declines it, as the staff member who pressed it, and records it', async () => {
@@ -381,6 +419,14 @@ describe('an instruction on a user issue (docs/decisions/2026-11-18-an-admin-tel
     expect(aal1.runs).toEqual([]);
   });
 
+  it('sends a request of the map\'s chat to the agent team as a new issue with an instruction, by this person', async () => {
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'team-ask', title: 'Show the age', text: 'On each stage.' })).toEqual({ ok: true, result: 'LAN-580', run: 'started' });
+    expect(d.done).toContain(`named LAN-580 On each stage. by ${VIEWER}`);
+    expect(d.runs).toEqual(['user-issues.yml']);
+    expect(await act(deps(), 'aal1', { kind: 'team-ask', title: 'Show the age', text: 'On each stage.' })).toMatchObject({ ok: false, status: 403 });
+  });
+
   it('keeps the instruction when the watch cannot start now, and says why in the log', async () => {
     for (const [run, said] of [['no_token', 'no_token'], ['refused_403', 'refused_403'], [null, 'error']] as const) {
       const d = deps({ startRun: async () => { if (!run) throw new Error('down'); return run; } });
@@ -546,6 +592,9 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     });
     expect(parseAction({ ...instruct, problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST.toUpperCase(), REQUEST] }))
       .toMatchObject({ problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] });
+    // The stopped change it answers.
+    expect(parseAction({ ...instruct, answers: SUGGESTION.toUpperCase() })).toMatchObject({ kind: 'tutorial-instruction', answers: SUGGESTION });
+    expect(parseAction({ ...instruct, answers: 'x' })).toBeNull();
     // A note without instruct stays a note: an older dashboard's, or the free note.
     expect(parseAction({ ...instruct, instruct: false })).toMatchObject({ kind: 'tutorial-note' });
     for (const bad of [
@@ -556,12 +605,13 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     }
   });
 
-  it('keeps an instruction as an accepted change by this person, and records which', async () => {
+  it('keeps an instruction as an accepted change by this person, starts the run that makes it, and records both', async () => {
     const d = deps();
     const sent = { kind: 'tutorial-note', tutorial: 'answer-feedback', text: 'Change the script.', instruct: true, problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] };
-    expect(await act(d, 'aal2', sent)).toEqual({ ok: true, result: 'instructed' });
+    expect(await act(d, 'aal2', sent)).toEqual({ ok: true, result: 'instructed', run: 'started' });
+    expect(d.runs).toEqual(['tutorial-review.yml {"changes":"true"}']);
     expect(d.done).toEqual([`instruct ${JSON.stringify({ tutorial: 'answer-feedback', text: 'Change the script.', problem: 'Answer feedback (en): the film fails', language: 'en', inputs: [REQUEST] })} by ${VIEWER}`]);
-    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_note', target: 'answer-feedback', result: 'ok', detail: `instruction:${SUGGESTION}` }]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'tutorial_note', target: 'answer-feedback', result: 'ok', detail: `instruction:${SUGGESTION}:run:started` }]);
     const aal1 = deps();
     expect(await act(aal1, 'aal1', sent)).toMatchObject({ ok: false, status: 403 });
     expect(aal1.done).toEqual([]);
@@ -690,6 +740,22 @@ describe('the list that gets a copy of each report and contact email', () => {
     expect((d.rows as { action: string; target: string; result: string; detail?: string }[]).map((r) => [r.action, r.target, r.result, r.detail])).toEqual([
       ['forward_add', 'forward list', 'ok', undefined], ['forward_remove', 'forward list', 'ok', undefined], ['forward_add', 'forward list', 'refused', 'exists'],
       ['forward_add', 'forward list', 'refused', 'full'], ['forward_remove', 'forward list', 'refused', 'missing']
+    ]);
+  });
+});
+
+describe('the checkmarks of an address on that list', () => {
+  it('sets or clears one kind of email, and logs the kind and never the address', async () => {
+    expect(parseAction({ kind: 'forward-kind', email: ' Ana@Example.ORG ', what: 'comment', on: false })).toEqual({ kind: 'forward-kind', email: 'ana@example.org', what: 'comment', on: false });
+    for (const bad of [{ what: 'everything', on: true }, { what: 'comment', on: 'yes' }, { on: true }]) expect(parseAction({ kind: 'forward-kind', email: 'ana@example.org', ...bad })).toBeNull();
+    expect(parseAction({ kind: 'forward-kind', email: 'not an address', what: 'comment', on: true })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'ana@example.org', what: 'urgent', on: true })).toEqual({ ok: true, result: 'on' });
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'ana@example.org', what: 'comment', on: false })).toEqual({ ok: true, result: 'off' });
+    expect(await act(d, 'aal2', { kind: 'forward-kind', email: 'gone@example.org', what: 'email', on: true })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done.filter((x) => x.startsWith('emails'))).toEqual(['emails urgent true ana@example.org', 'emails comment false ana@example.org', 'emails email true gone@example.org']);
+    expect((d.rows as { action: string; target: string; result: string; detail?: string }[]).map((r) => [r.action, r.target, r.result, r.detail])).toEqual([
+      ['forward_kind_on', 'urgent', 'ok', undefined], ['forward_kind_off', 'comment', 'ok', undefined], ['forward_kind_on', 'email', 'refused', 'missing']
     ]);
   });
 });

@@ -4,7 +4,7 @@
 // term (FIA's, by a search, in a passage's text). Pure: no React, so it is
 // tested (test/keyTermsModel.test.ts, test/configModel.test.ts).
 import {
-  derivePassage, takesLinkingTerm, unitAncestry, unitTitle, type KeyTermView, type LanguageState, type PassageState
+  derivePassage, takesLinkingTerm, unitAncestry, unitTitle, unitParent, type KeyTermView, type LanguageState, type PassageState
 } from '@langquest-next/core';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
@@ -64,7 +64,7 @@ export function termDraftReady(draft: TermDraft): boolean {
 export function defineTermInput(
   state: LanguageState, draft: TermDraft, unitId: string | undefined, ids: { commandId: string; termId: string }
 ) {
-  const book = unitId ? state.units[unitId]?.parentUnitId ?? unitId : null;
+  const book = unitId ? unitParent(state, unitId) ?? unitId : null;
   const during = unitId && state.units[unitId] ? derivePassage(state, unitId, indexesFor(state)) : null;
   const duringTakeId = during?.draftTakeId ?? during?.latest?.takeId;
   return {

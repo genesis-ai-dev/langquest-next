@@ -28,6 +28,7 @@ const fake = vi.hoisted(() => {
 vi.mock('react', () => ({
   useState: <T,>(init: T | (() => T)) => [typeof init === 'function' ? (init as () => T)() : init, () => undefined],
   useRef: <T,>(value: T) => ({ current: value }),
+  useInsertionEffect: (run: () => void) => run(),
   useCallback: <T,>(fn: T) => fn,
   useEffect: (fn: () => unknown) => { fake.effects.push(fn); }
 }));

@@ -334,7 +334,8 @@ Expected:
   is five (P-CHECK drops off), and passages already on My Work are left out
   (P-SUBMITTED is under "Waiting on others": TRANS asked its Peer Review).
 - Each row's sub is the passage summary, for example "Not started" or
-  "Recorded · done", with step marks on the right for recorded passages.
+  "Recorded · done", with a green microphone and the step marks on the right
+  for recorded passages.
 - Tapping a row opens that passage.
 
 ### NAV-017 Nothing is waiting on you
@@ -890,7 +891,8 @@ Expected:
   My Work's alone, and on a phone where Share nearby's switch exists, the
   Share nearby button beside it (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
 - It opens Sync and offline from wherever it is; that screen's header has
-  it too, and Back returns to where it was opened.
+  it too, and Back returns to where it was opened. On the web the screen is
+  "Sync" (WEB-029).
 - On a phone, a screen with Back whose header buttons leave the title too
   little room shows the title on its own line under them. The Share nearby
   button, its sheet and that layout are checked on a phone; the web has no
@@ -908,6 +910,6 @@ Steps:
 
 Expected:
 - Offline, a small chip reads "Offline" beside the bell.
-- With the note waiting, it reads "1 to send".
+- With the note waiting, it reads "Offline, 1 passage waiting to upload".
 - Tapping the chip opens Sync (12 SYNC).
-- Back online, the chip goes away once the note is sent (G10.3).
+- Back online, the icon says so no more once the note is uploaded (G10.3).

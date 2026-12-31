@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { BACKGROUND_RPCS, BATTERY_RATE_MIN_SEC, batteryWords, buildLabel, jobSignals, signals, slowRpcs, type InstallSummary, type JobStat, type LanguageHealth } from '../server/diagSignals';
+import { BACKGROUND_RPCS, BATTERY_RATE_MIN_SEC, batteryWords, buildLabel, jobSignals, signals, slowRpcs, spentWords, type InstallSummary, type JobStat, type LanguageHealth } from '../server/diagSignals';
 
 // The hypotheses a report leads with. Each case is a cause we expect to
 // meet in the field, stated as the numbers it leaves behind.
@@ -246,6 +246,14 @@ describe('diagnostic signals', () => {
     expect(batteryWords(null)).toBeNull();
     expect(batteryWords({ batteryUsed: 1, batterySec: BATTERY_RATE_MIN_SEC - 1 })).toBe('1% of the battery over 10 min on battery');
     expect(batteryWords({ batteryUsed: 7, batterySec: 3 * 3600 })).toBe('7% of the battery over 180 min on battery, about 2.3% an hour');
+  });
+
+  // 2026-12-23: a session of 178 seconds for 26 files could not say what took the time.
+  it('says where nearby sessions\' time went and how much moved, and nothing for an app that did not say', () => {
+    expect(spentWords({ ms: 178_000 })).toBeNull();
+    expect(spentWords(null)).toBeNull();
+    expect(spentWords({ ms: 178_000, linkUpMs: 9_400, docsMs: 20_000, filesMs: 140_000, ownMs: 31_000, filesInKb: 5_120, filesOutKb: 0, textInKb: 300, textOutKb: 12 }))
+      .toBe('time bringing links up 9 s, on documents 20 s, on files 140 s, the phone\'s own work 31 s; files 5.0 MB in, 0 KB out, the rest 300 KB in, 12 KB out');
   });
 
   // 2026-11-25: a newcomer's phone came online, and nothing said when first contact went through.

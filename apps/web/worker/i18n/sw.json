@@ -138,7 +138,7 @@
       "manageTemplates": "Tengeneza na badilisha violezo vya maudhui, na chagua kiolezo cha maudhui cha lugha, kwa niaba yako",
       "manageFlows": "Tengeneza na badilisha mitiririko ya ukaguzi, na badilisha kaguzi za lugha, kwa niaba yako",
       "manageReference": "Ongeza na badilisha nyenzo za marejeo, na chagua kile ambacho timu ya kila lugha inapewa, kwa niaba yako",
-      "manageKeyWords": "Ongeza na badilisha maneno muhimu, sehemu zake, maneno muhimu ya pamoja ya shirika na viungo kati ya maneno, kwa niaba yako"
+      "manageKeyWords": "Ongeza na badilisha maneno muhimu, vipengele vyake, maneno muhimu ya pamoja ya shirika na viungo kati ya maneno, kwa niaba yako"
     }
   },
   "videos": {
@@ -177,5 +177,22 @@
     "sendFailed": "Haikutumwa. Jaribu tena.",
     "close": "Funga",
     "privacy": "Faragha"
+  },
+  "contentKey": {
+    "pageTitle": "Weka ufunguo",
+    "language": "Lugha",
+    "lead": "{{org}} inataka kuonyesha maudhui yake katika LangQuest, programu ya timu zinazotafsiri Biblia. LangQuest inahitaji ufunguo ili kusoma maudhui.",
+    "address": "Anwani ya tovuti au API",
+    "key": "Ufunguo",
+    "keyHint": "Ufunguo, au jina na nenosiri: jina:nenosiri",
+    "save": "Hifadhi ufunguo",
+    "private": "Hakuna anayeweza kusoma ufunguo baada ya kuuhifadhi. LangQuest inautumia kusoma maudhui haya tu.",
+    "saved": "Ufunguo umehifadhiwa",
+    "savedMore": "Tumewajulisha {{org}}. Unaweza kufunga ukurasa huu.",
+    "refused": "Anwani hii haikukubali ufunguo. Kagua ufunguo na anwani.",
+    "unreachable": "Anwani hii haikujibu. Kagua anwani.",
+    "gone": "Kiungo hiki hakifanyi kazi tena",
+    "goneMore": "Kiungo hufanya kazi mara moja, kwa siku 7. Mwombe aliyekituma kiungo kipya.",
+    "busy": "Majaribio mengi mno. Subiri dakika moja."
   }
 }

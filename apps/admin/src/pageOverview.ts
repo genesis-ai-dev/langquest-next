@@ -5,6 +5,7 @@
  * docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md changed
  * them): one screen that says what to act on. Four numbers of today against
  * their usual range; what the dashboard itself could not read, as one row;
+ * your list for today (pageDay.ts);
  * then the rows by who acts (Needs you, You decide, On its way, Watching),
  * most urgent first. A page whose work is a list of its own (User issues,
  * Research, Tutorial videos) is one row of You decide with how many of its
@@ -16,6 +17,8 @@
  * guess. Plain JavaScript run inside page.ts's script after pageStart.ts and
  * pageFixes.ts; everything shown is escaped.
  */
+
+import { DAY_HTML } from './pageDay';
 
 /** The Overview's look, inside page.ts's style element. */
 export const OVERVIEW_CSS = String.raw`
@@ -77,6 +80,7 @@ export const OVERVIEW_HTML = String.raw`
     <div id="start" hidden>
       <section class="stiles" id="start-tiles" aria-label="Today"></section>
       <div class="alerts own" id="start-own" aria-label="What the dashboard itself could not do" hidden></div>
+      ${DAY_HTML}
       <section class="sblock" aria-labelledby="ov-attention">
         <div class="sh"><h2 id="ov-attention">Needs you</h2><span class="cnt need" id="ov-need-n" hidden></span><span class="sp"></span></div>
         <div class="alerts" id="start-you"></div>
@@ -114,21 +118,20 @@ function unreadSaid(parts) {
 const RUN_ENDED = /ended before it wrote its verdict/;
 /**
  * The user issues that wait on a person, by what waits (each list is the issues' rows): a fix to read, an
- * issue where Claude stopped, one whose problem is gone from the page, and those where Claude's run ended
- * with no verdict. ways: each issue with its way (pageIssues.ts issueWay) and the agent team's record.
+ * issue where Claude stopped or asks a question, and those where Claude's run ended with no verdict. ways: each issue with its way (pageIssues.ts issueWay) and the agent team's record.
  */
 function issuesYou(ways) {
-  const out = { read: [], stopped: [], gone: [], ended: [] };
+  const out = { read: [], stopped: [], ended: [] };
   for (const w of ways) {
     if (w.way.tab !== 'you') continue;
-    (w.way.gone ? out.gone : w.way.pr ? out.read : w.fix && RUN_ENDED.test(w.fix.why || '') ? out.ended : out.stopped).push(w.row);
+    (w.way.pr ? out.read : w.fix && RUN_ENDED.test(w.fix.why || '') ? out.ended : out.stopped).push(w.row);
   }
   return out;
 }
 /** issuesYou in a few words: "5 fixes to read · 4 where Claude stopped". */
 function issuesYouSaid(y) {
   const n = (list, one, many) => list.length ? list.length + ' ' + (list.length === 1 ? one : many) : '';
-  return [n(y.read, 'fix to read', 'fixes to read'), n(y.stopped, 'where Claude stopped', 'where Claude stopped'), n(y.gone, 'whose problem is gone from the page', 'whose problem is gone from the page'),
+  return [n(y.read, 'fix to read', 'fixes to read'), n(y.stopped, 'where Claude stopped', 'where Claude stopped'),
     n(y.ended, 'where Claude\'s run ended with no answer', 'where Claude\'s run ended with no answer')].filter(Boolean).join(' · ');
 }
 
@@ -406,6 +409,7 @@ function drawStart() {
   const chips = plan.watch.flatMap((r) => r.alerts.map((a) => '<a class="chip watch" href="' + esc(cardHref(r.group, lineCardId(a))) + '">' + esc(lineWords(a.text).title.replace(/\.$/, '')) + '<small>' + esc(titleOf(r.group)) + '</small></a>'));
   if (claude.level === 'watch') chips.unshift('<a class="chip watch" href="#g/access">Frontier Claude plan: ' + esc(claude.said.replace(/\.$/, '')) + '<small>Keys and access</small></a>');
   redraw($('start-watch'), chips.join('') || none('Nothing to watch.'));
+  drawDay();
   drawResolved();
   drawTiles();
 }

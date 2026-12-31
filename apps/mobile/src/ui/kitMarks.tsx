@@ -1,5 +1,5 @@
 // Marks: badges, bars, empty states, a kind's state, notes and banners. Part of the kit (kit.tsx).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Text } from './text';
 import type { KindState } from '@langquest-next/core';
@@ -42,7 +42,7 @@ export function ProgressBar(props: { value: number; color?: string; height?: num
 export function MovingBar(props: { color?: string; height?: number }) {
   const h = props.height ?? 6;
   const [width, setWidth] = useState(0);
-  const x = useRef(new Animated.Value(0)).current;
+  const [x] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(x, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }));
     loop.start();
@@ -86,39 +86,33 @@ export function EmptyState(props: { icon?: IconName; title: string; sub?: string
   );
 }
 
-function stateStyle(state: KindState): { icon?: IconName; fg: string; bg: string; ring?: string } {
+/** What a small round mark can say: a check's state, a passage's recording, or a step whose checks are only partly done. */
+type MarkState = KindState | 'recorded' | 'partly';
+
+function stateStyle(state: MarkState): { icon?: IconName; fg: string; bg: string; ring?: string; half?: string } {
   switch (state) {
+    case 'recorded': return { icon: 'mic', fg: C.white, bg: C.green };
+    // Half full, so it reads without its colour: between the empty ring and the full tick.
+    case 'partly': return { fg: C.green, bg: C.card, ring: C.green, half: C.green };
     case 'approved': return { icon: 'check', fg: C.white, bg: C.green };
     case 'addressed': return { icon: 'check', fg: TINT.greenText, bg: TINT.green, ring: C.green };
     case 'suggestions': return { icon: 'chat', fg: C.white, bg: C.amber };
     case 'asked': return { icon: 'clock', fg: C.primary, bg: C.light, ring: C.primary };
     case 'skipped': return { icon: 'skip', fg: TINT.grayText, bg: TINT.gray };
-    case 'locked': return { icon: 'lock', fg: C.faint, bg: TINT.gray };
-    case 'todo': return { fg: C.muted, bg: C.card, ring: C.border };
+    case 'locked': return { icon: 'lock', fg: TINT.grayText, bg: TINT.gray };
+    case 'todo': return { fg: C.muted, bg: C.card, ring: C.faint };
   }
 }
 
-/** One kind's state as a small round mark: colour and icon, never colour alone. */
-export function StateMark(props: { state: KindState; size?: number }) {
+/** One state as a small round mark: colour and shape or icon, never colour alone. */
+export function StateMark(props: { state: MarkState; size?: number }) {
   const s = stateStyle(props.state);
   const size = props.size ?? 18;
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: s.bg, alignItems: 'center', justifyContent: 'center',
-      borderWidth: s.ring ? 1.5 : 0, borderColor: s.ring }}>
+      overflow: 'hidden', borderWidth: s.ring ? 1.5 : 0, borderColor: s.ring }}>
+      {s.half ? <View style={{ position: 'absolute', start: 0, top: 0, bottom: 0, width: '50%', backgroundColor: s.half }} /> : null}
       {s.icon ? <Ico name={s.icon} size={Math.round(size * 0.6)} color={s.fg} strokeWidth={3} /> : null}
-    </View>
-  );
-}
-
-/** A row of marks, one per kind, grouped by step; a checkpoint step is outlined. */
-export function StepMarks(props: { steps: { kinds: { kindId: string; state: KindState }[]; checkpoint?: boolean }[]; size?: number }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
-      {props.steps.map((st, i) => (
-        <View key={i} style={[{ flexDirection: 'row', gap: 3 }, st.checkpoint ? { padding: 2, borderRadius: 99, borderWidth: 1, borderColor: C.border } : null]}>
-          {st.kinds.map((k) => <StateMark key={k.kindId} state={k.state} size={props.size ?? 16} />)}
-        </View>
-      ))}
     </View>
   );
 }

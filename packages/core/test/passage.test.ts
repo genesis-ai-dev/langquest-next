@@ -92,8 +92,8 @@ describe('passage record', () => {
     const s = derivePassage(p.state(), 'john3');
     expect(s.versions.map((v) => v.n)).toEqual([1]);
     expect(s.next?.step.kindIds).toEqual(['peer', 'bt']);
-    const next = passageSummary(s, 'akol');
-    expect(next.key === 'next' && stepName(deriveKinds(p.state()), next.step)).toBe('Peer Review + Back Translation');
+    expect(passageSummary(s, 'akol')).toEqual({ key: 'next', kindIds: ['peer', 'bt'] });
+    expect(stepName(deriveKinds(p.state()), s.next!.step)).toBe('Peer Review + Back Translation');
   });
 
   it('a version exists only when content changes, and later versions say what changed', () => {

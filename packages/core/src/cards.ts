@@ -21,7 +21,16 @@ interface CardIndex {
   byUnit: Map<string, Recording[]>;
   /** A cleaned file's part as recorded, by the cleaned file (decisions.md 176). */
   cleanedFrom: Map<string, { unitId: string; hash: string }>;
+  /** Files someone brought in from a computer (`BROUGHT_IN`). */
+  broughtIn: Set<string>;
 }
+
+/**
+ * A recording whose id starts so was a sound file that an organization brought
+ * in, not one made in the app (docs/own-content.md, Recordings). The id is on
+ * the record, so what it says stays true.
+ */
+export const BROUGHT_IN = 'upload:';
 
 const indexes = new WeakMap<LanguageState, { revision: number; index: CardIndex }>();
 
@@ -29,11 +38,12 @@ function cardIndex(state: LanguageState): CardIndex {
   const revision = stateRevision(state);
   const hit = indexes.get(state);
   if (hit && hit.revision === revision) return hit.index;
-  const index: CardIndex = { first: new Map(), durationMs: new Map(), byUnit: new Map(), cleanedFrom: new Map() };
-  for (const recording of Object.values(state.recordings)) {
+  const index: CardIndex = { first: new Map(), durationMs: new Map(), byUnit: new Map(), cleanedFrom: new Map(), broughtIn: new Set() };
+  for (const [id, recording] of Object.entries(state.recordings)) {
     const list = index.byUnit.get(recording.unitId);
     if (list) list.push(recording); else index.byUnit.set(recording.unitId, [recording]);
     for (const card of recording.cards) {
+      if (id.startsWith(BROUGHT_IN)) index.broughtIn.add(card.hash);
       if (!index.first.has(card.hash)) index.first.set(card.hash, card);
       if (card.durationMs && !index.durationMs.has(card.hash)) index.durationMs.set(card.hash, card.durationMs);
     }
@@ -60,6 +70,11 @@ export function recordedCard(state: LanguageState, hash: string): Card | undefin
 /** How long this file plays, from the first recording that says; 0 when none does. */
 export function recordedDurationMs(state: LanguageState, hash: string): number {
   return cardIndex(state).durationMs.get(hash) ?? 0;
+}
+
+/** Was this file brought in from a computer, and not recorded in the app? */
+export function isBroughtIn(state: LanguageState, hash: string): boolean {
+  return cardIndex(state).broughtIn.has(hash);
 }
 
 /** A passage's recordings, in the order they were added. */

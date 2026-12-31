@@ -65,6 +65,7 @@ import { HelpBadge, HelpClip, HelpQuiet } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { Banner, EmptyState, Header, Ico, LinkBtn, Screen, SmallBtn } from '../ui/kit';
+import { RevealScroll } from '../ui/RevealScroll';
 import { txt } from '../ui/textStyles';
 import { ReferenceRecordings } from '../passage/passageSourceAudio';
 import { passageCrumbs, versionTitle, type PassageView } from '../passage/passageView';
@@ -140,7 +141,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
   const { state, unitId, languageId, p } = v;
   const me = ctx.session.actorId;
   const {
-    latest, nextN, isFirst, mine, draft, startFrom, startCards, name, rootRef,
+    latest, nextN, isFirst, mine, draft, startFrom, startCards, name, root,
     list, pending, locked, lockedYours, changed, recorderGroupTitle, split, setSplit, publishParam, setConfirming, doneOpen,
     rec, loop, session, recording, composeError, setComposeError, saving, blocked,
     remove, askingAll, setAskingAll, removeAll, move, cleaningUp, setCleaningUp, keepCleanUp, dragScroll, undoRedo,
@@ -220,7 +221,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
       <PublishScreen ctx={ctx} v={v} n={nextN} first={isFirst} cards={list} totalMs={totalMs(parts.map((x) => x.durationMs))}
         bible={bible.option?.abbreviation} busy={publishing} answers={answers} tied={canTie ? tied.size : 0}
         {...(revising ? { revisingKind: checkName(revising.kindId, v.kinds) } : {})}
-        draftKey={draftKey('publish', me, languageId, unitId, rootRef.current ?? 'new')}
+        draftKey={draftKey('publish', me, languageId, unitId, root ?? 'new')}
         next={nextUp ? { kinds: nextUp.kinds, ...(nextUp.pick ? { pick: nextUp.pick } : {}), targets, selfCheck } : null}
         onClose={() => (publishParam ? ctx.back() : setConfirming(false))} onDone={publish} />
     );
@@ -264,7 +265,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
                   })} />
                 </HelpQuiet>
               ) : (
-              <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.paneBody} keyboardShouldPersistTaps="handled">
+              <RevealScroll style={{ flex: 1 }} contentContainerStyle={styles.paneBody} keyboardShouldPersistTaps="handled">
                 {chip === 'guide' && study && guide ? (
                   <>
                     <GuideStep key={study.steps[step]!.step.id} ctx={ctx} v={v} guide={guide} status={study.steps[step]!} spoken={!shows.guideText && shows.guideAudio} read={shows.guideText}
@@ -286,7 +287,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
                 ) : chip === 'earlier' ? (
                   <EarlierPane ctx={ctx} v={v} from={revising ? (s) => s === revising.kindId || earlierFrom(s) : earlierFrom} {...(revising ? { focusReviewId: revising.id } : {})} />
                 ) : null}
-              </ScrollView>
+              </RevealScroll>
               )}
             </HelpClip>
           </View>

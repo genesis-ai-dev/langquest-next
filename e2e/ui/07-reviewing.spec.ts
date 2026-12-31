@@ -5,7 +5,7 @@
 // Preconditions name, through the real server as the person who would.
 //
 // Passages here (the world's own; other files have theirs):
-// - P-SUBMITTED: REV-001 to 003 (looks good), then Version 2 for REV-011's Background.
+// - P-SUBMITTED: REV-001, 002 and 075 (nothing sent), REV-003 (looks good), then Version 2 for REV-011's Background.
 // - P-Q1: Version 1 (REV-004/005 needs changes), kept in REV-043/044, fixed in REV-048.
 // - P-Q2: Versions 1 and 2 (2 said by voice): REV-006 needs changes, REV-042 fix (Version 3), REV-045 keep.
 // - P-Q3: Version 1: REV-007 needs changes with a retelling; back translation REV-034 to 039; REV-046.
@@ -20,6 +20,7 @@
 // - REV-052 to 056 (LAN-317): each a passage nobody recorded, with a version REV's device does not hold.
 // - REV-074 (LAN-505): a passage nobody recorded, with TRANS's Version 1, reviewed across an update's restart.
 import type { Page } from '@playwright/test';
+import { asPhone } from '../asPhone';
 import {
   back, button, byId, deviceEvents, expect, expectNothingRefused, expectSent, field, primary,
   screenText, tab, test, text
@@ -33,7 +34,8 @@ import { clientAs, send } from './fixture';
 import { cardVerseEvents, checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
 import { caughtUp, keepOnDevice } from './sync-helpers';
-import { en, say as words } from './account-helpers';
+import { catalog, en, say as words } from './account-helpers';
+import { cutOff } from './17-a11y-helpers';
 import { closeSheet, openTeamRow, sheet } from './05-passage-helpers';
 
 // One world for the run, kept when a failed test restarts the worker (reviewing-helpers.ts useRunWorld).
@@ -112,6 +114,26 @@ test('REV-002 My Work\'s check row opens the same screen', async ({ page }) => {
   await byId(page, 'header-close').click();
   await expect(text(page, 'Next for you')).toBeVisible();
   await expect(tab(page, 'work')).toBeVisible();
+});
+
+// Before REV-003, which finishes the check it opens. It sends nothing.
+test('REV-075 The retelling row shows its whole title in Tagalog', async ({ page }) => {
+  const tl = catalog('tl');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'tl'));
+  await open(page, world(), 'REV', { path: '/work' });
+  // My Work's row for the check REV was asked for, by its verses: the words around them are Tagalog.
+  const verses = label('P-SUBMITTED').replace(/^.* /, '');
+  await visible(page.getByRole('button').filter({ hasText: verses })).last().click();
+  await expect(primary(page)).toHaveText(words(tl, 'review.capture.next.decide'));
+  await primary(page).click();
+  await button(page, words(tl, 'review.screen.needsChanges')).click();
+  const title = words(tl, 'review.screen.recordListenerRetelling');
+  await expect(text(page, title)).toBeVisible();
+  // The phone's width, and a small phone's (decision 139).
+  for (const width of [430, 360]) {
+    await page.setViewportSize({ width, height: 932 });
+    expect((await cutOff(page)).map((c) => c.text), `words cut off at ${width}`).toEqual([]);
+  }
 });
 
 test('REV-003 Looks good @p0', async ({ page, browser }) => {
@@ -611,6 +633,7 @@ test('REV-021 Nothing to review yet', async ({ page }) => {
 });
 
 test('REV-022 Review offline', async ({ page, context }) => {
+  await asPhone(page);
   await open(page, world(), 'REV');
   await startCheck(page, 'P-S');
   await byId(page, 'header-close').click();
@@ -628,6 +651,7 @@ test('REV-022 Review offline', async ({ page, context }) => {
 });
 
 test('REV-023 A review the server refuses is not lost silently', async ({ page, context }) => {
+  await asPhone(page);
   const w = world();
   await publishVersion(w, 'TRANS', 'P-Q4', { parts: 2 });
   await open(page, w, 'REV');
@@ -728,6 +752,8 @@ const FEEDBACK = 'Or type it — what worked, what didn\'t';
 
 /** REV on the record of a passage of TRANS's that REV's device holds the events of, and not the audio. */
 async function onUnkeptRecord(page: Page, label: string): Promise<void> {
+  // The line that says it is not kept is a phone's.
+  await asPhone(page);
   await open(page, world(), 'REV');
   await caughtUp(page, world(), 'REV');
   await openLabel(page, label);
@@ -1187,6 +1213,7 @@ test('REV-041 Record a fix answers the feedback with Version 2 @p0', async ({ pa
 });
 
 test('REV-042 Record a fix offline', async ({ page, context }) => {
+  await asPhone(page);
   await open(page, world(), 'TRANS');
   await openRecord(page, world(), 'P-Q2');
   // Kept on the device first: a fix starts from Version 2's parts, and a draft with a part that is not here is

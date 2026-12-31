@@ -2,9 +2,15 @@
 import type { Ctx } from '../shell/ctx';
 import type { WaitingWork } from '@langquest-next/sync';
 import { t } from '../i18n';
-import { waitingHere, workCount } from './uploadsModel';
+import { C } from '../ui/theme';
+import { workCount } from './uploadsModel';
 
-export type SyncStanding = 'live' | 'checking' | 'offline' | 'refused' | 'tooOld' | 'signIn';
+/**
+ * `connected`: the server answers, but its live channel is down, so changes are asked for every few minutes.
+ * `checking`: nothing has said yet whether it answers. The two were one, which the Sync screen called "Connected"
+ * and the icon's help "looking for a connection".
+ */
+export type SyncStanding = 'live' | 'connected' | 'checking' | 'offline' | 'refused' | 'tooOld' | 'signIn';
 
 /**
  * An app below the minimum version is its own standing, not "refused" (UI
@@ -18,7 +24,9 @@ export function syncStanding(p: Ctx['language'], signInBlocked = false): SyncSta
   if (p.refused) return 'refused';
   if (p.tooOld) return 'tooOld';
   if (p.online === false) return signInBlocked ? 'signIn' : 'offline';
-  return p.live ? 'live' : 'checking';
+  if (p.live) return 'live';
+  // Before an organization has a language no stream syncs, so none will answer: not said as a check that never ends.
+  return p.online === null && p.languageId ? 'checking' : 'connected';
 }
 
 /**
@@ -35,18 +43,31 @@ export function iconStanding(p: Ctx['language'], signInBlocked = false): SyncSta
 /**
  * Each state's own glyph, so none rests on the dot's colour alone (PLAN
  * section 12, WCAG 1.4.1; UI audit, finding 83): a cloud with a tick when
- * live, a plain cloud while checking, a struck-out one offline, one with
- * a warning when the server refused something, and one with a down arrow
- * when the app must update to receive.
+ * live, a plain cloud while connected without the live channel or still
+ * checking, a struck-out one offline, one with a warning when the server
+ * refused something, and one with a down arrow when the app must update to
+ * download the team's changes.
  */
 export function standingIcon(s: SyncStanding): 'onPhone' | 'cloud' | 'notOnPhone' | 'cloudAlert' | 'cloudDown' {
-  return s === 'live' ? 'onPhone' : s === 'checking' ? 'cloud' : s === 'offline' ? 'notOnPhone' : s === 'tooOld' ? 'cloudDown' : 'cloudAlert';
+  return s === 'live' ? 'onPhone' : s === 'connected' || s === 'checking' ? 'cloud' : s === 'offline' ? 'notOnPhone' : s === 'tooOld' ? 'cloudDown' : 'cloudAlert';
 }
+
+/** The dot beside the state, on the icon and on Sync and offline: green live, grey connected or checking, amber where the person can act, red refused. */
+export const STANDING_COLOR: Record<SyncStanding, string> = {
+  live: C.green, connected: C.faint, checking: C.faint, offline: C.amber, refused: C.red, tooOld: C.amber, signIn: C.amber
+};
 
 /** The state in a word or two ("Live", "Offline"), the button's spoken name. */
 export function standingTitle(s: SyncStanding): string {
-  return s === 'live' ? t('account.sync.standing.live') : s === 'offline' ? t('account.sync.standing.offline')
-    : s === 'signIn' ? t('account.sync.standing.signIn') : s === 'checking' ? t('account.sync.standing.checking') : s === 'tooOld' ? t('account.sync.standing.tooOld') : t('account.sync.standing.refused');
+  switch (s) {
+    case 'live': return t('account.sync.standing.live');
+    case 'connected': return t('account.sync.standing.connected');
+    case 'checking': return t('account.sync.standing.checking');
+    case 'offline': return t('account.sync.standing.offline');
+    case 'signIn': return t('account.sync.standing.signIn');
+    case 'tooOld': return t('account.sync.standing.tooOld');
+    case 'refused': return t('account.sync.standing.refused');
+  }
 }
 
 export let previewCount: number | null = null;
@@ -69,31 +90,31 @@ export function previewSyncRing() {
 }
 
 /**
- * What the sync icon counts. Its number and name say what this device holds for the server as
+ * What the sync icon shows. Its number and name say what this device holds for the server as
  * people count their work (docs/decisions/2026-12-01-sync-counts-work-by-passage.md): passages
  * with work waiting, a teammate's held here among them, since this phone would upload them
  * (docs/nearby-sync-plan.md 5.8), and things done about no passage, the language's and the
- * organization's, one each, and the organization's other languages' waiting here; the upload
- * bar says the same (waitingHere). The sign-out check still counts
- * events and the person's own recordings (`useUnsent`). Its ring turns for anything in flight,
- * recordings still coming down too, so a phone that is still receiving never looks done. The
- * Sync screen splits the two ("To send", "To receive").
+ * organization's, one each, and the organization's other languages' waiting here (waitingHere).
+ * The sign-out check still counts events and the person's own recordings (`useUnsent`). Its ring
+ * goes by all that is in flight, files coming down too, and turns only while some of it moves
+ * (syncRing.ts).
  */
-export function iconCounts(s: { work: WaitingWork; orgWork: number; pendingDown: number }, elsewhere: readonly { work: WaitingWork }[] = []): { toSend: number; inFlight: number } {
-  const toSend = workCount(waitingHere(s, elsewhere));
-  return { toSend, inFlight: toSend + s.pendingDown };
+export function iconCounts(work: WaitingWork, down: { files: number }): { toUpload: number; inFlight: number } {
+  const toUpload = workCount(work);
+  return { toUpload, inFlight: toUpload + down.files };
 }
 
 /**
- * What comes down to this device now, counted as a book's download counts its files
- * (offlineModel.ts `groupProgress`): the language's recordings the transfer worker still has to
- * fetch (`pendingDown`), and the kept passages' study files and chapters of reference audio coming
- * down now (study/studyFiles.ts, referenceCounts.ts). A passage kept by being asked to
- * record it brings all three, and the screen showed only the first: its recordings came in a few
- * seconds, and the Downloads line said "Up to date" while its book counted the rest coming
- * (Caleb, 2026-12-03). `moving`: a file is being fetched now, so the scene's packages come down.
+ * What comes down to this device now, for every kept passage: the recordings the transfer worker
+ * still has to fetch (`pendingDown`), and the study files, chapters of reference audio and Bible
+ * text coming down now (study/studyFiles.ts, referenceCounts.ts, bibleTextCounts.ts). A passage
+ * kept by being asked to record it brings all of them (Caleb, 2026-12-03). `moving`: a file is
+ * being fetched now, which every screen that says "Downloading" goes by. Offline nothing comes
+ * down, so there is nothing to count: the icon read "Offline, receiving files" while recordings
+ * were left to fetch (2026-12-23).
  */
-export function downloadsNow(o: { pendingDown: number; recordingsMoving: boolean; study: number; reference: number }): { recordings: number; files: number; moving: boolean } {
-  const files = o.pendingDown + o.study + o.reference;
-  return { recordings: o.pendingDown, files, moving: o.recordingsMoving || o.study + o.reference > 0 };
+export function downloadsNow(o: { online: boolean; pendingDown: number; recordingsMoving: boolean; study: number; reference: number; text: number }): { files: number; moving: boolean } {
+  if (!o.online) return { files: 0, moving: false };
+  const material = o.study + o.reference + o.text;
+  return { files: o.pendingDown + material, moving: o.recordingsMoving || material > 0 };
 }

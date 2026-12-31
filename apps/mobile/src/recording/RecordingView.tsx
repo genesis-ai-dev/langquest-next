@@ -33,7 +33,7 @@ type Recorder = ReturnType<typeof useRecorder>;
 
 /** Pulses while capturing; with reduce motion on, it is simply bright. */
 function PulsingDot(props: { on: boolean }) {
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [pulse] = useState(() => new Animated.Value(1));
   const still = useReduceMotion();
   useEffect(() => {
     if (!props.on) { pulse.setValue(0.4); return; }
@@ -50,20 +50,16 @@ function PulsingDot(props: { on: boolean }) {
 
 /** Time spent recording this session, not counting time paused for the source. Ticks on its own. */
 function Elapsed(props: { running: boolean; color: string }) {
+  const [ms, setMs] = useState(0);
   const total = useRef(0);
-  const since = useRef<number | null>(null);
-  const [, tick] = useState(0);
   useEffect(() => {
     if (!props.running) return;
-    since.current = Date.now();
-    const id = setInterval(() => tick((n) => n + 1), 1000);
-    return () => {
-      clearInterval(id);
-      if (since.current !== null) total.current += Date.now() - since.current;
-      since.current = null;
-    };
+    const since = Date.now();
+    const before = total.current;
+    const look = () => { total.current = before + Date.now() - since; setMs(total.current); };
+    const id = setInterval(look, 1000);
+    return () => { clearInterval(id); look(); };
   }, [props.running]);
-  const ms = total.current + (since.current !== null ? Date.now() - since.current : 0);
   return <Text style={[styles.time, { color: props.color }]} accessibilityLabel={t('recording.vad.recordedFor', { time: mmss(ms) })}>{mmss(ms)}</Text>;
 }
 

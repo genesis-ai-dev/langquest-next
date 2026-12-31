@@ -46,7 +46,7 @@ function LanguoidLinkSheet(props: { ctx: Ctx; visible: boolean; onClose: () => v
     <Sheet visible={visible} title={props.linked ? t('org.link.titleAgain', { name: props.name }) : t('org.link.title', { name: props.name })} onClose={props.onClose}
       sub={t('org.link.sub', { name: props.name })}
         problem={error ? <Banner icon="flag" tone="amber" title={t('org.link.failed')} body={error} /> : undefined}
-      footer={<PrimaryBtn label={t('org.link.linkIt')} icon="check" busy={busy} disabled={!picked} onPress={() => void link()} />}>
+      footer={<PrimaryBtn help={t('help.stock.linkIt')} label={t('org.link.linkIt')} icon="check" busy={busy} disabled={!picked} onPress={() => void link()} />}>
       <SearchField value={query} onChangeText={(q) => { setQuery(q); setPicked(null); }} placeholder={t('org.link.searchPlaceholder')} />
       <LanguoidPicker search={search} picked={picked} onPick={setPicked}
         unlisted={t('org.link.unlisted')} unreachable={t('org.link.unreachable')} />

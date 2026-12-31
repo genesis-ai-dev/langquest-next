@@ -12,11 +12,11 @@ export const NEARBY_MESSAGE_MAX = 1024 * 1024;
 
 export interface NearbyLink {
   readonly kind: 'wifi-direct' | 'hotspot' | 'awdl' | 'bluetooth' | 'memory';
-  /** False on 'bluetooth'. */
+  /** Whether it moves as many files as are wanted. False on 'bluetooth', which carries a few short recordings at most (`short-files`). */
   readonly canMoveFiles: boolean;
   /** One whole message, resolved when taken, so a full queue slows the sender. */
   send(message: Uint8Array): Promise<void>;
-  /** The next whole message, in order. Null once the other side closed cleanly. */
+  /** The next whole message, in order, also one that came before the link ended. Null once the other side closed cleanly. */
   receive(): Promise<Uint8Array | null>;
   /** The opening: an exact number of raw bytes with no frame, before `secure`. */
   sendOpening(bytes: Uint8Array): Promise<void>;
@@ -155,7 +155,8 @@ export interface NearbyRadio {
    * already gave keeps running.
    */
   host(kind: 'wifi-direct' | 'hotspot' | 'awdl', opts: HostOptions): Promise<HostDetails & HostedGroup>;
-  join(kind: 'wifi-direct' | 'hotspot' | 'awdl', details: HostDetails): Promise<NearbyLink>;
+  /** `deadlineMs`: how long it may take, the person's answer to a question among it; left out, the radio's own time. */
+  join(kind: 'wifi-direct' | 'hotspot' | 'awdl', details: HostDetails, deadlineMs?: number): Promise<NearbyLink>;
   stopAll(): Promise<void>;
 }
 

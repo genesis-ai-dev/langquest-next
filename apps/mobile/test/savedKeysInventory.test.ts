@@ -34,6 +34,7 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'source-audio:index': 'nearby',
   'source-audio:wants:': 'own',
   'study-files:nearby': 'own',
+  'study-files:nearby:newest': 'own',
   // The study addresses a source refused: a teammate's phone says them in step 7 (`links-refused`, 2026-12-01).
   'study-files:refused': 'nearby',
   'study-files:since': 'own',

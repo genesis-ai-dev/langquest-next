@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { OrgSnapshot } from './orgSnapshot';
 import type { JobRunner } from './jobs';
+import type { MapTalks } from './mapChat';
+import type { FlowLaunches } from './flowLaunches';
 import type { ForwardMailRpc } from './forwardReports';
 
 export interface Env {
@@ -8,6 +10,10 @@ export interface Env {
   ORG_SNAPSHOTS: DurableObjectNamespace<OrgSnapshot>;
   /** The job runner (jobs.ts, decisions.md 141): one object per server job, started by the cron. */
   JOBS: DurableObjectNamespace<JobRunner>;
+  /** The questions of the chat on the ops dashboard's map while they are answered (mapChat.ts): one object per question. */
+  MAP_TALKS: DurableObjectNamespace<MapTalks>;
+  /** The draft of that map that is on its way to be the approved flow (flowLaunches.ts): one object for all. */
+  FLOW_LAUNCHES: DurableObjectNamespace<FlowLaunches>;
   /**
    * The ops dashboard's Worker, langquest-next-admin (ops.ts, decisions.md 160).
    * Absent on a local Worker started without it.
@@ -18,10 +24,10 @@ export interface Env {
    * dashboard's lines that need a Linear issue, which the watch for user
    * issues hands to Claude (userIssues.ts). Absent where OPS is.
    */
-  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null>; places?(): Promise<[tutorial: string, language: string, places: string][] | null> };
+  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null>; places?(): Promise<[tutorial: string, language: string, places: string][] | null>; faults?(): Promise<{ line: string; title: string; text: string; link?: string }[]> };
   /**
-   * The invite email Worker's ForwardMail entrypoint (apps/invite-email/src/forward.ts): it sends the copies of
-   * reports and contact emails to the dashboard's list (forwardReports.ts). Absent on a local Worker: without it nothing
+   * The invite email Worker's ForwardMail entrypoint (apps/invite-email/src/forward.ts): it sends the
+   * emails to the team (forwardReports.ts). Absent on a local Worker: without it nothing
    * is copied.
    */
   MAIL?: ForwardMailRpc;
@@ -42,6 +48,10 @@ export interface Env {
   JOIN_RATE_LIMIT?: RateLimit;
   /** Per-address limit on what readers send from the public roadmap (roadmap.ts), signed out. */
   ROADMAP_RATE_LIMIT?: RateLimit;
+  /** Per-organization limit on the pages and files read from its own website or API (contentSources.ts). */
+  SOURCE_RATE_LIMIT?: RateLimit;
+  /** "true" lets the local stack read a site on this machine (scripts/web-dev-vars.ts); never set where the Worker is hosted. */
+  CONTENT_SOURCES_LOCAL?: string;
   SUPABASE_URL: string;
   /**
    * Where the job container reaches the database when that differs from the
@@ -114,6 +124,15 @@ export interface Env {
    */
   OPS_RUN_GITHUB_TOKEN?: string;
   /**
+   * OpenRouter's key, for the assistant that writes the rules of an organization's own content (contentAssistant.ts,
+   * docs/own-content.md). Optional (`npm run secrets`): without it the app shows no assistant and everything else of
+   * the page works. What each organization may use a day is in the database (content_assistant_limits).
+   */
+  OPENROUTER_API_KEY?: string;
+  /** Another service that answers as OpenRouter does, and the model asked there: plain vars, unset in production. */
+  OPENROUTER_URL?: string;
+  ASSISTANT_MODEL?: string;
+  /**
    * Nearby sync's signing key (nearby.ts, docs/nearby-sync-plan.md 5.12):
    * one compact Ed25519 JWK with its `kid`, made by
    * scripts/nearby-signing-key.sh. Optional (`npm run secrets`): without it,
@@ -130,6 +149,12 @@ export interface Env {
    * stays off without it.
    */
   BACKUP_SERVER_KEYS?: string;
+  /**
+   * Backblaze's key for the second copy of the recordings (docs/blobs.md), `<key id>:<application key>`,
+   * limited to its bucket and unable to delete, made by scripts/second-copy-key.sh. Optional
+   * (`npm run secrets`): the job that copies stays off without it.
+   */
+  SECOND_COPY_B2_KEY?: string;
 }
 
 let shared: { url: string; key: string; client: SupabaseClient } | undefined;

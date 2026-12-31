@@ -76,12 +76,14 @@ below); without it `/api/nearby/*` answers 503. `BACKUP_SERVER_KEYS` is
 optional too: the server's backup keys (The backup key, below); without it the
 job that opens an uploaded backup refuses each one, and phones whose build
 carries no `EXPO_PUBLIC_BACKUP_KEYS` offer no backup.
+`SECOND_COPY_B2_KEY` is optional the same way: Backblaze's key for the second
+copy of the recordings (The Backblaze key, below); without it nothing is copied.
 `npm run secrets` puts each where it is used, as `scripts/secrets.mjs`
 declares:
 
 | Destination | Gets |
 | --- | --- |
-| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` and `BACKUP_SERVER_KEYS` when it has them, and `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's, the job that opens an uploaded backup the backup keys (`docs/server-jobs.md`) |
+| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` and `BACKUP_SERVER_KEYS` when it has them, `OPENROUTER_API_KEY` when it has it (the content assistant, which is off without it, `docs/own-content.md`), `SECOND_COPY_B2_KEY` when it has it (the second copy of the recordings, `docs/blobs.md`), and `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's, the job that opens an uploaded backup the backup keys (`docs/server-jobs.md`) |
 | invite-email Worker | `INVITE_RELAY_SECRET` |
 | admin Worker | each provider token or key (`ADMIN_*`) when the file has them (`docs/admin.md`); `CLAUDE_READ_TOKEN_SHA256`, the SHA-256 of `CLAUDE_READ_TOKEN`, when the file has the token (`docs/production-reads.md`). Never the service-role key |
 | Hyperdrive `langquest-next-diag` | `DIAG_DATABASE_URL`, as the config's connection; the first run makes the config and writes its id into `apps/admin/wrangler.jsonc` to commit (`docs/admin.md`) |
@@ -211,8 +213,9 @@ To rotate, `--rotate` makes a new key and appends its public half; the old
 `kid` stays listed, so phones built before the rotation keep trusting what
 the old key signed (batches are carried for months). A key that is
 already there is kept without `--rotate`. Locally, `npm run web:dev`
-passes `NEARBY_SIGNING_KEY` and `NEARBY_CERT_KEYS` from your shell to the
-Worker when they are set (`scripts/web-dev-vars.ts`), never a hosted key.
+gives the Worker the local stack's own pair (The local stack's keys, below),
+or `NEARBY_SIGNING_KEY` and `NEARBY_CERT_KEYS` from your shell when both are
+set (`scripts/web-dev-vars.ts`), never a hosted key.
 
 ## The backup key
 
@@ -243,10 +246,42 @@ without being printed or written in plain text; `--rotate` reads the old list
 through a pipe (`dotenvx get`) and appends. It then sets
 `EXPO_PUBLIC_BACKUP_KEYS` with `env:update`, which commits the app's file and
 offers to push it to EAS. `scripts/backupKeys.test.ts` holds the script to
-this. Development has no backup key, as it has no nearby key: to try backups
-locally, make a pair with `node scripts/backup-keys.mjs make` (the public entry
-lands in the file `BACKUP_PUBLIC_OUT` names) and set both in your shell, never
-a hosted key.
+this. The local stack has a pair of its own (below). To use another, make it
+with `node scripts/backup-keys.mjs make` (the public entry lands in the file
+`BACKUP_PUBLIC_OUT` names) and set both in your shell, never a hosted key.
+
+## The Backblaze key
+
+`SECOND_COPY_B2_KEY`, `<key id>:<application key>`, lets the job `second-copy`
+add files to the second copy of the recordings (`docs/blobs.md`, The second
+copy). It is limited to the bucket `langquest-next-second-copy` and may list,
+read and add files there, never delete one.
+
+A person makes it once, on a machine with `.env.keys`: on
+[Backblaze](https://secure.backblaze.com/user_signin.htm), Application Keys,
+Generate New Master Application Key, then `npm run second-copy:key`, which asks
+for the master key (hidden, kept nowhere), makes the bucket, makes the limited
+key and proves that it cannot delete, commits the key encrypted into
+`.env.production`, and runs `npm run secrets -- production`. To replace the
+key, run it again, then remove the old key on Backblaze's page. The account
+needs a payment card: past 10 GB Backblaze refuses files without one.
+
+## The local stack's keys
+
+`scripts/local-feature-keys.mjs` holds a nearby signing pair and a backup pair
+for the local stack only, so Share nearby and Backup can be tried and tested
+there with nothing to set up. They are made from words in that file, so they
+are the same on every machine and secret from nobody: anyone who reads the
+repository can work them out. `scripts/localFeatureKeys.test.ts` fails when a
+hosted environment's file names one, or when anything but these two uses them:
+
+- the local Worker and its job containers (`scripts/web-dev-vars.ts`);
+- the phone test build (`scripts/maestro-build.mjs`, `npm run test:ui:build`).
+
+A dev client on Metro has neither public half, so it offers neither feature
+until the shell that runs Metro has them: `npm run local-feature-keys` prints
+the lines. An organization still needs the feature turned on
+(`npm run org-feature -- grant <org> backup`).
 
 ## The App Store key
 

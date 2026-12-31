@@ -41,6 +41,12 @@ describe('the public roadmap', () => {
     expect(await roadmapPage('en', null).text()).toContain('The roadmap did not load.');
   });
 
+  it('shows a finished item\'s picture on the Done tab, and none for an item without one', async () => {
+    const done = async (picture: number | null) => (await roadmapPage('en', [item(B, 'done', 'Undo', picture)]).text()).match(/<ol class="done">.*?<\/ol>/s)![0];
+    expect(await done(3)).toContain(`<img class="pic" src="/roadmap/p/${B}?v=3" alt="" loading="lazy"`);
+    expect(await done(null)).not.toContain('<img');
+  });
+
   it('keeps only items the database described whole', () => {
     const good = item(A, 'planned', 'Map');
     expect(roadmapItems([good, { ...good, id: 'x' }, { ...good, state: 'hidden' }, { ...good, title: '' }, { ...good, picture: 'big' }, null])).toEqual([good]);

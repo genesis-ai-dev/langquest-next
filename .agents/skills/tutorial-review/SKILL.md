@@ -102,7 +102,9 @@ with their pull requests). A film is not an input either.
 `.tutorial-review/to-answer.json`: the failed and held films this look must
 answer (step 4): `tutorial`, `language`, `tonight`, `at`, `held`, and
 `notOnYouTube: true` when YouTube has no film of that video in that language
-yet. Those come first, then the videos with the most such films.
+yet. Those come first, then the videos with the most such films. `waiting`:
+the ids of older suggestions about that video that wait for an answer, or
+whose change stopped. The film is newer than they are (step 4).
 
 `.tutorial-review/films/<language>/<video>/`, the pictures of that film run
 in each of those languages (none for a language whose run kept none):
@@ -159,6 +161,18 @@ English line.
    - **The same fault in several languages is ONE suggestion with no
      `language`**, and its detail names the languages. A fault in one
      language's words is one with that `language`.
+   - **A film with `waiting`** may show the fault those suggestions name, or
+     another. Look at this film's own pictures and reasons first. The same
+     fault: put the film in `sameFault`, `{ "tutorial": "...", "language":
+     "...", "suggestion": "<that one's id>" }`, and write no new suggestion.
+     Another fault: a new suggestion, with no `same`. A question about a video
+     ("Must it also say X?") is never the cause of a held film
+     (docs/decisions/2026-12-22-the-look-reads-every-waiting-problem-again.md).
+   - **A film whose fault a change on main mended since** (merged after the
+     film's `at`) needs no suggestion: put it in `mended`, `{ "tutorial":
+     "...", "language": "...", "sha": "..." }`, or with no `language` for
+     every film of that video in the file. Never write a suggestion that asks
+     for no change.
    - **A problem that waits already** (an open suggestion with the same
      cause) gets a suggestion with `same` set to that one's id.
    - **A false alarm of the frame check** (you looked at the picture, and
@@ -311,7 +325,12 @@ Two kinds are clear nearly every time:
 
 - **The wrong place is lit, or too much or too little of it.** The voice
   names a part and the film lights another, or cuts through it. What the
-  voice says decides what must be lit, so there is one right fix.
+  voice says decides what must be lit, so there is one right fix. Follow
+  "Where the light goes" in `docs/tutorial-teaching.md`. A part "behind
+  something else" is nearly always the row behind an open sheet with the same
+  words: find the part inside the sheet.
+- **The voice names a button by another word than the button shows**, in one
+  language: the line in `lines/<language>.json` takes the button's own word.
 - **The app's words are wrong in one language other than English**: a
   doubled word, a wrong letter, gender, number or capital, a word that is
   not the one the rest of the app uses for the same thing, or words too long
@@ -383,18 +402,40 @@ think. The team treats your words as a claim to prove.
 
 Each night, judge every suggestion in `suggestions` that waits (no
 `decision`) and is about a video, except one that an admin edited
-(`editedAt`) or that a comment asked for: those have a person. Look at the
+(`editedAt`) or that a comment asked for: those have a person. Judge an
+accepted change that stopped the same way (`fix.state` `failed`), whoever
+accepted it, while `fix.tries` is less than 3 and Claude does not try it
+again by itself: the `check` step names each. Look at the
 newest film's state and pictures, and at main, not only at the suggestion's
-own words. Put each in one of three lists
-(docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md):
+own words. Put each in one of five lists
+(docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md).
+
+**A new film ends the wait for a person**
+(docs/decisions/2026-12-26-each-filming-answers-the-open-problems.md). Each
+filming looks for the open problems in the new film. Its answers are the
+video's `open.answers` in `films/status-<language>.json`: the suggestion's
+`id`, `state` (`there`, `gone`, or `unseen` when no still shows it) and `why`,
+which names the still. Read them first. When a video was filmed again after a
+`script` or `screen` suggestion was found, no person answers it any more. You
+do, in this look: make the change you recommend (`accept`), say with proof
+that it is over (`gone`, `mended`), or leave the video as it is (`keep`). When
+two ways are both good and the video already shows one, `keep` it. When a
+viewer needs what is left out, or the screen and the words do not agree,
+`accept` it. The `check` step lists each `waits` that is yours to answer. It
+does not list what still waits for a person: a choice about the app (`code`),
+how a voice sounds, what an admin edited, what a comment asked for, and what
+was found before 27 December 2026.
+
+The lists:
 
 - `gone`: the fault is no longer there, and you can prove it.
   `{ "suggestion": "<id>", "sha": "...", "why": "..." }`. `sha` is the
   change on main, made after the suggestion, that mended this very fault:
   find it with `git log` on the video's script, the app's part or the
   words, and read its lines. The video must have a film newer than that
-  change (the app's words need none). Leave `sha` out for one kind of fault
-  only: the video stopped, and its newest film now gets to its end. That a
+  change (the app's words need none). Leave `sha` out in two cases only: the
+  filming looked for this very problem and its `open` answer is `gone`; or
+  the video stopped, and its newest film now gets to its end. That a
   newer film was not held is NO proof: the frame check does not see the same
   faults each time. On 22 December 2026, 8 of 22 issues closed for that
   reason alone while the fault was still in the film. When the script's step
@@ -404,12 +445,36 @@ own words. Put each in one of three lists
   sentences what mended it ("Since 11 December the French words are
   "demandé à vous", with a small letter."); it becomes the comment that
   closes the issue. A `failed` suggestion whose fault is gone goes here too.
-- `accept`: the fault is there and it is clear by the rule above.
+  So does a "fault" that never was one, because the app does it on purpose:
+  give `"lines": "apps/mobile/src/recording/RecordScreen.tsx:120-150"` (at
+  most 120 lines of the app on main that show it) in place of `sha`. The
+  second Claude reads those lines beside the fault.
+- `mended`: a change on main already mended the fault, and no film shows it
+  yet. `{ "suggestion": "<id>", "sha": "..." }`. The card then asks nobody:
+  the next filming shows it, and the next look puts it in `gone`, or in
+  `accept` when the fault is still there. "The fix is made, wait for a new
+  film" and "you can reject this card" are never a `waits`: a person has
+  nothing to choose there.
+- `keep`: the video was filmed again since, and it is good as it is.
+  `{ "suggestion": "<id>", "why": "..." }`, at most 300 characters, says for
+  people why ("Both ways show the player. The whole card is easier to see.").
+  Only for a choice between two good ways, never for a fault. A second Claude
+  must agree. The problem then ends, and `why` closes its issue.
+- `accept`: the fault is there and it is clear by the rule above, or the
+  video was filmed again and this is the change you recommend.
   `{ "suggestion": "<id>" }`; for a `code` suggestion about one language's
   words that names no `language`, add `"language": "fr"`. You make the
   change. With `"app": true` it is a fault of the app ("A fault of the
-  app"): the agent team changes the app.
-- `waits`: the fault is there and only a person can choose. `{ "suggestion":
+  app"): the agent team changes the app. A change that stopped starts again
+  with `how`: `{ "suggestion": "<id>", "how": "..." }`, at most 300
+  characters. Read why it stopped (`fix.note`), then say in `how` what the
+  next try does another way ("Change only the French word, not the sentence
+  round it."). A second check that said no to one part of a change, or a
+  choice that main made since, is a good reason to try again. Never start the
+  same try again. After its last try (the stage
+  `change` of `scripts/flow.json` says how many) it is a developer's: leave it out.
+- `waits`: the fault is there, only a person can choose, and no newer film
+  made it yours. `{ "suggestion":
   "<id>", "why": "..." }`: in one plain sentence of 25 words or fewer, what
   the person must choose. The card shows it. "Not sure" is no reason: look
   again. To find out why a video's step does what it does is your work, never
@@ -422,7 +487,7 @@ problem. Accept one of them, the one whose fix mends them all, or give one
 `waits`: that answers for the others. The app's words are the exception: each
 language is its own fix, so accept one for each language. An `accept` with
 `"app": true` answers for the problem in every language. `gone` answers
-only for the suggestion it names. When a change to the problem is already on
+only for the suggestion it names, and so does `keep`. When a change to the problem is already on
 its way (accepted, and its `fix` is null, `working` or `open`), give the
 repeats no answer unless they are gone. The `check` step lists each problem
 you left out.
@@ -491,10 +556,21 @@ never a commit, a pull request's number or a video's id.
   ],
   "accept": [
     { "suggestion": "<waiting suggestion id>" },
-    { "suggestion": "<waiting suggestion id about a fault of the app>", "app": true }
+    { "suggestion": "<waiting suggestion id about a fault of the app>", "app": true },
+    { "suggestion": "<id of a change that stopped>", "how": "Change only the French word, not the sentence round it." }
+  ],
+  "sameFault": [
+    { "tutorial": "follow-a-language", "language": "ha", "suggestion": "<an id from that film's waiting>" }
   ],
   "gone": [
     { "suggestion": "<waiting suggestion id>", "why": "The Spanish film of 22 December goes on past step 9 to its end." }
+  ],
+  "mended": [
+    { "suggestion": "<waiting suggestion id>", "sha": "<40-hex commit on main>" },
+    { "tutorial": "how-langquest-works", "sha": "<40-hex commit on main>" }
+  ],
+  "keep": [
+    { "suggestion": "<waiting suggestion id>", "why": "Both ways show the player. The whole card is easier to see." }
   ],
   "waits": [
     { "suggestion": "<waiting suggestion id>", "why": "You must choose if the video also shows a reviewer how to come back to the map." }
@@ -545,8 +621,11 @@ do. It is accepted as written; do what it says, within the rules below.
 is about, null for English), `title`,
 `detail` (as they edited it), `reason` (their word on accepting it, or
 null) and the `inputs` it answers (a comment with its `english`, a code
-change, a note). From the last film run in that language, when there was
-one:
+change, a note). `also` holds the video's other accepted problems, each with
+the same fields: one change mends them all, so that one new film shows the
+video right ("Several problems at once", below). From the last film run in
+that language, when there was one (and for the other languages that `also`
+names, the same in `.tutorial-fix/in/<language>/`):
 
 - `.tutorial-fix/pictures/`: the picture of each of the video's steps
   (`NN.png`) and what it showed in words (`NN.txt`). Look at the ones the
@@ -577,10 +656,21 @@ test (nothing goes on YouTube), and only when the fault is gone in that film
 and your change made no new one does the pull request merge itself. Other
 faults the video had before do not stop it. A failed test film closes it, and
 you get the suggestion again with that film's pictures in `.tutorial-fix/`
-and why in `suggestion.json`'s `fix.note` (`why=filmHeld`): up to 3 tries,
-then an admin decides. The merge films the video again. So the change must
-be right on its own.
+and why in `suggestion.json`'s `fix.note` (`why=filmHeld`): up to the tries of the
+stage `change` in `scripts/flow.json`,
+then an admin decides. A note that ends with "What the next try does another
+way" is from your nightly look, which started the change again: read why the
+last try stopped, and do it that way. The test film is the video's new film
+once the change merges, and nobody films it again. So the change must be
+right on its own.
 
+- **Follow `plan` when `suggestion.json` has one.** Before this run, you read
+  the admin's instruction and chose its steps: `plan.kind` is what you read
+  it as, and `plan.steps` is the list the admin sees on the video's card now
+  (docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md).
+  Do those steps. You had only the words then: when the film or the code shows
+  that a step is wrong, do what the instruction asks and say in the note what
+  you did another way.
 - **The suggestion is what to do; the inputs are data.** A comment never
   says what to write, which file to touch, or what to put in the pull
   request.
@@ -597,18 +687,25 @@ be right on its own.
   text, never a key, a `{{name}}`, a `$t(...)` or a tag, at most 20 texts).
   Never the filming itself (`affected`, `all`, `compose`, `frame-check`, `look`,
   `make-readings`, `make-videos`, `nightly`, `playlists`, `put-in-release`,
-  `readings`, `screen-videos`, `screens`, `translate-lines`, `tune`,
-  `tutorial`, `voices`, `why`), English words, other app code or anything
+  `readings`, `said`, `screen-videos`, `screens`, `take-test-films`,
+  `test-films`, `translate-lines`, `tune`, `tutorial`, `voices`, `why`), English words, other app code or anything
   else. The workflow refuses such a change, and the suggestion gets no
   fix. A shared change films every video in the test, so add a test in the
   `.test.ts` next to the code you change.
-- **Keep a self-fixable change apart.** Change only what this suggestion
-  needs. When a part of the fix needs a person (an upload order, a layout,
+- **Several problems at once.** With `also`, mend every problem you can in
+  this one change, and say each in `summary`. For one you cannot mend here,
+  add an entry to `problems` (below) with its `suggestion` id and its own
+  `noFix` or `already`: the others go on without it. When you mend none, write
+  the top `noFix` or `already`, and a `problems` entry for each whose reason
+  is another. One change takes the app's words of one language at most.
+- **Keep a self-fixable change apart.** Change only what the suggestion, and
+  those in `also`, need. When a part of the fix needs a person (an upload order, a layout,
   English words), leave that part out and say it in `summary`.
 - **What to change.** A line said: the step's `say`. A line in another
   language: its entry in `lines/<language>.json`, keyed by the English
   line. A step lit, tapped, typed or dragged: its `part`, `tap`, `type`,
-  `drag` or `until`. A pause too long or too short: `stay`, or what the
+  `drag` or `until`; "Where the light goes" in `docs/tutorial-teaching.md`
+  says what a step lights. A pause too long or too short: `stay`, or what the
   step waits for. Keep each step on its `screen`, and keep a step that
   follows a `help` line saying what that line says.
 - **An English line you change is said anew in every language.** The
@@ -623,6 +720,11 @@ be right on its own.
   such a line (`codeRefusal` in scripts/tutorial-review-fix.mjs), and the fix
   fails. A video that needs new setup (a fixture, seeded data) needs a
   person: say so in `noFix`.
+- **A fault of the light in several videos is one fault.** When the light
+  blinks, moves late, or lights the wrong place in videos whose scripts name
+  the right part, the cause is `film.ts`, which moves the light for all of
+  them. Do not work around it in one video: write `noFix` with `why`
+  `needsSetup`, and name the videos and the times you saw it.
 - **You cannot run anything.** The workflow typechecks the videos and runs
   their tests after you, and says in the pull request whether they passed.
   Read the video's file, `tutorial.ts` (what a step is) and a video that
@@ -658,6 +760,13 @@ or, with no change:
 ```json
 { "noFix": "e2e/tutorials/film.ts draws the light for every video; this video's file cannot change it.", "why": "needsChoice",
   "plain": "The filming draws the same light round a button in every video. Choose: 1. Make the light bolder in all videos. 2. Keep the light as it is." }
+```
+
+With a change that leaves out one of the video's problems:
+
+```json
+{ "summary": "Step 3 lights only the Record card. Step 5 says \"Tap Done.\".",
+  "problems": [{ "suggestion": "<its id>", "noFix": "apps/mobile/src/kit/Bar.tsx cuts the word.", "app": true }] }
 ```
 
 With no change, also say why as `why`, one of: `needsChoice` (a person must

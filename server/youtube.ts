@@ -263,6 +263,14 @@ export async function myChannel(fetcher: Fetch, token: string): Promise<{ id: st
   return { id: channel.id, title: channel.snippet.title };
 }
 
+/** All views of the channel the token is for: the upload order's second half (docs/decisions/2026-12-28-the-upload-order-is-a-score.md). One unit. */
+export async function channelViews(fetcher: Fetch, token: string): Promise<number> {
+  const got = await answer<{ items?: { statistics?: { viewCount?: string } }[] }>(await fetcher(`${API}/channels?part=statistics&mine=true`, { headers: json(token) }));
+  const views = Number(got.items?.[0]?.statistics?.viewCount);
+  if (!Number.isSafeInteger(views) || views < 0) throw new YouTubeError(404, 'no_views');
+  return views;
+}
+
 /** A token given for a channel that is not one of LangQuest's, handed back so Google forgets it. */
 export async function revoke(fetcher: Fetch, token: string): Promise<void> {
   await fetcher('https://oauth2.googleapis.com/revoke', {

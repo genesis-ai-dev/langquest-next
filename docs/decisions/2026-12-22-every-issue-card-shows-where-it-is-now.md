@@ -70,3 +70,7 @@ said "Waits on you" while the dots said that the checks run.
   the dots: that Claude got the words, how it reads them, and each step with
   its time (`pageLive.ts`). It was only under Details, where he found it and
   asked for it on the card. The talk under Details says where it is.
+
+Amended (2026-12-26, Caleb Koster): the dots after Fix written show only when
+a pull request exists, and while a message waits for Claude only when a merge
+has started (`docs/decisions/2026-12-26-a-list-of-next-steps-holds-only-claudes-own.md`).

@@ -230,7 +230,7 @@ Steps:
 Expected:
 - "Terms & Privacy" opens.
 - It has four cards, in this order:
-  - "Terms of Use", with "Updated 2026-12-08". Its text says "You must be 18 or older." and "You are responsible for following the license of each one you use."
+  - "Terms of Use", with "Updated 2026-12-29". Its text says "You must be 18 or older.", "The license covers only the work that your organization submits or publishes." and "You are responsible for following the license of each one you use."
   - "Not allowed", with "Do not record, write or share:" and nine bullets. The first starts "Hate:" and the last starts "Trying to break into LangQuest".
   - "Reporting and blocking". It says "We act on them within 24 hours." and gives contact@langquest.org.
   - "Privacy Policy", with "Read the full privacy policy".
@@ -492,7 +492,7 @@ Steps:
 4. Tap "Get started".
 
 Expected:
-- On the web, the camera does not start by itself. The hint reads "Tap Scan to use the camera" and the button reads "Scan QR code".
+- On the web, the camera does not start by itself. The hint reads "Tap Scan QR code to use the camera" and the button reads "Scan QR code".
 - As soon as the link is pasted, the field clears, the card shows "Invite for Test Person", and the button reads "Scan a different code".
 - Step 3 opens the welcome as in AUTH-025.
 - Step 4 opens My Work, with Work, Map and Me tabs.
@@ -762,7 +762,7 @@ Steps:
 Expected:
 - An amber banner "This invite can't be used" with "This invite has expired. Ask {COORD's name} for a new one."
 - No "Join" or "I already have an account" button shows, and no terms line.
-- Step 2: the card and banner go. The scanner shows "Tap Scan to use the camera" (web) or offers "Scan QR code".
+- Step 2: the card and banner go. The scanner shows "Tap Scan QR code to use the camera" (web) or offers "Scan QR code".
 - Until then, the banner stays.
 
 Fixed (2026-10-12): the expired invite was let go a moment after it was read (the app held it only until its own expiry date), so the banner and card vanished by themselves.
@@ -885,7 +885,7 @@ Steps:
 3. Paste an invite link into "Or paste the code or link".
 
 Expected:
-- Step 1: the camera does not start. The hint reads "Tap Scan to use the camera".
+- Step 1: the camera does not start. The hint reads "Tap Scan QR code to use the camera".
 - Step 2: "Camera access is off. You can paste the code below."
 - Step 3: the invite card shows. Pasting works without the camera.
 
@@ -1016,6 +1016,19 @@ Steps:
 Expected:
 - The scanner shows, with the subtitle "No email or password needed".
 - Nobody is signed in. The code still works afterwards.
+
+### AUTH-068 The camera hint keeps clear of the frame's corners in every app language
+Roles: GUEST · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- Signed out, in each app language, on a screen 320, 360 and 430 wide.
+
+Steps:
+1. Tap "Scan a code".
+
+Expected:
+- The hint under the camera picture shows whole, on more lines when it is long.
+- No letter of the hint touches a corner mark of the frame.
 
 ## Forgot password
 

@@ -41,3 +41,8 @@ Reverse if: the sessions' run time makes the unit tests a shard's slowest
 by far, or the fleet's runs go past the nightly job's hour (then run fewer
 phones, not a copy of the wiring); or the guarded counts move on most pull
 requests that do not mean to change them, which would make the guard noise.
+
+Amended (2026-12-23, Carl Sauder): the nightly holds a fourth run,
+`nearbyCarry`: a team shares with no internet and one phone goes to town. Its
+rule is that no change and no recording is lost on the way. The unit tests run
+a small version of it; nothing ran the whole of it each night.

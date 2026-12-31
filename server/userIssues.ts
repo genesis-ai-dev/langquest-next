@@ -1,4 +1,5 @@
-import { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT } from '../scripts/watch-model.mjs';
+import { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, parseChosenSteps, PLAN_TEXT, type ChosenSteps } from '../scripts/watch-model.mjs';
+import { FLOW_LIMITS } from './flow';
 import { REPOSITORY } from './tutorialFeedback';
 
 /**
@@ -248,6 +249,8 @@ export interface OrderedIssue {
   /** How many times its kinds happened. */
   times: number;
   firstAt: string | null;
+  /** Where its kinds came from (KEY's families), for the flow's check "Who takes it?". Absent before migration 20261224224500_flow_limits.sql. */
+  families?: string[];
   /**
    * The strategist's plan (migration 20261216020500_issue_strategy.sql): the place of its group in the order of
    * work (0 first), whether it is its group's lead, the part of the app its fix changes, and the group's other
@@ -412,7 +415,7 @@ export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1
 /** A plan's hours (scripts/agent-team.mjs NEXT_HOURS); the longest of its words is PLAN_TEXT (agent-team.mjs NEXT_LIMITS). */
 export const PLAN_HOURS = { min: 0.25, max: 168 } as const;
 /** After this many tries to prove the cause (hand-backs, ops_user_issue_tried counts them) the watch stops handing an issue back on a timer; a new fact starts the next try (scripts/agent-team.mjs PLAN_TRIES). */
-export const PLAN_TRIES = 3;
+export const PLAN_TRIES = FLOW_LIMITS.tries;
 
 /** A JPEG in base64, of at most 150 000 bytes (scripts/agent-team.mjs PICTURES). */
 export const FIX_PICTURE = /^\/9j\/[A-Za-z0-9+/]{100,200000}={0,2}$/;
@@ -1066,13 +1069,9 @@ export function parseSavedLogs(input: unknown): SavedLogs {
  * 20261214180000_user_issue_note_steps.sql): what Claude read the message as (`kind`, its own words) and
  * each step with its state. scripts/user-issues-steps.mjs sends them each time Claude changes them.
  */
-export const STEP_STATES = ['waiting', 'running', 'done', 'skipped'] as const;
-export const NOTE_STEPS_MAX = { steps: 12, words: 120, kind: 80 } as const;
-export interface NoteSteps {
+export interface NoteSteps extends ChosenSteps {
   runUrl: string;
   issue: string;
-  kind: string | null;
-  steps: { words: string; state: (typeof STEP_STATES)[number] }[];
 }
 
 /** Claude's steps for an issue's notes, checked. Throws a LookedError for what is wrong. */
@@ -1082,17 +1081,5 @@ export function parseNoteSteps(input: unknown): NoteSteps {
   if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
   const issue = input['issue'];
   if (typeof issue !== 'string' || !ISSUE.test(issue)) throw new LookedError('issue: a Linear issue (LAN-12)');
-  const kind = absent(input['kind']) || input['kind'] === '' ? null : input['kind'];
-  if (kind !== null && (typeof kind !== 'string' || kind.length > NOTE_STEPS_MAX.kind || EMAIL.test(kind))) throw new LookedError(`kind: at most ${NOTE_STEPS_MAX.kind} characters, no address`);
-  const raw = input['steps'];
-  if (!Array.isArray(raw) || raw.length < 1 || raw.length > NOTE_STEPS_MAX.steps) throw new LookedError(`steps: a list of 1 to ${NOTE_STEPS_MAX.steps}`);
-  const steps = raw.map((x, n) => {
-    if (!isObj(x)) throw new LookedError(`steps[${n}]: an object`);
-    const words = x['words'];
-    if (typeof words !== 'string' || !words.trim() || words.length > NOTE_STEPS_MAX.words || EMAIL.test(words)) throw new LookedError(`steps[${n}].words: 1 to ${NOTE_STEPS_MAX.words} characters, no address`);
-    const state = x['state'];
-    if (!(STEP_STATES as readonly unknown[]).includes(state)) throw new LookedError(`steps[${n}].state: one of ${STEP_STATES.join(', ')}`);
-    return { words: words.trim(), state: state as NoteSteps['steps'][number]['state'] };
-  });
-  return { runUrl, issue, kind: kind as string | null, steps };
+  return { runUrl, issue, ...parseChosenSteps(input, (m) => new LookedError(m)) };
 }

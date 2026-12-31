@@ -16,6 +16,7 @@ export function orgStub(env: Env, orgId: string, origin: string): OrgStub {
     admin: (grant, call) => plain(object.agentAdmin(orgId, grant, call)),
     access: (profileId) => plain(object.agentAccess(orgId, profileId)),
     spend: (key) => plain(object.agentSpend(orgId, key)),
+    spendFile: (key) => plain(object.agentSpendFile(orgId, key)),
     spendWrite: (key) => plain(object.agentSpendWrite(orgId, key)),
     linkOpen: (link) => plain(object.agentLinkOpen(orgId, link)),
     mayRevokeLink: (profileId, link) => plain(object.agentMayRevokeLink(orgId, profileId, link)),
@@ -32,13 +33,13 @@ export function orgStub(env: Env, orgId: string, origin: string): OrgStub {
 
 /**
  * The access-token API's Worker wiring (index.ts): the organizations' Durable Objects, the
- * per-address limits and R2 for voice notes. Here and not in http.ts, which server/ type-checks
+ * per-address limits, and R2 for voice notes and the library's files. Here and not in http.ts, which server/ type-checks
  * without Cloudflare's types (listeningDemo.ts).
  */
 export function agentDeps(
   env: Env,
   ctx: ExecutionContext,
-  shared: { store: AgentStore; tokenCache: TtlCache<TokenRecord>; profileOf: AgentDeps['profileOf']; origin: string }
+  shared: { store: AgentStore; tokenCache: TtlCache<TokenRecord>; profileOf: AgentDeps['profileOf']; origin: string; files: AgentDeps['files'] }
 ): AgentDeps {
   return {
     store: shared.store,
@@ -52,6 +53,7 @@ export function agentDeps(
       const { success } = await limiter.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' });
       return success;
     },
+    files: shared.files,
     // Named by its hash like every file (decision 69); R2 checks the bytes against it.
     saveVoiceNote: async (orgId, languageId, bytes, format) => {
       const hash = await sha256Hex(bytes);

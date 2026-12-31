@@ -104,6 +104,11 @@ export interface NearbyFileMoves {
      * only the files of the passages it gave the newcomer to work on, and key words: every one not here.
      */
     lacking(files: readonly LibraryFile[], o?: { join?: boolean }): LibraryFile[];
+    /**
+     * Documents came `waitedMs` ago (2026-12-23): whether the app has worked out by now what its kept passages need of
+     * them, as `lacking` reads it, or has had long enough. Absent, it has.
+     */
+    settled?(waitedMs: number): boolean;
     /** Where to read one to serve it, if `held` still says so. */
     serve(file: LibraryFile): Promise<{ uri: string; size: number } | null>;
     /** Of these held here, each one's size on this phone, where known (`lib-held-sizes`). Absent, none is said. */
@@ -178,11 +183,38 @@ export type NearbySessionEnd =
   /** The initiator's opening drew no reply by the deadline. */
   | { how: 'no-answer' }
   | { how: 'said'; reason: ByeReason; detail?: string }
-  | { how: 'heard'; reason: ByeReason }
+  /** `why`: the newcomer's phone could not keep the starting copy (2026-12-23). */
+  | { how: 'heard'; reason: ByeReason; why?: 'not-kept' }
   | { how: 'dropped' }
   | { how: 'stalled' }
-  /** The port failed, not the teammate: only the store can throw here. */
+  /**
+   * This phone failed, not the teammate: its store, or a copy it could not keep. `error` says at which step, with the error's
+   * class and any code, as `copy:CopyNotKept` or `events:Error:sqlite13` (2026-12-23), never its message: the class alone read `Error`.
+   */
   | { how: 'failed'; error: string };
+
+/**
+ * Where a session's time went and how much crossed the radio, for diagnostics (2026-12-23): a session said only how long it
+ * took in all, so why one of 26 files took three minutes could not be told. Measures alone, never what moved or with whom.
+ */
+export interface NearbySpent {
+  /** Bringing up the link that moves files, every attempt together. */
+  linkUpMs: number;
+  /** Documents: a starting copy and the library documents, asked for and answered. */
+  docsMs: number;
+  /** Files, from the first list of what each holds to the last one in. */
+  filesMs: number;
+  /** This phone's own work, such as reading its library, however many at once. It falls inside the others and between them. */
+  ownMs: number;
+  /** Bytes of files that came, kept or not, and that went. */
+  filesIn: number;
+  filesOut: number;
+  /** Bytes of everything else that came and went, as it crossed the radio: work, lists and documents. */
+  textIn: number;
+  textOut: number;
+}
+
+export const emptySpent = (): NearbySpent => ({ linkUpMs: 0, docsMs: 0, filesMs: 0, ownMs: 0, filesIn: 0, filesOut: 0, textIn: 0, textOut: 0 });
 
 /** Plain data for the screen. */
 export interface NearbySessionReport {
@@ -217,7 +249,10 @@ export interface NearbySessionReport {
   got: { pages: number; events: number; refused: number; droppedPages: number; overBudget: number; counted: number };
   sent: { batches: number; claims: number; events: number; skipped: number };
   /** `wanted`: over a pipe with `files-when-wanted`, what each phone said it wanted (review P3); absent otherwise. */
-  /** `capped`: this phone stopped asking at its limit of file bytes for the session (`fileBytes`, 2026-11-25). */
+  /**
+   * `capped`: this phone stopped asking at its limit of file bytes for the session (`fileBytes`, 2026-11-25). `turn`: it stopped
+   * with files still to ask for, so that a phone that waits could go next (`turnMs`).
+   */
   /**
    * `waiting`, from 2026-12-08: files were wanted and no Wi-Fi link could carry them. About how many this phone would have
    * taken and given (`mine`) and the other (`theirs`), as each said in `wants`, and whose tap would bring a link up
@@ -225,7 +260,7 @@ export interface NearbySessionReport {
    * Wi-Fi is off. `limit`: the tier of `fileBytes` this session ran under, for diagnostics.
    */
   files: {
-    got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; wanted?: { mine: boolean; theirs: boolean };
+    got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; turn?: true; wanted?: { mine: boolean; theirs: boolean };
     waiting?: { mine: number; theirs: number; tap: NearbyTapNeed; wifi?: true }; limit?: NearbyFileLimit;
     /** On a newcomer's join, the first backup is next: the files of the work it was given are in (2026-12-09). */
     backupsBegan?: true;
@@ -267,6 +302,16 @@ export interface NearbySessionReport {
   copy: StartingCopyTaken | null;
   copyRefused: string | null;
   /**
+   * This phone could not keep the copy a teammate was giving it (2026-12-23): no other teammate can finish it either, so the
+   * new person's screen stops looking and says what to do, and `bye` tells the inviter.
+   */
+  copyNotKept?: true;
+  /**
+   * A phone was turned away `busy`, by this phone or the other, while the two talked (`final`'s `waiting`, 2026-12-23): the
+   * room leaves this teammate alone for a moment, so that phone goes next.
+   */
+  someoneWaits?: true;
+  /**
    * Parts of a starting copy this phone sent, asks it answered with `copy-no`, and why it gave no
    * organization or language, which leaves the copy short. `progress`, once the sender knows what a
    * newcomer with nothing asks for: how far the copy has gone, in characters (Let someone in's bar,
@@ -279,6 +324,7 @@ export interface NearbySessionReport {
    * everything that moved on the link, its own asks too, and showed about twice the inviter's number.
    */
   copyTaken: { parts: number };
+  spent: NearbySpent;
   /** What this phone took of the library documents its language uses, as any member (`library`), or null when it asked for none. */
   topUp: LibraryDocsTaken | null;
   /** With `library-files` on both sides: library files this phone said it holds, how many of theirs it could use, and how many it got and served. */
@@ -314,6 +360,8 @@ export interface NearbyAttempt {
   kind: HostKind;
   host: NearbyRole;
   band5: boolean;
+  /** The other joins with a question to its person, an iPhone's, so the attempt has `askMs` (`ONE_ASK_ABILITY`). */
+  asks?: true;
 }
 
 /**
@@ -328,6 +376,13 @@ export const NEARBY_NAMES_REPORTED = 64;
 
 /** Hello's ability that says this phone's plan lets a phone that cannot host join a Wi-Fi Direct group as a plain client (phase 5). */
 export const JOIN_DIRECT_ABILITY = 'join-direct';
+/**
+ * With an iPhone, this phone makes one Wi-Fi Direct group and not two, and gives each network the iPhone joins `askMs`
+ * (2026-12-23). iOS asks "wants to join Wi-Fi network" for every network, and the time ran while the question stood on
+ * the screen: in Carl's test two attempts ran out and a third worked, each with a question of its own. Both must say it,
+ * since both work the attempts and their times out alike.
+ */
+export const ONE_ASK_ABILITY = 'one-ask';
 /**
  * This phone answers `copy-ask` `held` and serves the library documents its language uses of every
  * format (2026-11-24): with `starting-copy` on the same versions, and with `library` on any.
@@ -365,6 +420,19 @@ export const FILES_WHEN_WANTED_ABILITY = 'files-when-wanted';
  * must say it; else the documents go where `docs-after-events` puts them, as an older phone expects.
  */
 export const DOCS_AFTER_FILES_ABILITY = 'docs-after-files';
+/**
+ * After the rest of the documents, on a link that moves files, this phone says again whether it wants files (`wants`):
+ * those the documents just named, of what the other's `lib-held` said it holds; and if either does, both ask and serve
+ * once more before `done` (2026-12-23). Before, a guide's pictures and audio waited for the next session: on an iPhone,
+ * another "wants to join Wi-Fi network". Only with `docs-after-files` and `library-files`, and both must say it.
+ */
+export const FILES_AFTER_DOCS_ABILITY = 'files-after-docs';
+/**
+ * This phone moves a few short recordings over the Bluetooth pipe itself (`short-ask`, 2026-12-29), where the only faster
+ * link would ask an iPhone's owner to join a network, or none comes up. Both phones must say it, and both work out alike
+ * whether these are few enough (`shortFilesBytes`): a build that changes that limit needs a new name for this.
+ */
+export const SHORT_FILES_ABILITY = 'short-files';
 /**
  * This phone reads messages packed for the Bluetooth pipe (2026-12-11, nearbyPack.ts): the long ones come to about half
  * their size. Sent packed only over the pipe, and only when both phones name it; an older phone reads one as malformed.
@@ -408,6 +476,14 @@ export const LINKS_REFUSED_ABILITY = 'links-refused';
  * name it.
  */
 export const LIB_HELD_SIZES_ABILITY = 'lib-held-sizes';
+/**
+ * After the events and before `wants`, on any link, each phone says which library files it holds and each one's size
+ * (`lib-print`, `lib-list`, 2026-12-29), and only once its list changed since the other last heard it. `lib-held` goes only
+ * over a link that moves files, so two phones that never needed one never learned what each other held: a book downloaded on
+ * one was never offered on the other (docs/decisions/2026-12-29-phones-say-what-they-hold-over-bluetooth-too.md). Never on a
+ * join. Only when both phones name it.
+ */
+export const LIBRARY_LIST_ABILITY = 'lib-list';
 /**
  * After `done` and before `final`, each phone says which passages it holds whole (`units-held`, 2026-11-30), and keeps the
  * other's list under its install key, for the Map. Only when both phones name it; a phone that names it and meets one that

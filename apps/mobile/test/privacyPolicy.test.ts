@@ -48,6 +48,16 @@ describe('the privacy policy', () => {
     expect(push).toContain('Each notification carries that number');
     expect(push).not.toContain('says only that there is an update');
   });
+
+  // Beside the token too: the app's language there, for the alert's words
+  // (docs/decisions/2026-12-23-an-alert-comes-in-the-language-the-app-shows.md).
+  it('says the server keeps the app\'s language beside the push token, and when it goes', () => {
+    const migration = readFileSync(join(__dirname, '../../../supabase/migrations/20261223160000_push_language.sql'), 'utf8');
+    expect(migration).toMatch(/alter table public\.push_tokens add column if not exists ui_language text/);
+    const push = text(html).split('a push token')[1]?.split('Server logs')[0] ?? '';
+    expect(push).toContain('the language the app shows on that phone');
+    expect(push).toContain('deleted when you turn notifications off in the app or sign out');
+  });
 });
 
 /**

@@ -71,7 +71,8 @@ The rules:
   download) or remove one (which frees its files).
 - **A passage's own button stays one tap** (decision 166) and uses the remembered choice. It
   takes the place of today's "Keep its reference material too" switch.
-- **A browser shows the same list** for what a browser can keep.
+- **A browser shows no list.** It did, for what a browser can keep, until 2026-12-23
+  (`docs/decisions/2026-12-23-a-browser-offers-nothing-to-keep-for-offline.md`).
 
 ## 3. The types
 

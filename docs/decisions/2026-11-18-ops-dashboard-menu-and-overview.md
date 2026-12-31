@@ -100,3 +100,10 @@ sections has no line. The Overview keeps the sentence, four numbers and the
 rows by who acts ("This week, you decide" is now "You decide"); the map is
 its own page, and the eight numbers, the two charts and the merged pull
 requests are only on their own pages (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`).
+
+Amended (2026-12-24, Caleb Koster): an admin can make the menu a narrow strip
+of its drawings and make it whole again, with the button beside "LangQuest
+Next". Caleb asked for a menu that collapses and expands. The strip keeps
+each page's number or dot, so the state of every page stays on every page,
+and the page's name shows beside a drawing under the pointer. The browser
+remembers the choice. A phone keeps its row at the top.

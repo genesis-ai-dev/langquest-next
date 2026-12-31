@@ -1,7 +1,7 @@
 // Ports no demo screen: backups came after the partner demo (docs/backups.md, docs/backup-files-plan.md section 5).
 import type { Directory } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { formatClock } from '../i18n/format';
 import { useHasPassword } from '../account/useHasPassword';
@@ -11,23 +11,23 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { BackupWorking, CancelWork } from './BackupWorking';
+import { StickIn, StickSteps } from './StickSteps';
 import { apartLine, backupWorking, BackupStopped, folderPlace, holdsLine, mayWorkAgain, outcomeLine, setPasswordLine, type BackupOutcome, type PreparedSeal, type SaveAsk } from './backupModel';
 import { checkBackupPassword, setBackupPassword } from './backupPassword';
 import { keepFolder, pickFolder, saveBackup, startSeal, updateFolder } from './backupPhone';
+import { CARD } from './phoneCard';
 import { useBackupWork } from './useBackupWork';
-
-/** Android's kept folder is on the card inside the phone and updates by itself; an iPhone's is on a stick, updated by hand. */
-export const CARD = Platform.OS === 'android';
+import { useStick } from './useStick';
 
 /** The shortest password a backup takes when someone sets one here. */
 const MIN_PASSWORD = 8;
 
 export type SaveMode = 'save' | 'folder' | 'update';
-type Step = 'password' | 'set' | 'working' | 'done';
+type Step = 'password' | 'set' | 'where' | 'working' | 'done';
 
 /**
  * Save a backup, turn on the kept folder, or bring one just picked up to date, each a step at a time: the password (checked on the phone,
- * or set where it has none), the folder from the system's picker, how far it is, and what
+ * or set where it has none), on an iPhone where to tap in its folder picker, the folder from that picker, how far it is, and what
  * happened in words. Nothing closes it while it works, but Cancel stops it; what did not go
  * through offers another try, with the password still typed.
  */
@@ -38,7 +38,7 @@ export function SaveSheet(props: {
   plainNames: () => boolean;
   /** Whether the phone has a password for this person: one who has none (joined by a code, or uses a pattern) sets one first. */
   passwordHere: boolean;
-  /** Whether Android's picker opens on a card or stick: with none in, the sheet says where to look for it. */
+  /** Whether the picker opens on a card or stick by itself (`stickNow`): when it does not, the sheet says where to look for it. */
   cardIn: boolean;
   /** The kept folder, picked before the sheet opened (`update`). */
   dir?: Directory;
@@ -61,6 +61,7 @@ export function SaveSheet(props: {
   const seal = useRef<{ password: string; made: Promise<PreparedSeal> } | null>(null);
   const work = useBackupWork<'go' | 'update'>();
   const { busy } = work;
+  const stick = useStick(actorId, mode === 'save' ? 'saved' : 'kept', !CARD && step === 'where', props.cardIn);
 
   const finish = (o: BackupOutcome, done: string[] = []) => {
     // One used, or stopped half way, is not for another try.
@@ -103,10 +104,8 @@ export function SaveSheet(props: {
     return false;
   };
 
-  /** The password, then the folder, then the work. */
-  const go = work.run('go', async () => {
-    setProblem(null);
-    if (!(await passwordGood())) return;
+  /** The folder, then the work. */
+  const save = async () => {
     // The sheet says it is saving before the picker covers it, so the password is not asked for again, as
     // it seemed, when the picker closes. The password's scrypt, the slowest part on a cheap phone, runs
     // while the person picks, and its bar goes on from there.
@@ -115,7 +114,7 @@ export function SaveSheet(props: {
     const picking = pickFolder(actorId, mode === 'save' ? 'saved' : 'kept');
     const made = sealFor(asked);
     const dir = await picking;
-    if (!dir) { setStep('password'); return; }
+    if (!dir) { setStep(CARD ? 'password' : 'where'); return; }
     const place = folderPlace(dir.uri);
     // A copy on the phone itself would be lost with it, or go with a reset: Continue opens the picker again.
     if (CARD && mode === 'folder' && place !== 'removable') { setStep('password'); setProblem(t('backup.card.notCard')); return; }
@@ -127,7 +126,18 @@ export function SaveSheet(props: {
       ...(mode === 'save' ? [t('backup.saving.parts', { count: saved.parts })] : []),
       ...(mode === 'save' || !CARD ? [apartLine(place, !CARD)] : [])
     ]);
-  }, failed);
+  };
+  const choose = () => work.run('go', save, failed)();
+
+  /** The password, then the folder and the work; on an iPhone first where to tap for that folder, since its picker opens on an empty page. */
+  const go = () => work.run('go', async () => {
+    setProblem(null);
+    if (!(await passwordGood())) return;
+    if (CARD) { await save(); return; }
+    // The password's scrypt runs while the person reads.
+    void sealFor(ask());
+    setStep('where');
+  }, failed)();
 
   /** The kept folder: only what is new is written, with the key the phone kept. `dir` is the folder picked first; another try picks again. */
   const update = (dir?: Directory) => work.run('update', async () => {
@@ -141,16 +151,21 @@ export function SaveSheet(props: {
       saved.changes + saved.recordings > 0 ? t('backup.saving.doneLine', { holds: holdsLine(saved) }) : t('backup.outcome.nothing'),
       ...(CARD ? [] : [apartLine(folderPlace(folder.uri), true)])
     ]);
-  }, failed);
-  const first = useRef(mode === 'update' ? update(props.dir) : null);
-  useEffect(() => { first.current?.(); first.current = null; }, []);
+  }, failed)();
+  // An update starts as the sheet opens.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (mode !== 'update' || begun.current) return;
+    begun.current = true;
+    update(props.dir);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the folder picked before it opened
 
   const tryAgain = step === 'done' && mayWorkAgain(outcome);
   const restoreFirst = step === 'done' && outcome === 'restore-first';
   const asksPassword = step === 'password' || step === 'set';
   // "Saved" only when it was: what went wrong is said under the name of what was asked for.
   const heading = step === 'set' ? t('backup.password.setTitle') : step === 'password' ? t('backup.password.title')
-    : step === 'working' ? t('backup.saving.title') : outcome === 'ok' ? t('backup.saving.done') : title(mode);
+    : step === 'where' ? t('backup.stick.title') : step === 'working' ? t('backup.saving.title') : outcome === 'ok' ? t('backup.saving.done') : title(mode);
 
   return (
     <Sheet visible title={heading} onClose={busy ? () => undefined : props.onClose} noClose={busy !== null}
@@ -163,11 +178,13 @@ export function SaveSheet(props: {
           <PrimaryBtn label={t('backup.password.go')} help={t('backup.password.goHelp')} disabled={!password} busy={busy === 'go'}
             busyLabel={t('backup.password.checking')} onPress={go} />
         </>
+      ) : step === 'where' ? (
+        <PrimaryBtn label={t('backup.stick.go')} icon="folder" help={t('backup.stick.goHelp')} busy={busy === 'go'} onPress={choose} />
       ) : step === 'working' ? (
         <CancelWork onCancel={work.cancel} cancelling={work.cancelling} />
       ) : (
         <>
-          {tryAgain ? <PrimaryBtn label={t('common.tryAgain')} busy={busy === 'update'} onPress={mode === 'update' ? update() : () => { setProblem(null); setStep('password'); }} />
+          {tryAgain ? <PrimaryBtn label={t('common.tryAgain')} help={t('help.details.tryAgain')} busy={busy === 'update'} onPress={mode === 'update' ? () => update() : () => { setProblem(null); setStep('password'); }} />
             : restoreFirst ? <PrimaryBtn label={t('backup.restore')} help={t('backup.restoreHelp')} onPress={props.onRestore} /> : null}
           {tryAgain || restoreFirst ? <GhostBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={props.onClose} />
             : <PrimaryBtn label={t('common.done')} help={t('backup.doneHelp')} onPress={props.onClose} />}
@@ -182,6 +199,13 @@ export function SaveSheet(props: {
             <Field label={t('backup.password.field')} help={t('backup.password.fieldHelp')} value={password} onChangeText={setPassword} secure autoFocus
               onSubmit={step === 'password' ? go : undefined} />
             {step === 'set' ? <Field label={t('backup.password.again')} help={t('backup.password.againHelp')} value={again} onChangeText={setAgain} secure onSubmit={go} /> : null}
+          </>
+        ) : null}
+        {step === 'where' ? (
+          <>
+            <StickIn names={stick.names} />
+            <Text style={txt.sm}>{stick.opens ? t('backup.stick.opens') : t('backup.stick.find')}</Text>
+            <StickSteps name={stick.names?.length === 1 ? stick.names[0] : undefined} />
           </>
         ) : null}
         {/* It fills as the phone stretches the password, moves while the work is gathered, and fills again as it is written. */}

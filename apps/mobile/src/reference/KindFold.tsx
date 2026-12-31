@@ -114,14 +114,14 @@ export function KindFold<T extends KindRow>(props: {
  */
 function LanguageRows(props: { kind: FoldKind; part: LanguagePart<KindRow>; open: boolean; onToggle: () => void; last: boolean; children: ReactNode }) {
   const { language, rows } = props.part;
-  const stick = useStickyHead(props.open);
+  const { box, onBoxLayout, onHeadLayout, headStyle, below } = useStickyHead(props.open);
   return (
-    <View ref={stick.box} onLayout={stick.onBoxLayout} style={!props.last && styles.partEnd}>
-      <Animated.View onLayout={stick.onHeadLayout} style={[styles.head, props.open && styles.headOpen, stick.headStyle]}>
+    <View ref={box} onLayout={onBoxLayout} style={!props.last && styles.partEnd}>
+      <Animated.View onLayout={onHeadLayout} style={[styles.head, props.open && styles.headOpen, headStyle]}>
         <FoldHeading testID={`material-${props.kind}-${language}`} title={languageLabel(language)} count={onCount(rows)} countAtEnd open={props.open}
           onToggle={props.onToggle} help={props.open ? t('help.details.disclosureOpen') : t('help.details.disclosure')} />
       </Animated.View>
-      {props.open ? <StickyOffsetContext.Provider value={stick.below}>{props.children}</StickyOffsetContext.Provider> : null}
+      {props.open ? <StickyOffsetContext.Provider value={below}>{props.children}</StickyOffsetContext.Provider> : null}
     </View>
   );
 }
