@@ -11,6 +11,7 @@
  */
 
 import { FLOW_LIMITS } from '../../../server/flow';
+import { PICTURE_LOGIC } from './pageCardPicture';
 import { FACE_CSS, FACE_LOGIC } from './pageFace';
 import { TRACK_LOGIC, TRACK_SCRIPT } from './pageTrack';
 
@@ -178,6 +179,7 @@ ${FACE_CSS}
 
 /** Pure: apps/admin/test/issues.test.ts runs these with new Function. */
 export const ISSUE_LOGIC = String.raw`${FACE_LOGIC}
+${PICTURE_LOGIC}
 ${TRACK_LOGIC}
 /**
  * Where the watch found a user issue, from the family of its first key (scripts/watch-model.mjs FAMILIES).
@@ -633,7 +635,8 @@ function faceCard(c) {
   const face = faceHtml(c.face);
   // Where the issue is now, as a row of dots, above all else on the opened card (pageTrack.ts); under it Claude's work
   // on the message that waits, step by step (pageLive.ts).
-  const body = (c.face.track || '') + talk.live + (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
+  // Then the picture of what happens today and with the fix (pageCardPicture.ts), over the whole width of the card.
+  const body = (c.face.track || '') + talk.live + (c.face.picture || '') + (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
     (bar || more ? '<div class="ibar">' + bar + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
     (talk.box ? '<div class="italk"><h5>Talk with Claude</h5>' + talk.box + '</div>' : '');
   if (c.fold) return foldCard(c, attrs, pill, body);
@@ -815,7 +818,9 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
     // What to do, with a button when it asks the admin to send Claude known words (pageFace.ts issueNext).
     todo: todoHtml(r.issue, next),
     track: t ? trackHtml(r.issue, t) : '',
-    dot: t ? trackDot(t) : ''
+    dot: t ? trackDot(t) : '',
+    // The picture (pageCardPicture.ts): its second scene is the fix only when there is one (a pull request).
+    picture: issuePicture(r.issue, { fixed: !!pr, over: !!r.closedAt || !!r.gone })
   };
 }
 /** The numbers of the pull requests GitHub says are open, as the page read them (sources/fixes.ts). */
@@ -1264,6 +1269,8 @@ const cardPill = (a) => a.who === 'you' ? ['Waits on you', 'you'] : a.who === 'd
  */
 function videoFace(a, stop, plain) {
   const p = a.problem, ins = a.instructed;
+  // The picture of the issue the card is about (pageCardPicture.ts): Before once a new film shows that the problem is gone.
+  const picture = issuePicture((p && p.issue) || (a.suggestion && a.suggestion.issue), { fixed: !!(p && p.fix), over: !!(p && p.newFilm && p.newFilm.state === 'gone') });
   const told = ins ? dayOf(ins.at) + ', an admin wrote "' + quoteOf(ins.text, 8) + '".' + (ins.fix ? ' Claude: ' + (FIX_STATE[ins.fix.state] || ins.fix.state) : ' No answer yet.') : '';
   const seen = p && p.also && p.also.length && !otherFilms(p) ? ' Seen ' + (p.also.length + 1) + ' times.' : '';
   const soFar = ((a.at ? 'Found ' + dayOf(a.at) + '.' : '') + seen + (told ? ' ' + told : '')).trim();
@@ -1271,10 +1278,10 @@ function videoFace(a, stop, plain) {
   if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
   if (p) {
     const fix = p.fix ? [p.fix.proven ? 'Proven. ' : 'Not proven. ', outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + '. ' + esc(firstSaid(p.fix.how)), p.fix.proven ? 'good' : ''] : 'No fix yet.';
-    return { see: firstSaid(detailParts(p.said)[0]), why: stop ? [stop.label + '. ', firstSaid(stop.says), 'bad'] : p.newFilm ? [newFilmSaid(p.newFilm) + ' ', firstSaid(p.newFilm.why) || 'The video was filmed again after this problem was found.', p.newFilm.state === 'gone' ? 'good' : ''] : '', fix, soFar, todo };
+    return { see: firstSaid(detailParts(p.said)[0]), why: stop ? [stop.label + '. ', firstSaid(stop.says), 'bad'] : p.newFilm ? [newFilmSaid(p.newFilm) + ' ', firstSaid(p.newFilm.why) || 'The video was filmed again after this problem was found.', p.newFilm.state === 'gone' ? 'good' : ''] : '', fix, soFar, todo, picture };
   }
-  if (stop) return { see: firstSaid(plain) || a.title, why: [stop.label + '. ', firstSaid(stop.says), 'bad'], soFar, todo };
-  return { see: firstSaid(plain) || firstSaid(a.about), why: a.suggestion ? 'Claude suggests this change.' : '', soFar, todo };
+  if (stop) return { see: firstSaid(plain) || a.title, why: [stop.label + '. ', firstSaid(stop.says), 'bad'], soFar, todo, picture };
+  return { see: firstSaid(plain) || firstSaid(a.about), why: a.suggestion ? 'Claude suggests this change.' : '', soFar, todo, picture };
 }
 /** The box to tell Claude what to do with a video, and when Claude reads it. */
 function tellBox(a, primary) {

@@ -17,6 +17,7 @@ import { handleUserIssues, USER_ISSUES_PATH, type UserIssuesDeps } from './userI
 import { FLOW_PATH, handleFlow, type FlowDoorDeps } from './flowDoor';
 import { handleMapChat, MAP_CHAT_PATH, type MapChatDeps } from './mapChatDoor';
 import { CARD_QUESTIONS_PATH, handleCardQuestions, type CardQuestionsDeps } from './cardQuestions';
+import { CARD_PICTURES_PATH, handleCardPictures, type CardPicturesDeps } from './cardPictures';
 import { handleStuckLook, STUCK_LOOK_PATH, type StuckLookDeps } from './stuckLook';
 import { handleIssues, ISSUES_PATH, type IssuesDeps } from './issuesDoor';
 import { handleMergeChecks, MERGE_CHECKS_PATH, type MergeChecksDeps } from './mergeChecks';
@@ -78,6 +79,8 @@ export interface ApiDeps {
   cardQuestions?: CardQuestionsDeps;
   /** Claude's look for stuck work (`/api/stuck-look`, stuckLook.ts); without it that route answers 503. */
   stuckLook?: StuckLookDeps;
+  /** The pictures of the issue cards (`/api/card-pictures`, cardPictures.ts); without it that route answers 503. */
+  cardPictures?: CardPicturesDeps;
   /** The GitHub machine that answers in the chat on the dashboard's map (`/api/map-chat/<id>`, mapChatDoor.ts). */
   mapChat?: MapChatDeps;
   /** The GitHub machine that checks a draft of that map and merges an approved one (`/api/flow/<id>`, flowDoor.ts). */
@@ -179,6 +182,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === ISSUES_PATH) return deps.issues ? handleIssues(request, deps.issues) : json(503, { error: 'The issues door is not set up here.' });
   if (url.pathname === MERGE_CHECKS_PATH) return deps.mergeChecks ? handleMergeChecks(request, deps.mergeChecks) : json(503, { error: 'The after-merge check is not set up here.' });
   if (url.pathname === CARD_QUESTIONS_PATH) return deps.cardQuestions ? handleCardQuestions(request, deps.cardQuestions) : json(503, { error: 'Questions from the ops dashboard are not set up here.' });
+  if (url.pathname === CARD_PICTURES_PATH) return deps.cardPictures ? handleCardPictures(request, deps.cardPictures) : json(503, { error: 'The pictures of the issue cards are not set up here.' });
   if (url.pathname === STUCK_LOOK_PATH) return deps.stuckLook ? handleStuckLook(request, deps.stuckLook) : json(503, { error: 'Claude\'s look for stuck work is not set up here.' });
   if (url.pathname.startsWith(MAP_CHAT_PATH)) return deps.mapChat ? handleMapChat(request, deps.mapChat) : json(503, { error: 'The chat on the map is not set up here.' });
   if (url.pathname.startsWith(FLOW_PATH)) return deps.flow ? handleFlow(request, deps.flow) : json(503, { error: 'The approval of a draft is not set up here.' });
