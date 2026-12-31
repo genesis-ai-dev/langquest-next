@@ -469,6 +469,9 @@ describe('a pull request of the team', () => {
     expect(pr()).toBeNull();
     expect(pr({ runs: [run(null)] })).toBeNull();
     expect(pr({ runs: [] })).toBeNull();
+    // A second run of the checks goes on for the same commit: the first one's failure is only its cancel (PR 1737).
+    expect(pr({ runs: [run('failure')], checking: true })).toBeNull();
+    expect(pr({ runs: [run('failure')], checking: true, mergeable: 'dirty' })).toMatchObject({ act: 'fix' });
     // Checks failed: first a rerun (a flaky test); failed again after a rerun: the manager changes the code.
     expect(pr({ runs: [run('failure')] })).toEqual({ act: 'rerun', why: 'Its checks failed (gate: failure).', count: 1 });
     expect(pr({ runs: [run('failure')], tries: { count: 1, last: 'rerun', at: '2026-11-20T11:00:00Z' } })).toEqual({ act: 'fix', why: 'Its checks failed (gate: failure).', count: 2 });

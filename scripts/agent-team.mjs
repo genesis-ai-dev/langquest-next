@@ -645,6 +645,10 @@ export function withTry(body, { count, last, at }) {
  * becomes a draft that waits for a developer. Each act is one try; after MERGE_TRIES it waits.
  *
  *   runs        its `gate` check runs (the newest counts)
+ *   checking    a run of the checks on this commit has not ended. GitHub can start two for one commit, a second
+ *               apart: the second cancels the first, whose `gate` then says failure though nothing failed. A rerun of the
+ *               first cancels the second in its turn, and GitHub counts that one's `gate`, so the pull request stands
+ *               still with all tests green (PR 1737, 2026-12-31)
  *   mergeable   GitHub's mergeable_state: `dirty` is a conflict with main
  *   behind      main has commits that the branch does not. A rerun tests the same old merge again, so
  *               failed checks can be main's of that day and not the fix's
@@ -653,19 +657,19 @@ export function withTry(body, { count, last, at }) {
  *   createdAt   when it was opened
  *   team        the fix team can write a change now (TEAM_WORKS, and its Claude token is there)
  */
-export function nextStep({ runs = [], mergeable = null, behind = false, autoMerge = true, tries = { count: 0, last: null, at: null }, createdAt = null, team = true }, now = Date.now()) {
+export function nextStep({ runs = [], checking = false, mergeable = null, behind = false, autoMerge = true, tries = { count: 0, last: null, at: null }, createdAt = null, team = true }, now = Date.now()) {
   const newest = [...(runs ?? [])].sort((a, b) => String(b.started_at ?? '').localeCompare(String(a.started_at ?? '')))[0];
   const failed = newest?.status === 'completed' && !['success', 'neutral', 'skipped'].includes(newest.conclusion);
-  const running = newest && newest.status !== 'completed';
+  const running = checking || (newest && newest.status !== 'completed');
   let trouble = null;
   let act = null;
   if (mergeable === 'dirty') [trouble, act] = ['It has a conflict with main.', 'fix'];
+  else if (running) return null;
   else if (failed) {
     trouble = `Its checks failed (gate: ${newest.conclusion}).`;
     if (behind && tries.last !== 'update') act = 'update';
     else act = ['rerun', 'update'].includes(tries.last) ? 'fix' : 'rerun';
   }
-  else if (running) return null;
   else if (!autoMerge) [trouble, act] = ['It left the merge queue and did not merge.', 'update'];
   else {
     const since = Date.parse(tries.at ?? createdAt ?? '');
@@ -975,11 +979,13 @@ export async function follow() {
     }
     const runs = await github('GET', `/commits/${p.head.sha}/check-runs?check_name=gate&per_page=20`);
     const gateRuns = runs.status === 200 ? runs.json.check_runs : [];
+    const checks = await github('GET', `/actions/workflows/guardrails.yml/runs?head_sha=${p.head.sha}&per_page=10`);
+    const checking = checks.status === 200 && (checks.json.workflow_runs ?? []).some((r) => r.status !== 'completed');
     const tries = triesOf(p.body);
     // Only the App can merge main in so that the checks start, so without its token a rerun comes first.
     const behind = Boolean(app) && await behindMain(p.head.sha);
     // In its day no merge is late: only a failed check or a conflict is trouble, and Claude repairs it before the end.
-    const step = nextStep({ runs: gateRuns, mergeable: p.mergeable_state ?? null, behind, autoMerge: Boolean(at || p.auto_merge), tries: at ? { ...tries, at: null } : tries, createdAt: at ? null : p.created_at, team });
+    const step = nextStep({ runs: gateRuns, checking, mergeable: p.mergeable_state ?? null, behind, autoMerge: Boolean(at || p.auto_merge), tries: at ? { ...tries, at: null } : tries, createdAt: at ? null : p.created_at, team });
     if (!step) continue;
     if (step.act === 'fix' && planFull) {
       console.log(`PR ${p.number} (${issue}): the agent team's Claude plan is full; it waits for the plan`);
