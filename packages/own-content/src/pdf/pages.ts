@@ -100,7 +100,7 @@ function* drawn(ops: OpenedPdf['ops'], list: { fnArray: number[]; argsArray: unk
       case ops['beginMarkedContentProps']: marks.push(typeof args[1] === 'number' ? args[1] : null); break;
       case ops['endMarkedContent']: marks.pop(); break;
       case ops['paintImageXObject']: case ops['paintInlineImageXObject']:
-        if (!mask) yield { kind: 'picture' as const, of: args[0], box: placed(at, [0, 0, 1, 1]), mark: marks.findLast((m) => m !== null) ?? null };
+        if (!mask) yield { kind: 'picture' as const, of: args[0], box: placed(at, [0, 0, 1, 1]), mark: marks.filter((m) => m !== null).at(-1) ?? null };
         break;
       default:
     }
