@@ -258,8 +258,11 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   `mismatch` names the first language that differs, `server/foldCanary.ts`),
   the nightly R2 check (`blob_reconcile`: `streams`, `objects`, `missing`,
   recordings the server once confirmed and R2 lacks once the run has repaired
-  what it can, `marked`, those of them the run told phones are gone,
-  `orphaned`, files R2 had that the log did not, `repaired`, files the
+  what it can, `restored`, recordings R2 had lost that the run brought back
+  from Backblaze, not counted as missing, `marked`, missing ones Backblaze
+  does not have either, which the run told phones are gone, `not_asked`,
+  missing ones Backblaze gave no answer for, which the next run asks for
+  again, `orphaned`, files R2 had that the log did not, `repaired`, files the
   run copied to the file type the log names, `unreadable`, copies that still
   failed after two more tries, `server/reconcileJob.ts`), the second copy of
   the recordings at Backblaze (`second_copy`, every six hours: `objects`,

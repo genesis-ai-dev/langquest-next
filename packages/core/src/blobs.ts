@@ -400,6 +400,18 @@ function walkFiles(state: LanguageState, emit: Emit): void {
   for (const id of Object.keys(state.kindReviews)) recordFiles(state, 'kindReviews', id, emit);
 }
 
+/**
+ * The files something in the record still uses: a version or draft, a deleted one too, plays the part, or a
+ * note, review, key word or other record names it. A part no version or draft holds is not here by itself,
+ * though its recording names it: taking a version out of the record (`v1.Redacted`) leaves that event.
+ */
+export function filesInUse(state: LanguageState): Set<string> {
+  const out = new Set<string>();
+  for (const t of Object.values(state.takes)) for (const hash of t.cardHashes) out.add(hash);
+  walkFiles(state, (kind, hash) => { if (kind !== RECORDINGS && kind !== CLEANUPS) out.add(hash); });
+  return out;
+}
+
 function refOf(state: LanguageState, hash: string, unitId: string, format: BlobRef['format'] | null, replaces?: string): BlobRef {
   const f = format ?? voiceFormat(state, hash);
   return replaces !== undefined ? { hash, format: f, replaces, unitId } : { hash, format: f, unitId };

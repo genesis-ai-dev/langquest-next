@@ -32,12 +32,8 @@ below was earned in production there.
    hash every object) lists R2 through the Worker independently of the
    confirmation each upload gets, confirms anything unconfirmed, and appends
    `v1.BlobInvalidated` for objects whose bytes hash wrong, removing them.
-   The nightly run (`server/reconcileJob.ts`) hashes nothing, and appends it
-   for a confirmed file R2 no longer has, looked for twice, at most 1,000 a
-   night: a phone that holds the file then keeps it and sends it again, and
-   the new upload is confirmed again (`record_blob` counts the
-   invalidations in its event's id). The file counts as missing on the ops
-   dashboard until it is back.
+   The nightly run (`server/reconcileJob.ts`) hashes nothing, and looks
+   after the confirmed files that R2 no longer has (A file R2 lost, below).
    `PUT /api/blobs/<org>/<stream>/<hash>.<ext>` on the app's Worker is
    idempotent (content-addressed, so a re-upload is a byte-identical
    overwrite), and R2 refuses bytes that do not hash to their name
@@ -230,6 +226,45 @@ On a laptop, 100k events replay in 0.2 to 1.3 s with a 13 MB snapshot
 (1.1 MB gzipped, which is what HTTP compression sends) and a 250 MB heap.
 The gate is the same run on the slowest partner Android.
 
+## A file R2 lost
+
+Each night at 04:35 UTC the server compares the files it once confirmed with
+the files R2 lists (`server/reconcileJob.ts`, `bringBackOrTell` in
+`packages/sync/src/blobReconciler.ts`). For each file that R2 does not have,
+looked for twice
+(`docs/decisions/2026-12-31-a-lost-recording-comes-back-from-the-second-copy-first.md`):
+
+1. It asks Backblaze, which holds the second copy (below). When the file is
+   there, the job checks its bytes against its name and puts it into R2. It
+   counts as `restored`, and phones hear nothing. When the log had already
+   said that the file is gone, the log says that it is stored again, so no
+   phone sends it.
+2. When Backblaze says that it has no such file, or its bytes are wrong, the
+   job appends `v1.BlobInvalidated`. A phone that holds the file keeps it and
+   sends it again. The file counts as `missing` until it is back, and is
+   asked for at Backblaze again each night.
+3. When Backblaze gives no answer (it is down, it refuses the key, the account
+   has a cap), nothing changes for the file. It counts as `missing` and as
+   `not_asked`, and the next night asks again. After three files in a row with
+   no answer, or at a cap, the job asks nothing more that night.
+
+`record_blob` counts a file's invalidations in its event's id, so each return
+is confirmed once more. A job with no Backblaze key (a developer's machine)
+does step 2 at once.
+
+One night takes at most 1,000 newly lost files in hand, and at most 1,000 that
+phones were told about before. It takes no more after 90 minutes or on SIGTERM.
+The rest stay `missing`, for the ops dashboard's urgent line and the next
+night. So a wrong bucket or an empty listing does not copy everything back. To
+bring back more at once, use `npm run second-copy:restore` (below).
+
+A file is not lost when the log says that somebody removed it: an event that
+named it is redacted (`v1.Redacted`), and no version, note or other record
+uses it any more (core `filesInUse`). The job does not count it, does not
+bring it back, and does not ask phones for it. The files of a removed language
+or organization do come back, since a removal deletes nothing and a restore
+must give everything back.
+
 ## The second copy
 
 R2 holds the first copy of each file. Backblaze B2 holds a second one, in the
@@ -253,12 +288,38 @@ Worker (`docs/environments.md`, The Backblaze key):
   `b2_transaction_cap_exceeded` means the Backblaze account has a cap or no
   payment card.
 
-To bring files back that R2 lost, export `SUPABASE_SERVICE_ROLE_KEY`,
-`API_URL` and `SECOND_COPY_B2_KEY`, then `npm run second-copy:restore` counts
-them and `npm run second-copy:restore -- --apply` puts them into R2
+The nightly check brings back by itself what R2 lost (A file R2 lost, above).
+To do it by hand, at once or for more files, export
+`SUPABASE_SERVICE_ROLE_KEY`, `API_URL` and `SECOND_COPY_B2_KEY`, then
+`npm run second-copy:restore` counts them and
+`npm run second-copy:restore -- --apply` puts them into R2
 (`--prefix <org>/<stream>/` for one language). It goes through the app's
-Worker, which checks and confirms each file as it does a phone's upload.
+Worker, which checks and confirms each file as it does a phone's upload. It
+does not read the log, so it also brings back a file that was deleted from R2
+on purpose and is still at Backblaze.
 
-When a file must go for good (someone asks us to delete it), delete it from
-R2 and then from the bucket on Backblaze's site, every version of it: the
-job's key cannot.
+### When a file must go for good
+
+Someone asks us to delete a recording, and a person does it by hand. No code
+deletes a good recording from R2. Keep this order:
+
+1. Take it out of the record. In the app, a moderator opens the version,
+   review, note or request, taps its flag and chooses Remove from the record;
+   LangQuest staff use `npm run moderation -- remove <report id>`. If it came
+   from LangQuest v2 and is still there, delete it there too: the import's
+   nightly whole read puts back each file that v2 has and R2 does not. Without
+   this step the nightly check asks phones for the file, and a phone that
+   holds it sends it again.
+2. Delete it from the bucket on Backblaze's site, every version of it. The
+   job's key cannot.
+3. Delete it from R2, right after: on Cloudflare's site, or `DELETE
+   /api/blobs/<org>/<stream>/<sha256>.<ext>` with the service key.
+4. Look at Backblaze once more after the next `second-copy` run.
+
+Backblaze comes first because it is where lost files come back from: a file
+that is gone from R2 alone is, for the nightly check, a file that R2 lost. Do
+steps 2 and 3 together, and not while `second-copy` runs (its times are
+above): it copies to Backblaze what R2 still has.
+
+A file that is not in the record of a language, such as a guide's file, has no
+step 1. After it is deleted it counts as missing on the ops dashboard.

@@ -1,5 +1,5 @@
 import { HlcClock, isStored } from '@langquest-next/core';
-import { reconcileBlobs, runBlobReconciler, type BlobObject, type ReconcilerDeps } from '../src/blobReconciler';
+import { reconcileBlobs, reconcilerDeps, runBlobReconciler, type BlobObject, type ReconcilerDeps } from '../src/blobReconciler';
 import type { BlobFiles } from '../src/workerBlobs';
 import { fakeSupabase } from './fakeSupabase';
 import { MemoryStore } from '../src/memoryStore';
@@ -279,8 +279,130 @@ describe('blob reconciler, files the bucket lost (LAN-683)', () => {
     await language(server);
     for (let i = 0; i < 10; i += 1) server.serviceEvent('v1.BlobStored', { hash: sha(`f${i}`), size: 4 });
     const { d } = lost(server, []);
-    expect(await reconcileBlobs(d, { verify: false, countMissing: true, markAtMost: 6 })).toMatchObject({ missing: 10, marked: 6 });
-    expect(await reconcileBlobs(d, { verify: false, countMissing: true, markAtMost: 6 })).toMatchObject({ missing: 10, marked: 4 });
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true, lookAtMost: 6 })).toMatchObject({ missing: 10, marked: 6 });
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true, lookAtMost: 6 })).toMatchObject({ missing: 10, marked: 4 });
+  });
+});
+
+describe('blob reconciler, a lost file the second copy has (docs/decisions/2026-12-31-a-lost-recording-comes-back-from-the-second-copy-first.md)', () => {
+  const file = (hash: string, format = 'wav'): BlobObject => ({ orgId: 'org1', streamId: 'p1', hash, format, size: 4 });
+
+  /** A bucket that holds `bucket`, and a second copy that holds `second`, or gives no answer. */
+  async function nights(o: { bucket?: BlobObject[]; second: string[] | 'down'; stored?: string[]; said?: string[] }) {
+    const server = new FakeServer();
+    const client = await language(server);
+    for (const hash of o.stored ?? [sha('good'), sha('other')]) server.serviceEvent('v1.BlobStored', { hash, size: 4 });
+    for (const hash of o.said ?? []) server.serviceEvent('v1.BlobInvalidated', { hash, reason: 'not in the bucket' });
+    const bucket = o.bucket ?? [];
+    const second = { has: o.second, asked: [] as { hash: string; format: string | undefined }[] };
+    const d = deps(server, bucket) as ReconcilerDeps & { verdicts: string[] };
+    d.listObjects = async () => [...bucket];
+    d.find = async (_o, _s, hash) => bucket.filter((x) => x.hash === hash);
+    d.bringBack = async ({ hash, format }) => {
+      second.asked.push({ hash, format });
+      if (second.has === 'down') return 'no answer';
+      if (!second.has.includes(hash)) return 'none';
+      bucket.push(file(hash));
+      return { size: 4 };
+    };
+    d.payloadsOf = async (_o, _s, ids) => server.stream('org1', 'p1').filter((e) => ids.includes(e.id)).map((e) => e.payload);
+    const night = (more: Partial<Parameters<typeof reconcileBlobs>[1]> = {}) => reconcileBlobs(d, { verify: false, countMissing: true, ...more });
+    return { server, client, bucket, second, verdicts: d.verdicts, night };
+  }
+
+  it('puts it back and tells phones nothing, so no phone sends it on its person\'s data', async () => {
+    const n = await nights({ bucket: [file(sha('good'))], second: [sha('other')] });
+    expect(await n.night()).toMatchObject({ objects: 2, missing: 0, restored: 1, marked: 0, confirmed: 0 });
+    // It asks for the file under the format the log names it with.
+    expect(n.second.asked).toEqual([{ hash: sha('other'), format: 'wav' }]);
+    expect(n.verdicts).toEqual([]);
+    await n.client.sync();
+    expect(isStored(n.client.getState(), sha('other'))).toBe(true);
+    expect(await n.night()).toMatchObject({ missing: 0, restored: 0 });
+  });
+
+  it('tells phones only when the second copy has none either', async () => {
+    const n = await nights({ second: [sha('good')] });
+    expect(await n.night()).toMatchObject({ missing: 1, restored: 1, marked: 1, notAsked: 0 });
+    expect(n.verdicts).toEqual([`invalid:${sha('other')}:not in the bucket`]);
+  });
+
+  it('says nothing of a file when the second copy gives no answer, counts it, and asks again the next night', async () => {
+    // Why: Backblaze down is no word on the file. Telling phones on a guess spends their people's data on what is safe there.
+    const n = await nights({ second: 'down' });
+    expect(await n.night()).toMatchObject({ missing: 2, notAsked: 2, restored: 0, marked: 0 });
+    expect(n.verdicts).toEqual([]);
+    n.second.has = [sha('good'), sha('other')];
+    expect(await n.night()).toMatchObject({ missing: 0, notAsked: 0, restored: 2, marked: 0 });
+    expect(n.verdicts).toEqual([]);
+  });
+
+  it('says that a file is stored again when the log said it was gone and it came back', async () => {
+    // Why: until the log says so, every phone that holds the file goes on sending it.
+    const n = await nights({ bucket: [file(sha('good'))], second: [sha('other')], said: [sha('other')] });
+    expect(await n.night()).toMatchObject({ missing: 0, restored: 1, marked: 0 });
+    expect(n.verdicts).toEqual([`stored:${sha('other')}:4`]);
+    await n.client.sync();
+    expect(isStored(n.client.getState(), sha('other'))).toBe(true);
+    await n.night();
+    expect(n.verdicts).toHaveLength(1);
+  });
+
+  it('brings back no more files in one pass than its limit, and leaves the rest missing for the next', async () => {
+    // Why: a wrong bucket or a listing that came back empty would name every file there is.
+    const all = Array.from({ length: 10 }, (_, i) => sha(`f${i}`));
+    const n = await nights({ second: all, stored: all });
+    expect(await n.night({ lookAtMost: 6 })).toMatchObject({ missing: 4, restored: 6, marked: 0, notAsked: 0 });
+    expect(await n.night({ lookAtMost: 6 })).toMatchObject({ missing: 0, restored: 4 });
+    expect(n.verdicts).toEqual([]);
+  });
+
+  it('files nobody has take no turn from the files lost since', async () => {
+    const gone = Array.from({ length: 5 }, (_, i) => sha(`gone${i}`));
+    const n = await nights({ second: [sha('new')], stored: [...gone, sha('new')], said: gone });
+    expect(await n.night({ lookAtMost: 3 })).toMatchObject({ missing: 5, restored: 1, marked: 0 });
+    // Those are asked for too, a few each night: the second copy may have one by now.
+    expect(n.second.asked).toHaveLength(4);
+  });
+
+  it('stops at the next file when the job must stop or its time is up, and counts the rest as missing', async () => {
+    const all = Array.from({ length: 20 }, (_, i) => sha(`f${i}`));
+    for (const stop of ['shouldStop', 'timeUp'] as const) {
+      const n = await nights({ second: all, stored: all });
+      const r = await n.night({ [stop]: () => n.second.asked.length >= 5 });
+      expect(r.restored, stop).toBeGreaterThanOrEqual(5);
+      expect(r.restored, stop).toBeLessThan(10);
+      expect(r.missing, stop).toBe(20 - r.restored!);
+      expect(n.verdicts, stop).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['a version a moderator took out of the record', 'v1.TakeComposed'],
+    ['a recording deleted in LangQuest v2', 'v1.RecordingAdded']
+  ] as const)('never brings back %s, nor calls it lost, nor asks phones for it', async (_what, type) => {
+    // Why: someone asked for it to go (docs/blobs.md, When a file must go for good), and the log says so: an event that named it is redacted.
+    const n = await nights({ second: [sha('good'), sha('other')] });
+    await n.client.append('v1.TakeComposed', { takeId: 't1', unitId: 'u1', cardHashes: [sha('good'), sha('other')], parentTakeId: null });
+    await n.client.sync();
+    const take = n.server.stream('org1', 'p1').find((e) => e.type === 'v1.TakeComposed')!;
+    const said = n.server.stream('org1', 'p1').find((e) => e.type === type)!;
+    for (const eventId of new Set([take.id, said.id])) await n.client.append('v1.Redacted', { eventId, reason: 'reported' });
+    // Another version still plays one of the two files.
+    await n.client.append('v1.TakeComposed', { takeId: 't2', unitId: 'u1', cardHashes: [sha('good')], parentTakeId: null });
+    await n.client.sync();
+    expect(await n.night()).toMatchObject({ missing: 0, restored: 1, marked: 0 });
+    expect(n.second.asked.map((x) => x.hash)).toEqual([sha('good')]);
+    expect(n.verdicts).toEqual([]);
+  });
+
+  it('brings back a part no version plays yet, in a language where something else was removed', async () => {
+    const n = await nights({ second: [sha('good'), sha('other')] });
+    await n.client.append('v1.NoteAdded', { noteId: 'n1', unitId: 'u1', anchor: { kind: 'passage' }, text: 'words' });
+    await n.client.sync();
+    await n.client.append('v1.Redacted', { eventId: n.server.stream('org1', 'p1').find((e) => e.type === 'v1.NoteAdded')!.id });
+    await n.client.sync();
+    expect(await n.night()).toMatchObject({ missing: 0, restored: 2 });
   });
 });
 
@@ -429,5 +551,15 @@ describe('runBlobReconciler (wired to a service client and the file store)', () 
     const bad = fakeSupabase(server);
     bad.fail.set('invalidate_blob', 'nope');
     await expect(runBlobReconciler(bad.client, files({ [`org1/p1/${good}.wav`]: 'tampered' }), { verify: true })).rejects.toThrow('invalidate_blob: nope');
+  });
+
+  it('reads what the redacted events named from the log, so a removed recording stays gone', async () => {
+    const server = new FakeServer();
+    const client = await language(server);
+    for (const text of ['good', 'other']) server.storeBlob('org1', 'p1', sha(text), 4);
+    await client.append('v1.Redacted', { eventId: server.stream('org1', 'p1').find((e) => e.type === 'v1.RecordingAdded')!.id });
+    await client.sync();
+    const d = reconcilerDeps(fakeSupabase(server).client, files({}));
+    expect(await reconcileBlobs(d, { verify: false, countMissing: true })).toMatchObject({ missing: 0, marked: 0 });
   });
 });

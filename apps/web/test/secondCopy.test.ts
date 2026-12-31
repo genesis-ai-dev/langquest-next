@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { B2Error, b2SignIn, b2Store } from '../../../server/b2';
 import { errorClassOf } from '../../../server/jobRuns';
-import { copyRecordings, countsOf, emptyReport, outcomeOf, pool, restoreRecordings, sideBySide, type FirstCopy } from '../../../server/secondCopyJob';
+import { askSecondCopy, copyRecordings, countsOf, emptyReport, outcomeOf, pool, restoreRecordings, sideBySide, type FirstCopy } from '../../../server/secondCopyJob';
 import { BUCKET, CAPABILITIES, makeSecondCopyKey } from '../../../scripts/second-copy-key';
 
 /**
@@ -270,6 +270,91 @@ describe('the second copy of the recordings', () => {
     await work.done();
     expect(most).toBe(3);
     expect(mostBytes).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('a file R2 lost, asked for at Backblaze by the nightly check (server/reconcileJob.ts)', () => {
+  /** Two recordings, both at Backblaze; R2 has lost them. */
+  async function lost() {
+    const files = recordings(2);
+    const all = new Map(files);
+    const b = await backblaze();
+    await copyRecordings(r2(files), b.store);
+    files.clear();
+    const lines: string[] = [];
+    const calls = { signIns: 0 };
+    const ask = askSecondCopy(r2(files), async () => { calls.signIns += 1; return b.store; }, (line) => lines.push(line));
+    const of = (key: string) => {
+      const [orgId, streamId, name] = key.split('/') as [string, string, string];
+      const [hash, format] = name.split('.') as [string, string];
+      return { orgId, streamId, hash, format };
+    };
+    return { ...b, r2files: files, all, keys: [...all.keys()], lines, calls, ask, of };
+  }
+  const down = async () => { throw new B2Error('b2_list_file_names', 503, 'service_unavailable'); };
+
+  it('puts it back into R2 under its name, signing in once, and says how large it is', async () => {
+    const l = await lost();
+    expect(l.calls.signIns).toBe(0);
+    for (const key of l.keys) expect(await l.ask(l.of(key))).toEqual({ size: l.all.get(key)!.length });
+    expect(new Map([...l.r2files].sort())).toEqual(new Map([...l.all].sort()));
+    expect(l.calls.signIns).toBe(1);
+  });
+
+  it('puts it under the format the log names when Backblaze has the same bytes under another, or as it is there when the log names none', async () => {
+    const l = await lost();
+    const [key] = l.keys as [string];
+    expect(await l.ask({ ...l.of(key), format: 'wav' })).toEqual({ size: l.all.get(key)!.length });
+    expect([...l.r2files.keys()]).toEqual([key.replace('.m4a', '.wav')]);
+    l.r2files.clear();
+    expect(await l.ask({ ...l.of(key), format: undefined })).toEqual({ size: l.all.get(key)!.length });
+    expect([...l.r2files.keys()]).toEqual([key]);
+  });
+
+  it('says there is none only when Backblaze lists none, or its bytes are wrong', async () => {
+    const l = await lost();
+    expect(await l.ask(l.of(keyOf('L:1', 'never copied')))).toBe('none');
+    // The same recording in another language is another file.
+    expect(await l.ask({ ...l.of(l.keys[0]!), streamId: 'L:9' })).toBe('none');
+    l.files.set(l.keys[1]!, bytesOf('part?'));
+    expect(await l.ask(l.of(l.keys[1]!))).toBe('none');
+    expect(l.r2files.size).toBe(0);
+    expect(l.lines).toEqual([]);
+  });
+
+  it('gives no answer while Backblaze fails, and asks no more that night after three in a row', async () => {
+    // Why: each failure waits about two minutes (server/b2.ts). A thousand of them would take the night.
+    const l = await lost();
+    let calls = 0;
+    const ask = askSecondCopy(r2(l.r2files), async () => ({ ...l.store, async *pages() { calls += 1; await down(); } }), (line) => l.lines.push(line));
+    for (let i = 0; i < 6; i += 1) expect(await ask(l.of(l.keys[0]!))).toBe('no answer');
+    expect(calls).toBe(3);
+    // It says why, and names no file.
+    expect(l.lines.join('\n')).toContain('b2_service_unavailable');
+    expect(l.lines.join('\n')).not.toContain(l.of(l.keys[0]!).hash);
+  });
+
+  it('goes on after one file that fails, and stops at once at a cap on the account', async () => {
+    const l = await lost();
+    let answers: B2Error[] = [new B2Error('b2_download_file', 503, 'service_unavailable'), new B2Error('b2_download_file', 404, 'not_found')];
+    let calls = 0;
+    const get = async (key: string) => { calls += 1; const no = answers.shift(); if (no) throw no; return l.store.get(key); };
+    const ask = askSecondCopy(r2(l.r2files), async () => ({ ...l.store, get }), () => undefined);
+    // Listed and then not found is no plain word that it is not there.
+    for (const answer of ['no answer', 'no answer']) expect(await ask(l.of(l.keys[0]!))).toBe(answer);
+    expect(await ask(l.of(l.keys[0]!))).toMatchObject({ size: expect.any(Number) });
+    answers = [new B2Error('b2_download_file', 403, 'download_cap_exceeded')];
+    calls = 0;
+    for (let i = 0; i < 3; i += 1) expect(await ask(l.of(l.keys[1]!))).toBe('no answer');
+    expect(calls).toBe(1);
+  });
+
+  it('gives no answer when the key is refused, or R2 does not take the file', async () => {
+    const l = await lost();
+    const refused = askSecondCopy(r2(l.r2files), () => b2SignIn('k:wrong', { fetcher: l.b2.fetcher, wait }).then(b2Store), () => undefined);
+    expect(await refused(l.of(l.keys[0]!))).toBe('no answer');
+    const full = { ...r2(l.r2files), put: async () => { throw new Error('upload (502)'); } };
+    expect(await askSecondCopy(full, async () => l.store, () => undefined)(l.of(l.keys[0]!))).toBe('no answer');
   });
 });
 

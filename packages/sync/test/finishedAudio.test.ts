@@ -36,9 +36,12 @@ function phone(o: { keepOnDisk: boolean; cap?: number }) {
   const wall = { t: 0 };
   /** Files the server refuses for now: they stay unconfirmed. */
   const refuse = new Set<string>();
+  /** Every file the phone began to send. */
+  const tried: string[] = [];
   const open = () => LanguageSession.open({
     orgId: 'org1', languageId: 'luke', actorId: 'akol', deviceId: 'phone', store: new MemoryStore(), transport: server.transportFor(), files,
     upload: async (ref: BlobRef) => {
+      tried.push(ref.hash);
       if (refuse.has(ref.hash)) throw new Error('no answer');
       server.storeBlob('org1', 'luke', ref.hash, files.sizeOf(ref.hash)!);
     },
@@ -64,18 +67,24 @@ function phone(o: { keepOnDisk: boolean; cap?: number }) {
   };
   /** Leave this many bytes free, and tell the session as a file landing does. */
   const leaveFree = (bytes: number) => { disk.bytes = files.used() + bytes; files.changed(); };
-  return { server, files, freed, fetched, refuse, open, record, sent, leaveFree };
+  return { server, files, freed, fetched, refuse, tried, open, record, sent, leaveFree };
 }
 
-/** The server's nightly check, as server/reconcileJob.ts runs it, over the files the server holds now. */
-function nightlyCheck(server: FakeServer) {
+/** The server's nightly check, as server/reconcileJob.ts runs it, over the files the server holds now, with what the second copy holds when there is one. */
+function nightlyCheck(server: FakeServer, second?: ReadonlySet<string>) {
   const files: BlobFiles = {
     list: async (prefix) => [...server.blobs].map(([hash, size]) => ({ key: `org1/luke/${hash}.wav`, size })).filter((f) => f.key.startsWith(prefix)),
     get: async () => { throw new Error('the nightly check reads no file'); },
     put: async () => {},
     remove: async () => { throw new Error('the nightly check removes no file'); }
   };
-  return reconcileBlobs(reconcilerDeps(fakeSupabase(server).client, files), { verify: false, countMissing: true });
+  const deps = reconcilerDeps(fakeSupabase(server).client, files);
+  if (second) deps.bringBack = async ({ hash }) => {
+    if (!second.has(hash)) return 'none';
+    server.blobs.set(hash, SIZE);
+    return { size: SIZE };
+  };
+  return reconcileBlobs(deps, { verify: false, countMissing: true });
 }
 
 describe.each([['held in memory', false], ['kept on disk', true]] as const)('a phone short of room, its language %s', (_how, keepOnDisk) => {
@@ -133,6 +142,37 @@ describe.each([['held in memory', false], ['kept on disk', true]] as const)('a p
     session.triggerUpload();
     await until(() => p.server.blobs.has('h-a1'));
     expect((await nightlyCheck(p.server)).missing).toBe(0);
+    session.close();
+  });
+
+  it('sends nothing again when the second copy brought the recording back, also after the server had asked for it', async () => {
+    // Why: people in the field pay for data. A phone sends again only what no server has
+    // (docs/decisions/2026-12-31-a-lost-recording-comes-back-from-the-second-copy-first.md).
+    const p = phone({ keepOnDisk });
+    const session = await p.open();
+    session.start();
+    await p.record(session, 'a1');
+    await p.sent(session);
+    const quiet = async () => {
+      p.tried.length = 0;
+      await session.sync();
+      session.triggerUpload();
+      await settle();
+      expect(p.tried).toEqual([]);
+    };
+
+    p.server.blobs.delete('h-a1');
+    expect(await nightlyCheck(p.server, new Set(['h-a1']))).toMatchObject({ missing: 0, restored: 1 });
+    await quiet();
+
+    p.server.blobs.delete('h-a1');
+    p.refuse.add('h-a1'); // The phone has no good connection for the upload.
+    expect(await nightlyCheck(p.server, new Set())).toMatchObject({ missing: 1, marked: 1 });
+    await session.sync();
+    session.triggerUpload();
+    await until(() => p.tried.includes('h-a1'));
+    expect(await nightlyCheck(p.server, new Set(['h-a1']))).toMatchObject({ missing: 0, restored: 1 });
+    await quiet();
     session.close();
   });
 
