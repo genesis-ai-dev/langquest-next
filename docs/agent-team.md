@@ -53,6 +53,8 @@ flowchart TD
 | Pictures | job `picture` | none: Playwright in the UI suite's local stack | run the manager's steps to a screen on main, then on main with the patch, and keep one picture each time | hold a secret, write a cache, show a person's work (the world is the suite's fixture world) |
 | Reviewer | job `vet` | `opus` | read the change and the checkout, look at the two pictures, write `verdict.json` | see the issue or what a person wrote, change the patch |
 | Gate | job `open` | none: `gate()` in `scripts/agent-team.mjs` | open the pull request, turn on its merge | be changed by a fix (`FIX_REFUSED`) |
+| Card artist | `.github/workflows/card-pictures.yml`, as the Linux user `painter`, one session per card | `opus` | read the words of one card and write its drawing as data ("The drawing on each card" below) | use any tool, read a file, see a report, the code or the network |
+| Picture judge | the same job, a session of its own | `opus` | look at the drawing's image and the card's words, and say yes or what is wrong | the same; change the drawing |
 | Twins lead | job `research`, one time each week, its own session (`scripts/research-run.mjs twins`) | `opus` | read the team's own words, each fix's change and the code, plan the scouts, check their places, write `report.json` | change code, see what a person wrote, run a shell, reach the network |
 | Twins scouts | their own sessions, side by side, after the lead's plan | `haiku` or `sonnet`, as the lead chooses for each search | read the code, write their notes | what the lead cannot |
 
@@ -815,6 +817,39 @@ Each open issue's card, and each recommended research item's card, has the
 box **Tell Claude what to do**
 (`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`).
 
+### The drawing on each card
+
+Above the lines of each issue's card stands a drawing: **Today** beside
+**With the fix** (`docs/card-words.md`, "The picture on a card";
+`docs/decisions/2026-12-31-each-issue-card-has-a-picture.md`). A small job of
+its own makes it, so nothing in the fix team waits for it or breaks with it:
+
+1. `.github/workflows/card-pictures.yml` runs each hour, and by hand. It asks
+   the app Worker (`GET /api/card-pictures`, `apps/web/worker/cardPictures.ts`)
+   which open cards have no picture for their present words. The ones that
+   wait on a person come first. With none, the job ends and starts no Claude.
+2. It asks the plan (`node scripts/claude-plan.mjs gate`). While the plan is
+   full it draws nothing, and the next run asks again.
+3. `scripts/card-pictures.mjs draw` draws at most 12 cards (`CARDS_A_RUN`),
+   3 at a time. For each card, one session with no tools gets the card's
+   words, the pieces and some examples, and answers with JSON. Code checks
+   the shape, the limits and the words, and draws it in Chrome, wide and as
+   on a phone, to see that all words fit. A second session sees only the
+   image and the words, and says yes or what is wrong. The artist then has
+   one more try.
+4. The Worker checks the shape again and keeps the picture in
+   `ops.issue_pictures`, with the hash of the words
+   (`public.ops_issue_picture_put`, migration
+   `20261231090000_issue_pictures.sql`). The same function removes the
+   pictures of issues that closed 90 days ago.
+
+The sessions run as the Linux user `painter`, with Claude's token and no
+other key. The job's log has only counts, never a card's words. The sessions
+get the words of the card and nothing else: no report and no record.
+
+To see drawings on your own machine, with nothing sent: `node
+scripts/card-pictures.mjs try cards.json out/` writes each one as PNG files.
+
 ## The manager's machine
 
 The issue manager works as a Claude Code thread does
@@ -891,7 +926,7 @@ Every Claude session of the agents leaves one annotation titled
 docs/decisions/2026-12-16-each-claude-run-notes-its-tokens.md): the agent
 (`fix team`, `merge proofs`, `watch`, `strategist`, `research team`,
 `card answers`, `fix reviewer`, `tutorial review`, `release copies`,
-`phone tests`, `plan reading`, and each manager's `web researcher`), its
+`phone tests`, `plan reading`, `card pictures`, and each manager's `web researcher`), its
 task (a LAN id, the items a proof took, a pull request), and Claude Code's
 own count: input, output, cache read and cache write tokens per model, the
 list price, the turns, and the plan's share of the week at the session's
@@ -920,9 +955,10 @@ docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
   developer's plan. Make it with `claude setup-token` while signed in to
   that account. Set it with `npm run env:update -- production
   AGENT_TEAM_CLAUDE_TOKEN`, then `npm run secrets -- production`. The jobs
-  `fix`, `vet` and `research` use it. **Without it the team does nothing**:
-  no fix is written, an admin's instruction waits on its card, and no
-  research runs. The watch still judges and files each problem, with its
+  `fix`, `vet` and `research` use it, and so does
+  `.github/workflows/card-pictures.yml`. **Without it the team does nothing**:
+  no fix is written, an admin's instruction waits on its card, no
+  research runs and no card gets a drawing. The watch still judges and files each problem, with its
   own token (`CLAUDE_CODE_OAUTH_TOKEN`), as before the team.
   `.github/workflows/claude-plan.yml` reads, with it, how much of the
   account's week is used, each hour, for the ops dashboard's Overview.

@@ -1,0 +1,85 @@
+# The picture on each issue's card of the ops dashboard: what a person sees
+# today, beside what they see with the fix (docs/card-words.md "The picture on a
+# card", docs/decisions/2026-12-31-each-issue-card-has-a-picture.md). Every hour
+# it asks the app's Worker which open cards have no picture for their present
+# words, those that wait for a person first. With none it ends, and no Claude
+# starts. Else Claude draws at most 12 (scripts/card-pictures.mjs): one session
+# writes the picture as data, code checks it and draws it in Chrome, and a second
+# session looks at the image and says whether it is true and clear.
+#
+# It is apart from the fix team's work (user-issues.yml): when it fails, the
+# cards show without a picture, and nothing else waits for it.
+#
+# This workflow holds no production key: it reaches the words and the pictures
+# only through the app's Worker (apps/web/worker/cardPictures.ts), which lets in
+# this workflow on main by the OIDC token GitHub gives the job. Claude gets only
+# the card's own words, without an address or a phone number, and has no tool, no
+# file and no web. It runs as its own user with nothing but the agent team's
+# token (AGENT_TEAM_CLAUDE_TOKEN), billed to the organization's plan. While that
+# plan is full the cards wait for the next hour.
+#
+# The words are about people's problems: this public repository's log says only
+# how many cards were drawn.
+name: card-pictures
+
+on:
+  schedule:
+    - cron: '37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: card-pictures
+  cancel-in-progress: false
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_TEAM_TOKEN == 'true'
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.HAS_TEAM_TOKEN == 'true'
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - name: The cards that wait for a picture
+        id: list
+        if: env.HAS_TEAM_TOKEN == 'true'
+        run: node scripts/card-pictures.mjs list "$RUNNER_TEMP/cards.json"
+      # scripts/claude-plan.mjs gate, docs/decisions/2026-12-21-work-waits-while-claudes-plan-is-full.md. No reading is
+      # not a full plan.
+      - name: Is the agent team's Claude plan full
+        id: plan
+        if: steps.list.outputs.n > 0
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+        run: node scripts/claude-plan.mjs gate
+      # The version every agent runs (scripts/claudeVersion.test.ts). Claude's user may read neither the runner's home
+      # nor its temp folder, where the cards are.
+      - name: Claude Code, its own user, and what draws in Chrome
+        id: ready
+        if: steps.list.outputs.n > 0 && steps.plan.outputs.full != 'true'
+        run: |
+          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.354
+          npm ci --ignore-scripts --no-audit --no-fund
+          sudo useradd --create-home --shell /bin/bash painter
+          chmod 750 "$HOME" "$RUNNER_TEMP"
+      # Its tokens stand in one annotation "Claude usage": numbers only (scripts/claude-usage.mjs).
+      - name: Claude draws the pictures
+        if: steps.ready.outcome == 'success'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          PICTURE_USER: painter
+        run: node scripts/card-pictures.mjs draw "$RUNNER_TEMP/cards.json"
+      - name: Nothing of Claude's user stays
+        if: always() && steps.ready.outcome != 'skipped'
+        run: sudo pkill -KILL -u painter || true

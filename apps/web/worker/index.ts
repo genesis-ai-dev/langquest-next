@@ -36,6 +36,7 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
+import { cardPicturesDeps } from './cardPictures';
 import { stuckLookDeps } from './stuckLook';
 import { flowDoorDeps } from './flowLaunches';
 import { mapChatDeps } from './mapChat';
@@ -429,6 +430,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     cardQuestions: cardQuestionsDeps(env, github),
     // The warnings of Claude's look for stuck work, from GitHub Actions (stuckLook.ts, docs/stage-map.md).
     stuckLook: stuckLookDeps(env, github),
+    // The pictures of the issue cards, for the job that draws them (cardPictures.ts, docs/card-words.md).
+    cardPictures: cardPicturesDeps(env, github),
     // The GitHub machine that answers in the chat on the dashboard's map (mapChat.ts, docs/stage-map.md).
     mapChat: mapChatDeps(env, github),
     // The GitHub machine that checks a draft of that map and merges an approved one (flowLaunches.ts, docs/stage-map.md).

@@ -197,7 +197,8 @@ function researchFace(item, way, fix, notes) {
   // The team's why is a case from the people (docs/card-words.md "Start from the people"): its first sentence sets the
   // case, its last says what the person sees or loses. What the team found in the code is under Details.
   const said = sentencesOf(item.why);
-  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: todoHtml(item.issue, { todo, ask }) };
+  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: todoHtml(item.issue, { todo, ask }),
+    picture: issuePicture(item.issue, { fixed: !!(fix && fix.pr) }) };
 }
 function researchCard(item, way, tab, d) {
   const fix = item.issue && d.fixes ? d.fixes[item.issue] || null : null;

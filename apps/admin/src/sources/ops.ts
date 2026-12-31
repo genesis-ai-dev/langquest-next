@@ -6,6 +6,7 @@ import { isEmailKind, type EmailKind } from '../../../../server/teamEmails';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
 import type { Growth } from './growth';
 import type { FeedbackInput, Suggestion } from '../../../../server/tutorialFeedback';
+import { shapeProblems, type CardPicture } from '../../../../scripts/card-picture.mjs';
 
 /**
  * The sections the ops dashboard plan added (docs/ops-dashboard-plan.md,
@@ -956,6 +957,14 @@ export interface CardRecord {
 interface IssueStep { at: string; kind: string; detail: Record<string, unknown>; pr: number | null; run: string | null }
 
 /** diag.ops_user_issues(): the last 90 days, open issues first; counts; the last look; each dashboard line's decision. */
+/** An issue's picture (docs/card-words.md "The picture on a card"), and whether the issue is open, so that its first scene is still so today. */
+interface IssuePicture { picture: CardPicture; open: boolean }
+/** Pure: the pictures the page can draw, from diag.ops_issue_pictures(): one that breaks a rule of scripts/card-picture.mjs is left out. */
+export function picturesOf(value: unknown): Record<string, IssuePicture> {
+  const entries = value && typeof value === 'object' ? Object.entries(value as Record<string, Partial<IssuePicture> | null>) : [];
+  return Object.fromEntries(entries.flatMap(([issue, p]) => (p?.picture && !shapeProblems(p.picture).length ? [[issue, { picture: p.picture, open: p.open === true }]] : [])));
+}
+
 /** One rule the issue manager learned from an admin's answer (diag.ops_agent_lessons). */
 interface AgentLesson { id: string; at: string; issue: string | null; text: string }
 
@@ -974,6 +983,8 @@ export interface UserIssues {
   fixes?: Record<string, UserIssueFix>;
   /** diag.ops_user_issue_diagrams(): each issue's diagram. Absent before migration 20261119234541_user_issue_diagrams.sql. */
   diagrams?: Record<string, DiagramStep[]>;
+  /** The picture of each issue whose card still has the words it was drawn from (picturesOf). Absent before migration 20261231090000_issue_pictures.sql. */
+  pictures?: Record<string, IssuePicture>;
   /** Absent before migration 20261117213500_ops_lines_linear.sql. */
   lines?: UserIssueLine[];
   /** diag.ops_user_issue_tries(): when a run last handed each issue to the fix jobs. Absent before migration 20261121221500_user_issue_tries.sql. */
@@ -1137,7 +1148,7 @@ export interface OpsSections {
 
 /** What the User issues part is made of, each read on its own. */
 async function userIssueReads(query: Query) {
-  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks] = await Promise.all([
+  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures] = await Promise.all([
     part<UserIssues>(query, `select diag.ops_user_issues() as v`),
     part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
     part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
@@ -1149,15 +1160,17 @@ async function userIssueReads(query: Query) {
     part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
     part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`),
     // What the after-merge check found for each item of the dashboard (pageMergeChecks.ts). Before its migration, nothing.
-    part<Record<string, MergeCheck[]>>(query, `select diag.ops_merge_checks() as v`)
+    part<Record<string, MergeCheck[]>>(query, `select diag.ops_merge_checks() as v`),
+    // The picture on each issue's card (pageCardPicture.ts). Before its migration, or when it fails, the cards show without one.
+    part<unknown>(query, `select diag.ops_issue_pictures() as v`)
   ]);
-  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks };
+  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures };
 }
 
-function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks }: Awaited<ReturnType<typeof userIssueReads>>): Section {
+function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures }: Awaited<ReturnType<typeof userIssueReads>>): Section {
   return build([userissues], USER_ISSUES_MIGRATION, () => {
     // Before its migration the cards show without the box, and without the agent team's record.
-    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}) };
+    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}), ...(pictures.ok ? { pictures: picturesOf(pictures.value) } : {}) };
     if (u.fixes) u.issues = withCards(u.issues, u.fixes);
     return ok(u, userIssueAlerts(u));
   });
