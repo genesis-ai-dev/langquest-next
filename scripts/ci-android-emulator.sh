@@ -47,6 +47,9 @@ if [ "${1:-}" = --kvm ]; then kvm; exit 0; fi
 if [ "${1:-}" = --fill ]; then
   case "${2:-}" in ''|*[!0-9]*) echo "::error::--fill needs a number of MB"; exit 1 ;; esac
   free() { adb shell df -k /data | awk 'NR == 2 { print int($4 / 1024) }'; }
+  # Android installs nothing while less than 5% of its storage is left (307 MB of 6 GB here), and Maestro installs its
+  # own helper on the phone at each start (2026-12-31: no flow ran with 200 MB left). The app does not read this limit.
+  adb shell settings put global sys_storage_threshold_max_bytes $((20 * 1024 * 1024))
   fill=$(($(free) - $2))
   if [ "$fill" -gt 0 ]; then adb shell "fallocate -l ${fill}M /data/local/tmp/fill || dd if=/dev/zero of=/data/local/tmp/fill bs=1048576 count=$fill"; fi
   echo "The phone has $(free) MB of storage left"
