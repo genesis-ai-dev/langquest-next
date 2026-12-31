@@ -316,6 +316,7 @@ function route() {
   $('fold').hidden = v.name !== 'fold';
   $('mapv').hidden = v.name !== 'map';
   stagesRoute(v);
+  questionsRoute(v);
   $('sum').hidden = v.name !== 'group';
   if ($('ask-panel') && !$('ask-panel').hidden) closeAskTop();
   $('expand-all').hidden = v.name !== 'all'; $('collapse-all').hidden = v.name !== 'all';

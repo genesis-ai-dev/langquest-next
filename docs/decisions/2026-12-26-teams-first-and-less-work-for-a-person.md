@@ -60,3 +60,9 @@ Amended (2026-12-31, Caleb Koster): the limit of 10 waiting fixes in point 2
 is gone. The most urgent issue starts first, and a film fault starts also
 while many fixes wait
 (`docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md`).
+
+Amended (2026-12-31, Caleb Koster): point 4 is replaced. The short list on the
+Overview had at most 10 things, only those with one recommended answer, and
+one button for all of them. Now one page, "Your questions", has everything
+that waits for a person, and each thing has a picture and its own Yes and No
+(`docs/decisions/2026-12-31-one-list-with-all-the-questions.md`).

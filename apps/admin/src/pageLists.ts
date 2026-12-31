@@ -448,11 +448,11 @@ document.addEventListener('keydown', (e) => {
  * The controls with which a person answers a queue: Grant or Deny, Accept, Reject or Edit, Send to
  * Claude, a video's cards, the Tutorial videos tabs (which open on what waits on the admin), a reply
  * copied or marked done, Try again, Add a note, Connect or Publish, Seen or Done, an issue tab, a research
- * tab or a choice the research team asks. A part that
+ * tab, a choice the research team asks, or a button of Your questions. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
 export const QUEUE_CONTROLS = ['data-decision', 'data-cr-do', 'data-au-set', 'data-au-same', 'data-cr-files', 'data-sg', 'data-keep', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
-  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-day-accept', 'data-day-tick', 'data-day-more', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
+  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-yq', 'data-yqdo', 'data-yqundo', 'data-yqstop', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
   // A report's or an email's mark, Turn into an issue, and the emails' tabs (pageReports.ts reportMarks, contactEmailsHtml).
   'data-rpmark', 'data-rpissue', 'data-cmtab'];
 /**

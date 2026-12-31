@@ -58,6 +58,8 @@ function viewOf(hash, sections) {
   if (stage) return stage[1] ? { name: 'stages', at: stage[1] } : { name: 'stages' };
   if (h === 'systems') return { name: 'fold', id: 'systems' };
   const g = /^g\/([a-z0-9_]+)(?:\/(.+))?$/.exec(h);
+  // Your questions is a list from many sections, so it is no section; #g/questions/<id> opens it at one question (pageQuestions.ts).
+  if (g && g[1] === 'questions') { let at = ''; try { at = decodeURIComponent(g[2] || ''); } catch {} return at ? { name: 'questions', at } : { name: 'questions' }; }
   if (g && sections.some((s) => s.id === g[1])) {
     let card = null;
     if (g[2]) { try { card = decodeURIComponent(g[2]); } catch { card = null; } }
@@ -71,7 +73,7 @@ const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (ea
 /**
  * Where a line is (f from pageFixes.ts lineFix): the pill [words, level], the
  * step it waits at (0 when the steps do not apply) and the steps' words.
- * alone: its open fix merges without a person (Claude's rules, or auto-merge is on). asked: an
+ * alone: its open fix merges without a person (Claude's rules, or auto-merge is on); 'later' when after a time. asked: an
  * instruction to Claude waits for an answer, so Claude acts next.
  */
 function lineWay(f, alone, asked) {
@@ -80,7 +82,7 @@ function lineWay(f, alone, asked) {
     none: { pill: ['Not an issue yet', ''], at: 2 },
     issue: { pill: ['No fix yet', ''], at: 3 },
     part: { pill: [f.fixed + ' of ' + ((f.each && f.each.length) || 0) + ' issues have a fix', ''], at: 3 },
-    open: alone ? { pill: ['Merges when checks pass', 'claude'], at: 4 } : { pill: ['Waits on you', 'you'], at: 4 },
+    open: alone ? { pill: [alone === 'later' ? 'Merges by itself' : 'Merges when checks pass', 'claude'], at: 4 } : { pill: ['Waits on you', 'you'], at: 4 },
     merged: { pill: ['Fix merged', 'claude'], at: 5 },
     stuck: { pill: ['Still here after its fix', 'you'], at: 5, steps: steps.slice(0, 4).concat([['Gone', 'still here after its check']]) },
     // Linear closed its issue: the line waits for its check, as after a merge. Then still on the page: the problem shows again, and Claude looks again.
@@ -159,7 +161,7 @@ function lineCard(a, group, opts) {
   const notes = issue && ud && ud.notes ? ud.notes[issue] || [] : [];
   const pr = f && f.pr && f.pr.number ? f.pr : null;
   const shown = fixFor(record, pr);
-  const alone = (!!shown && record.decision === 'merge') || !!(pr && pr.autoMerge && !prStuck(pr));
+  const alone = mergesLater(pr, record) ? 'later' : (!!shown && record.decision === 'merge') || !!(pr && pr.autoMerge && !prStuck(pr));
   const asked = notes.some((n) => n.state === 'waiting' || n.state === 'working');
   const way = f ? lineWay(f, alone, asked)
     : { pill: unread ? ['Could not read', ''] : ['Waits on you', 'you'], at: 0, steps: LINE_STEPS };

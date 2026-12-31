@@ -35,6 +35,7 @@ function rslWayState(way, cur) {
   if (way.tab === 'watch') return 'watch';
   if (way.tab === 'you') return 'you';
   if (way.pill && way.pill[0] === 'Claude acts next') return 'claude';
+  if (way.pill && way.pill[0] === 'Merges by itself') return 'merging';
   if (way.pill && way.pill[0] === 'The fix team has it') return cur === 'proves' || cur === 'merging' ? cur : 'claude';
   return 'team';
 }

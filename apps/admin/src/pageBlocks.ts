@@ -448,7 +448,7 @@ PAGE_SAY.userissues = () => {
 function researchCounts() {
   const d = okData(results, 'research');
   if (!d) return null;
-  const ways = (d.items || []).map((i) => researchWay(i, i.issue && d.fixes ? d.fixes[i.issue] : null, i.issue && d.notes ? d.notes[i.issue] : null));
+  const ways = (d.items || []).map((i) => { const fix = i.issue && d.fixes ? d.fixes[i.issue] : null; return researchWay(i, fix, i.issue && d.notes ? d.notes[i.issue] : null, laterOf(fix)); });
   return { d, count: researchTabs(ways, null).count, rep: researchReport(d.reports, null) };
 }
 PAGE_BLOCKS.research = () => {
