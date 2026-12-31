@@ -149,8 +149,9 @@ async function main(argv) {
   const own = new Set(await read(OWN_SQL)), orgs = await read(ORGS_SQL);
   const told = await read(TOLD_SQL, [groupLabel(GROUP)]);
   const raws = [], failed = [];
+  const tests = orgs.filter((o) => o.real && o.test).length;
   for (const [n, o] of orgs.entries()) {
-    if (!o.real) continue;
+    if (!o.real || o.test) continue;
     try {
       const raw = await read(TEAM_SQL, [o.org]);
       if (!isOurTest(raw, own) && peopleOf(raw, own).some((p) => !p.left)) raws.push({ ...o, n, letter: letterOf(n), raw });
@@ -179,7 +180,7 @@ async function main(argv) {
   const all = overview(teams);
   console.log(`${teams.length} teams read${failed.length ? ` (${failed.length} could not be read)` : ''}: ${teams.filter((t) => t.reason === 'going').length} go on, ${followed.length} followed${refused ? `, ${refused} refused` : ''}.`);
   const count = (reason) => teams.filter((t) => t.reason === reason).length;
-  const situation = `Claude read the counts of ${plural(teams.length, 'real team', 'real teams')}. ${count('going')} go on, ${count('fell')} do less than before, ${count('stopped')} stopped, and ${count('never started')} joined and never recorded. ${followed.length} of them got a look this week.`;
+  const situation = `Claude read the counts of ${plural(teams.length, 'real team', 'real teams')}. ${count('going')} go on, ${count('fell')} do less than before, ${count('stopped')} stopped, and ${count('never started')} joined and never recorded. ${followed.length} of them got a look this week.${tests ? ` ${plural(tests, 'organization is a test', 'organizations are tests')} by name, and nobody follows them.` : ''}`;
   if (!followed.length) { finish(situation, [], []); return; }
 
   // 2. One session for each team, in a folder that holds only its counts.
