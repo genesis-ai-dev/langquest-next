@@ -2937,3 +2937,52 @@ Expected:
 - Step 2: the PDF's own words are beside the guide, whose step is the heading.
 - Step 3: only the scan is not included, and the page says why. Both pictures
   are in the app.
+
+### SETUP-102 Recordings a team made before go to their passages: the page shows where each goes, and which are left out
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Recordings).
+
+Preconditions (in addition to the global ones):
+- Two sound files for the two halves of a passage with no recording, one for a
+  passage that has a published recording, one whose name says nothing, and one
+  that does not play. No key for the assistant is set.
+
+Steps:
+1. "Bring in our own content" → "Recordings our teams made before". Choose the
+   files and the language. "See where they go".
+2. "Play the passage".
+3. "Not included". Give the file whose name says nothing its passage. "Add them
+   as the newest version".
+4. "Go to publish". Publish.
+
+Expected:
+- Step 1: the two halves are one passage, with the verses and the length of
+  each. Three files are not included, each with the reason.
+- Step 3: three passages have recordings; the file that does not play has none.
+- Step 4: the page counts 4 of 5 recordings and says that a published recording
+  cannot be deleted. Then the passages have the recordings, as M4A, and the
+  record says that they were brought in.
+
+### SETUP-103 Recordings with names only the team knows: the assistant matches them by what the admin says and a table, and the admin corrects it
+Roles: ADMIN · Priority: P1 · Platforms: Web · Run: Auto
+
+Web on a computer (docs/own-content.md, Recordings).
+
+Preconditions (in addition to the global ones):
+- The assistant's answers are the test's own.
+- Two sound files of one story, one of them "first try", in a folder with the
+  language's name, and a table that says the passage of each story.
+
+Steps:
+1. "Recordings our teams made before". Choose the files. Write what the table is
+   for. "See where they go".
+2. Tell the assistant that "first try" is an older version.
+3. "Undo this change".
+
+Expected:
+- Step 1: the assistant gets the names, the table and the admin's words. Both
+  files are at the passage, which is in "Look at these first" since both have
+  the same verses.
+- Step 2: the passage has two versions, and "first try" is Version 1.
+- Step 3: the passage is as after step 1.

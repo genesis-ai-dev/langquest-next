@@ -39,6 +39,9 @@ sees what is in the app and what is not (`docs/own-content.md`).
   pictures from the opened file; `parts.ts` gives the same parts as `readWord.ts`.
 - `readLexicon.ts` reads LIFT and TBX as a table that says itself what its columns are
   (`SourceFile.lexicon`).
+- `recordings/` says where a team's own sound files go: `names.ts` reads a name, `plan.ts`
+  puts the files at passages by the rules, `publish.ts` gives the events, `assistant.ts` is
+  what the assistant reads and may change. It gets names and lengths, never sound.
 - `numbering.ts` (also `@langquest-next/own-content/numbering`) says which standard
   numbering a Bible fits. The server's Bible imports use it too, so it may import
   only types of `packages/core`.

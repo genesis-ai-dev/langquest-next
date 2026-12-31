@@ -118,10 +118,10 @@ Each audio file and each version has an `origin` (decisions.md 188, amended 2026
 | `origin` | On an audio file | On a version |
 | --- | --- | --- |
 | `app_recording` | Recorded in an app: LangQuest Next, or LangQuest v2's app. | Every part was recorded. |
-| `web_upload` | A file uploaded to LangQuest v2's website, not recorded in an app. | Every part was uploaded. |
+| `web_upload` | A file uploaded from a computer, not recorded in an app: to LangQuest v2's website, or to LangQuest Next ("Recordings our teams made before", [own-content.md](own-content.md), Recordings). | Every part was uploaded. |
 | `mixed` | — | Some parts were recorded and some uploaded. |
 
-- LangQuest Next takes no uploaded audio yet, so all its own work is `app_recording`.
+- LangQuest Next knows a file that was uploaded to it by its recording's id, which starts with `upload:` (`BROUGHT_IN` in `packages/core/src/cards.ts`).
 - The import knows a recording by the name v2's app gives it, a UUID. Every other file was uploaded. The asset's name is not used, because people choose it.
 - Uploads that came over before `origin` existed show `web_upload` after the import's next whole read, at 03:15 UTC.
 

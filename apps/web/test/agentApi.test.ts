@@ -421,6 +421,20 @@ describe('when the server received it (decisions.md 188)', () => {
     expect(log.receivedAsks.slice(asked).flat().filter((k) => k.startsWith('v2:'))).toEqual([]);
   });
 
+  it('says that a file an organization brought in from a computer was uploaded, and that a version with both is mixed', async () => {
+    const { call, token, log } = setup();
+    const [file, own] = [card('d4 from a computer'), card('d4 in the app')];
+    log.add('din', 'v1.RecordingAdded', { recordingId: 'upload:0a1b:d4', unitId: 'd4', kind: 'target', cards: [file] }, 'tr');
+    log.add('din', 'v1.RecordingAdded', { recordingId: 'rec-own', unitId: 'd4', kind: 'target', cards: [own] }, 'tr');
+    [[file], [file, own]].forEach((cards, i) => {
+      log.add('din', 'v1.TakeComposed', { takeId: `brought-${i}`, unitId: 'd4', cardHashes: cards.map((c) => c.hash), parentTakeId: i ? 'brought-0' : null }, 'tr');
+      log.add('din', 'v1.TakeSubmitted', { takeId: `brought-${i}` }, 'tr');
+    });
+    const d4 = (await call('GET', '/api/v1/languages/din/passages/d4', await token('admin', { scopes: ['read'] }))).body;
+    expect([...d4.versions.map((v: { origin: string }) => v.origin)].sort()).toEqual(['mixed', 'web_upload']);
+    expect([d4.version.origin, ...d4.audio.map((x: { origin: string }) => x.origin)]).toEqual(['mixed', 'web_upload', 'app_recording']);
+  });
+
   it('asks the database once for a page, and after that only about what it has not seen', async () => {
     const { call, token, log } = setup();
     const t = await token('admin', { scopes: ['read'] });

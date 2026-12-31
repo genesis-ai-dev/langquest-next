@@ -65,7 +65,7 @@ const CHANGED_SINCE = { name: 'changedSince', in: 'query', schema: time(), descr
 /** The server's own time for a thing (decisions.md 188), beside the clock of the phone that made it. */
 const UPLOADED = 'When LangQuest\'s server received it, by the server\'s clock. A phone that was offline sends days of work at once: its own times stay old, this is when it arrived.';
 const FILE_UPLOADED = 'When LangQuest\'s server stored the file, by the server\'s clock. Null while the server holds no good copy, usually because the phone has not uploaded it yet; the link plays only once it has.';
-const ORIGIN = 'How it was made: app_recording, recorded in an app (LangQuest Next, or LangQuest v2\'s app); web_upload, a file uploaded to LangQuest v2\'s website instead. LangQuest Next itself takes no uploaded audio yet. Uploads the import brought over before origin existed show web_upload after its next nightly whole read (03:15 UTC).';
+const ORIGIN = 'How it was made: app_recording, recorded in an app (LangQuest Next, or LangQuest v2\'s app); web_upload, a file uploaded from a computer instead, to LangQuest v2\'s website or to LangQuest Next (Recordings our teams made before). Uploads the import brought over before origin existed show web_upload after its next nightly whole read (03:15 UTC).';
 const V2_UPLOADED = 'For work brought over from LangQuest v2: when v2\'s server received it, by v2\'s clock (uploadedAt is when LangQuest Next got it from the import). Null for work made in LangQuest Next, and where v2 kept no time.';
 
 function schemas(): Record<string, Schema> {

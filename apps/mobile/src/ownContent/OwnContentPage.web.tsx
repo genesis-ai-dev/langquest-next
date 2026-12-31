@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { failureMessage, noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
+import type { SavedRules } from '../server/ownContent';
 import type { Ctx } from '../shell/ctx';
 import { EmptyState, GhostBtn, Header, PrimaryBtn, Screen } from '../ui/kit';
 import { measure, space } from '../ui/theme';
@@ -18,9 +19,11 @@ import { OnlineFooter, OnlineStep } from './OnlineStep';
 import { PREVIEW_START } from './ownContentModel';
 import { PreviewStep, TryStep } from './PreviewStep';
 import { PublishFooter, PublishStep } from './PublishStep';
+import { RecordingsPage } from './RecordingsPage';
 import { RequestFooter, RequestStep } from './RequestStep';
 import { ChooseStep, FilesFooter, FilesStep, ReadingStep } from './StartSteps';
 import { useAsk } from './useAsk';
+import { CONTENT_JOB } from './assistantJobs';
 import { useAssistant } from './useAssistant';
 import { useContentRequests } from './useContentRequests';
 import { useOwnContent, type Stage } from './useOwnContent';
@@ -36,7 +39,7 @@ const BACK: Partial<Record<Stage, Stage>> = { online: 'choose', ask: 'choose', r
 
 function OnComputer(props: { ctx: Ctx; orgName: string }) {
   const { ctx, orgName } = props;
-  const assistant = useAssistant(ctx.language.orgId);
+  const assistant = useAssistant(ctx.language.orgId, CONTENT_JOB);
   const own = useOwnContent(ctx, orgName, ctx.params['requestId'] ? 'request' : ctx.params['sourceId'] ? 'online' : 'choose', assistant.firstTry);
   // The Inbox opens the request it tells about.
   const [requestId, setRequestId] = useState<string | null>(ctx.params['requestId'] ?? null);
@@ -47,6 +50,8 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
   const ask = useAsk(own, requests, openRequest);
   const request = requests.requests.find((r) => r.id === requestId);
   const choices = usePublishChoices(own, orgName, ctx.toast, () => { if (own.request) requests.end(own.request, true).catch((e: unknown) => noteExpected('content request end', e)); });
+  // A team's own recordings go another way: to passages, not to the library.
+  const [recordings, setRecordings] = useState<{ from: SavedRules | null } | null>(null);
   const [at, setAt] = useState(PREVIEW_START);
   const [trying, setTrying] = useState(false);
   const { stage } = own;
@@ -77,6 +82,7 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
   };
   const header = (sub: string) => <Header title={t('screens.own_content')} sub={sub} onBack={back} columnWidth={measure.report} />;
 
+  if (recordings) return <RecordingsPage ctx={ctx} from={recordings.from} onBack={() => setRecordings(null)} onDone={ctx.back} />;
   if (stage === 'preview' && own.made) {
     if (trying) return <Screen fixed columnWidth={9999} header={header(t('ownContent.notPublished'))}><TryStep ctx={ctx} own={own} at={at} onAt={setAt} onStop={() => setTrying(false)} onGood={() => { setTrying(false); own.setStage('cover'); }} /></Screen>;
     return (
@@ -123,7 +129,7 @@ function OnComputer(props: { ctx: Ctx; orgName: string }) {
   }
   return (
     <Screen page={stage} header={header(orgName)} footer={stage === 'files' ? <FilesFooter own={own} /> : undefined}>
-      {stage === 'files' ? <FilesStep own={own} assistant={assistant} toast={ctx.toast} /> : stage === 'reading' ? <ReadingStep own={own} assistant={assistant} /> : <ChooseStep own={own} online={online} requests={requests} onRequest={openRequest} toast={ctx.toast} />}
+      {stage === 'files' ? <FilesStep own={own} assistant={assistant} toast={ctx.toast} /> : stage === 'reading' ? <ReadingStep own={own} assistant={assistant} /> : <ChooseStep own={own} online={online} requests={requests} onRequest={openRequest} onRecordings={(from) => setRecordings({ from })} toast={ctx.toast} />}
     </Screen>
   );
 }

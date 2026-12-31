@@ -3,18 +3,15 @@
 // an outline of the files and answers with rules; our code runs them, counts,
 // and shows the share before and after. With no key set there is none, and
 // nothing of it is on the page.
-import { outline, withChange, type Built, type BookNames, type ContentRules, type Count, type SourceFile } from '@langquest-next/own-content';
+import type { ContentRules, Count, RulesChange } from '@langquest-next/own-content';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import { currentLanguage } from '../i18n';
+import type { AssistantJob, Open, Work } from './assistantJobs';
 import { askAssistant, assistantUse, type Answered } from './assistantCall';
 import { noWorse, shareShown, talkOf, type AssistantMessage, type AssistantUse } from './assistantModel';
 
-interface Made { built: Built; count: Count }
-/** The files as they are now, and how to make content of them by other rules. */
-export interface Work { files: SourceFile[]; names: BookNames; rules: ContentRules; make: (files: SourceFile[], rules: ContentRules) => Made }
-
-export function useAssistant(orgId: string) {
+export function useAssistant<W extends { rules: R }, R, C>(orgId: string, job: AssistantJob<W, R, C>) {
   const [use, setUse] = useState<AssistantUse | null>(null);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [busy, setBusy] = useState(false);
@@ -23,7 +20,7 @@ export function useAssistant(orgId: string) {
   const [helps, setHelps] = useState(true);
   const [panel, setPanel] = useState<'chat' | 'hand'>('chat');
   // The rules before the last change and after it: Undo is there while nothing else changed them.
-  const [last, setLast] = useState<{ id: number; before: ContentRules; after: ContentRules } | null>(null);
+  const [last, setLast] = useState<{ id: number; before: R; after: R } | null>(null);
   const asking = useRef<AbortController | null>(null);
   const nextId = useRef(1);
 
@@ -31,60 +28,62 @@ export function useAssistant(orgId: string) {
   useEffect(refresh, [refresh]);
   useEffect(() => () => asking.current?.abort(), []);
 
-  const ask = useCallback(async (work: Work, said: readonly AssistantMessage[], open?: { file: string; step?: number }): Promise<Answered | null> => {
+  const ask = useCallback(async (work: W, said: readonly AssistantMessage[], open?: Open): Promise<Answered<C> | null> => {
     const stop = new AbortController();
     asking.current?.abort();
     asking.current = stop;
     setBusy(true); setFailed(false);
     try {
-      const r = await askAssistant(orgId, { outline: outline(work.files, work.rules, work.make(work.files, work.rules), open), said: talkOf(said), language: currentLanguage() }, stop.signal);
+      const r = await askAssistant<C>(orgId, { outline: job.outline(work, open), said: talkOf(said), language: currentLanguage(), ...(job.about ? { about: job.about } : {}) }, stop.signal);
       if (r.use) setUse(r.use);
       return stop.signal.aborted ? null : r.answer;
     } catch (e) {
       if (!stop.signal.aborted) noteExpected('content assistant', e);
       return null;
     } finally { if (asking.current === stop) { asking.current = null; setBusy(false); } }
-  }, [orgId]);
+  }, [orgId, job]);
 
   /** What it answered, with our count before and after its change; the rules it made, or null when it changed nothing. */
-  const taken = useCallback((a: Answered, work: Work, before: Made): { message: AssistantMessage; rules: ContentRules | null; made: Made } => {
+  const taken = useCallback((a: Answered<C>, work: W, before: Count['by']): { message: AssistantMessage; rules: R | null; by: Count['by'] } => {
     const message: AssistantMessage = { id: nextId.current++, by: 'assistant', text: a.say, answers: a.answers, askTeam: a.askTeam };
-    if (!a.change) return { message, rules: null, made: before };
-    const rules = withChange(work.rules, a.change, work.files, work.names), made = work.make(work.files, rules);
-    return { message: { ...message, shares: { before: shareShown(before.count.by), after: shareShown(made.count.by) } }, rules, made };
-  }, []);
+    if (!a.change) return { message, rules: null, by: before };
+    const rules = job.change(work, a.change), by = job.count(work, rules);
+    return { message: { ...message, shares: { before: shareShown(before), after: shareShown(by) } }, rules, by };
+  }, [job]);
 
   const on = !!use && use.used < 1;
-  /** Better rules than the ones our code read off the files, or null: it is off, stopped, failed, or made less of the content show. */
-  const firstTry = useCallback(async (work: Work): Promise<ContentRules | null> => {
+  /** Better rules than the ones our code read off the files, by what the admin said of the files when they did, or null: it is off, stopped, failed, or made less of the content show. */
+  const firstTry = useCallback(async (work: W, words?: string): Promise<R | null> => {
     setMessages([]); setLast(null); setWords(''); setFailed(false);
     if (!on || !helps) return null;
-    const answer = await ask(work, []);
+    const said: AssistantMessage[] = words ? [{ id: nextId.current++, by: 'admin', text: words, answers: [], askTeam: false }] : [];
+    const answer = await ask(work, said);
     setFailed(false);
     if (!answer) return null;
-    const before = work.make(work.files, work.rules);
+    const before = job.count(work, work.rules);
     const t = taken(answer, work, before);
-    if (t.rules && !noWorse(before.count.by, t.made.count.by)) return null;
-    setMessages([t.message]);
+    // What the admin asked for may bring in less; without their words, less is worse.
+    if (t.rules && !words && !noWorse(before, t.by)) return null;
+    setMessages([...said, t.message]);
     if (t.rules) setLast({ id: t.message.id, before: work.rules, after: t.rules });
     return t.rules;
-  }, [on, helps, ask, taken]);
+  }, [on, helps, ask, taken, job]);
 
   /** The admin's words: its change goes into the rules as they are when it answers. */
-  const say = useCallback(async (text: string, work: () => Work, setRules: (r: ContentRules) => void, open?: { file: string; step?: number }) => {
+  const say = useCallback(async (text: string, work: () => W, setRules: (r: R) => void, open?: Open) => {
     const mine: AssistantMessage = { id: nextId.current++, by: 'admin', text, answers: [], askTeam: false };
     const said = [...messages, mine];
     setMessages(said); setWords('');
     const answer = await ask(work(), said, open);
     if (!answer) { setMessages(messages); setWords(text); setFailed(true); return; }
     const now = work();
-    const t = taken(answer, now, now.make(now.files, now.rules));
+    const t = taken(answer, now, job.count(now, now.rules));
     setMessages([...said, t.message]);
     setLast(t.rules ? { id: t.message.id, before: now.rules, after: t.rules } : null);
     if (t.rules) setRules(t.rules);
-  }, [messages, ask, taken]);
+  }, [messages, ask, taken, job]);
 
-  const undo = useCallback((setRules: (r: ContentRules) => void) => {
+  const undo = useCallback((setRules: (r: R) => void) => {
     if (!last) return;
     setRules(last.before);
     setMessages((was) => was.map((m) => (m.id === last.id ? { ...m, undone: true } : m)));
@@ -94,4 +93,5 @@ export function useAssistant(orgId: string) {
   const skip = useCallback(() => asking.current?.abort(), []);
   return { use, refresh, messages, busy, words, setWords, failed, helps, setHelps, panel, setPanel, last, firstTry, say, undo, skip };
 }
-export type Assistant = ReturnType<typeof useAssistant>;
+export type AssistantFor<W extends { rules: R }, R, C> = ReturnType<typeof useAssistant<W, R, C>>;
+export type Assistant = AssistantFor<Work, ContentRules, RulesChange>;

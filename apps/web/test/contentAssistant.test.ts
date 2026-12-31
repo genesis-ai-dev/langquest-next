@@ -55,6 +55,22 @@ describe('the assistant', () => {
     expect(w.sent[0]!.body.messages.at(-1)!.content).toContain('Admin: Each task is a step.');
   });
 
+  it('writes the rules of recordings when it is asked about them', async () => {
+    const change = {
+      rules: [{ files: 'old/*', makes: 'recordings', name: '', language: '', passage: '', version: 1 }, { files: '*', makes: 'recordings', name: '{book}{chapter}', language: 'L1', passage: '', version: 0 }],
+      languages: [{ word: 'Isizulu', language: 'L1' }], books: [{ word: 'lk', book: 'luk' }], places: [{ id: 'a.mp3', language: '', passage: 'Luke 1', version: 0, part: 2 }], leave_out: [], bring_back: [], existing: 'newest'
+    };
+    const w = world([reply({ say: 'The old folder is now the first version.', answers: [], ask_team: false, changed: true, ...change })]);
+    expect((await w.ask({ ...BODY, about: 'recordings' })).body['change']).toEqual({
+      rules: [{ files: 'old/*', makes: 'recordings', version: 1 }, { files: '*', makes: 'recordings', name: '{book}{chapter}', language: 'L1' }],
+      languages: [{ word: 'Isizulu', language: 'L1' }], books: [{ word: 'lk', book: 'LUK' }], places: [{ id: 'a.mp3', passage: 'Luke 1', part: 2 }], leaveOut: [], bringBack: [], existing: 'newest'
+    });
+    expect(w.sent[0]!.body.messages[0]!.content).toContain('You cannot hear the recordings');
+    const bad = world([reply({ say: 'x', changed: true, ...change, books: [{ word: 'lk', book: 'Luke' }] }), reply({ say: 'I see.', changed: false })]);
+    expect((await bad.ask({ ...BODY, about: 'recordings' })).body).toMatchObject({ say: 'I see.', change: null });
+    expect(bad.sent[1]!.body.messages.at(-1)!.content).toContain('books say which book code');
+  });
+
   it('may only answer, and change nothing', async () => {
     const r = await world([reply({ ...ANSWER, changed: false, documents: [], say: 'In all guides?', answers: ['Yes', 'Only this one'] })]).ask();
     expect(r.body).toMatchObject({ change: null, answers: ['Yes', 'Only this one'] });
