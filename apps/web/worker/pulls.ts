@@ -1,4 +1,5 @@
 import { errorClassOf, type JobRun } from '../../../server/jobRuns';
+import { comparePulls, type KeptPull } from '../../../server/pullsCompare';
 import { readPulls, sweepPulls, type Known, type PullChange, type PullDeps, type PullsRead } from '../../../server/pulls';
 import { serviceClient, type Env } from './env';
 import { RUN_REPO } from './startRun';
@@ -8,7 +9,8 @@ import { RUN_REPO } from './startRun';
  * "Pull requests in the database"). Two ways lead here:
  *
  *   POST /api/github-events   GitHub's webhook: something changed, so the pull request is read again at once
- *   the cron of each minute   reads all of them again, for a message that got lost (public.ops_pulls_due says when)
+ *   the cron of each minute   reads all of them again, for a message that got lost (public.ops_pulls_due says when),
+ *                             and each night compares them with the database (public.ops_github_compare_due)
  *
  * The webhook has no secret, on purpose (docs/decisions/2026-12-31-one-list-and-one-rule-for-the-dashboard.md). A message
  * is only a hint: nothing in it is kept, and it only says which pull request the Worker reads from GitHub itself, which
@@ -137,15 +139,17 @@ export function githubReader(token: string | undefined, fetcher: (input: string,
   };
 }
 
+const rpcOf = (env: Env) => async <T>(name: string, args: Record<string, unknown> = {}): Promise<T> => {
+  const { data, error } = await serviceClient(env).rpc(name, args);
+  if (error) throw Object.assign(new Error(`${name}: ${error.message}`), { code: error.code });
+  return data as T;
+};
+
 export function pullDeps(env: Env): PullDeps {
-  const rpc = async <T>(name: string, args: Record<string, unknown>): Promise<T> => {
-    const { data, error } = await serviceClient(env).rpc(name, args);
-    if (error) throw Object.assign(new Error(`${name}: ${error.message}`), { code: error.code });
-    return data as T;
-  };
+  const rpc = rpcOf(env);
   return {
     github: githubReader(env.OPS_RUN_GITHUB_TOKEN, (input, init) => fetch(input, init)),
-    known: () => rpc<Known>('ops_pulls_known', {}),
+    known: () => rpc<Known>('ops_pulls_known'),
     keep: async (p) => (await rpc<PullChange[] | null>('ops_pulls_keep', { p })) ?? [],
     wait: (ms) => new Promise((done) => { setTimeout(done, ms); }),
     now: () => Date.now()
@@ -178,6 +182,31 @@ export async function pullsTick(env: Env, scheduledTime: number): Promise<JobRun
   } catch (e) {
     console.error('pull requests', e);
     return pullsRun(startedAt, Date.now(), null, e, true);
+  }
+}
+
+/** PostgREST's word for a function that is not there: the Worker of a merge is live before its migration. */
+const NOT_THERE = 'PGRST202';
+
+/** The comparison of each night, when it is time. Its job run counts what it read, corrected and found. */
+export async function compareTick(env: Env): Promise<JobRun | null> {
+  if (!keepsPulls(env)) return null;
+  const startedAt = Date.now(), rpc = rpcOf(env);
+  const run = (outcome: JobRun['outcome'], n: Record<string, number>, error?: unknown): JobRun =>
+    ({ job: 'github_compare', startedAt, ms: Date.now() - startedAt, outcome, n, ...(error === undefined ? {} : { errorClass: errorClassOf(error) }) });
+  try {
+    if (!await rpc<boolean>('ops_github_compare_due')) return null;
+    const { github, keep, now } = pullDeps(env);
+    const done = await comparePulls({
+      github, keep, now,
+      rows: (since) => rpc<KeptPull[]>('ops_github_compare_rows', { p_since: since }),
+      compared: (p) => rpc<number>('ops_github_compared', { p })
+    });
+    return run('ok', { ...done });
+  } catch (e) {
+    if ((e as { code?: string }).code === NOT_THERE) return null;
+    console.error('the comparison with GitHub', e);
+    return run('error', {}, e);
   }
 }
 

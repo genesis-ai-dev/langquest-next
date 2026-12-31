@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Questions an admin asks Claude from any card or page of the ops dashboard
 // (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md), run by
-// .github/workflows/card-questions.yml every 5 minutes:
+// .github/workflows/card-questions.yml when one waits:
 //
 //   node scripts/card-questions.mjs fetch <dir>   the questions that wait, into <dir>/questions.json;
 //                                                 tells the Worker the run took them; n=<count> to GITHUB_OUTPUT

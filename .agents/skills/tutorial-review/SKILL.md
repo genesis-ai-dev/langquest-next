@@ -615,7 +615,7 @@ review.json again.
 ## Making an accepted change
 
 When a person accepts a `script`, `screen` or `voice` suggestion, or your
-look marked it clear, a fix run (every 30 minutes) hands it back to you on
+look marked it clear, a fix run (started when a change waits) hands it back to you on
 its own, in a fresh checkout of main, to make (decisions.md 186, amended
 2026-11-13 and 2026-11-16). An admin's
 instruction comes the same way, as the kind `instruction`: an admin saw a

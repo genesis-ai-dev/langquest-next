@@ -12,6 +12,7 @@ import type { FlowDoorDeps } from './flowDoor';
 import { FlowRun, flowQuestionOf, launchFor, questionForClaude, type FlowMove, type FlowQuestion, type FlowWorld } from './flowLaunch';
 import { actionDeps, type ActionDeps } from './opsActions';
 import { tutorialSettings } from './tutorialFilmedDeps';
+import { startByTap } from './agentStarts';
 import { RUN_REPO, startRun, type RunStart } from './startRun';
 
 export type FlowAnswer = { ok: true; launch: ReturnType<typeof launchFor> } | { ok: false; status: number; error: string };
@@ -51,7 +52,7 @@ export class FlowLaunches extends DurableObject<Env> {
   private readonly run: FlowRun;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    const start = (workflow: 'user-issues.yml' | 'tutorial-review.yml', inputs?: Record<string, string>) => startRun(env.OPS_RUN_GITHUB_TOKEN, workflow, fetch, inputs);
+    const start = (workflow: 'user-issues.yml' | 'tutorial-review.yml', inputs?: Record<string, string>) => startByTap(env, workflow, inputs);
     this.run = new FlowRun({ get: (key) => ctx.storage.get(key), put: (entries) => ctx.storage.put(entries), setAlarm: (at) => ctx.storage.setAlarm(at) }, {
       running: (approved as { launch?: string }).launch,
       pull: (pr, sha) => pullNow(env.OPS_RUN_GITHUB_TOKEN, pr, sha),

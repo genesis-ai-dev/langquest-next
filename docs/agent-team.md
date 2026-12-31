@@ -12,7 +12,7 @@ research team that looks for the same mistake in other places.
 ```mermaid
 flowchart TD
   P[Phones, browsers, server jobs,<br/>problems sent from help mode] --> W
-  subgraph run [".github/workflows/user-issues.yml (each 15 minutes)"]
+  subgraph run [".github/workflows/user-issues.yml (when something waits)"]
     W["Coordinator<br/>judges each problem, files it as an issue,<br/>chooses the manager's model and effort"]
     W --> M["Issue manager (one for each issue)<br/>finds the root cause, writes the fix and a test,<br/>gives a verdict"]
     M -.starts.-> F["Finder<br/>haiku or sonnet"]
@@ -473,7 +473,7 @@ now, nothing is pushed, and the try ends as one that failed.
 
 ```mermaid
 flowchart TD
-  F["Job follow, each 15 minutes, first in the run<br/>open pull requests with agent-merge"] --> Q{What is wrong?}
+  F["Job follow, first in each run<br/>open pull requests with agent-merge"] --> Q{What is wrong?}
   Q -->|nothing, or checks still run| N[Nothing]
   Q -->|"checks failed, and the branch<br/>is behind main"| UP
   Q -->|"checks failed, first time,<br/>with main as it is now"| RR["Run the failed jobs again<br/>(a flaky test)"]
@@ -738,7 +738,7 @@ failure, and the database keeps them with the kind for 30 days
 
 ```mermaid
 flowchart LR
-  W["The watch, every 15 minutes"] -->|"a kind for Claude now"| L["Step: the logs of the moment<br/>(log gate, as agent_reader)"]
+  W["The watch, when something waits"] -->|"a kind for Claude now"| L["Step: the logs of the moment<br/>(log gate, as agent_reader)"]
   W -->|"an open issue's job or ops line<br/>fails again now"| L
   L --> K["ops.user_issue_logs<br/>(30 days, personal data out)"]
   L -->|"evidence.logs"| C["Claude looks"]
@@ -933,7 +933,8 @@ Above the lines of each issue's card stands a drawing: **Today** beside
 `docs/decisions/2026-12-31-each-issue-card-has-a-picture.md`). A small job of
 its own makes it, so nothing in the fix team waits for it or breaks with it:
 
-1. `.github/workflows/card-pictures.yml` runs each hour, and by hand. It asks
+1. `.github/workflows/card-pictures.yml` runs when a card waits (within 15
+   minutes, `docs/dashboard-truth.md`), and by hand. It asks
    the app Worker (`GET /api/card-pictures`, `apps/web/worker/cardPictures.ts`)
    which open cards have no picture for their present words. The ones that
    wait on a person come first. With none, the job ends and starts no Claude.

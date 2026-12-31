@@ -6,8 +6,8 @@
  * too, in place of a box at the end of each page
  * (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md). The
  * question goes with the card's words and numbers as the page shows them, so
- * Claude knows what the admin looks at. The workflow card-questions.yml takes
- * it every 5 minutes; Claude reads the code, production, the logs and, when
+ * Claude knows what the admin looks at. The workflow card-questions.yml starts
+ * when one waits (apps/web/worker/agentStarts.ts); Claude reads the code, production, the logs and, when
  * the question needs it, public web pages, and answers. The answer shows
  * under the question. A card with a Linear issue keeps its own box, "Tell
  * Claude what to do" (pageIssues.ts issueTalk), which also answers.
@@ -36,7 +36,7 @@ export const ASK_HTML = String.raw`<button id="ask-top" type="button" hidden ari
 
 /** Pure: apps/admin/test/ask.test.ts runs these with new Function. */
 export const ASK_LOGIC = String.raw`
-/** The minutes past each hour (UTC) that card-questions.yml starts. */
+/** The minutes past each hour (UTC) by which card-questions.yml starts at the latest when a question waits. */
 const ASK_MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 /** The longest card words and question the database keeps (server/cardQuestions.ts QUESTION_MAX). */
 const ASK_MAX = { title: 300, context: 6000, text: 2000 };

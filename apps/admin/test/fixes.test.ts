@@ -313,7 +313,7 @@ describe('the workflows\' schedules', () => {
         expect(crons.some((c) => Number(c[0]) === m && Number(c[1]) === h && c.slice(2).join(' ') === '* * *'), `${file} ${hm}`).toBe(true);
       }
       // One day of the week at one time is a weekly job.
-      const every = (c: string[]) => (c[1] === '*' ? step(c[0]!) : /^\d+$/.test(c[1]!) && /^\d$/.test(c[4]!) ? 7 * 1440 : null);
+      const every = (c: string[]) => (c[1] === '*' ? step(c[0]!) : /^\*\/\d+$/.test(c[1]!) ? Number(c[1]!.slice(2)) * 60 : /^\d+$/.test(c[1]!) && /^\d$/.test(c[4]!) ? 7 * 1440 : null);
       if (r.everyMin) expect(crons.some((c) => every(c) === r.everyMin), `${file} every ${r.everyMin} min`).toBe(true);
     }
   });

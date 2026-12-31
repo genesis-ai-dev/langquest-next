@@ -39,6 +39,8 @@ Now, on a hosted project (decisions 141, 142):
 | The agent API, MCP, review links, webhooks | Durable Object `OrgSnapshot`, reading each passage's records from the server's cut, never a whole language (decision 147) | 128 MB isolate | on request | HTTP |
 | Verse timings, grant cleanup, webhook catch-up | the Worker's cron | 128 MB | 10 min | the Worker's cron |
 | The repository's pull requests, read from GitHub for the ops dashboard (`apps/web/worker/pulls.ts`, `docs/dashboard-truth.md`) | the Worker | 128 MB | at once, and 1 min (5 min while GitHub sends messages) | GitHub's webhook; the Worker's cron of each minute |
+| The comparison of those records with GitHub (`server/pullsCompare.ts`) | the Worker | 128 MB | each night from 09:30 UTC | the Worker's cron of each minute |
+| What waits for an agent, and the start of its workflow on GitHub; at each quarter of an hour the watch's look (`apps/web/worker/agentStarts.ts`, `docs/dashboard-truth.md`) | the Worker | 128 MB | 1 min | the Worker's cron of each minute |
 | Inbox purge | pg_cron | in Postgres | daily | pg_cron |
 
 A local stack runs the same jobs on the same hosts (decision 148), with

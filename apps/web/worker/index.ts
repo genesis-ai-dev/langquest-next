@@ -51,7 +51,8 @@ import { ownTimingsOf, timingJobsDeps } from './timingJobs';
 import { timingReviewRpc } from './timingReview';
 import { keepVideoPlaces } from './tutorialPlaces';
 import { userIssuesDeps } from './userIssues';
-import { GITHUB_EVENTS_PATH, githubEventsDeps, handleGithubEvents, pullsTick } from './pulls';
+import { agentsTick } from './agentStarts';
+import { compareTick, GITHUB_EVENTS_PATH, githubEventsDeps, handleGithubEvents, pullsTick } from './pulls';
 
 export { OrgSnapshot } from './orgSnapshot';
 export { JobRunner } from './jobs';
@@ -166,8 +167,9 @@ export default {
   // The Worker's crons (wrangler.jsonc). The job tick, every five minutes,
   // starts the server's heavy jobs in their container (jobs.ts, decisions.md
   // 141): the projection pass each time, the v2 import every 15 minutes. The
-  // import tick, every minute, builds organizations' imports (importTurn) and
-  // reads the repository's pull requests when it is time (pulls.ts). The
+  // import tick, every minute, builds organizations' imports (importTurn),
+  // reads the repository's pull requests when it is time (pulls.ts) and starts
+  // the agents that have work (agentStarts.ts). The
   // other, every ten, publishes verse timings asked for LangQuest's own
   // sources (worker/timings.ts), looks at published imports' sources for what
   // is new, deletes expired device grants and backup uploads past their week,
@@ -187,7 +189,11 @@ export default {
       const sink = jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
       ctx.waitUntil(importTurn(env).then((run) => (run ? sink(run) : undefined)));
       // The repository's pull requests, for a message of GitHub that got lost (pulls.ts).
-      ctx.waitUntil(pullsTick(env, event.scheduledTime).then((run) => (run ? sink(run) : undefined)));
+      // Then the agents that have work start (agentStarts.ts): a pull request that changed can be what they wait for.
+      const kept = (run: JobRun | null) => (run ? sink(run) : undefined);
+      ctx.waitUntil(pullsTick(env, event.scheduledTime).then(kept).catch((e: unknown) => console.error('pull requests', e)).then(() => agentsTick(env, event.scheduledTime, sink)));
+      // Each night, all of them are compared with the database.
+      ctx.waitUntil(compareTick(env).then(kept));
       flushTally(env, ctx);
       return;
     }

@@ -220,7 +220,7 @@ function claudeLine(userissues, work) {
 }
 /** At most this many issues get a fix in one run (scripts/user-issues-fix.mjs FIX_MAX). */
 const FIX_ROOM = ${FLOW_LIMITS.issues};
-/** When the watch's schedule next starts it: every 15 minutes (.github/workflows/user-issues.yml). GitHub often starts it some minutes late. */
+/** When the watch starts at the latest for what waits: at the quarter of an hour (apps/web/worker/agentStarts.ts). */
 function nextRunAt(now) { return Math.floor(now / 900e3) * 900e3 + 900e3; }
 
 /** A series' values as one number for the whole range: a count adds up, a level is its latest value. */

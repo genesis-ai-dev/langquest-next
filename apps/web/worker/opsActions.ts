@@ -11,7 +11,8 @@ import {
 } from '../../../server/youtube';
 import { dbIssues, IssueError, issueRpc, type IssueInfo } from '../../../server/issues';
 import { fileSuggestion } from './fileSuggestion';
-import { startRun, type RunStart, type RunWorkflow } from './startRun';
+import { startByTap } from './agentStarts';
+import type { RunStart, RunWorkflow } from './startRun';
 import { isEmailKind, type EmailKind } from '../../../server/teamEmails';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
@@ -870,7 +871,7 @@ export function actionDeps(env: Env): ActionDeps {
       return data === true;
     },
     runJob: (key) => env.JOBS.get(env.JOBS.idFromName(key)).run({}),
-    startRun: (workflow, inputs) => startRun(env.OPS_RUN_GITHUB_TOKEN, workflow, fetch, inputs),
+    startRun: (workflow, inputs) => startByTap(env, workflow, inputs),
     decideVerification: async (id, grant, profileId) => {
       const { data, error } = await db().rpc('org_verification_decide', { p_request: id, p_grant: grant, p_by: profileId });
       if (error) throw new Error(`org_verification_decide: ${error.message}`);

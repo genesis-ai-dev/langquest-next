@@ -95,6 +95,17 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
 
+/** The watch's look and its job run: for the workflow, and for the Worker's own look each quarter of an hour (agentStarts.ts). */
+export async function watchRun(deps: Pick<UserIssuesDeps, 'watch' | 'now'>): Promise<{ watch: Watch | null; run: JobRun; error?: unknown }> {
+  const startedAt = deps.now();
+  try {
+    const watch = await deps.watch();
+    return { watch, run: { job: 'user_issue_watch', startedAt, ms: deps.now() - startedAt, outcome: 'ok', n: { active: watch.active, look: watch.look.length, grew: watch.grew.length, waiting: watch.waiting ?? 0 } } };
+  } catch (error) {
+    return { watch: null, run: { job: 'user_issue_watch', startedAt, ms: deps.now() - startedAt, outcome: 'error', errorClass: errorClassOf(error) }, error };
+  }
+}
+
 export async function handleUserIssues(request: Request, deps: UserIssuesDeps): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'POST') return json(405, { error: 'Only GET and POST are supported.' });
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
@@ -119,17 +130,9 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
       const found = await deps.phone(ask.phone, ask.at);
       return found ? json(200, found) : json(404, { error: 'Not there, or not one the watch hands over.' });
     }
-    let watch: Watch;
-    try {
-      watch = await deps.watch();
-    } catch (e) {
-      await deps.record({ job: 'user_issue_watch', startedAt: started, ms: deps.now() - started, outcome: 'error', errorClass: errorClassOf(e) });
-      throw e;
-    }
-    await deps.record({
-      job: 'user_issue_watch', startedAt: started, ms: deps.now() - started, outcome: 'ok',
-      n: { active: watch.active, look: watch.look.length, grew: watch.grew.length, waiting: watch.waiting ?? 0 }
-    });
+    const { watch, run: look, error } = await watchRun(deps);
+    await deps.record(look);
+    if (!watch) throw error;
     return json(200, watch);
   }
 

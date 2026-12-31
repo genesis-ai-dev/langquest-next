@@ -270,7 +270,10 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   `read_back_bad`, `only_there`; `docs/blobs.md`, The second copy), the
   repository's pull requests read from GitHub (`github_pulls`, at least every
   five minutes: `read`, `changed`, `unread`; `docs/dashboard-truth.md`), the
-  snapshot purge (`snapshot_purge`: `snapshots`, `rows` and `staged`
+  starts of the agents (`agent_starts`, at least each quarter of an hour:
+  `look`, problems the watch's look found, `started`, `refused`; the same
+  document), the comparison with GitHub each night (`github_compare`: `read`,
+  `corrected`, `differences`), the snapshot purge (`snapshot_purge`: `snapshots`, `rows` and `staged`
   removed, every 10 minutes in the database, `ops.purge_snapshots`, decision
   204), the ops dashboard's totals (`daily_totals`: `hours`, `days` and
   `rows` counted, every 10 minutes in the database, `diag.daily_fill`,
@@ -537,8 +540,10 @@ admin page (`public.feedback_set_status`, service role).
 
 ## The watch for user issues
 
-Nobody has to remember to look (decisions.md 202). Every 15 minutes
-`.github/workflows/user-issues.yml` asks the app's Worker what is new
+Nobody has to remember to look (decisions.md 202). Every 15 minutes the
+app's Worker looks for what is new, and starts
+`.github/workflows/user-issues.yml` when something waits (`docs/dashboard-truth.md`,
+"What starts an agent"). That asks the Worker for the same answer
 (`GET /api/user-issues`, which lets in only that workflow on main by its
 GitHub OIDC token; `apps/web/worker/userIssues.ts`). The database
 (`public.ops_user_issue_watch`, migration `*_user_issues.sql`) groups the

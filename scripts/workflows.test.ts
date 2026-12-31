@@ -32,10 +32,10 @@ describe('GitHub Actions workflows', () => {
     // tutorial-review.yml holds a Claude plan's token and reads and writes the
     // videos' feedback only through the Worker's /api/tutorial-review, which
     // lets in that workflow on main by its OIDC token (decision 186).
-    // user-issues.yml, every 15 minutes, holds the same token and the Linear
+    // user-issues.yml, each hour and when the app's Worker starts it, holds the same token and the Linear
     // key, and reads the diagnostics only through the Worker's
     // /api/user-issues, the same way (decision 202). A run that is late or
-    // dropped only tells the team 15 minutes later.
+    // dropped only tells the team later (apps/web/worker/agentStarts.ts).
     // phone-tests.yml runs the phone flows on an emulator and a simulator
     // against a test server that lives only for the run, and files in Linear
     // with the Claude plan's token and the Linear key alone (decision 208).
@@ -43,7 +43,7 @@ describe('GitHub Actions workflows', () => {
     // and writes nothing but an annotation on its own run: how much of the
     // week the Frontier plan used, for the Overview
     // (docs/decisions/2026-11-21-the-overview-shows-the-frontier-claude-plan.md).
-    // card-questions.yml, every 5 minutes, holds only the agent team's Claude
+    // card-questions.yml, each hour and when a question waits, holds only the agent team's Claude
     // token, and reads and writes the questions from the ops dashboard's cards
     // only through the Worker's /api/card-questions, by its OIDC token
     // (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
@@ -75,7 +75,7 @@ describe('GitHub Actions workflows', () => {
     // stuck-look.yml, each night, holds only the agent team's Claude token: it reads through the read gate and keeps
     // Claude's warnings through the Worker's /api/stuck-look, both by its OIDC token; a late or dropped run only
     // leaves the warnings of the night before (docs/decisions/2026-12-24-claude-looks-for-stuck-work-each-night.md).
-    // card-pictures.yml, each hour, holds only the agent team's Claude token: it gets the words of the issue cards
+    // card-pictures.yml, each six hours and when a card waits, holds only the agent team's Claude token: it gets the words of the issue cards
     // and keeps their pictures through the Worker's /api/card-pictures by its OIDC token; a late or dropped run only
     // leaves a card without its picture for longer (docs/decisions/2026-12-31-each-issue-card-has-a-picture.md).
     // app-agents.yml, each Saturday, holds only the agent team's Claude token: three of its groups work on a local stack

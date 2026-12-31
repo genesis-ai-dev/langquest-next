@@ -344,7 +344,7 @@ function yqCount() { try { return yqNow().loading ? null : yqOpen().length; } ca
 function yqPicture(r) {
   const drawn = r.issue ? issuePicture(r.issue, { fixed: !!r.pr, over: !!r.gone }) : '';
   return drawn || (r.pictures && r.pictures.length ? pictureStrip(r.pictures) : '') || (r.issue ? fixPictures(r.fix, r.issue, !!r.pr, null) : '') ||
-    '<p class="yqnone">No picture yet.' + (r.issue ? ' Claude draws new ones every hour.' : '') + '</p>';
+    '<p class="yqnone">No picture yet.' + (r.issue ? ' Claude draws new ones when they wait.' : '') + '</p>';
 }
 const yqTitle = (r, small) => '<div class="yqtop"><h3><a href="' + esc(r.href) + '" data-yqopen="' + esc(r.id) + '">' + esc(r.title) + '</a></h3><small>' + small + '</small></div>';
 const yqNamesHtml = (text) => { const l = yqNames(text); return l.length ? '<dl class="yqnames" aria-label="Names on this card">' + l.map((x) => '<div><dt>' + esc(x.name) + ':</dt> <dd>' + esc(x.is) + '</dd></div>').join('') + '</dl>' : ''; };
