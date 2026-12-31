@@ -55,6 +55,10 @@ export class OrgSnapshot extends DurableObject<Env> {
     return this.agentFor(orgId, '').spend(key);
   }
 
+  async agentSpendFile(orgId: string, key: string): Promise<boolean> {
+    return this.agentFor(orgId, '').spendFile(key);
+  }
+
   async agentSpendWrite(orgId: string, key: string): Promise<boolean> {
     return this.agentFor(orgId, '').spendWrite(key);
   }

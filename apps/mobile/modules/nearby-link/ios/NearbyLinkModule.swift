@@ -127,7 +127,12 @@ public final class NearbyLinkModule: Module, RadioEvents {
       self.stopAll()
       self.made().1?.quit()
     }
-    OnAppEntersBackground { self.io.async { self.stopAll(backgrounded: true) } }
+    // iOS may freeze an app as soon as it is off the screen, before a goodbye is out: this asks it to wait for the stop,
+    // which takes `RadioKit.goodbyeMs` at most and nothing at all with no link open (docs/decisions/2026-11-23-share-while-langquest-is-open.md,
+    // amended 2026-12-29). Refused or cut short, the block still runs, so the stop is asked for either way.
+    OnAppEntersBackground {
+      ProcessInfo.processInfo.performExpiringActivity(withReason: "nearby goodbyes") { _ in self.stopAll(backgrounded: true) }
+    }
 
     AsyncFunction("capabilities") { (promise: Promise) in
       self.run(promise) { Radios.capabilities(self.made().1?.centralState()) }
@@ -272,7 +277,7 @@ public final class NearbyLinkModule: Module, RadioEvents {
     }
     AsyncFunction("closeLink") { (linkId: String, promise: Promise) in
       self.run(promise) {
-        (try? self.links().get(linkId))?.close()
+        self.links().close(linkId)
         return nil
       }
     }

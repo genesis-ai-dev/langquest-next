@@ -76,3 +76,7 @@ Apple's own direct Wi-Fi (`awdl`). The Kotlin now hands up a teammate's
 advert heard with no scan response (`onAdvert`), the module's one native
 change for iPhones, so this costs an Android store build as well as the
 iPhone's.
+
+Amended (2026-12-29, Carl Sauder): a few short recordings go over Bluetooth
+too, where Wi-Fi would ask an iPhone's owner to join a network or does not come
+up (2026-12-29-a-few-short-recordings-go-over-bluetooth).

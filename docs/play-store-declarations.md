@@ -116,10 +116,19 @@ nobody signed in, tap Scan a code on Sign In and scan it."
 | Users interact or exchange content | Yes (recordings, reviews and comments within an organization; on Android, Share nearby also passes them between the phones of members of the same organization, who could already see them, which changes no answer) |
 | Reporting and blocking | In the app: anyone can report a version, review, note, join request or person, and block a person; moderators and LangQuest staff act on reports, and the Terms of Use forbid objectionable content (decisions.md 48) |
 | Interactions limited to invited people | Yes: only members an organization's admin invited or approved. Anyone with an account can send an organization a join request with a short message, seen only by its admins |
-| Online content not in the download | Yes: source Bible audio, library templates, flows and reference material, and each team's synced work. No AI-generated content, news, film, music or shopping |
+| Online content not in the download | Yes. Source Bible audio, library templates, flows, reference material and each team's synced work. Open Bible Media includes previously published AI-assisted illustrations, transcripts, recorded discussions and localized ACAI names and descriptions. |
 | Everything else (drugs, gambling, crude language, purchases, location sharing) | No |
 
 Expected rating: about Teen / 12+ with "Users Interact".
+
+Before release, review **App content → Content ratings** against the
+illustrations, including any weapons or depictions of violence. The earlier
+answers above describe text and audio. Check any question about AI content
+against the published collection. People cannot generate content with this
+feature. See [Google's guidance on existing AI content](https://support.google.com/googleplay/android-developer/answer/14094294).
+The reader uses existing storage, playback and sharing. A missing picture
+can load from the public media host by file hash. This adds no permission,
+account field, playback history or advertising identifier.
 
 ## Data safety
 
@@ -132,7 +141,7 @@ Expected rating: about Teen / 12+ with "Users Interact".
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
+Expo, Cloudflare, Backblaze for a second copy of the recordings and guide media, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic for the watch for user issues,
 which reads diagnostics and feedback, with its screenshots and pictures, to
 find and suggest fixes for problems for us, which the team tracks in its own database (docs/issues-plan.md); decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
@@ -280,8 +289,7 @@ Clean up (decisions.md 179) takes background noise out of a part on the
 phone, when the person asks for it: DeepFilterNet 3, an 8.6 MB file in the
 app beside the speech model, run by the same ONNX Runtime (1.22.0, so the
 telemetry above stays out). It removes noise from the person's own
-recording; it makes no new content, so "No AI-generated content" above
-still holds. The cleaned part is uploaded like any other part, as the same
+recording. It makes no new content. The cleaned part is uploaded like any other part, as the same
 kind of voice recording, so the "Voice or sound recordings" answer is
 unchanged. It needs no permission and sends nothing of its own, so no Play
 Console answer changes.
@@ -304,6 +312,11 @@ key and sends Bible Brain no user data; phones then download the audio from
 Bible Brain's CDN or openbible.com by plain links, as a browser fetches a
 file. That is content coming in, not data going out, so it adds no data
 type and no sharing.
+
+Open Bible Media starts on. The phone asks LangQuest for edition codes
+from existing language choices. The public media API receives no language
+choices. A language change reuses the same
+pictures. It adds no permission or data type to **Data safety**.
 
 UBS's pictures on verses
 (docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md) load from
@@ -769,12 +782,12 @@ this block.
     "expo-sqlite"
   ],
   "mobileDependencies": [
-    "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/sync", "@noble/ciphers", "@noble/curves", "@noble/hashes", "@noble/post-quantum",
+    "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/own-content", "@langquest-next/sync", "@mediabunny/aac-encoder", "@noble/ciphers", "@noble/curves", "@noble/hashes", "@noble/post-quantum",
     "@react-native-async-storage/async-storage", "@react-navigation/native",
     "@react-navigation/native-stack", "@supabase/supabase-js", "d3-geo", "expo", "expo-audio",
     "expo-alternate-app-icons", "expo-application", "expo-battery", "expo-camera", "expo-crypto", "expo-dev-client", "expo-document-picker", "expo-file-system", "expo-keep-awake", "expo-localization", "expo-network",
     "expo-notifications", "expo-screen-orientation", "expo-secure-store", "expo-sqlite", "expo-status-bar", "expo-updates", "expo-video",
-    "html-to-image", "i18n-iso-countries", "i18next", "lucide-react-native", "onnxruntime-web", "react", "react-dom", "react-i18next", "react-native", "react-native-qrcode-svg",
+    "html-to-image", "i18n-iso-countries", "i18next", "lucide-react-native", "mediabunny", "onnxruntime-web", "pdfjs-dist", "react", "react-dom", "react-i18next", "react-native", "react-native-qrcode-svg",
     "react-native-safe-area-context", "react-native-screens", "react-native-svg",
     "react-native-url-polyfill", "react-native-view-shot", "react-native-web", "topojson-client", "world-atlas"
   ],

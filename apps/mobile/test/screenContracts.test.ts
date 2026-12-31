@@ -66,7 +66,8 @@ describe('screen action contracts', { timeout: 30_000 }, () => {
       return got;
     };
     const imported = (file: ts.SourceFile, dir: string, depth = 2): string[] => file.statements.flatMap((stmt) => {
-      if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) return [];
+      // `export { X } from './x'` brings a module in as an import does (map/mapEdit.tsx).
+      if (!(ts.isImportDeclaration(stmt) || ts.isExportDeclaration(stmt)) || !stmt.moduleSpecifier || !ts.isStringLiteral(stmt.moduleSpecifier)) return [];
       const spec = stmt.moduleSpecifier.text;
       if (!spec.startsWith('.')) return [];
       const base = path.resolve(dir, spec);

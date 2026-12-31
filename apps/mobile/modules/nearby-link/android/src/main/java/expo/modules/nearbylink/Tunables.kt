@@ -63,6 +63,8 @@ data class FindTunables(
       return LinkTunables(
         queueMessages = n("queueMessages", d.queueMessages.toLong()).toInt().coerceIn(1, 256),
         fileChunk = n("fileChunk", d.fileChunk.toLong()).toInt().coerceIn(1024, 512 * 1024),
+        pipeFileChunk = n("pipeFileChunk", d.pipeFileChunk.toLong()).toInt().coerceIn(1024, 512 * 1024),
+        pipeFileAhead = n("pipeFileAhead", d.pipeFileAhead.toLong()).toInt().coerceIn(1024, 1024 * 1024),
         fileWaitMs = n("fileWaitMs", d.fileWaitMs).coerceIn(0, 120_000),
         pipeBytes = pipeBytes,
         byeWaitMs = n("byeWaitMs", d.byeWaitMs).coerceIn(0, 10_000),

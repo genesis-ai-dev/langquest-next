@@ -261,7 +261,7 @@ function vsWindow(id) {
   // Each problem's card keeps its answers; its own box only where it speaks of more than this video's film, or asks a person.
   const problems = cards.length ? '<div class="icards">' + cards.map((a) => adminCard(a, { tell: vsAsks(a, v) || (a.language !== v.language && a.kind !== 'held' && a.kind !== 'fails') })).join('') + '</div>' : '';
   return '<article class="icard vs-video" data-card="' + esc('vsv:' + id) + '"><header class="ihead"><div class="ihl"><p class="itags"><span class="tag">' + esc(languageName(v.language)) + '</span>' + (v.youtube ? '' : vsNewTag([v.language], 1)) + v.states.map((s) => '<span class="tag ' + esc(s.level) + '">' + esc(s.text) + '</span>').join('') + '</p><h4>' + esc(v.title) + '</h4></div></header>' +
-    '<div class="vs-do">' + watchOnYouTube(v.tutorial, v.language) + '</div>' + vsSteps(d.stages, i) +
+    '<div class="vs-do">' + watchOnYouTube(v.tutorial, v.language) + '</div>' + scoreLine(v) + vsSteps(d.stages, i) +
     (asks ? '</article>' + problems + '<article class="icard vs-video"><details' + (mine.instructed || mine.send ? ' open' : '') + '><summary>Something else about this video</summary>' + box + '</details></article>'
       : pic + (f && f.said && !(f.picture && f.picture.caption) ? '<p class="setup">' + esc(f.said) + '</p>' : '') + box + '</article>' + problems) +
     (v.marks && v.marks.length ? '<article class="icard vs-video">' + vsPast(v) + '</article>' : '');

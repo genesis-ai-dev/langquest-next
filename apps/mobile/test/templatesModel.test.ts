@@ -8,9 +8,10 @@ import { newTemplateForm, partWords, type LibraryChoice, type TemplateForm } fro
 import type { SharedItem } from '../src/library/model';
 import {
   bookRowSub, choiceInUse, defaultDisplay, displayExample, editorSub, filterBooks, formReady, isOpenLanguage, joinNames, languageSummary,
-  languageVersionView, levelNameAt, levelSub, missingBooks, movesLine, outlineHolds, outlineSummary, partsCount, pendingUpdate,
-  pickerLists, pickerNote, publishedVersion, redividedBooks, renamedTitle, savedToast, splitArchived, templatesLevel, versionLineOf, versificationLabel
+  languageVersionView, levelSub, missingBooks, movesLine, partsCount, pendingUpdate,
+  pickerLists, pickerNote, publishedVersion, redividedBooks, savedToast, splitArchived, templatesLevel, versionLineOf, versificationLabel
 } from '../src/templates/model';
+import { levelNameAt, outlineHolds, outlineSummary, renamedTitle } from '../src/templates/outlineModel';
 
 const catalog = (code: string) => JSON.parse(readFileSync(new URL(`../src/i18n/${code}.json`, import.meta.url), 'utf8')) as Parameters<typeof addCatalog>[1];
 

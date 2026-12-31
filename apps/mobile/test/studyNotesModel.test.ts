@@ -253,6 +253,33 @@ describe('a set of pictures on verses (UBS Images)', () => {
     expect(helpsCount('pictures', 1054)).toBe(t('reference.picturesCount', { count: 1054 }));
   });
 
+  it('fills picture gaps after other sets without overriding placement or hiding admin controls', () => {
+    const set = pDocs[H('7')] as HelpsDoc;
+    const r = range('LUK', 13, 1, 13, 9);
+    const here = notesHere(set, [H('w')], r, null, pGet)!;
+    const sources: RefItem[] = ['media', 'other'].map(itemId => ({
+      it: { itemId, name: itemId, subscription: itemId === 'media' ? {
+        sourceOrgId: 'langquest', sourceItemId: 'open-media.pictures.eng', active: true
+      } : null } as RefItem['it'], doc: set, kind: 'pictures'
+    }));
+    function cards(count: number, canManage = false, linked = false) {
+      return helpCards({
+        state: { passageLinks: {} } as unknown as LanguageState, unitId: 'u',
+        helps: { here: sources.map(({ it }) => ({
+          itemId: it.itemId, kind: 'pictures', why: linked ? 'linked' : 'language', match: 'book'
+        })), hidden: [], range: r, versification: null }, ownGuide: null, canManage,
+        byId: new Map(sources.map(x => [x.it.itemId, x])), studies: { get: () => null },
+        guideFor: new Map(), verseText: '', get: pGet, detail: () => null,
+        notes: [], inApp: [], termsHere: [], onLink: () => undefined,
+        notesOf: key => key === 'media' ? here : here.slice(0, count)
+      });
+    }
+    expect(cards(1).map(c => [c.key, c.notes?.length])).toEqual([['other', 1], ['media', 1]]);
+    expect(cards(2).map(c => c.key)).toEqual(['other']);
+    expect(cards(2, true)[1]?.onSet).toBeDefined();
+    expect(cards(2, false, true)[0]?.notes).toEqual(here);
+  });
+
   it('shows each picture once on a passage, says what they show on its card, and opens them as pictures', () => {
     const set = pDocs[H('7')] as HelpsDoc;
     const r = range('LUK', 13, 1, 13, 9);

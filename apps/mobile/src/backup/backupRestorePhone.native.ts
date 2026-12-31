@@ -11,7 +11,7 @@ import { nearbyMarks, readRevoked, ROOT_KEYS } from '../nearby/nearbyPhone.nativ
 import { getStore } from '../storage/store';
 import { getBlobStore } from '../sync/blobs';
 import { BackupStopped, type BackupLook, type BackupOutcome, type BackupRestored } from './backupModel';
-import { cryptoOf, diag, filesIn, folderOf, folderRestored, outcomeOf, readableFile, summaryOf } from './backupPhone.native';
+import { cryptoOf, diag, filesIn, folderOf, folderRestored, outcomeOf, phoneRoom, readableFile, summaryOf, type RoomCheck } from './backupPhone.native';
 
 /**
  * Restoring backups on a phone (docs/backups.md): what the person picked is looked at before any
@@ -143,8 +143,9 @@ export async function openPicked(picked: readonly PickedBackup[], password: stri
 /**
  * A recording, a chunk at a time, into the file store's staging name, named only once its hash
  * checks. One here at another size was cut short, and one the system took is still listed: neither is here.
+ * `room` checks each chunk before it is written, so a restore stops while the room kept for recording is free.
  */
-async function filesTarget() {
+async function filesTarget(room: RoomCheck) {
   const store = await getBlobStore();
   return {
     async has(hash: string, size: number) {
@@ -160,7 +161,7 @@ async function filesTarget() {
       const hash = sha256.create();
       let size = 0;
       return {
-        async write(bytes: Uint8Array) { hash.update(bytes); size += bytes.length; await handle.writeBytes(bytes); },
+        async write(bytes: Uint8Array) { room(bytes.length); hash.update(bytes); size += bytes.length; await handle.writeBytes(bytes); },
         async commit() {
           handle.close();
           if (base16(hash.digest()) !== entry.hash) return false;
@@ -207,7 +208,10 @@ export async function restoreBackups(opened: readonly OpenedParts[], ask: Restor
       if (ask.stopped?.()) throw new BackupStopped();
       ask.progress?.(Math.min(total, before + done), total);
     };
-    const target = { store, me: actorId, files: await filesTarget(), marks: await nearbyMarks(), refold: ask.refold, progress, ...(check ? { check } : {}) };
+    // The changes go into the phone's log first: room for them is asked before anything is written, then each recording's chunk asks again.
+    const room = phoneRoom();
+    room(parts.reduce((n, p) => n + p.index.pieces.reduce((m, x) => m + (x.kind === 'events' ? x.size : 0), 0), 0));
+    const target = { store, me: actorId, files: await filesTarget(room), marks: await nearbyMarks(), refold: ask.refold, progress, ...(check ? { check } : {}) };
     // A language never downloaded here (no row, and no place reached in its log): its work waits until it is.
     const streams = new Map(parts.flatMap((p) => p.index.pieces.map((x) => [`${x.orgId}\n${x.streamId}`, x] as const)));
     let notHere = 0;

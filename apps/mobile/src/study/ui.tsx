@@ -162,12 +162,15 @@ export function ContributeSheet(props: {
   where: string;
   /** What it is on, for its draft: "verse:15:20", a study step's part or moment. */
   draftAt: string;
+  /** Where an app from before kept that draft: opened once, then kept under `draftAt`. */
+  draftWasAt?: string;
   /** It answers a question: the button says Add your answer. */
   answer?: boolean;
   onClose: () => void;
   onSave: (c: { text: string; blobHash: string | null }) => Promise<boolean>;
 }) {
-  const draft = useDraft(draftKey('note', props.ctx.session.actorId, props.languageId, props.unitId, props.draftAt), EMPTY_NOTE, isNoteDraft);
+  const keyAt = (at: string) => draftKey('note', props.ctx.session.actorId, props.languageId, props.unitId, at);
+  const draft = useDraft(keyAt(props.draftAt), EMPTY_NOTE, isNoteDraft, undefined, props.draftWasAt === undefined ? undefined : keyAt(props.draftWasAt));
   const { text, hash } = draft.value;
   const [busy, setBusy] = useState(false);
   const add = async () => {
@@ -180,7 +183,7 @@ export function ContributeSheet(props: {
   return (
     <Sheet visible title={props.title} sub={t('study.contribute.sub')} onClose={props.onClose}
       action={<SavedMark status={draft.status} help={t('saved.draftHelp')} />}
-      footer={<PrimaryBtn label={props.answer ? t('study.contribute.addAnswer') : t('common.addNote')} busy={busy} disabled={!text.trim() && !hash}
+      footer={<PrimaryBtn help={t('help.stock.saveAnswer')} label={props.answer ? t('study.contribute.addAnswer') : t('common.addNote')} busy={busy} disabled={!text.trim() && !hash}
         onPress={() => void add()} />}>
       <View style={styles.where}><Text style={txt.smMuted}>{props.where}</Text></View>
       <VoiceNote ctx={props.ctx} label={t('study.contribute.record')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
@@ -335,7 +338,7 @@ export function GlossarySheet(props: {
   const add = !props.hasKeyTerm ? props.add : undefined;
   return (
     <Sheet visible title={e.term} sub={t('study.glossary.sub', { source: props.source })} onClose={props.onClose}
-      footer={props.hasKeyTerm ? <PrimaryBtn label={t('study.glossary.openKeyTerm')} icon="book" onPress={props.onOpenTerm} />
+      footer={props.hasKeyTerm ? <PrimaryBtn help={t('help.stock.openTerm')} label={t('study.glossary.openKeyTerm')} icon="book" onPress={props.onOpenTerm} />
         : add ? (
           <View style={{ gap: space.xs }}>
             <PrimaryBtn label={t('keyTerms.sheet.add')} icon="plus" help={add.help} onPress={add.onPress} />

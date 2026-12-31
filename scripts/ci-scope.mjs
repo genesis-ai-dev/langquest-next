@@ -175,6 +175,8 @@ export const RULES = [
   // The v2 import's pass test runs against the local database in `server`
   // (npm run test:integration), beside its unit tests.
   { pattern: /^packages\/v2-import\//, jobs: ['server'] },
+  // The app reads an organization's files with it, and the eBible import its zip reader.
+  { pattern: /^packages\/own-content\//, jobs: ['server', ...APP] },
   // Lint's rules, the invite email Worker and the ops dashboard's Worker are
   // held by `checks` and `unit` alone (lint, typecheck, unit tests): nothing
   // that the other jobs run imports the ops dashboard (LAN-411).

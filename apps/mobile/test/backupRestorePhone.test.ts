@@ -34,7 +34,7 @@ beforeAll(async () => {
   backup = await import('../src/backup/backupPhone.native');
   restore = await import('../src/backup/backupRestorePhone.native');
 });
-beforeEach(async () => { world.disk.clear(); world.writeFails = null; world.phone = await newPhone(ME); });
+beforeEach(async () => { world.disk.clear(); world.writeFails = null; world.free = null; world.phone = await newPhone(ME); });
 afterAll(() => { vi.unstubAllEnvs(); });
 
 /** Two backups, of two days, each with its own change and recording. */
@@ -157,6 +157,27 @@ describe('restoring', () => {
     expect(refolded).toEqual(['L1']);
     expect(await world.phone.store.pendingCount('o', 'L1')).toBe(2);
     expect(blobStore.staged.size).toBe(0);
+  });
+});
+
+describe('the room kept for recording', () => {
+  it('stops a restore while 500 MB is still free on the phone, and keeps the changes that came back', async () => {
+    // Why: downloads and study files always leave 500 MB free for new recordings; a restore wrote recordings until the phone was full.
+    const reserve = 500 * 1024 * 1024;
+    await world.phone.store.put({ event: record(world.phone, ME, 3_000_000).event, status: 'pending' });
+    const dir = folderAt(STICK);
+    await backup.saveBackup(askOf(), dir);
+    world.phone = await newPhone(ME, { empty: true });
+    const got = await restore.openPicked(await look({ folder: dir }), 'pw');
+    world.free = reserve + 1_000_000;
+    expect(await restore.restoreBackups(got.backups, nothing)).toEqual({ outcome: 'phone-full' });
+    expect(world.free).toBe(reserve + 1_000_000);
+    expect(blobStore.staged.size).toBe(0);
+    expect(world.phone.blobs.size).toBe(0);
+    expect(await world.phone.store.pendingCount('o', 'L1')).toBe(2);
+    // With room made, the same restore brings the recording back.
+    world.free = reserve + 10_000_000;
+    expect(await restore.restoreBackups(got.backups, nothing)).toMatchObject({ outcome: 'ok', report: { files: 1 } });
   });
 });
 

@@ -183,6 +183,12 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       }
       variants.push({ ...p, data: [] }, { ...p, data: [1] }, { ...p, data: true }, { ...p, data: {} }, { ...p, data: { nested: { deep: [1, null] } } });
       break;
+    case 'v1.UnitPlaced':
+      variants.push({ ...p, parentUnitId: 'x' }, { ...p, order: '' });
+      break;
+    case 'v1.UnitTitleRecordingSet':
+      for (const durationMs of [0, -1, 1, 900.5, 30000, 30001, '900', null]) variants.push({ ...p, durationMs }, { ...p, blobHash: '', durationMs }, { ...p, blobHash: HASH, durationMs });
+      break;
     case 'v1.UnitAdded':
     case 'v1.TakeComposed':
       variants.push({ ...p, parentUnitId: 'x', parentTakeId: 'x' });

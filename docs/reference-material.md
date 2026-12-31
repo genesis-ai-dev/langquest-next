@@ -2,6 +2,13 @@
 
 Kind: reference
 
+Every language starts with Open Bible Media. With no guide for a passage,
+**Study** opens available pictures, words, articles and discussions.
+With a guide, **Study** opens its steps and **What helps here** opens
+the other material. An organization admin can turn off **Open Bible Media**
+under **Manage → Setup → Reference material**. See
+[Open Bible Media](./open-bible-media.md) for language choices and downloads.
+
 Everything a translator consults beside the recorder: Bible text and audio
 to read and hear, study guides (FIA and guides an organization writes), and
 notes for translators. Decision 62 in `docs/decisions.md` says why it is
@@ -400,8 +407,8 @@ holds, and `fromTeammate` joins them:
 - A document this phone holds names its files, and of a key-word list or a
   set of pictures only those of the passages' chapters, as the server's list
   counts them (`passageFiles`). Those not here are still to fetch, and Sam's
-  phone has the ones its last `lib-held` named (`nearbyLibHeld`,
-  `docs/nearby-sync-plan.md` 5.12). A newcomer keeps no such list from its
+  phone has the ones its last `lib-held` or `lib-list` named (`nearbyLibHeld`,
+  `docs/nearby-sync-plan.md` 5.12 and 15.35). A newcomer keeps no such list from its
   join, whose `lib-held` names only the work it was given: until an ordinary
   session with Sam's phone says what it holds, each row keeps its switch and
   says what is still to fetch.

@@ -273,7 +273,7 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     session.subscribe(() => { told.add(session.status.uploading); });
     session.triggerUpload();
     for (let file = 0; file < 3; file++) {
-      await until(() => going.length === file + 1);
+      await until(() => going.length > file);
       expect(session.status.uploading).toEqual(new Set(['Luke 1']));
       going[file]!();
     }

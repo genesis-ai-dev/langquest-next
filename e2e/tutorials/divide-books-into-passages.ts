@@ -39,6 +39,8 @@ export const divideBooksIntoPassages: Tutorial = {
     await page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first().waitFor({ timeout: 120_000 });
     await wholeBible(page);
   },
+  // What other languages say (lines/<language>.json) names the Map tab and the Divide button
+  // with the app's own words in that language.
   steps: [
     {
       screen: 'my_work',
@@ -51,7 +53,7 @@ export const divideBooksIntoPassages: Tutorial = {
     {
       screen: 'status_home',
       part: (page) => button(page, /^Lumari: /),
-      say: 'Open the language.',
+      say: 'To see the books of this language, tap the language.',
       tap: true,
       until: (page) => words(page, 'Proverbs').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -67,7 +69,7 @@ export const divideBooksIntoPassages: Tutorial = {
     {
       screen: 'book_map',
       part: (page) => button(page, 'Divide Proverbs'),
-      say: 'Tap Divide Proverbs.',
+      say: 'To see the ways to divide it, tap Divide Proverbs.',
       tap: true,
       until: (page) => words(page, 'By chapter').waitFor({ timeout: 10_000 }),
       stay: 0.8

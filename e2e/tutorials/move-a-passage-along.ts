@@ -29,12 +29,12 @@ export const moveAPassageAlong: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => sheet(page).getByRole('button', { name: 'Already happened' }).last(),
-      say: 'If it happened outside the app, say so here.'
+      say: 'If the check happened outside the app, for example in person or on a call, tap Already happened.'
     },
     {
       screen: 'passage_record',
       part: (page) => sheet(page).getByRole('button', { name: 'Set aside' }).last(),
-      say: 'If it is not needed, set it aside.',
+      say: 'If the check is not needed, tap Set aside.',
       tap: true,
       until: (page) => sheet(page).getByRole('button', { name: 'Not needed for this passage' }).waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -55,8 +55,12 @@ export const moveAPassageAlong: Tutorial = {
     },
     {
       screen: 'passage_record',
+      part: (page) => id(page, 'team-row-consultant'),
+      say: 'Some checks are checkpoints. A passage must pass a checkpoint before the next checks can start. The lock shows you which ones they are.'
+    },
+    {
+      screen: 'passage_record',
       part: (page) => button(page, 'Back'),
-      say: 'Now a passage held at a checkpoint.',
       tap: true,
       until: (page) => find(page).waitFor({ timeout: 30_000 }),
       stay: 0.5
@@ -78,7 +82,7 @@ export const moveAPassageAlong: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => id(page, 'team-row-consultant'),
-      say: 'The lock means the consultant check must pass before the next steps. The consultant cannot come for months. Tap it.',
+      say: 'In this example, the consultant cannot come for months, and the team does not want to wait. Tap the consultant check.',
       tap: true,
       until: (page) => sheet(page).waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -86,7 +90,7 @@ export const moveAPassageAlong: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => sheet(page).getByRole('button', { name: 'Move past this checkpoint…' }),
-      say: 'Tap Move past this checkpoint.',
+      say: 'To let the passage go on without this check, tap Move past this checkpoint.',
       tap: true,
       until: (page) => sheet(page).getByRole('button', { name: 'Consultant visit is months away; church needs it now' }).waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -108,7 +112,7 @@ export const moveAPassageAlong: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => id(page, 'primary-action'),
-      say: 'Final approval can go ahead now. To change your mind, undo it from History.',
+      say: 'Final approval can go ahead now. If you change your mind, you can undo it in History.',
       stay: 2
     }
   ]

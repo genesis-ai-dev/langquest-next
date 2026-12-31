@@ -184,9 +184,28 @@ up to the flow's tries by itself (`ops._note_tries`). And its words change nothi
 the issue, close no draft and teach the team no rule.
 
 A developer can also merge a draft fix from the ops dashboard: write "merge
-it" in the box on the issue's card. The manager then says `approved` and
-changes nothing; the script checks both, and the draft pull request merges
-when its checks pass.
+it" in the box on the issue's card. The manager then says `approved`, and the
+draft pull request merges when its checks pass.
+
+That "merge it" stays with the issue
+(`docs/decisions/2026-12-31-a-merge-it-stays-with-the-issue.md`). When Claude
+must change the code after it (main changed the same files, a check is red),
+the fix still merges with no second "merge it", as long as it does the same
+thing for people:
+
+1. The step before Claude finds the version the person said yes to, on the
+   fix's branch at that time (`mergeSaidAt`, `approvedVersion`), and keeps it
+   where the manager cannot write. The manager gets it as `mergeSaid`.
+2. The manager says `approved` when the new version does the same thing.
+3. The reviewer compares the two versions, and looks for anything of main
+   that the new one takes back. Typecheck and the tests must have run
+   (`gate()`, `again`).
+4. The change goes on the pull request as LangQuest's GitHub App, so its
+   checks start, and it merges when they pass.
+
+When the fix now does something different, it waits, and the card says what is
+different. The word ends when the fix is in main, when a person writes "don't
+merge" or "show me first", or when a person closes the pull request.
 
 An instruction can ask only for proof: "prove the cause and the fix". When
 the manager proves either and changes nothing, its card (with `causeProof`

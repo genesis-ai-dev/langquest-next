@@ -297,7 +297,7 @@ function RowSheet(props: { ctx: Ctx; row: ColumnRow; columns: readonly ColumnKey
           {canNote ? (
             <>
               {own ? <VoiceNote ctx={ctx} label={t('sharedWords.link.sayNote')} hash={hash} onChange={(h) => setHash(h)} /> : null}
-              <Field testID="link-note" value={text} onChangeText={setText} placeholder={own ? t('sharedWords.link.orType') : t('sharedWords.link.type')} multiline autoCapitalize="sentences" />
+              <Field testID="link-note" help={t('help.stock.typeNote')} value={text} onChangeText={setText} placeholder={own ? t('sharedWords.link.orType') : t('sharedWords.link.type')} multiline autoCapitalize="sentences" />
             </>
           ) : null}
         </>

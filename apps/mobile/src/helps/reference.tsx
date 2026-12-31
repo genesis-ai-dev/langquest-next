@@ -5,7 +5,7 @@
 // lit, a note on a verse or a moment, the team's words after the key words
 // when switched on), key words (a tile for each with the team's word, its
 // sheet, add a word), notes, and everything recorded so far.
-import { clockMs, newCommandId, commands, keyTermsFor, keyTermsForUnit, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
+import { clockMs, newCommandId, commands, keyTermsFor, keyTermsForUnit, notePart, noteHelp, RECORD_STEP, replyOf, unitParent, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, type ScrollViewInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -588,7 +588,7 @@ function SayYoursSheet(props: { ctx: Ctx; v: PassageView; term: KeyTermView; dra
     <Sheet visible title={t('reference.keyWords.sayTitle', { term: term.term })}
       sub={term.gloss ? t('reference.keyWords.saySubGloss', { gloss: term.gloss, language: v.language }) : t('reference.keyWords.saySub', { language: v.language })}
       action={<SavedMark status={draft.status} help={t('saved.draftHelp')} />}
-      onClose={props.onClose} footer={<PrimaryBtn label={t('reference.keyWords.addYourWord')} icon="check" busy={busy} disabled={!hash && !text.trim()} onPress={() => void add()} />}>
+      onClose={props.onClose} footer={<PrimaryBtn help={t('help.stock.addWord')} label={t('reference.keyWords.addYourWord')} icon="check" busy={busy} disabled={!hash && !text.trim()} onPress={() => void add()} />}>
       <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
       <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} help={t('reference.keyWords.typeHelp', { language: v.language })} />
     </Sheet>
@@ -661,7 +661,7 @@ export function AddWordSheet(props: {
   async function save() {
     const state = ctx.language.state;
     if (!state || busy || !ready) return;
-    const book = v.unitId ? state.units[v.unitId]?.parentUnitId ?? v.unitId : null;
+    const book = v.unitId ? unitParent(state, v.unitId) ?? v.unitId : null;
     const duringTakeId = props.draftTakeId ?? v.p?.latest?.takeId;
     setBusy(true);
     try {
@@ -699,8 +699,8 @@ export function AddWordSheet(props: {
           </View>
         </View>
       ) : null}
-      <Field value={term} onChangeText={(x) => put({ term: x })} placeholder={t('reference.keyWords.wordPlaceholder')} />
-      <Field value={gloss} onChangeText={(x) => put({ gloss: x })} placeholder={t('reference.keyWords.meaningPlaceholder')} autoCapitalize="sentences" />
+      <Field help={t('help.stock.keyWord')} value={term} onChangeText={(x) => put({ term: x })} placeholder={t('reference.keyWords.wordPlaceholder')} />
+      <Field help={t('help.stock.keyMeaning')} value={gloss} onChangeText={(x) => put({ gloss: x })} placeholder={t('reference.keyWords.meaningPlaceholder')} autoCapitalize="sentences" />
       {word.length > 1 ? <AddWordRows ctx={ctx} typed={word} rendering={rendering} language={v.language} picked={inRow} onPick={setInRow} /> : null}
       {word.length > 1 ? (
         <>
@@ -831,7 +831,7 @@ export function NoteSheet(props: { ctx: Ctx; v: Pick<PassageView, 'unitId'>; tit
   return (
     <Sheet visible title={props.title} sub={props.sub ?? t('reference.notes.sheetSub')} onClose={props.onClose}
       action={<SavedMark status={draft.status} help={t('saved.draftHelp')} />}
-      footer={<PrimaryBtn label={t('common.addNote')} busy={busy} disabled={!text.trim() && !hash} onPress={() => void add()} />}>
+      footer={<PrimaryBtn help={t('help.stock.addNote')} label={t('common.addNote')} busy={busy} disabled={!text.trim() && !hash} onPress={() => void add()} />}>
       <View style={styles.where}><Text style={txt.smMuted}>{props.where}</Text></View>
       {props.on?.top}
       <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />

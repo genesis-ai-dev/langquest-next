@@ -26,6 +26,7 @@ import type { StudyProgress, StudyStepStatus } from './progress';
 import { clock, inlineParts, isCallout, isQuestion, secondsOf, sectionLabel, studySections, type StudySection } from './text';
 import { ContributeSheet, GlossarySheet, MediaSheet, StudyNote } from './ui';
 import { calloutLabel, shownClock } from './studyText';
+import { placeNotes, sectionAnchor, sectionDraftAt } from './sectionNotesModel';
 import { saveNote } from './studyActions';
 import { useStudyAudio } from './useStudyAudio';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
@@ -99,7 +100,7 @@ export function GuideStep(props: {
 
   const momentOf = (n: PassageNote) => (n.anchor.kind === 'study' && n.anchor.at ? secondsOf(n.anchor.at) : -1);
   const atMoment = status.notes.filter((n) => momentOf(n) >= 0).sort((a, b) => momentOf(a) - momentOf(b));
-  const onSection = (id: string) => status.notes.filter((n) => n.anchor.kind === 'study' && n.anchor.sectionId === id);
+  const onSections = useMemo(() => placeNotes(sections, status.notes), [sections, status.notes]);
   const onStep = status.notes.filter((n) => n.anchor.kind === 'study' && !n.anchor.sectionId && momentOf(n) < 0);
   const open = (r: StudyResource) => { audio.pause(); setResource(r); };
   // A glossary word the team's key-word list holds by the same id (FIA's guides and FIA's key words, decision 172).
@@ -134,7 +135,7 @@ export function GuideStep(props: {
 
       {props.read === false ? null : sections.map((sec) => (
         <HelpRow key={sec.id} of="study.section">
-          <SectionView ctx={ctx} section={sec} resolve={pictures.resolve} media={placed.bySection[sec.id] ?? []} notes={onSection(sec.id)} orgId={ctx.language.orgId}
+          <SectionView ctx={ctx} section={sec} resolve={pictures.resolve} media={placed.bySection[sec.id] ?? []} notes={onSections.bySection[sec.id] ?? []} orgId={ctx.language.orgId}
             selected={selected === sec.id} canContribute={props.canContribute}
             tapped={tapped} onSelect={() => { tapped.current = selected === sec.id ? null : sec.id; setSelected(tapped.current); }}
             onAdd={() => setAdding({ sectionId: sec.id, quote: sectionLabel(sec, 120), answer: isQuestion(sec) })}
@@ -148,16 +149,27 @@ export function GuideStep(props: {
         </View>
       ) : null}
 
+      {props.read !== false && onSections.gone.length > 0 ? (
+        <View style={{ gap: space.sm }}>
+          {onSections.gone.map(({ note, was }) => (
+            <HelpRow key={note.id} of="study.note">
+              <StudyNote ctx={ctx} note={note} label={was ? t('study.guide.noLongerHere', { words: was }) : undefined} />
+            </HelpRow>
+          ))}
+        </View>
+      ) : null}
+
       {onStep.length > 0 ? <View style={{ gap: space.sm }}>{onStep.map((n) => <HelpRow key={n.id} of="study.note"><StudyNote ctx={ctx} note={n} /></HelpRow>)}</View> : null}
 
       {adding ? (
         <ContributeSheet ctx={ctx} unitId={v.unitId} languageId={v.languageId} title={adding.answer ? t('study.guide.yourAnswer') : t('common.addNote')}
           where={`${step.title} · ${adding.quote}`} answer={adding.answer}
-          draftAt={`study:${guide.id}:${step.id}:${adding.sectionId ?? (adding.at ? 'moment' : 'step')}`}
+          draftAt={`study:${guide.id}:${step.id}:${adding.sectionId ? sectionDraftAt(sectionAnchor(sections, adding.sectionId)) : adding.at ? 'moment' : 'step'}`}
+          {...(adding.sectionId ? { draftWasAt: `study:${guide.id}:${step.id}:${adding.sectionId}` } : {})}
           onClose={() => { setAdding(null); setSelected(null); }}
           onSave={(c) => saveNote(ctx, v, {
             kind: 'study', guideId: guide.id, stepId: step.id,
-            ...(adding.sectionId ? { sectionId: adding.sectionId } : {}), ...(adding.at ? { at: adding.at } : {})
+            ...(adding.sectionId ? sectionAnchor(sections, adding.sectionId) : {}), ...(adding.at ? { at: adding.at } : {})
           }, c, adding.at ? t('study.guide.noteAddedAt', { time: shownClock(secondsOf(adding.at)) }) : t('study.guide.added'), noteStep)} />
       ) : null}
       {resource && resource.kind !== 'term' ? <MediaSheet resource={resource} source={lang ? t('study.guide.mediaSourceLanguage', { language: lang }) : t('study.guide.mediaSource')} orgId={ctx.language.orgId} onClose={() => setResource(null)} /> : null}
@@ -248,7 +260,7 @@ const NOTHING = () => undefined;
  * selected, most went unanswered (UI audit, finding 39). Pictures and maps
  * it links or names follow as cards (`media`, picturesModel.ts).
  */
-function SectionView(props: {
+export function SectionView(props: {
   ctx: Ctx; section: StudySection; resolve: Resolve; media: StudyResource[]; notes: StudyStepStatus['notes']; orgId: string | null;
   selected: boolean; canContribute: boolean; tapped: RefObject<string | null>; onSelect: () => void; onAdd: () => void; onOpen: (r: StudyResource) => void;
 }) {
@@ -297,7 +309,7 @@ function SectionView(props: {
 }
 
 /** A picture or map the text links to (demo Picture): a thumbnail and its title; a tap shows it full width. */
-function MediaCard(props: { resource: StudyResource; orgId: string | null; onPress: () => void }) {
+export function MediaCard(props: { resource: StudyResource; orgId: string | null; onPress: () => void }) {
   // FIA's first picture of a set sometimes has no file: the thumbnail is the first one that does.
   const first = props.resource.media?.find((m) => m.url || m.file) ?? props.resource.media?.[0];
   const { uri } = useStudyFileUri(props.orgId, first?.file, first?.url);

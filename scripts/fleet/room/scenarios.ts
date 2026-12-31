@@ -1,4 +1,4 @@
-import { PERSON, PHONES, type PhoneModel } from './field';
+import { FIELD, PERSON, PHONES, type PhoneModel } from './field';
 import type { WorldOptions } from './world';
 
 /** The rooms to run (docs/fleet-simulation.md, Rooms). */
@@ -8,12 +8,13 @@ export interface RoomScenario {
   world(knobs: Record<string, number>, seed: number): Omit<WorldOptions, 'onSession'>;
 }
 
-/** Knobs every room takes: what a phone costs a file, a document and a settling, as a share of the field's (100). */
-const COSTS = { fileCost: 100, docCost: 100, settle: 100, nobodyHas: 1438 };
-/** And what the app itself does with a team, 0 for not at all: a turn's length, how long a busy teammate is waited for, how often a phone in a session looks up, and how often one with all it asked for looks for more to ask. */
-const RULES = { turnS: 180, busyWaitMin: 10, lookUpS: 45, lookAgainS: 10, fileSlowKb: 100, waitAgainS: 4, yieldS: 25 };
-const ruled = (k: Record<string, number>): Pick<WorldOptions, 'room' | 'session'> => ({
-  session: { turnMs: k.turnS * 1000, lookAgainMs: k.lookAgainS * 1000, fileSlowest: Math.max(1, k.fileSlowKb * 1000) }, room: { tunables: { busyWaitMs: k.busyWaitMin * 60_000, waitAgainMs: k.waitAgainS * 1000, yieldMs: k.yieldS * 1000, lookUp: { onMs: 6_000, everyMs: k.lookUpS * 1000 } } }
+/** Knobs every room takes: what a phone costs a file, a document and a settling, as a share of the field's (100), and Bluetooth's KB a second. */
+const COSTS = { fileCost: 100, docCost: 100, settle: 100, nobodyHas: 1438, bluetoothKb: FIELD.bluetooth.bytesPerSecond / 1000 };
+/** And what the app itself does with a team, 0 for not at all: a turn's length, how long a busy teammate is waited for, how often a phone in a session looks up, and how often one with all it asked for looks for more to ask, and the most recordings two phones move over Bluetooth, KB. */
+const RULES = { turnS: 180, busyWaitMin: 10, lookUpS: 45, lookAgainS: 10, fileSlowKb: 100, waitAgainS: 4, yieldS: 25, shortKb: 300 };
+const ruled = (k: Record<string, number>): Pick<WorldOptions, 'field' | 'room' | 'session'> => ({
+  field: { ...FIELD, bluetooth: { ...FIELD.bluetooth, bytesPerSecond: k.bluetoothKb * 1000 } },
+  session: { turnMs: k.turnS * 1000, lookAgainMs: k.lookAgainS * 1000, fileSlowest: Math.max(1, k.fileSlowKb * 1000), shortFilesBytes: k.shortKb * 1000 }, room: { tunables: { busyWaitMs: k.busyWaitMin * 60_000, waitAgainMs: k.waitAgainS * 1000, yieldMs: k.yieldS * 1000, lookUp: { onMs: 6_000, everyMs: k.lookUpS * 1000 } } }
 });
 const costed = (k: Record<string, number>, m: PhoneModel): PhoneModel => ({ ...m, fileMs: (m.fileMs * k.fileCost) / 100, docMsPerKb: (m.docMsPerKb * k.docCost) / 100, settleMs: (m.settleMs * k.settle) / 100 });
 
@@ -87,4 +88,29 @@ const day: RoomScenario = {
   }
 };
 
-export const ROOMS: Record<string, RoomScenario> = { fieldTest, book, day };
+/**
+ * Carl's test of 2026-12-29: two Androids and an iPhone, up to date with each other over Bluetooth, and only then does the
+ * first Android ask for a book that the iPhone downloaded before they left the internet. It never came: that phone had not
+ * said what it held, and nothing made the two meet again. `wantsAtMin`: when the book is asked for.
+ */
+const laterBook: RoomScenario = {
+  summary: 'a book on one phone is asked for on another, the two up to date with each other',
+  defaults: { files: 87, fileKb: 1200, records: 1, wantsAtMin: 5, patient: 0, limitMin: 60, ...COSTS, ...RULES },
+  world: (k, seed) => {
+    const files = range(0, k.files).map(() => k.fileKb * 1000);
+    const docs = range(0, Math.ceil(k.files / 18));
+    const person = k.patient ? { ...PERSON, patienceMs: [Infinity, Infinity] as [number, number] } : PERSON;
+    const later = (atMs: number) => ({ wantsLater: { files: range(0, k.files), atMs } });
+    return {
+      ...ruled(k), seed, files, filesPerDoc: 18, docKb: 60, docsNobodyHas: k.nobodyHas, recordingBytes: 0.1 * MB, limitMs: k.limitMin * 60_000,
+      phones: [
+        { id: 'asks', model: costed(k, PHONES.android), person, files: [], docs, records: k.records, ...later(k.wantsAtMin * 60_000) },
+        // Never asks for it, so it lacks nothing.
+        { id: 'other', model: costed(k, PHONES.slowAndroid), person, files: [], docs, records: k.records, comesAtMs: 4_000, ...later(Infinity) },
+        { id: 'iphone', model: costed(k, PHONES.iphone), person, files: range(0, k.files), docs, records: k.records, comesAtMs: 8_000 }
+      ]
+    };
+  }
+};
+
+export const ROOMS: Record<string, RoomScenario> = { fieldTest, book, day, laterBook };

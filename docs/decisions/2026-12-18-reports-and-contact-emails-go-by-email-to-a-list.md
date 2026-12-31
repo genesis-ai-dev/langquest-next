@@ -1,6 +1,6 @@
 # A copy of each report and each email to contact@langquest.org goes by email to a list staff keep on the dashboard
 
-Date: 2026-12-18 · By: Caleb Koster · Status: accepted
+Date: 2026-12-18 · By: Caleb Koster · Status: partly superseded by 2026-12-29-each-address-chooses-which-emails-it-gets
 
 Reason: Caleb Koster, 2026-12-18: "Can we also include a section in user feedback so users can add email addresses to
 a growing list for in-app feedback and emails to be automatically forwarded to?" The team sees a report or an email

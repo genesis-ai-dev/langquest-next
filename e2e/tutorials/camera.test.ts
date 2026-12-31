@@ -1,4 +1,4 @@
-import { cameraPath, shotOf, titleShows, viewExpression, ZOOM_MOST, type Move } from './camera';
+import { cameraPath, chapterShows, shotOf, titleShows, viewExpression, ZOOM_MOST, type Move } from './camera';
 
 /** Where a tutorial video's camera looks (camera.ts, compose.ts). */
 
@@ -71,6 +71,17 @@ describe('the camera', () => {
     ]);
     // A video the camera never moves in on keeps its title throughout.
     expect(titleShows([], page)).toEqual([{ from: 0, in: 0, to: null }]);
+  });
+
+  it("shows each part's title from where the part starts, in a video made in parts", () => {
+    const shows = [{ from: 0, in: 0, to: 5 }, { from: 20, in: 0.8, to: 25 }, { from: 30, in: 0.8, to: null }];
+    // No parts: the video's own title throughout.
+    expect(chapterShows(shows, []).map((s) => s.title)).toEqual([0, 0, 0]);
+    // The first part starts as the camera goes out; the second in the middle of a stretch, where the titles change over.
+    expect(chapterShows(shows, [{ t: 19.9 }, { t: 40 }])).toEqual([
+      { from: 0, in: 0, to: 5, title: 0 }, { from: 20, in: 0.8, to: 25, title: 1 },
+      { from: 30, in: 0.8, to: 40, title: 1 }, { from: 40.5, in: 0.5, to: null, title: 2 }
+    ]);
   });
 
   it('holds still for a part already in the shot, and leaves out a shot too short to see', () => {

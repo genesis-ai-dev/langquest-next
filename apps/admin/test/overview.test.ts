@@ -5,7 +5,7 @@ import { mergedPull } from '../src/sources/releases';
 
 interface Unread { title: string; error?: string }
 interface Way { row: { issue: string }; fix: { why?: string } | null; way: { tab: string; pr?: unknown; gone?: boolean } }
-interface You { read: { issue: string }[]; stopped: { issue: string }[]; gone: { issue: string }[]; ended: { issue: string }[] }
+interface You { read: { issue: string }[]; stopped: { issue: string }[]; ended: { issue: string }[] }
 const logic = new Function(`${OVERVIEW_LOGIC}; return { planOf, unreadSaid, issuesYou, issuesYouSaid };`)() as {
   planOf: (results: Record<string, unknown>, now: number) => Plan;
   unreadSaid: (parts: Unread[]) => { title: string; said: string } | null;
@@ -39,13 +39,14 @@ describe('The Overview on one screen (docs/decisions/2026-12-21-ops-dashboard-sa
       way('LAN-1', { tab: 'you', pr: { number: 9 } }),
       way('LAN-2', { tab: 'you' }, 'The cause is in another repository.'),
       way('LAN-3', { tab: 'you' }, "The manager's run ended before it wrote its verdict, so the cause is neither proven nor ruled out."),
+      // A question on a problem that does not show now is a question all the same.
       way('LAN-4', { tab: 'you', gone: true }),
       // Not a person's: Claude acts next, or it is merged.
       way('LAN-5', { tab: 'nofix' }), way('LAN-6', { tab: 'merged', pr: { number: 3 } })
     ]);
-    expect([y.read, y.stopped, y.ended, y.gone].map((l) => l.map((r) => r.issue))).toEqual([['LAN-1'], ['LAN-2'], ['LAN-3'], ['LAN-4']]);
-    expect(logic.issuesYouSaid(y)).toBe("1 fix to read · 1 where Claude stopped · 1 whose problem is gone from the page · 1 where Claude's run ended with no answer");
-    expect(logic.issuesYouSaid({ read: [{ issue: 'a' }, { issue: 'b' }], stopped: [], gone: [], ended: [] })).toBe('2 fixes to read');
+    expect([y.read, y.stopped, y.ended].map((l) => l.map((r) => r.issue))).toEqual([['LAN-1'], ['LAN-2', 'LAN-4'], ['LAN-3']]);
+    expect(logic.issuesYouSaid(y)).toBe("1 fix to read · 2 where Claude stopped · 1 where Claude's run ended with no answer");
+    expect(logic.issuesYouSaid({ read: [{ issue: 'a' }, { issue: 'b' }], stopped: [], ended: [] })).toBe('2 fixes to read');
   });
 });
 

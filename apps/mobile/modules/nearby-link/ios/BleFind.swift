@@ -220,8 +220,18 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     if held { stopScan() } else { startScan() }
   }
 
-  /** On `queue`. The key goes first, so whatever this stop cuts short sees Find stopped and says nothing. */
+  /** On `queue`: `quiet`, and the service of the pipes goes too. */
   func stop() {
+    quiet()
+    pipes.unserve()
+  }
+
+  /**
+   * On `queue`. Find is over: nothing advertised, nothing scanned for. Pipes already open go on, so
+   * their links can still say goodbye. The key goes first, so whatever this cuts short sees Find
+   * stopped and says nothing.
+   */
+  func quiet() {
     var key = kFind
     kFind = nil
     if key != nil { Bytes.wipe(&key!) }
@@ -233,7 +243,6 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     startLater = nil
     stopScan()
     stopAdvert()
-    pipes.unserve()
     matcher?.clear()
     matcher = nil
     salt = nil

@@ -212,12 +212,19 @@ const ISSUE_STEPS = [['Found', ''], ['Issue', 'not an issue yet'], ['Fix written
  * An open pull request waits on a person only until its merge started: with auto-merge on, GitHub merges it when its
  * checks pass, whoever wrote it. Caleb Koster, 2026-12-22, on LAN-295: the dots said "Checks run" and "Nothing for you
  * to do now", and the pill, What to do and the timeline said "Waits on you".
+ *
+ * The pill always says who acts next. That the page does not show the problem now (r.gone, pageFixes.ts goneIssues) is
+ * a fact beside it (gone on the way), never a state of its own: Caleb Koster, 2026-12-27, on five issues with the pill
+ * "Gone from the page": "The dashboard isn't clear about what action I should take here, if any."
  */
 function issueWay(r, prs, notes, fix) {
   const naming = r.issue ? (prs || []).filter((p) => (p.issues || []).includes(r.issue)) : [];
   // The pull request Claude's record names as the fix comes first: another one can name the issue only as an example
   // (LAN-295, 2026-12-22: the card followed 1383, a change to the cards, while the fix, 1381, was a draft).
-  const opened = naming.filter((p) => p.state === 'open');
+  // Once that one merged and the issue waits on its deploy, an open one that names the issue is another issue's
+  // (LAN-552, 2026-12-27: "Waits on you" for pull request 1360, the draft fix of LAN-551, after its own fix merged).
+  const linearMerged = MERGED_STATES.test(String(r.state || ''));
+  const opened = naming.filter((p) => p.state === 'open' && !(linearMerged && fix && fix.pr && Number(fix.pr) !== Number(p.number)));
   const open = opened.find((p) => fix && Number(fix.pr) === Number(p.number)) || opened[0] || null;
   const merged = naming.filter((p) => p.state === 'merged' && p.mergedAt).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt))[0] ||
     (r.fixedBy ? { number: r.fixedBy, url: '', mergedAt: r.fixedAt || null } : null);
@@ -237,29 +244,24 @@ function issueWay(r, prs, notes, fix) {
   // Merged is what Linear says (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md): the fix merged and
   // waits on its deploy (Deploying, Verifying). A pull request merged so lately that the watch did not read Linear
   // since counts too. A merged pull request that names an issue Linear still has open was a part of the work.
-  const linearMerged = MERGED_STATES.test(String(r.state || ''));
   if (linearMerged || (merged && merged.mergedAt && Date.now() - Date.parse(merged.mergedAt) < LINEAR_READ_MS)) {
     return next({ tab: 'merged', pill: merged && byClaude(merged) ? 'Merged by Claude' : 'Merged', level: 'claude', at: 5, pr: merged, claude: !!merged && byClaude(merged) });
   }
-  const part = merged || null;
+  const part = merged || null, gone = r.gone ? { gone: true } : {};
   if (!prs) return next({ tab: 'open', pill: 'Open', level: '', at: 3, pr: null, part });
-  // Open in Linear, no fix waits, and the page does not show the problem now (pageFixes.ts goneIssues): a person
-  // closes it or tells Claude what to do (docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md).
-  if (r.gone) return next({ tab: 'you', pill: 'Gone from the page', level: 'you', at: 3, pr: null, part, gone: true });
   // The cause is not proven yet, and Claude carries out its plan to prove it: Claude acts next, not a developer.
-  if (fixFor(fix, null) && fix.decision === 'none' && planGoing(fix)) return next({ tab: 'nofix', pill: 'Claude proves the cause', level: 'claude', at: 3, pr: null, part });
+  if (fixFor(fix, null) && fix.decision === 'none' && planGoing(fix)) return next({ tab: 'nofix', pill: writesAgain(fix) ? 'Claude acts next' : 'Claude proves the cause', level: 'claude', at: 3, pr: null, part, ...gone });
   // The team looked and changed nothing: a developer decides what happens next.
-  if (fixFor(fix, null) && fix.decision === 'none') return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 3, pr: null, part });
-  return next({ tab: 'nofix', pill: 'No fix yet', level: '', at: 3, pr: null, part });
+  if (fixFor(fix, null) && fix.decision === 'none') return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 3, pr: null, part, ...gone });
+  return next({ tab: 'nofix', pill: 'No fix yet', level: '', at: 3, pr: null, part, ...gone });
 }
 /**
- * What a card says when the page does not show its problem now (pageFixes.ts goneIssues): that, then what still
- * waits. A person or a merge closes the issue; the card never says it is fixed.
+ * What a card says when the page does not show its problem now (pageFixes.ts goneIssues): that, and what it does not
+ * mean. A person or a merge closes the issue; the card never says it is fixed. What to do says who acts next.
  */
 function goneSaid(r, pr) {
-  const id = r.issue || 'This issue';
   if (pr && pr.number) return 'The problem is not on this page now. Pull request ' + pr.number + ' still waits, to stop it coming back.';
-  return 'The problem is not on this page now, and no pull request fixed it. Close ' + id + ' if it is done, or tell Claude what to do.';
+  return 'The problem is not on this page now, and no pull request fixed it, so it can come back.';
 }
 /** The Linear states of a fix that merged and waits on its deploy (scripts/merge-issues.mjs MERGED_STATES). */
 const MERGED_STATES = /^(deploying|verifying)$/i;
@@ -342,6 +344,11 @@ const PLAN_TRIES = ${FLOW_LIMITS.tries};
 function planGoing(fix) {
   return !!(fix && fix.plan && fix.plan.next) && !planStopped(fix);
 }
+/**
+ * The plan is to write the fix again, not to prove the cause: the reviewer refused the last one, a check failed or its
+ * proof was missing (scripts/agent-team.mjs RETRY_REASONS). LAN-300, 2026-12-23.
+ */
+const writesAgain = (fix) => planGoing(fix) && ['checks', 'cause', 'reviewer'].includes(fix.reason);
 /** Claude tried PLAN_TRIES times and stopped: a new fact or a person's instruction starts the next try. */
 function planStopped(fix) {
   return !!(fix && fix.plan && fix.plan.next) && (Number(fix.plan.tries) || 1) >= PLAN_TRIES;
@@ -793,14 +800,14 @@ function issueFace(r, way, record, shown, notes, steps, canMerge) {
   const change = firstSaid(shown && shown.card && shown.card.solution) || (pr && pr.title ? pr.title : '');
   const fix = pr ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', prLink(pr) + (pr.state === 'merged' ? ' merged' + (pr.mergedAt ? ' ' + when(pr.mergedAt) : '') + '.' : '.') + (change ? ' ' + esc(change) : ''), proof && proof.state === 'proven' ? 'good' : '']
     : way.tab === 'closed' ? (r.closedAt ? 'Closed ' + when(r.closedAt) + '.' : '')
-    : record && record.plan && record.plan.next ? 'No fix yet. Claude proves the cause first.' : 'No fix yet.';
+    : planGoing(record) && !writesAgain(record) ? 'No fix yet. Claude proves the cause first.' : 'No fix yet.';
   // Where the issue is now, as dots (pageTrack.ts); What to do says the same.
   const t = r.issue ? trackFor(r.issue, { way, notes, fix: record, firstAt: r.firstAt, closedAt: r.closedAt, state: r.state }) : null;
-  const todoArgs = { way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined };
+  const todoArgs = { way, pr, fix: record, notes, issue: r.issue, canMerge, offer: offerOf(r.issue, notes), proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined };
   const next = issueNext({ ...todoArgs, track: t });
-  if (t) { const kept = TRACKS.get(r.issue); kept.todo = todoArgs; kept.todoSaid = next.todo; }
+  if (t) { const kept = TRACKS.get(r.issue); kept.todo = todoArgs; kept.todoSaid = next.todo; kept.next = next; }
   return {
-    see: firstSaid(r.problem) || r.title || '',
+    see: r.gone && !r.closedAt ? ['Does not show now.', firstSaid(r.problem) || r.title || ''] : firstSaid(r.problem) || r.title || '',
     why,
     fix,
     // A merged step of a pull request that GitHub says is open is not a merge (pageFace.ts issueSoFar).
@@ -829,7 +836,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
     you: () => pr ? words + prLink(pr) + ' waits on a developer\'s merge.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixSaid(record),
     claude: () => words + prLink(pr) + ' merges without a person when its checks pass.' + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
     merged: () => words + (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' The issue is ' + esc(r.state || 'open') + '.',
-    nofix: () => planGoing(record) ? 'Claude proves the cause first, then writes the fix. ' + esc(planSaid(record.plan).when) + '.' : way.part ? '' : 'No pull request names ' + esc(r.issue) + '. <small class="muted">The page reads open ones, and ones merged in the last 14 days.</small>',
+    nofix: () => planGoing(record) ? (writesAgain(record) ? 'Claude writes the fix again. ' : 'Claude proves the cause first, then writes the fix. ') + esc(planSaid(record.plan).when) + '.' : way.part ? '' : 'No pull request names ' + esc(r.issue) + '. <small class="muted">The page reads open ones, and ones merged in the last 14 days.</small>',
     open: () => fixData && fixData.state === 'error' ? '<span class="bad">Could not read the pull requests: ' + esc(fixData.error) + '</span>' : '<span class="muted">Reading the pull requests…</span>',
     closed: () => !r.issue ? (pr && pr.number ? prLink(pr) + ' fixed it before the watch saw it' + (r.fixedAt ? ', ' + when(r.fixedAt) : '') + '.' : 'A change on main fixed it before the watch saw it.')
       : (pr && pr.number ? 'Fixed in ' + prLink(pr) + '. ' : 'No pull request named. ') + 'Closed ' + when(r.closedAt) + '.'
@@ -846,7 +853,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   // The problem is not on the page now (pageFixes.ts goneIssues): said first, so old words under it read as history.
   const gone = r.gone ? '<p class="inext"><b>' + esc(goneSaid(r, pr)) + '</b></p>' : '';
   const next = gone + (pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + fixIdea
-    : way.gone ? '' : way.tab === 'you' ? solution + (record && record.why ? '' : fixIdea) : r.solution ? esc(r.solution) : solution));
+    : way.tab === 'you' ? solution + (record && record.why ? '' : fixIdea) : r.solution ? esc(r.solution) : solution));
   const pics = fixPictures(record, r.issue, !!shown, r.issue && diagrams ? diagrams[r.issue] : null);
   const fix = fixLine(shown, way);
   // A pull request with a conflict cannot merge: no Merge button then, only Review (LAN-295, 2026-12-16).
@@ -953,6 +960,11 @@ function draftGone(issue) {
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null, ud = userIssuesData();
   const n = ud && ud.fixes && ud.fixes[issue] && ud.fixes[issue].decision === 'waits' ? Number(ud.fixes[issue].pr) : 0;
   return !!(prs && n && !prs.some((p) => Number(p.number) === n));
+}
+/** The change Claude's newest answer offers on an issue and still waits for a yes, or ''. What to do then asks for it. */
+function offerOf(issue, notes) {
+  const list = notes || [], i = list.length - 1;
+  return offerShown(list, i) && !draftGone(issue) ? String(list[i].offer) : '';
 }
 function offerHtml(issue, offer) {
   return '<div class="ioffer"><p>' + esc(offer) + '</p><button type="button" class="primary" data-uioffer="' + esc(issue) + '">Make this change</button></div>';
@@ -1256,7 +1268,7 @@ function videoFace(a, stop, plain) {
   const seen = p && p.also && p.also.length && !otherFilms(p) ? ' Seen ' + (p.also.length + 1) + ' times.' : '';
   const soFar = ((a.at ? 'Found ' + dayOf(a.at) + '.' : '') + seen + (told ? ' ' + told : '')).trim();
   const todo = esc(ins && !(ins.fix && ins.fix.state === 'failed') ? 'Nothing. Claude works on your message.' : firstSaid(a.next) || '');
-  if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.english || a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
+  if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
   if (p) {
     const fix = p.fix ? [p.fix.proven ? 'Proven. ' : 'Not proven. ', outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + '. ' + esc(firstSaid(p.fix.how)), p.fix.proven ? 'good' : ''] : 'No fix yet.';
     return { see: firstSaid(detailParts(p.said)[0]), why: stop ? [stop.label + '. ', firstSaid(stop.says), 'bad'] : p.newFilm ? [newFilmSaid(p.newFilm) + ' ', firstSaid(p.newFilm.why) || 'The video was filmed again after this problem was found.', p.newFilm.state === 'gone' ? 'good' : ''] : '', fix, soFar, todo };
@@ -1300,8 +1312,8 @@ function adminCard(a, opts) {
     pics: cardPics(a),
     tags: (p ? problemIssueTag(p) : '') + (a.notUp ? vsNewTag(a.notUp, p ? 2 : 1) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
       (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : '') +
-      // The card's video on YouTube now, in the card's language.
-      (a.tutorial && a.language && youtubeOf(VIDEOS, a.tutorial, a.language) ? ytLink(youtubeOf(VIDEOS, a.tutorial, a.language), 'Watch on YouTube', 'tag') : ''),
+      // The card's video in the card's language: on YouTube now, and the newest film when YouTube has an older one.
+      (a.tutorial && a.language ? filmTags(a.tutorial, a.language) : ''),
     title: a.title,
     cls: a.reply ? 'reply' : p ? 'vproblem' : '',
     // A reply to post: the viewer's comment, then the reply and its two steps at the right.

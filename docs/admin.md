@@ -14,7 +14,7 @@ the app's Worker hands it those paths through its `OPS` service binding
 app's page from ever answering them. On a local Worker started without it,
 `/ops-dashboard` says it is not set up.
 
-It reads, with nine exceptions (decisions.md 162): marking feedback seen,
+It reads, with eleven exceptions (decisions.md 162): marking feedback seen,
 done or open again, running a server job now, granting or declining an
 organization's blue check request (decisions.md 173, docs/verified-organizations.md),
 connecting a tutorial channel on YouTube and choosing the videos to put
@@ -22,8 +22,10 @@ up there (decisions.md 180, below), leaving a note about a tutorial
 video or accepting, editing or rejecting a change Claude suggests for one
 (decisions.md 186), saying what became of a reply Claude suggested for a
 comment (posted by a person, or none needed), telling Claude what to do with a user issue
-(`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), marking an account's quiet installs not an issue, and saving or deleting a
-draft of the Videos and issues map (docs/stage-map.md). For those the page posts
+(`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`), marking an account's quiet installs not an issue, answering an organization that
+asked LangQuest to bring in its content (docs/own-content.md), saving or deleting a
+draft of the Videos and issues map (docs/stage-map.md), and choosing which addresses of the team get which emails
+(below, Emails to the team). For those the page posts
 to `/ops/api/actions`; this Worker, which holds no writer's key, passes the
 action and the person's own token to the app Worker's `OpsActions`
 entrypoint (`APP_ACTIONS` binding), which checks the token itself (a live
@@ -113,7 +115,7 @@ first nightly size), `oldest 2 days ago` for a queue, `now` for a state,
 The page has these sections, each about one subject (`apps/admin/src/pageOps.ts`
 `GROUPS`): Look up, User reports, User issues, Research, Work safety, Phones and browsers, Releases,
 Server jobs, Database, Web traffic, Storage and cost, People and
-organizations, Uploads, Verse timings, Support, Keys and access, Nightly tests, Roadmap and Tutorial
+organizations, Uploads, Verse timings, Support, Emails to the team, Keys and access, Nightly tests, Roadmap and Tutorial
 videos. What the stores say (Google Play, App Store) is part of Releases, and every
 message people sent is part of User reports, not a second list under Support
 (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`). A section
@@ -134,6 +136,7 @@ the page loads to exactly one section.
 | Feedback | its open count from `diag.ops_feedback_open()` (migration `20261026120000_ops_feedback_and_since.sql`; `diag_reader` cannot read the table); `diag.feedback()`, `diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()`, once the feedback store's migration is on the database; until then the section says so. Screenshots, chosen pictures and voice notes load when asked for, and only as JPEG, WAV or m4a | `DIAG_DATABASE_URL` |
 | Look up | an error code (`diag.error`), an email (`diag.lookup_email`: the profile id and its installs, never the address back), a profile id (`diag.person`), an install's last three days (`diag.timeline`), or an organization or language by name (`diag.find`) | `DIAG_DATABASE_URL` |
 | Work safety | work the server refused, by reason (`sync` records); what arrived and how late, and events stamped ahead of the clock (the projection pass's sample); the nightly fold canary; languages behind the projection pass, since when each waits and how many passes have ended since (a language waits up to one pass by design; two or more passes that left it behind raise a line, `PASSES_LEFT_BEHIND`), overdue snapshots and the largest languages (`diag.ops_pipeline`); and, as its own part, Nearby sync over the last 7 days (`diag.ops_nearby`): each organization with nearby on (covering sharing while open since 2026-11-29) and whether joining offline is on too (its own grant again since 2026-11-30), and what its phones did, how many times Share nearby ran and how many times it ran while open (each from start to stop, not a sync) and how many of those synced with a teammate, the quiet mode's minutes on the air, paused, scanning and syncing, phones turned away by reason, sessions that did not finish, and teammates' work carried to the server, with three lines: Find failing on `NEARBY_FIND_FAILING_INSTALLS` installs in a day (`nearby-find-failing`), carried work refused as stamped ahead (`nearby-carried-ahead`), and a revoked phone near an organization's team (`nearby-revoked-near`, a person decides, no Linear issue) | `DIAG_DATABASE_URL`, migrations `20261023100000_ops_dashboard.sql`, `20261118051742_projection_passes_since.sql`, `20261124110000_ops_nearby.sql` |
+| Emails to the team | `diag.ops_forwarding`: a grid (`pageTeamEmails.ts`) with a row for each address, a column for each kind of email (`server/teamEmails.ts`) and a checkmark where they meet, and the emails of the last 7 days that did not reach every address (a line, `forward-failed`). The app Worker's ten-minute cron sends them (`apps/web/worker/forwardReports.ts`); it asks this Worker for the urgent faults (`lines.ts` `faults`) only while an address wants them ([the decision](./decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md)). An address or a kind opens its history of the last year, read then from `diag.ops_forward_history` (`/ops/api/team-email-history`, [the decision](./decisions/2026-12-30-each-email-to-the-team-is-kept-for-its-history.md)) | `DIAG_DATABASE_URL`, migrations `20261218220000_forward_reports.sql`, `20261229213000_team_emails.sql`, `20261230174500_team_email_history.sql` |
 | Uploads | recordings (`v1.RecordingAdded`) and files (`v1.BlobStored`) from every organization and language, from the LangQuest Next app and from LangQuest v2 through the v2 import, counted every 10 minutes into small tables (`diag.ops_uploads_fill`, pg_cron `langquest-ops-uploads`, job `ops_uploads`) and read by `diag.ops_uploads`: the last 7 days against a usual week, 8 weeks of days by the day they arrived or the day they were recorded, how late work arrives, and each language with recordings in 5 weeks; people only as a count. No lines: each language's 8 weeks show as a small line in a grid sorted by Most down or Most up, and the LangQuest Next app and v2 have a chart each (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md) | `DIAG_DATABASE_URL`, migration `20261211194500_ops_uploads.sql` |
 | Builds and stuck phones | each update in the field with its crash-free share (a rollback alert), reducer and protocol versions, browsers by web commit, time to a usable Map, stuck phones, and phones gone quiet by account (`diag.ops_quiet_accounts`): only a phone whose own work still arrived more than a day after its diagnostics stopped, from each device's last event that the Uploads count keeps (`diag.device_work`), so a phone put away, reinstalled or replaced is left out | `DIAG_DATABASE_URL` |
 | Release health | merges on `main`, Worker deploys and EAS updates over 14 days against errors phones reported; the commit each host serves; hosted migrations against `main` (`diag.migrations_applied` and the files on GitHub) | `DIAG_DATABASE_URL`; the Cloudflare, Expo and GitHub tokens add to the timeline |
@@ -607,8 +610,8 @@ their ids are in `server/youtube.ts`.
 - **Publish** puts up the ones ticked: a tall film from before decision 191
   that the intake did not choose, or one to put up again. The publish job
   starts at once, after each intake, and at five past midnight in California
-  while chosen videos wait: YouTube takes 100 uploads a day for all channels
-  together, and fewer from one new channel (Arabic's stopped at 10), so a
+  while chosen videos wait: the job goes on until YouTube refuses for the day
+  (100 uploads for all channels together, until Google gives more), and fewer from one new channel (Arabic's stopped at 10), so a
   channel at its own limit waits while the others go on. YouTube counts that
   limit over the last 24 hours, so as soon as an upload of the morning before
   leaves those 24 hours, the run goes back to that channel and tries its
@@ -883,7 +886,9 @@ box for each tab of the list with its count (`tabStrip`); a tap opens the
 list at that tab. Tutorial videos also shows each app language as a chip
 (paused, in order, or how many videos need a person). Support: what waits on
 staff (`supportWaits`: open content reports and whether the oldest is past
-the 24-hour promise, blue checks to decide; what people sent is on User
+the 24-hour promise, blue checks to decide, organizations' content requests to
+answer, whose card has the files as a ZIP, the day to give, messages with answers
+to tap, and the rules file that makes a request ready to check, and what the content assistant cost each organization today against its limit, which staff set there; what people sent is on User
 reports, where done messages fold to one line). Nightly tests: each
 nightly as a meter of the suites that passed, and a nightly that did not run
 in 36 hours (`nightlyView`, `STALE_H`). Their sentence says only what the
@@ -1150,7 +1155,10 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   happens now pulses, one that waits on a person is amber, one that failed is
   red, and a word at the end says who acts (Nothing for you to do now, Your
   turn, Failed). Under the dot of what happens now stands how long it has
-  run. What to do, the card's pill and the timeline say the same. The dots come from the pull
+  run. What to do, the card's pill and the timeline say the same: an issue that
+  waits on the admin names the action beside its bar ("Waits on you: choose a
+  way", `issueNext`'s `short`), and the note under the pointer holds the whole
+  What to do. The dots come from the pull
   request as GitHub says it (`sources/fixes.ts`: auto-merge, and the checks
   of a pull request whose merge started) and from Claude's run as the page
   reads it; the page draws them again each 2 seconds, and reads the pull
