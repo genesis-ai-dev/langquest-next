@@ -61,7 +61,7 @@ class StudyTimeout extends Error {
  */
 const STUDY_SPARE_BYTES = 256 * 1024 * 1024;
 /** Each language's last whole wish list, by file name: `study-files:wants:<org>/<language>`. */
-const WANTS_PREFIX = 'study-files:wants:';
+export const STUDY_WANTS = 'study-files:wants:';
 /** When this phone first ran a build that keeps those lists: files written before it are never cleared. */
 const SINCE_KEY = 'study-files:since';
 
@@ -383,7 +383,7 @@ export function setStudyWanted(
 /** Save this language's whole wish list by file name, for clearing in any language to keep. */
 async function rememberWants(language: { orgId: string; streamId: string }): Promise<void> {
   if (!DIR) return;
-  const key = `${WANTS_PREFIX}${language.orgId}/${language.streamId}`;
+  const key = `${STUDY_WANTS}${language.orgId}/${language.streamId}`;
   const text = JSON.stringify([...new Set([...wanted.values()].flat().map(nameOf))].sort());
   if (savedWants.get(key) === text) return;
   savedWants.set(key, text);
@@ -409,7 +409,7 @@ async function sweep(): Promise<void> {
     const needed = new Set<string>();
     for (const urls of wanted.values()) for (const url of urls) needed.add(nameOf(url));
     for (const url of movingSoon()) needed.add(nameOf(url));
-    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(WANTS_PREFIX));
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(STUDY_WANTS));
     for (const [, raw] of await AsyncStorage.multiGet(keys)) {
       for (const name of JSON.parse(raw ?? '[]') as string[]) needed.add(name);
     }
@@ -435,6 +435,35 @@ async function sweep(): Promise<void> {
     sweeping = false;
     if (sweepAgain) { sweepAgain = false; void sweep(); }
   }
+}
+
+/** Each study file here kept by its address, by its name in the folder, with its size. */
+export function studyFileSizes(): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!DIR) return out;
+  load();
+  for (const name of present.keys()) { try { out.set(name, new File(DIR, name).size ?? 0); } catch { /* gone meanwhile */ } }
+  return out;
+}
+
+/**
+ * A person removed offline content by hand (offlineSpace/removeSpace.ts): these files go now, whatever room there is, and
+ * the passages removed want none until the prefetcher's next list. The caller has checked that no kept passage of any
+ * language needs them, and changes the saved lists: each is written again here when its language next has one.
+ */
+export function removeStudyFiles(names: readonly string[], units: ReadonlySet<string>): void {
+  if (!DIR) return;
+  load();
+  const goes = new Set(names);
+  wanted = new Map([...wanted].filter(([unitId]) => !units.has(unitId)));
+  queue = queue.filter((url) => !goes.has(nameOf(url)));
+  queued = new Set(queue);
+  savedWants.clear();
+  for (const name of names) {
+    if (!present.has(name)) continue;
+    try { new File(DIR, name).delete(); present.delete(name); } catch (e) { noteExpected('study files: removing', e); }
+  }
+  changed();
 }
 
 /** The same passages wanting the same addresses in the same order. */

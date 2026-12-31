@@ -363,6 +363,16 @@ export class BlobStore {
     }
   }
 
+  /** The whole of that disk, in use or not; null as for `roomBytes`. */
+  diskBytes(): number | null {
+    if (!this.dir) return null;
+    try {
+      return Paths.totalDiskSpace;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Delete files from these lists, in their order and each used up before
    * the next, until at least `minFreeBytes` is free on the volume and the
@@ -398,7 +408,8 @@ export class BlobStore {
    * no longer lets phones keep it, or one the sources cache evicts
    * (sources/offline.ts), and on Android a teammate's recording the server
    * confirmed or its person chose not to hold. This person's own recordings
-   * never come through here.
+   * come through here only when they remove offline content by hand, each one
+   * confirmed by the server at its size here (core `removableOf`).
    */
   remove(refs: readonly StoredFile[]): string[] {
     return this.discard(refs);

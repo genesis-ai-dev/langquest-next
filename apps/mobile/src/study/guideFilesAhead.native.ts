@@ -33,7 +33,7 @@ export type GuideFile = StoredFile & { url?: string; type?: StudyType };
 const CONCURRENCY = 2;
 
 /** Each language's last whole list of its kept passages' guide files, by hash: `guide-files:wants:<org>/<language>`. */
-const WANTS_PREFIX = 'guide-files:wants:';
+export const GUIDE_WANTS = 'guide-files:wants:';
 
 let wanted = new Map<string, GuideFile[]>();
 /** Files kept by address whose bytes are not what the guide names: not read again this run. */
@@ -41,7 +41,7 @@ const notTheSame = new Set<string>();
 /** Every language's saved list, read once a run; null until read, or when it cannot be. */
 let elsewhere: Set<string> | null = null;
 void (async () => {
-  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(WANTS_PREFIX));
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(GUIDE_WANTS));
   const out = new Set<string>();
   for (const [, raw] of await AsyncStorage.multiGet(keys)) {
     for (const h of JSON.parse(raw ?? '[]') as unknown[]) if (typeof h === 'string') out.add(h);
@@ -85,7 +85,7 @@ export function setGuideFilesWanted(
   if (complete && language?.orgId && language.languageId) {
     const hashes = [...guideFilesWanted()].sort();
     if (elsewhere) for (const h of hashes) elsewhere.add(h);
-    void AsyncStorage.setItem(`${WANTS_PREFIX}${language.orgId}/${language.languageId}`, JSON.stringify(hashes))
+    void AsyncStorage.setItem(`${GUIDE_WANTS}${language.orgId}/${language.languageId}`, JSON.stringify(hashes))
       .catch((e: unknown) => noteExpected('guide files ahead: lists', e));
   }
   if (store) void drain();
@@ -168,6 +168,11 @@ export function guideFilesLacking(unitId: string): { hash: string; type: StudyTy
 /** A kept passage's guide files by hash, here or not: what this phone offers a newcomer given that passage (2026-12-09). */
 export function guideFilesOfUnit(unitId: string): string[] {
   return (wanted.get(unitId) ?? []).map((f) => f.hash);
+}
+
+/** A person removed these passages from this phone (offlineSpace/removeSpace.ts): their files are not fetched again before the prefetcher's next list. */
+export function forgetGuideFiles(units: ReadonlySet<string>): void {
+  wanted = new Map([...wanted].filter(([unitId]) => !units.has(unitId)));
 }
 
 /** Every kept passage's guide files by hash: a teammate's phone is asked for these first, and the only ones any phone takes (2026-12-09). */

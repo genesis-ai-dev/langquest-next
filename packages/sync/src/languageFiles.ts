@@ -1,7 +1,7 @@
 import {
-  askedOfLines, defaultOfflineScope, downloadWorkOf, evictableOf, filePlan, filesHereOf, filePlanOf, finishedEvictableOf, finishedOf, keptTake, neededBeside, keptVerdict, lostFilesOf, offlineCountsOf,
-  offlineSummaryOf, referencedBlobs, replacedParts, unboundId, unitsAskedOf, uploadWorkOf, playedParts, voiceFormat, workedBy,
-  type BlobRef, type FilePlan, type LanguageState, type LostFilesView, type OfflineReasons, type OfflineSummary, type UnitOffline
+  askedOf, askedOfLines, defaultOfflineScope, downloadWorkOf, evictableOf, filePlan, filesHereOf, filePlanOf, finishedEvictableOf, finishedOf, keptTake, neededBeside, keptVerdict, lostFilesOf, offlineCountsOf,
+  offlineSummaryOf, referencedBlobs, removableOf, replacedParts, unboundId, unitsAskedOf, uploadWorkOf, playedParts, voiceFormat, workedBy,
+  type BlobRef, type FilePlan, type LanguageState, type LostFilesView, type OfflineReasons, type OfflineSummary, type Removable, type UnitOffline
 } from '@langquest-next/core';
 import { AUDIO, FILE, type AudioRow } from './keptLanguage';
 import type { SyncClient } from './syncClient';
@@ -33,8 +33,41 @@ export class LanguageFiles {
     private readonly streamId: string
   ) {}
 
-  /** The passages a person keeps offline by default: asked of them, or worked in (core `defaultOfflineScope`). */
+  /** Passages the person removed from this phone by hand (offlineSpace.ts), each with the requests to them open then. A new Map at every change. */
+  letGo: ReadonlyMap<string, readonly string[]> = new Map();
+  /** The last scope less what was removed, and what it was made of: the same Set while it holds (`forScope`). */
+  private lastLess: { base: ReadonlySet<string>; gone: string; scope: ReadonlySet<string> } | null = null;
+
+  /**
+   * The passages a person keeps offline by default: asked of them, or worked in (core `defaultOfflineScope`), less those
+   * they removed from this phone, so they do not download again by themselves. A request made since brings one back.
+   */
   async scope(actorId: string): Promise<ReadonlySet<string>> {
+    const base = await this.defaultScope(actorId);
+    const gone = this.removedByHand(base, actorId);
+    if (gone.length === 0) return base;
+    const key = gone.join('\n');
+    const last = this.lastLess;
+    if (last && last.base === base && last.gone === key) return last.scope;
+    const scope = without(base, gone);
+    this.lastLess = { base, gone: key, scope };
+    return scope;
+  }
+
+  /** The passages of `base` the person removed and has not been asked about since. */
+  private removedByHand(base: ReadonlySet<string>, actorId: string): string[] {
+    if (this.letGo.size === 0) return [];
+    const lines = this.client.passageLines();
+    return [...this.letGo].flatMap(([u, then]) => (base.has(u) && !lines.get(u).openRequests.some((r) => askedOf(r, actorId) && !then.includes(r.id)) ? [u] : []));
+  }
+
+  /** The requests to this person open on a passage now. */
+  requestsTo(unitId: string, actorId: string): string[] {
+    return this.client.passageLines().get(unitId).openRequests.filter((r) => askedOf(r, actorId)).map((r) => r.id);
+  }
+
+  /** The scope with nothing taken away: what the person was asked and worked in. */
+  async defaultScope(actorId: string): Promise<ReadonlySet<string>> {
     const live = this.client.getState();
     if (!this.client.keptRecords()) return defaultOfflineScope(live, actorId);
     const scope = askedOfLines(this.client.passageLines(), live, actorId);
@@ -47,7 +80,8 @@ export class LanguageFiles {
   async reasons(actorId: string): Promise<OfflineReasons> {
     const live = this.client.getState();
     const asked = this.client.keptRecords() ? askedOfLines(this.client.passageLines(), live, actorId) : unitsAskedOf(live, actorId);
-    return { mine: await this.scope(actorId), asked };
+    const mine = await this.scope(actorId);
+    return { mine, asked: without(asked, [...asked].filter((u) => !mine.has(u))) };
   }
 
   /** Files on this phone that have not reached the server intact. */
@@ -94,6 +128,12 @@ export class LanguageFiles {
     const finished = this.finished(scope, chosen);
     if (finished.length === 0) return [];
     return finishedEvictableOf(await this.plan({ units: scope, hashes: present }), present, scope, finished, localSizes);
+  }
+
+  /** What a person's removal of these passages, or the whole language, may delete here (core `removableOf`): never work the server has not confirmed. */
+  async removable(units: readonly string[] | 'all', present: ReadonlySet<string>, scope: ReadonlySet<string>, localSizes: ReadonlyMap<string, number>): Promise<Removable> {
+    const plan = await this.plan({ units: [...scope, ...(units === 'all' ? [] : units)], hashes: present });
+    return removableOf(plan, present, scope, units, localSizes);
   }
 
   /** How much of each of these passages' audio is on this phone. */

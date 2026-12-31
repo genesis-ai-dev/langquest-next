@@ -122,6 +122,12 @@ below was earned in production there.
     recording (`BlobStore.roomBytes`) and what the device would free by
     itself (`freeable`), since kept files are never
     deleted to make room: its button is dimmed, and a tap asks again.
+    A person can also remove what an organization, a language, a book or
+    folder, or a passage takes, under Ready for offline (`LanguageSpace` in
+    `packages/sync/src/offlineSpace.ts`, `apps/mobile/src/offlineSpace/`):
+    never a passage with a file the server has not confirmed, and what is
+    removed is let go, so scope does not download it again by itself
+    (`docs/decisions/2026-12-31-a-person-removes-offline-content-by-hand.md`).
 11. **Audio is immutable.** Already PLAN.md invariant 4. It is what makes the
     confirmation monotonic and the upsert safe; v2 had to document the
     re-record-in-place case as unhandled.

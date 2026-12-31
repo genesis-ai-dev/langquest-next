@@ -26,3 +26,6 @@ export function toFreeOf<T extends { hash: string }>(
   });
   return [...chosen.values()];
 }
+
+/** Under this much free space the app marks the sync cloud: twice what is kept for recording, so a person is told before downloads stop. */
+export const LOW_STORAGE_BYTES = 2 * RECORDING_RESERVE_BYTES;
