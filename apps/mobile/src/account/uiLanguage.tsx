@@ -16,6 +16,7 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
 import { choiceChangesLanguage } from '../i18n/uiLanguageChoice';
 import { waitForSaves } from '../storage/savesBeforeRestart';
+import { isRecording } from '../recording/recorderState';
 
 /** The language's name in the language showing: "Arabic", "Árabe", "阿拉伯语". */
 function nameHere(code: UiLanguage): string {
@@ -52,7 +53,8 @@ function LanguageSheet(props: { visible: boolean; onClose: () => void }) {
     }
     setChanging(true);
     // Let the sheet say so before the app restarts, and keep each tap the screens already show (LAN-458).
-    setTimeout(() => void waitForSaves().then(() => chooseLanguage(code)), 50);
+    // A recording begun during the wait stops the change, or the restart cuts it off (LAN-729): the language is picked again later.
+    setTimeout(() => void waitForSaves().then(() => { if (isRecording()) setChanging(false); else chooseLanguage(code); }), 50);
   };
   const follow = Platform.OS === 'web' ? t('uiLanguage.browserLanguage') : t('uiLanguage.phoneLanguage');
   return (
