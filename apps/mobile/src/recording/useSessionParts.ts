@@ -4,7 +4,7 @@
 import * as Crypto from 'expo-crypto';
 import { useCallback, useRef, type RefObject } from 'react';
 import { Platform } from 'react-native';
-import { getRecordingJournal, liveParts } from './recordingJournal';
+import { getRecordingJournal, heldTakes, liveParts } from './recordingJournal';
 import type { RecordingSession } from './recordingSession';
 import { liveKept, type LiveGap } from './livePartsModel';
 import { cutWav, deleteRecorderFile } from '../audio/wavCut';
@@ -19,18 +19,19 @@ const WEB = Platform.OS === 'web';
 export function useSessionParts(r: {
   session: RefObject<RecordingSession | null>; closed: () => void; stopVad: () => Promise<void>; delivery: ReturnType<typeof useTakeDelivery>;
 }) {
-  const { session, closed, stopVad, delivery: { queue, targetRef, fail, work, deliver } } = r;
+  const { session, closed, stopVad, delivery: { queue, targetRef, placeRef, fail, work, deliver } } = r;
   const ending = useRef<Promise<void> | null>(null);
 
-  /** A part's box as it stands, written down so a crash before the session is left loses nothing said (phones, a passage's parts). */
+  /** A part's box as it stands, written down so a crash before the session is left loses nothing said (phones, a passage's or a back translation's parts). */
   const notePart = useCallback((index: number) => {
     const p = session.current?.snapshot().parts[index];
     const target = targetRef.current;
-    if (WEB || !target || !p?.id || !p.chunk || p.fromMs === undefined || p.toMs === undefined) return;
+    const place = placeRef.current;
+    if (WEB || !(target || place) || !p?.id || !p.chunk || p.fromMs === undefined || p.toMs === undefined) return;
     liveParts.add(p.id);
-    getRecordingJournal().put({ id: p.id, uri: p.chunk, format: 'wav', durationMs: Math.round(p.toMs - p.fromMs), stage: 'recorded', target, range: { fromMs: p.fromMs, toMs: p.toMs } })
+    getRecordingJournal().put({ id: p.id, uri: p.chunk, format: 'wav', durationMs: Math.round(p.toMs - p.fromMs), stage: 'recorded', ...(target ? { target } : { place }), range: { fromMs: p.fromMs, toMs: p.toMs } })
       .catch((e: unknown) => noteExpected('recorder: journal part', e, recorderFaultCode(e)));
-  }, [session, targetRef]);
+  }, [placeRef, session, targetRef]);
 
   /** The × on a silence's box (LAN-199): it goes alone. A silence has no journal entry. */
   const dropSilence = useCallback((after: number) => { session.current?.dropSilence(after); }, [session]);
@@ -61,6 +62,7 @@ export function useSessionParts(r: {
    */
   const endSession = useCallback((): Promise<void> => {
     if (ending.current) return ending.current;
+    const place = placeRef.current;
     const run = (async () => {
       await stopVad();
       const s = session.current;
@@ -81,10 +83,11 @@ export function useSessionParts(r: {
             const uri = await cutWav(from, k.fromMs, k.toMs);
             const durationMs = k.toMs - k.fromMs;
             const target = targetRef.current;
-            if (!WEB && target) await journal.put({ id, uri, format: 'wav', durationMs: Math.round(durationMs), stage: 'recorded', target });
+            if (!WEB && (target || place)) await journal.put({ id, uri, format: 'wav', durationMs: Math.round(durationMs), stage: 'recorded', ...(target ? { target } : { place }) });
+            if (place) heldTakes.add(id);
             liveParts.delete(id);
             // A silence's bars are read from its file (deliver), as its room's own level: the meter's loudest samples would stand it a fifth of the way up.
-            cut.push({ id, uri, format: 'wav', durationMs, bars: k.silence ? null : barsFromLevels(k.levels) });
+            cut.push({ id, uri, format: 'wav', durationMs, bars: k.silence ? null : barsFromLevels(k.levels), ...(place ? { place } : {}) });
           } catch (e) {
             failed = true;
             liveParts.delete(id);
@@ -104,7 +107,7 @@ export function useSessionParts(r: {
     ending.current = run;
     void run.finally(() => { ending.current = null; });
     return run;
-  }, [closed, deliver, fail, queue, session, stopVad, targetRef, work]);
+  }, [closed, deliver, fail, placeRef, queue, session, stopVad, targetRef, work]);
 
   /**
    * Throw the session away (the red view's ✕, after asking): recording

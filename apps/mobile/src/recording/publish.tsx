@@ -27,6 +27,7 @@ import { askButtonLabel, doCheckButton, lastCheckLine } from '../passage/recordM
 import type { UsualTarget } from '../passage/sendTarget';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
 import { VoiceNote } from './voiceNote';
+import { noteIn } from './notePlace';
 import { checkName } from '../flows/kindsModel';
 import { useDraft } from '../drafts/useDraft';
 import { useHardwareBack } from '../ui/useHardwareBack';
@@ -149,7 +150,7 @@ export function PublishScreen(props: {
           sub={needsNote ? t('recording.publish.sinceVersion', { version: versionTitle(props.n - 1) }) : t('recording.publish.anythingToKnow')}
           onClose={() => setSaying(false)} action={<SavedMark status={draft.status} help={t('saved.draftHelp')} />}
           footer={<PrimaryBtn label={t('common.done')} icon="check" help={t('recording.publish.doneHelp')} onPress={() => setSaying(false)} />}>
-          <VoiceNote ctx={ctx} label={needsNote ? t('recording.publish.sayWhatChanged') : t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
+          <VoiceNote ctx={ctx} label={needsNote ? t('recording.publish.sayWhatChanged') : t('common.sayIt')} hash={hash} at={noteIn(draft)} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
           <Field help={t('help.stock.typeNote')} value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} multiline />
         </Sheet>
       ) : null}

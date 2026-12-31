@@ -7,6 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { reportError } from '../diagnostics/report';
+import { draftCleared } from './clearedDrafts';
 import { draftWriteFailed } from './draftFailure';
 import { hasContent, parseDraft, serializeDraft } from './draftModel';
 import { onFlush } from './flushDrafts';
@@ -16,6 +17,8 @@ import type { SaveStatus } from '../ui/savedModel';
 const WRITE_AFTER_MS = 400;
 
 export interface Draft<T> {
+  /** Where it is kept, or null while that is not known. A voice note in it comes back under this key (recording/useNoteRecorder.ts). */
+  key: string | null;
   value: T;
   set: (next: T | ((prev: T) => T)) => void;
   /** The stored draft has been read (or there was none): until then the screen shows its empty value. */
@@ -23,6 +26,8 @@ export interface Draft<T> {
   /** When the draft that was opened had been kept, if one was. */
   restoredAt: number | null;
   status: SaveStatus;
+  /** Writes what waits to be written now; false when the phone could not. */
+  writeNow: () => Promise<boolean>;
   /** Forget it: the thing was finished (or thrown away on purpose). */
   clear: () => Promise<void>;
 }
@@ -63,14 +68,16 @@ export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown)
   const kept = useRef<unknown>(null);
   const keepOf = useCallback((v: T): unknown => (shapeRef.current ? shapeRef.current.keep(v) : v), []);
 
-  const write = useCallback(async (k: string, v: unknown) => {
+  const write = useCallback(async (k: string, v: unknown): Promise<boolean> => {
     try {
       if (hasContent(v)) await AsyncStorage.setItem(k, serializeDraft(v, Date.now()));
       else await AsyncStorage.removeItem(k);
       if (kept.current === v) setStatus(hasContent(v) ? 'saved' : 'idle');
+      return true;
     } catch (e) {
       draftWriteFailed('draft: write', k, e); // i18n-ignore: log label
       setStatus('failed');
+      return false;
     }
   }, []);
 
@@ -122,10 +129,15 @@ export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown)
     if (timer.current && key) { clearTimeout(timer.current); timer.current = null; void write(key, kept.current); }
   }, [key, write]);
 
+  const writeNow = useCallback(async () => {
+    if (!timer.current || !key) return true;
+    clearTimeout(timer.current);
+    timer.current = null;
+    return write(key, kept.current);
+  }, [key, write]);
+
   // An update's restart writes what is waiting first (flushDrafts.ts).
-  useEffect(() => onFlush(async () => {
-    if (timer.current && key) { clearTimeout(timer.current); timer.current = null; await write(key, kept.current); }
-  }), [key, write]);
+  useEffect(() => onFlush(async () => { await writeNow(); }), [writeNow]);
 
   const clear = useCallback(async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -133,8 +145,10 @@ export function useDraft<T, S>(key: string | null, empty: T, valid: (x: unknown)
     kept.current = null;
     dirty.current = false;
     setStatus('idle');
-    if (key) await AsyncStorage.removeItem(key).catch((e: unknown) => { reportError('draft: clear', e); });
+    if (!key) return;
+    await AsyncStorage.removeItem(key).catch((e: unknown) => { reportError('draft: clear', e); });
+    await draftCleared(key);
   }, [key]);
 
-  return { value, set, loaded, restoredAt, status, clear };
+  return { key, value, set, loaded, restoredAt, status, writeNow, clear };
 }

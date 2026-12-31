@@ -43,3 +43,11 @@ Reverse if: teams need the app to send the message itself to a number (then a
 sender on the server, and a number for that choice only), or need to see and
 close a passage's open links in the app (then a list from
 `GET /api/v1/session/review-links`).
+
+Amended (2026-12-27, LAN-687 fix by the agent team): it merges only with a
+developer's yes. The ask screen lists the passage's open links under "Open
+links", each with "Close link". A link sent to the wrong people played the
+recording until it ended, up to 90 days, and nothing in the app could close
+it. The sharer sees their own links; whoever gives out work in the language
+sees everyone's, as the server already allowed. The app asks before it
+closes one, and says it is closed only when the server says so.

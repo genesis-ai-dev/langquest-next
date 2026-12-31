@@ -11,7 +11,7 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
 import { UI_LANGUAGES } from '@langquest-next/core';
 import {
-  addNoteUI, catalog, deleteNew, languageLoaded, openHistory, openPassageByBook, quietDevice, quietDevServer, toTabs, expectAccountSent, freshSession, newAccount, noteAs, openOnce, saveName, say, stateFor, type NewAccount
+  addNoteUI, addNoteWhileSaving, catalog, deleteNew, languageLoaded, openHistory, openPassageByBook, quietDevice, quietDevServer, toTabs, expectAccountSent, freshSession, newAccount, noteAs, openOnce, saveName, say, stateFor, type NewAccount
 } from './account-helpers';
 import {
   back, button, byId, deviceEvents, expect, expectSent, expectToast, field, openAs, openPassage, openSignedOut, primary, screenText, tab, tabsShown, test, text,
@@ -896,35 +896,6 @@ test('ACCT-040 On the web, sign-out waits for work to send @p0', async ({ browse
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /auth-token|selection:|language:/.test(k)))).toEqual([]);
   await context.close();
 });
-
-/**
- * Keep this browser's database busy for about `ms` with one long read, as a page of a big language's sync does: a tap
- * shows at once, and its write waits behind the read (LAN-540). The read is timed small first, so the wait is about the
- * same on a fast or a slow machine.
- */
-async function busyDatabase(page: Page, ms: number): Promise<void> {
-  await page.evaluate(async (ms) => {
-    const log = (globalThis as { __langquestLog?: { select: (sql: string, params?: unknown[]) => Promise<unknown> } }).__langquestLog!;
-    const count = 'select (with recursive c(x) as (select 1 union all select x + 1 from c where x < ?) select count(*) from c) as n';
-    const started = performance.now();
-    await log.select(count, [200_000]);
-    const perRow = Math.max(performance.now() - started, 1) / 200_000;
-    void log.select(count, [Math.round(ms / perRow)]);
-  }, ms);
-}
-
-/** A note added while the database is busy, and the sheet closed at once: the note's write still waits. */
-async function addNoteWhileSaving(page: Page, w: UiWorld, words: string, opts: { offline?: boolean } = {}): Promise<void> {
-  if (opts.offline) await openPassageByBook(page, w, 'P-SUBMITTED');
-  else await openPassage(page, w, 'P-SUBMITTED');
-  await text(page, 'Something else?').click();
-  await button(page, 'Add a note').click();
-  await field(page, 'Or type it').fill(words);
-  await busyDatabase(page, 12_000);
-  await button(page, 'Add note').click();
-  // The person does not wait for the note: the sheet's ✕, then Me.
-  await byId(page, 'sheet-close').last().click();
-}
 
 test('ACCT-063 On the web, sign-out waits for a change the browser is still saving (LAN-540)', async ({ browser }) => {
   const w = world();

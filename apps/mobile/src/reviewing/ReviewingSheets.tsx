@@ -25,7 +25,7 @@ export function ReviewingSheets(props: { ctx: Ctx; r: Reviewing; n: ReviewNotes 
       ) : null}
       <NotingSheet ctx={ctx} v={v} noting={n.noting?.on ? { ...n.noting, top: <HeldTop {...props} on={n.noting.on} /> } : n.noting} onClose={n.closeNoting} onAdd={n.add} />
       {edited ? (
-        <EditNoteSheet ctx={ctx} note={edited} label={itemLabel(edited.anchor, n.look)} onClose={n.stopEditing}
+        <EditNoteSheet ctx={ctx} note={edited} label={itemLabel(edited.anchor, n.look)} at={r.noteAt(`note:${edited.id}`)} onClose={n.stopEditing}
           onChange={(note) => r.change((s) => ({ notes: s.notes.map((x) => (x.id === note.id ? note : x)) }))} onRemove={() => n.remove(edited.id)} />
       ) : null}
       {wordsOf ? (

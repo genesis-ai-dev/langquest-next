@@ -14,6 +14,7 @@ import { Field, GhostBtn, Ico, IconBtn, PrimaryBtn, Sheet, type IconName } from 
 import { txt } from '../ui/textStyles';
 import { a11yState } from '../ui/a11yModel';
 import { VoiceNote } from '../recording/voiceNote';
+import type { NotePlace } from '../recording/notePlace';
 import type { ReviewNote } from './reviewDraft';
 import { feedbackGroups, itemLabel, type FeedbackGroup } from './feedbackModel';
 import { summaryLine, type AnchorLook } from './capture';
@@ -97,7 +98,7 @@ export function FeedbackSection(props: {
 }
 
 /** A note in the review, changed in place: said again, typed again, or removed. Done closes it; a note left empty goes. */
-export function EditNoteSheet(props: { ctx: Ctx; note: ReviewNote; label: string; onChange: (n: ReviewNote) => void; onRemove: () => void; onClose: () => void }) {
+export function EditNoteSheet(props: { ctx: Ctx; note: ReviewNote; label: string; at: NotePlace; onChange: (n: ReviewNote) => void; onRemove: () => void; onClose: () => void }) {
   const { note } = props;
   const put = (text: string | undefined, hash: string | null | undefined) => {
     const { text: _t, hash: _h, ...rest } = note;
@@ -106,7 +107,7 @@ export function EditNoteSheet(props: { ctx: Ctx; note: ReviewNote; label: string
   return (
     <Sheet visible title={t('review.feedback.editTitle')} sub={props.label} onClose={props.onClose}
       footer={<PrimaryBtn label={t('common.done')} help={t('review.screen.sheetDoneHelp')} onPress={props.onClose} />}>
-      <VoiceNote ctx={props.ctx} label={t('common.sayIt')} hash={note.hash ?? null} onChange={(h) => put(note.text, h)} />
+      <VoiceNote ctx={props.ctx} label={t('common.sayIt')} hash={note.hash ?? null} at={props.at} onChange={(h) => put(note.text, h)} />
       <Field value={note.text ?? ''} onChangeText={(x) => put(x, note.hash)} placeholder={t('common.orTypeIt')} help={t('reference.notes.typeHelp')} multiline />
       <GhostBtn label={t('common.remove')} icon="trash" tone="red" help={t('review.simple.removeNoteHelp')} onPress={props.onRemove} />
     </Sheet>

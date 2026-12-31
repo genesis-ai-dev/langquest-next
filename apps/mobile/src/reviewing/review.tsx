@@ -44,6 +44,7 @@ import type { Usage } from '../sources/useUsage';
 import { usePassageSource, useSources } from '../sources/useSources';
 import { C, onColor, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
 import { VoiceNote } from '../recording/voiceNote';
+import { noteIn } from '../recording/notePlace';
 import { SpeakBtn } from './reviewVoice';
 import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
 import { useDraft } from '../drafts/useDraft';
@@ -493,7 +494,7 @@ function VerseNote(props: { ctx: Ctx; v: PassageView; verse: string; at: string;
         </Text>
         <View style={styles.noteMark}><SavedMark status={draft.status} help={t('saved.draftHelp')} /></View>
       </View>
-      <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
+      <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} at={noteIn(draft)} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
       <Field help={t('help.stock.typeNote')} value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} multiline />
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={{ flex: 1 }}><GhostBtn label={t('common.close')} help={t('review.simple.closeNoteHelp')} onPress={props.onDone} /></View>

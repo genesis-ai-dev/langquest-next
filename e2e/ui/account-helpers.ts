@@ -9,7 +9,7 @@ import { commands, type LanguageState } from '@langquest-next/core';
 import type { SyncClient } from '@langquest-next/sync';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { clientAs, localServer, send, signIn, type UiWorld } from './fixture';
-import { bookRow, button, expect, field, openAs, openPassage, primary, text, waitForApp, type AccountKey, type PassageKey } from './support';
+import { bookRow, button, byId, expect, field, openAs, openPassage, primary, text, waitForApp, type AccountKey, type PassageKey } from './support';
 
 const TERMS_VERSION = /TERMS_VERSION = '([^']+)'/.exec(
   readFileSync(new URL('../../apps/mobile/src/account/accountData.ts', import.meta.url), 'utf8'))![1]!;
@@ -175,6 +175,35 @@ export async function addNoteUI(page: Page, world: UiWorld, passage: PassageKey,
   await button(page, 'Add note').click();
   await expect(text(page, 'Note added — it follows this passage', false)).toBeVisible();
   await toTabs(page);
+}
+
+/**
+ * Keep this browser's database busy for about `ms` with one long read, as a page of a big language's sync does: a tap
+ * shows at once, and its write waits behind the read (LAN-540). The read is timed small first, so the wait is about the
+ * same on a fast or a slow machine.
+ */
+export async function busyDatabase(page: Page, ms: number): Promise<void> {
+  await page.evaluate(async (ms) => {
+    const log = (globalThis as { __langquestLog?: { select: (sql: string, params?: unknown[]) => Promise<unknown> } }).__langquestLog!;
+    const count = 'select (with recursive c(x) as (select 1 union all select x + 1 from c where x < ?) select count(*) from c) as n';
+    const started = performance.now();
+    await log.select(count, [200_000]);
+    const perRow = Math.max(performance.now() - started, 1) / 200_000;
+    void log.select(count, [Math.round(ms / perRow)]);
+  }, ms);
+}
+
+/** A note added while the database is busy, and the sheet closed at once: the note's write still waits. */
+export async function addNoteWhileSaving(page: Page, w: UiWorld, words: string, opts: { offline?: boolean; busyMs?: number } = {}): Promise<void> {
+  if (opts.offline) await openPassageByBook(page, w, 'P-SUBMITTED');
+  else await openPassage(page, w, 'P-SUBMITTED');
+  await text(page, 'Something else?').click();
+  await button(page, 'Add a note').click();
+  await field(page, 'Or type it').fill(words);
+  await busyDatabase(page, opts.busyMs ?? 12_000);
+  await button(page, 'Add note').click();
+  // The person does not wait for the note: the sheet's ✕, then Me.
+  await byId(page, 'sheet-close').last().click();
 }
 
 /** From a passage record: "Versions and history", with its History opened. */

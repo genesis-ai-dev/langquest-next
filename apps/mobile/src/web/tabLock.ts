@@ -5,7 +5,9 @@
  * holds a Web Lock owns the database; another tab says so and offers "Use
  * here", which asks the holder over a BroadcastChannel to step aside. The
  * holder reloads into a "moved" page that never opens the database, which
- * frees the pool, and its lock passes to the asking tab. A holder in the
+ * frees the pool, and its lock passes to the asking tab. It reloads once the
+ * taps its screen already shows are saved, or they are lost with the page
+ * (LAN-681). A holder in the
  * middle of a recording says it is busy instead, since its open session lives
  * in the page; the asking tab stops waiting and says so, and waiting can
  * always be cancelled. Pure: the browser parts come in as `TabDeps`, so the
@@ -35,6 +37,8 @@ export interface TabDeps {
   reload(): void;
   /** This tab is recording, or holds a recording session not yet saved: it must not step aside. */
   busy?(): boolean;
+  /** Ends once what this tab still saves is on disk, or has taken too long: the reload waits for it. Never rejects. */
+  saved?(): Promise<void>;
   /** Wait this long (setTimeout); injected so tests need not. */
   wait?(ms: number): Promise<void>;
 }
@@ -69,12 +73,20 @@ export function startTab(deps: TabDeps, onState: (s: TabState) => void): { useHe
   const hold = (): Promise<void> => {
     if (asking) { asking.unlisten(); asking = null; }
     onState('ready');
-    unlisten = deps.listen((message) => {
-      if (message !== TAKE) return;
+    let leaving = false;
+    const stepAside = async (): Promise<void> => {
+      if (leaving) return;
+      if (deps.busy?.()) { deps.post(BUSY); return; }
+      leaving = true;
+      await deps.saved?.();
+      leaving = false;
+      if (stopped) return;
+      // A recording may have started during the wait.
       if (deps.busy?.()) { deps.post(BUSY); return; }
       deps.movedFlag.set();
       deps.reload();
-    });
+    };
+    unlisten = deps.listen((message) => { if (message === TAKE) void stepAside(); });
     // Held until the page goes (the file pool is released only then), or until stop.
     return new Promise<void>((resolve) => { release = resolve; });
   };
