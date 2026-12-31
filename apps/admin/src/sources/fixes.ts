@@ -39,6 +39,8 @@ export interface FixPr {
   mergeStartedAt?: string;
   /** When that state of the checks began: the first check started, one failed, or the merge queue took it. */
   checksAt?: string;
+  /** An open pull request that merges by itself after this time, when no person stops it (MERGES_AFTER). */
+  mergesAt?: string;
 }
 
 interface Fixes { repo: string; since: string; prs: FixPr[] }
@@ -55,6 +57,14 @@ const TEAM_BRANCH = /^user-issue\/lan-[0-9]{1,7}$/i;
 /** A Linear issue id; the team's key is LAN (scripts/linear-sync.mjs TEAM_KEY). */
 const ISSUE = /\bLAN-\d{1,7}\b/g;
 
+/** The line the fix team writes at the top of a pull request that merges by itself after a time (docs/admin.md, "Your questions"). */
+const MERGES_AFTER = /<!--\s*agent-team: merges after (\d{4}-\d{2}-\d{2}T[0-9:.]+Z)\s*-->/;
+/** That time, read only from the first three lines of a body: a quote of the line further down promises nothing. '' for none. */
+export function mergesAfter(body: string | null | undefined): string {
+  const at = Date.parse(MERGES_AFTER.exec(String(body ?? '').split('\n', 3).join('\n'))?.[1] ?? '');
+  return Number.isFinite(at) ? new Date(at).toISOString() : '';
+}
+
 /** The Linear issues a title and body name, each once. */
 export function namedIssues(...texts: (string | null | undefined)[]): string[] {
   return [...new Set(texts.flatMap((t) => String(t ?? '').match(ISSUE) ?? []))].slice(0, MAX_ISSUES);
@@ -70,8 +80,9 @@ export function fixPrs(pulls: Pull[], now = Date.now()): FixPr[] {
     if (merged && Date.parse(p.merged_at!) < since) return [];
     const issues = namedIssues(p.title, p.body);
     if (!issues.length) return [];
+    const mergesAt = merged ? '' : mergesAfter(p.body);
     return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}), ...(!merged && TEAM_BRANCH.test(p.head?.ref ?? '') ? { team: true } : {}),
-      ...(!merged && p.auto_merge ? { autoMerge: true } : {}) }];
+      ...(!merged && p.auto_merge ? { autoMerge: true } : {}), ...(mergesAt ? { mergesAt } : {}) }];
   });
 }
 
@@ -92,35 +103,47 @@ export async function fixesSection(env: GitHubEnv, fetcher: typeof fetch = fetch
   return ok({ repo: env.GITHUB_REPO, since: new Date(since).toISOString(), prs });
 }
 
-/** The most open pull requests whose merge state the page reads: each is one more request to GitHub. */
-export const CONFLICT_READS = 12;
+/** The most requests to GitHub for merge states: each open pull request is one more request. */
+export const CONFLICT_READS = 40;
+/** Of the pull requests that the fix team did not write, the newest this many: a person seldom answers for one of these here. */
+const OTHER_READS = 12;
 /**
- * Marks each open pull request that conflicts with main (mergeable_state "dirty"), the newest updated first, at most
- * CONFLICT_READS. The list of pull requests does not hold that state, so each is read on its own; one that fails to
- * read stays unmarked.
+ * Marks each open pull request that conflicts with main (mergeable_state "dirty"). Every one of the fix team first
+ * (team), because the dashboard offers a Yes for each (pageQuestions.ts), then the newest others, at most
+ * CONFLICT_READS requests in all. The list of pull requests does not hold that state, so each is read on its own; one
+ * that fails to read stays unmarked. GitHub answers "unknown" while it works the state out, as after each merge into
+ * main: such a one is read a second time.
  */
 export async function withConflicts(prs: FixPr[], read: (n: number) => Promise<{ mergeable_state?: string }>): Promise<void> {
-  const open = prs.filter((p) => p.state === 'open').slice(0, CONFLICT_READS);
-  await Promise.all(open.map(async (p) => {
+  const open = prs.filter((p) => p.state === 'open');
+  const first = [...open.filter((p) => p.team), ...open.filter((p) => !p.team).slice(0, OTHER_READS)].slice(0, CONFLICT_READS);
+  const unknown: FixPr[] = [];
+  const mark = (list: FixPr[]) => Promise.all(list.map(async (p) => {
     try {
-      if ((await read(p.number)).mergeable_state === 'dirty') p.conflict = true;
+      const state = (await read(p.number)).mergeable_state;
+      if (state === 'dirty') p.conflict = true;
+      if (state === 'unknown') unknown.push(p);
     } catch { /* unread: the card says what it knows */ }
   }));
+  await mark(first);
+  await mark(unknown.slice(0, CONFLICT_READS - first.length));
 }
 
+/** The most pull requests whose checks the page reads: two requests each. */
+const CHECK_READS = 12;
 interface CheckRun { name?: string; status?: string; conclusion?: string | null; started_at?: string | null; completed_at?: string | null; app?: { slug?: string } | null }
 interface PrEvent { event?: string; created_at?: string }
 /** Conclusions that stop a merge: the queue waits until a new commit passes. */
 const FAILED_CHECK = new Set(['failure', 'timed_out', 'action_required', 'startup_failure']);
 /**
- * The checks of each open pull request whose merge started (autoMerge), at most CONFLICT_READS: one read each of its
+ * The checks of each open pull request whose merge started (autoMerge), at most CHECK_READS: one read each of its
  * newest commit's check runs. Failed when one of GitHub Actions failed; passed when `gate`, the one check main requires
  * (.github/rulesets/main.json), passed and none runs; else running. One that fails to read stays unmarked.
  * Also when each began, so a card says how long the step runs: the merge and the merge queue from the pull request's
  * events (one more read each), the checks from their own times.
  */
 export async function withChecks(prs: FixPr[], read: (n: number) => Promise<{ check_runs?: CheckRun[] }>, readEvents?: (n: number) => Promise<PrEvent[]>): Promise<void> {
-  const started = prs.filter((p) => p.state === 'open' && p.autoMerge).slice(0, CONFLICT_READS);
+  const started = prs.filter((p) => p.state === 'open' && p.autoMerge).slice(0, CHECK_READS);
   await Promise.all(started.map(async (p) => {
     let events: PrEvent[] = [];
     try { events = readEvents ? await readEvents(p.number) : []; } catch { /* unread: the card says no time for the merge */ }

@@ -12,6 +12,7 @@ import { QUEUE_SOURCE } from './pageLists';
 import { START_HTML } from './pageStart';
 import { ICONS, SHELL_HTML } from './pageShell';
 import { OVERVIEW_HTML } from './pageOverview';
+import { QUESTIONS_HTML } from './pageQuestions';
 import { HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { MINE_HTML } from './pageMine';
 import { ASK_HTML } from './pageAsk';
@@ -70,6 +71,7 @@ ${SHELL_HTML}
   </form>
   <div id="board" hidden>
 ${OVERVIEW_HTML}
+${QUESTIONS_HTML}
 ${START_HTML}
     <section class="card" id="attention">
       <div class="head"><h2>Needs attention</h2><span class="pill wait" id="attention-pill">Checking…</span></div>
