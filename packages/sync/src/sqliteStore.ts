@@ -732,6 +732,16 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
     return rows[0]?.value;
   }
 
+  /**
+   * `substr`, not `like`, as `clearMeta`. Only the keys cross to the app: a saved piece is 256 KB of text.
+   * `octet_length` answers from the row's header; comparing the value would read every piece from the disk.
+   */
+  async metaKeysHeld(prefix: string): Promise<string[]> {
+    if (prefix === '') return [];
+    const rows = await this.db.all<{ key: string }>(`select key from meta where substr(key, 1, length(?)) = ? and octet_length(value) > 0`, [prefix, prefix]);
+    return rows.map((r) => r.key);
+  }
+
   async setMeta(key: string, value: string): Promise<void> {
     await this.commit({ meta: { [key]: value } });
   }
