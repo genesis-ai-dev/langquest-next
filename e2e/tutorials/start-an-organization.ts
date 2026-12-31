@@ -40,10 +40,16 @@ export const startAnOrganization: Tutorial = {
       until: (page) => button(page, 'Use this license').waitFor({ timeout: 10_000 }),
       stay: 0.8
     },
+    // Two steps: all the choices lit at once scroll the list, which cuts the first one's title where the words are long.
     {
       screen: 'create_org',
-      part: (page) => [page.getByRole('radio').locator('visible=true').first(), page.getByRole('radio').locator('visible=true').last()],
-      say: 'Only your organization means that nobody outside can use your work. The other choices let people outside hear it and share it. You can open it up later, but you can never close it again.'
+      part: (page) => page.getByRole('radio').locator('visible=true').first(),
+      say: 'Only your organization means that nobody outside can use your work.'
+    },
+    {
+      screen: 'create_org',
+      part: (page) => [page.getByRole('radio').locator('visible=true').nth(1), page.getByRole('radio').locator('visible=true').last()],
+      say: 'The other choices let people outside hear it and share it. You can open it up later, but you can never close it again.'
     },
     {
       screen: 'create_org',
