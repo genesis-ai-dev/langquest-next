@@ -18,8 +18,8 @@ describe('where a new flow starts', () => {
     const p = language();
     p.run(copyFlowSpecs(p.state(), { commandId: 'a', name: 'Ours', doc: quick, kinds: [] }));
     const seed = flowEditorSeed(p.state(), true, { languageId: 'L1' }, null);
-    // Copying a flow into a language makes its steps the language's own (decision 91).
-    expect(seed.name).toBe('Custom flow');
+    // Copying a flow into a language makes its steps the language's own (decision 91); unchanged, they keep its name.
+    expect(seed.name).toBe('Ours');
     expect(seed.steps.map((s) => [s.kindIds, s.checkpoint])).toEqual([[['peer'], false], [['final'], true]]);
     expect(seed.kinds).toEqual([]);
   });

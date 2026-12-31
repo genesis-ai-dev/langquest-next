@@ -205,3 +205,8 @@ shows no play button.
   that language's list; the Worker serves them at `/api/help-audio`.
 - Phones keep every recorded line of their language once online, so help
   speaks offline too.
+- A change of the app's language on a phone that holds another language's
+  help audio (1 MB or more) asks first: remove it, or keep it
+  (`helpAudioNotIn` and `removeHelpAudio`, `src/helpMode/helpAudio.ts`). A
+  change of the phone's own language asks nothing, since the app is not open;
+  the next change in the app offers what is left.

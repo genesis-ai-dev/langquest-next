@@ -287,7 +287,7 @@ test('PASS-026 TRANS Something else? on a passage nobody has recorded', async ({
   const all = await screenText(page);
   expect(all).toContain(`Something else? ${label('P-NEW')} · Record`);
   await expect(byId(page, 'header-close')).toBeVisible();
-  expect(all).toContain('Someone else should do this Ask a person on the team, or someone outside by WhatsApp or text');
+  expect(all).toContain('Someone else should do this Ask a person on the team');
   for (const gone of ['We already did this', 'aside Say why', 'Record a new version']) expect(all, gone).not.toContain(gone);
   expect(all).toContain('Add a note');
   expect(all).toContain('What helps here');

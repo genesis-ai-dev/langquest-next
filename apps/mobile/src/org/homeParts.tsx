@@ -4,7 +4,7 @@
 // disclosure): one main button at the top, then what people open most (the
 // languages, then People), then everything set up once and rarely touched in
 // one collapsed "Setup" card, never nested deeper than that.
-import { deriveFlow, keyTermsFor, libraryItems, libraryItemView, materialsFor, type LibraryKind, type ScopeLevel } from '@langquest-next/core';
+import { keyTermsFor, libraryItems, libraryItemView, materialsFor, type LibraryKind, type ScopeLevel } from '@langquest-next/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -16,6 +16,7 @@ import { txt } from '../ui/textStyles';
 import { useOpenDetail } from '../ui/useLayout';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
+import { flowName } from '../flows/kindsModel';
 import { membersAt, memberEntries, progressLine, type HomeProgress } from './orgAdmin';
 import { liveRoles } from './model';
 import { C, space } from '../ui/theme';
@@ -92,7 +93,7 @@ export function HomeSetup(props: { ctx: Ctx; from: HomeId; level: ScopeLevel; la
       questions: mats.filter((m) => m.kind === 'questions').length,
       terms: keyTermsFor(state).length,
       template: template ? (templateItem ? itemName(labels, templateItem) : t('org.setup.aTemplate')) : null,
-      flow: state.flow ? deriveFlow(state).name : null
+      flow: state.flow ? flowName(state) : null
     };
   }, [state, ctx.language.languageId, ctx.org.state, labels]);
   // At the organization, what its library holds: the open language's choices, said there, read as every language's (UI audit, finding 51).
@@ -200,7 +201,7 @@ export function LanguageListRow(props: { ctx: Ctx; v: ReturnType<typeof useOrgVi
   const beside = useOpenDetail();
   const p = v.progressOf(languageId);
   // Only the open language's flow is on this phone.
-  const flow = languageId === v.openId && v.state?.flow ? `${deriveFlow(v.state).name} · ` : '';
+  const flow = languageId === v.openId && v.state?.flow ? `${flowName(v.state)} · ` : '';
   return (
     <Row icon="globe" label={v.label(languageId)} onPress={() => ctx.go('language_home', { languageId })} last={!!props.last}
       help={props.bar && p && p.total > 0 ? t('clusters.home.languageHelp') : t('org.home.languageHelp')}

@@ -70,6 +70,13 @@
     "phoneLanguageSub": "当前为{{language}}",
     "draftNote": "草稿译文由机器翻译，仍在校对中。有些词可能不准确。",
     "restarting": "正在切换语言……",
+    "oldAudio": {
+      "ask": "要从本设备移除旧的帮助音频吗？",
+      "note": "只有应用使用这种语言时，帮助才会用到这些音频。如果你再次选择这种语言，音频会重新下载。",
+      "remove": "移除旧的帮助音频，然后切换语言。",
+      "keep": "保留",
+      "keepHelp": "保留旧的帮助音频，并切换语言。"
+    },
     "help": "选择 LangQuest 与你交流时使用的语言。",
     "draftBadge": "草稿",
     "draftSub": "{{language}} · 草稿译文",
@@ -4001,7 +4008,7 @@
       "sayInstead": "改为口头说明",
       "sayInsteadSub": "在这个经段上留一条语音备注。你的团队会在这里听到。",
       "someoneElse": "应该由别人来做",
-      "someoneElseRecord": "请团队中的某个人，或者通过 WhatsApp 或短信请团队外的人",
+      "someoneElseRecord": "请团队中的某个人",
       "someoneElseCheck": "{{kind}}：请一个人、一个小组，或者通过 WhatsApp 或短信请团队外的人",
       "alreadyDid": "我们已经做过了",
       "alreadyDidSub": "说明{{check}}是什么时候、怎样进行的",

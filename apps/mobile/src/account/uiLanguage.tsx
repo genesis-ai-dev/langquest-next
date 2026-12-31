@@ -3,15 +3,19 @@
 // someone who reads only that language finds it, with its name in the
 // language showing under it. A draft (not yet approved, i18n/languages.ts)
 // says so. Picking one restarts the app in it; picking the one showing
-// saves the choice and closes the sheet.
+// saves the choice and closes the sheet. A phone that holds the help audio of
+// another language asks first whether to remove it (Caleb, 2026-12-31).
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { languageInfo, t, UI_LANGUAGES, currentLanguage, type UiLanguage } from '../i18n';
+import { formatBytes } from '../i18n/format';
+import { pickLanguage } from '../i18n/languages';
 import { chooseLanguage, chosenLanguage, deviceTags, phoneLanguage } from '../i18n/start';
+import { helpAudioNotIn, removeHelpAudio, type KeptHelpAudio } from '../helpMode/helpAudio';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
-import { Ico, Row, Sheet } from '../ui/kit';
+import { GhostBtn, Ico, PrimaryBtn, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
 import { choiceChangesLanguage } from '../i18n/uiLanguageChoice';
@@ -41,6 +45,8 @@ function nameHere(code: UiLanguage): string {
 
 function LanguageSheet(props: { visible: boolean; onClose: () => void }) {
   const [changing, setChanging] = useState(false);
+  /** The language picked, while the sheet asks about the help audio this phone holds in the others. */
+  const [asking, setAsking] = useState<{ code: UiLanguage | null; old: KeptHelpAudio[] } | null>(null);
   const chosen = chosenLanguage();
   const phone = phoneLanguage();
   const pick = (code: UiLanguage | null) => {
@@ -50,11 +56,35 @@ function LanguageSheet(props: { visible: boolean; onClose: () => void }) {
       props.onClose();
       return;
     }
+    const old = helpAudioNotIn(pickLanguage(code, deviceTags()));
+    if (old.length > 0) setAsking({ code, old });
+    else change(code, []);
+  };
+  const change = (code: UiLanguage | null, remove: readonly KeptHelpAudio[]) => {
+    setAsking(null);
     setChanging(true);
     // Let the sheet say so before the app restarts, and keep each tap the screens already show (LAN-458).
-    setTimeout(() => void waitForSaves().then(() => chooseLanguage(code)), 50);
+    setTimeout(() => void waitForSaves().then(() => removeHelpAudio(remove.map((k) => k.language))).then(() => chooseLanguage(code)), 50);
   };
   const follow = Platform.OS === 'web' ? t('uiLanguage.browserLanguage') : t('uiLanguage.phoneLanguage');
+  if (asking) {
+    const size = formatBytes(asking.old.reduce((sum, k) => sum + k.bytes, 0));
+    return (
+      <Sheet visible={props.visible} title={t('uiLanguage.oldAudio.ask')} onBack={() => setAsking(null)}
+        onClose={() => { setAsking(null); props.onClose(); }}
+        footer={(
+          <>
+            <PrimaryBtn label={t('offline.space.confirm', { size })} icon="trash" tone="red" help={t('uiLanguage.oldAudio.remove')} onPress={() => change(asking.code, asking.old)} />
+            <GhostBtn label={t('uiLanguage.oldAudio.keep')} help={t('uiLanguage.oldAudio.keepHelp')} onPress={() => change(asking.code, [])} />
+          </>
+        )}>
+        {asking.old.map((k) => (
+          <Text key={k.language} style={txt.h3}>{`${languageInfo(k.language as UiLanguage).name} · ${formatBytes(k.bytes)}`}</Text>
+        ))}
+        <Text style={txt.body}>{t('uiLanguage.oldAudio.note')}</Text>
+      </Sheet>
+    );
+  }
   return (
     <Sheet visible={props.visible} title={t('uiLanguage.title')} sub={t('uiLanguage.help')} onClose={props.onClose}>
       {changing ? <Text style={txt.body} accessibilityRole="alert">{t('uiLanguage.restarting')}</Text> : (
