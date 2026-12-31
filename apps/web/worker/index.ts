@@ -19,7 +19,7 @@ import { cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlC
 import type { TokenRecord } from './agent/store';
 import { JOB_TICK, jobsDue, startsRun, type TickResult } from './jobsModel';
 import { checkStores, storeCheckDue, versionFloors } from './storeReleases';
-import { isOpsPath, toOps } from './ops';
+import { isOpsPath, toDashboardHost, toOps } from './ops';
 import { edgeCached, type Edge } from './edgeCache';
 import { pokeInBatches } from './batches';
 import { handleDownload, handleWatch, tutorialVideoReads } from './tutorialVideos';
@@ -44,6 +44,7 @@ import { issuesDeps } from './issuesDoor';
 import { mergeChecksDeps } from './mergeChecks';
 import { claudeSessionsDeps } from './claudeSessions';
 import { agentRunsDeps } from './agentRuns';
+import { helpRecordingsDeps } from './helpRecordings';
 import { contactEmailsDeps } from './contactEmails';
 import { faultDeps, forwardDeps, forwardReports, keepFaults } from './forwardReports';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
@@ -291,6 +292,8 @@ export default {
 async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBrainCalled: () => void): Promise<Response> {
   const url = new URL(request.url);
   const edge: Edge = { cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) };
+  const moved = toDashboardHost(request);
+  if (moved) return moved;
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
   if (isOpsPath(url.pathname)) return toOps(request, env.OPS);
   if (url.pathname === '/connect' && request.method === 'GET') {
@@ -455,6 +458,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     claudeSessions: claudeSessionsDeps(env, github),
     // What each session of the agents that use the app did, once a week from GitHub Actions (agentRuns.ts, docs/app-agents.md).
     agentRuns: agentRunsDeps(env, github),
+    // The recordings of help mode's new words, once a week from GitHub Actions (helpRecordings.ts, docs/localization.md).
+    helpRecordings: helpRecordingsDeps(env, github),
     // The emails sent to contact@langquest.org, every 10 minutes from GitHub Actions (contactEmails.ts,
     // docs/decisions/2026-12-18-the-contact-address-and-its-emails-on-the-dashboard.md).
     contactEmails: contactEmailsDeps(env, github),

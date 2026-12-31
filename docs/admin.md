@@ -51,12 +51,15 @@ Someone signed in to the web app on this host as a Global Viewer who has
 entered their code is let in at once: the page reads the app's session
 (read only; renewing it here would spend the app's refresh token). Anyone
 else signs in on the page with email and password, then enters the 6-digit
-code from their authenticator. That session is kept in the open
-tabs only (`sessionStorage`); closing the last one signs out. A tab opened
-beside a signed-in one asks it for the session over a `BroadcastChannel` and
-opens at once, and Sign out in one signs out each
-([the decision](./decisions/2026-12-24-open-dashboard-tabs-share-one-sign-in.md)).
-A tab the browser has put to sleep to save memory cannot answer. The page
+code from their authenticator. That session is kept in the browser
+(`localStorage`), so a link or a new tab opens at once, until Sign out, which
+signs out every tab, or 7 days without use
+([the decision](./decisions/2026-12-31-the-dashboard-keeps-its-sign-in-for-7-days.md)).
+On a computer other people use, sign out when done. A password without its
+code stays in its own tab. The page has one address:
+`next.langquest.org/ops-dashboard` sends its reader to `app.`
+(`toDashboardHost` in `apps/web/worker/ops.ts`), since a browser keeps a
+sign-in per address. The page
 renews the session once, however many of its reads and tabs ask at the same time, and only Supabase Auth's
 refusal of the refresh token ends it: a renewal that gets no answer or a
 server error keeps the sign-in, and the next load tries again
@@ -115,7 +118,7 @@ first nightly size), `oldest 2 days ago` for a queue, `now` for a state,
 The page has these sections, each about one subject (`apps/admin/src/pageOps.ts`
 `GROUPS`): Look up, User reports, User issues, Research, Work safety, Phones and browsers, Releases,
 Server jobs, Database, Web traffic, Storage and cost, People and
-organizations, Uploads, Verse timings, Support, Emails to the team, Keys and access, Nightly tests, Agent sessions, Roadmap and Tutorial
+organizations, Uploads, Verse timings, Help recordings, Support, Emails to the team, Keys and access, Nightly tests, Agent sessions, Roadmap and Tutorial
 videos. What the stores say (Google Play, App Store) is part of Releases, and every
 message people sent is part of User reports, not a second list under Support
 (`docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md`). A section
@@ -158,6 +161,7 @@ the page loads to exactly one section.
 | Nightly tests (its own section) | GitHub: for `guardrails.yml` and `phone-tests.yml` (`apps/admin/src/sources/nightly.ts` `NIGHTLIES`), the latest completed scheduled run on `main`, and the line each reporting job left on it, an annotation titled "Nightly: <suite>" (`scripts/nightly-report.mjs` `nightNotice`, decisions.md 209): the web UI suite, the fleet simulation, the mutation tests and each phone, with how many passed or why it broke, what a suite says beyond that on a `Detail:` line (the mutation tests: each package's score, its change since the last night and its floor, and the files that fell), and the Linear issue of each failure. The detail of a failure is in Linear. A failed test is a watch; a suite that broke, a reporting job that failed and left no line, or a nightly last run more than 36 hours ago is a problem | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
 | Agent sessions (its own section) | `diag.ops_agent_runs()` as diag_reader (migration `20261231041700_agent_runs.sql`): the newest 40 records of the weekly groups of agents that use the app (`app-agents.yml`), each with its situation, what it found with the issue, and each session: who the agent played, its goal, Done, Stopped or Failed, and behind a tap what it did, what it used and a picture (`pageAgentSessions.ts`, [app-agents.md](./app-agents.md) "Each session on the dashboard"). Claude wrote the words; they show as text only. No line of its own: a finding is an issue | `DIAG_DATABASE_URL` |
 | Verse timings (its own section) | `diag.ops_timings()` as diag_reader (migration `20261217060000_ops_timings.sql`): the jobs of the batch run of verse timings (`timings.yml`, docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md) that wait, run, finished and failed; chapters that passed and failed the check; about how many chapters are left (each open job's own count once its aligner starts, else what its books hold); chapters an hour over the last 6 hours and the end date at that pace; chapters each day; the verdicts on the samples of `/timings-review`; and the jobs that failed with why. Jobs that wait with no chapter timed for 3 hours is a problem; 10 or more jobs failed in 24 hours is a watch. Fewer is no line: those recordings go without timings, and the page lists them | nothing |
+| Help recordings (its own section) | `diag.ops_help_recordings()` as diag_reader (migration `20261231183000_help_recording_runs.sql`): the newest 26 runs of the weekly job that records the new words of the app's ? help (`help-recordings.yml`, [localization.md](./localization.md) "Help audio"). The last run in one sentence (running now, done, done in part, stopped or failed), how many help lines have a recording, the cost at Gemini's list price and the next run; for each language how many lines had no recording, how many it recorded or had no good sound, and some of the new words with a link that plays them; then the earlier runs (`pageHelpRecordings.ts`). No run for 8 days is a line to watch; a run that failed is a line of the automatic jobs | `DIAG_DATABASE_URL` |
 | Cloudflare | each Worker's requests, errors and CPU over the last day (GraphQL Analytics), its latest deploy and its latest Workers Build | `ADMIN_CLOUDFLARE_TOKEN` |
 | Supabase | for LangQuest Next (`SUPABASE_PROJECTS`; v2 is left off): project status, each service's health, Edge Functions, and counts from the day's logs (API 5xx, Edge Function 5xx, Postgres errors, Auth 5xx), with the errors grouped: a Postgres error by its SQLSTATE (named), role, client and the RPC a PostgREST call named; a server error by method, the path's first parts (ids hidden) and status. Never a log message, which can quote what someone typed | `ADMIN_SUPABASE_TOKEN` |
 | Where each build and update is (Releases) | A diagram: each new store build in the stage it is in now (building on EAS; TestFlight or Play's internal testing; App Review or Play review; approved; what people download), and inside each build the over-the-air updates it takes (published on the production branch for its runtime after it was made), each linked to its pull request with how many of the platform's phones run it (`apps/admin/src/sources/pipeline.ts`, decisions.md 157). Carried builds (Play's alpha track, decisions.md 246) are not store builds and do not show. A pull request shows in each build that has it: from main in the new build, and in the public build as a copy through its release branch, named with its copy pull request, first as "Not on phones yet" (an open pull request onto `release/<platform>`, read from GitHub) and then as the update it sent (decisions.md 155). A copy says when it waits for Claude, who examines every copy before it merges, when its tests failed and Claude is fixing them, and when Claude has not finished it (the hourly run starts Claude again, up to 3 times); a copy whose tests still fail, or that is still not finished, after Claude's 3 tries, or that has been open for 3 hours, is a problem under Needs attention, linked to the copy. EAS says what was built and sent where; App Store Connect says where an iPhone build stands; Play's tracks, read in an edit that is deleted unsent, and Play's public page say where an Android build stands. A build waiting 3 hours with nothing in review is a watch, except while its platform's job of the hourly store step (`review_ios` or `review_android`) last ran under an hour and a half ago and waited for the review ahead or sent a build: EAS keeps what each run did as its job's output, and the next run sends it. A store that cannot be read leaves its lane to what EAS knows, and says so | `ADMIN_EXPO_TOKEN`; `ADMIN_APP_STORE_KEY`, `ADMIN_GOOGLE_PLAY_KEY` and `DIAG_DATABASE_URL` each fill in more |
@@ -783,7 +787,7 @@ Support, Tutorial videos, Nightly tests, Agent sessions); the Videos and issues 
 (`docs/stage-map.md`); one line Systems; and Map.
 Systems (`#systems`, `drawFold` in `pageSummary.ts`) is a page with one row
 for each page behind the scenes (Server jobs, Database, Web traffic, Storage
-and cost, Keys and access, Verse timings): its dot, its sentence and how many
+and cost, Keys and access, Verse timings, Help recordings): its dot, its sentence and how many
 of its rows wait on a person. The menu shows those pages' own lines under
 Systems only while one of them, or Systems, is open. `#all` still shows every
 section on one page; no menu line leads there.
