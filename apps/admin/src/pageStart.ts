@@ -7,7 +7,7 @@
  * bytes, ago, api, short, results, SECTIONS, PART_TITLE, LEVEL, LEVELS,
  * setOpen, annotate), like pageOps.ts. Everything shown is escaped.
  *
- * Three views, by the address's hash: '' the Overview, '#g/<section>' one
+ * Three views, by the address's hash: '' the Overview, '#g/questions/<id>' the Overview at one question, '#g/<section>' one
  * section with its pictures and every table it had, '#all' every section on
  * one page as before. Nothing the page showed before goes away: a section's
  * own page and All hold every table.
@@ -265,13 +265,12 @@ function bucketEnd(buckets, i, step) {
 export const START_SCRIPT = String.raw`
 const RANGE_NAMES = { '24h': '24 h', '14d': '14 days', '90d': '90 days', '1y': '1 year', all: 'All' };
 const RANGE_KEY = 'lq-ops-range';
-let glanceData = null;
 const histories = {};
 function savedRange() { try { const r = localStorage.getItem(RANGE_KEY); return r && RANGE_NAMES[r] ? r : '14d'; } catch { return '14d'; } }
 let range = savedRange();
 
 // ---- the views -----------------------------------------------------------------------------
-/** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#systems' the Systems pages as rows, '#map' the Map, '#stages' the map of the videos and the issues (pageStageMap.ts); '#all', every section, has no menu line now. */
+/** '' the Overview, '#g/questions/<id>' the Overview at one question, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#claude' what Claude does now (pageNow.ts), '#systems' the systems as a table, '#map' the Map, '#stages' the map of the videos and the issues (pageStageMap.ts); '#all', every section, has no menu line. */
 function view() { return viewOf(location.hash, SECTIONS); }
 function route() {
   // A new page shows its lists in their own order, from its top (pageHold.ts).
@@ -283,8 +282,9 @@ function route() {
   $('grid').hidden = !sections;
   $('fold').hidden = v.name !== 'fold';
   $('mapv').hidden = v.name !== 'map';
+  $('nowv').hidden = v.name !== 'claude';
   stagesRoute(v);
-  questionsRoute(v);
+  waitsRoute(v);
   $('sum').hidden = v.name !== 'group';
   if ($('ask-panel') && !$('ask-panel').hidden) closeAskTop();
   $('expand-all').hidden = v.name !== 'all'; $('collapse-all').hidden = v.name !== 'all';
@@ -294,10 +294,11 @@ function route() {
   for (const s of SECTIONS) {
     const card = $('card-' + s.id);
     if (!card) continue;
-    card.hidden = v.name === 'group' && s.id !== v.id;
+    const here = v.name === 'group' && pageIds(v.id).includes(s.id);
+    card.hidden = v.name === 'group' && (!here || Boolean(v.part) || (leadPart(v) && s.parts.length === 1));
     const hist = $('hist-' + s.id);
     if (hist) hist.hidden = v.name !== 'group';
-    if (v.name === 'group' && s.id === v.id) setOpen(s.id, detailsOpen(s.id));
+    if (here) setOpen(s.id, detailsOpen(s.id));
     else if (v.name === 'all') applyOpen(s.id);
     // A section's lines' cards lead its own page's summary, and its parts on All sections (pageSummary.ts).
     if (s.parts.length) drawBody(s);
@@ -306,7 +307,7 @@ function route() {
   if (v.name === 'start' || v.name === 'map') renderStart();
   if (v.name !== 'group') window.scrollTo(0, 0);
   // The page's 14 days of numbers are asked for now, ahead of the parts' answers, not a frame later (drawSummary).
-  if (v.name === 'group') { for (const p of partsWithNumbers(v.id)) sumHistory(p); renderHist(v.id); window.scrollTo(0, 0); wantCard = v.card || null; if (!wantCard) markedCard = null; focusCard(); }
+  if (v.name === 'group') { for (const id of pageIds(v.id)) { for (const p of partsWithNumbers(id)) sumHistory(p); renderHist(id); } window.scrollTo(0, 0); wantCard = v.card || null; if (!wantCard) markedCard = null; focusCard(); }
   else markedCard = null;
   if (v.name !== 'group') closeDetail();
   // The line of merges on top of the Releases page (pageReleaseLineDraw.ts).
@@ -317,41 +318,6 @@ window.addEventListener('hashchange', route);
 // ---- the start page -------------------------------------------------------------------------
 const titleOf = (id) => (SECTIONS.find((s) => s.id === id) || {}).title || id;
 const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';
-
-/** A small picture of a section's number over the last 14 days: bars for a count, a line for a level. say has each day and the number's name and format, for the pointer (pageHover.ts). */
-function miniSvg(values, agg, w, h, say) {
-  const v = (values || []).map((x) => x === null || x === undefined ? null : Number(x));
-  const max = Math.max(0, ...v.filter((x) => x !== null));
-  if (!v.length) return '';
-  const n = v.length, bw = w / n;
-  const hv = say ? hvAttr(0, bw, say.heads, [['', say.name, v.map(say.fmt)]], 0, h) : '';
-  if (agg === 'max') {
-    const pts = v.map((x, i) => x === null ? null : [(i + 0.5) * bw, h - 2 - (max ? (x / max) * (h - 6) : 0)]).filter(Boolean);
-    if (!pts.length) return '';
-    const line = pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-    return '<svg class="mini" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-hidden="true"' + hv + '><polygon class="ar" points="' + pts[0][0].toFixed(1) + ',' + h + ' ' + line + ' ' + pts[pts.length - 1][0].toFixed(1) + ',' + h + '"/><polyline class="ln" points="' + line + '"/></svg>';
-  }
-  return '<svg class="mini" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-hidden="true"' + hv + '><line class="base" x1="0" x2="' + w + '" y1="' + (h - 0.5) + '" y2="' + (h - 0.5) + '"/>' +
-    v.map((x, i) => {
-      const bh = x === null ? 0 : max ? Math.max(2, (x / max) * (h - 2)) : 2;
-      return '<rect class="b' + (x === null ? ' n' : x === 0 ? ' z' : '') + '" x="' + (i * bw + 1).toFixed(1) + '" y="' + (h - bh).toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + bh.toFixed(1) + '"/>';
-    }).join('') + '</svg>';
-}
-
-/** A section's 14-day picture and what it says, from /ops/api/glance. */
-function glanceOf(groupId) {
-  const want = GLANCE[groupId];
-  if (!want || !glanceData) return null;
-  const s = (glanceData.series || []).find((x) => x.part === want.part && x.metric === want.metric);
-  if (!s) return null;
-  const m = (METRIC[s.part] || {})[s.metric] || { label: s.metric };
-  const total = rangeTotal(s.agg, s.values);
-  const fmt = (x) => x === null ? '–' : m.unit === 'bytes' ? bytes(x) : m.unit === 'ms' ? ms(x) : num(x);
-  const said = s.agg === 'max' ? m.label + ': ' + fmt(total) + ' today' : m.label + ': ' + fmt(total) + ' in 14 days';
-  return { s, said, say: { heads: (glanceData.buckets || []).map((b) => bucketLabel(b, 'day') + ' UTC'), name: m.label, fmt } };
-}
-
-const whereOf = (c) => titleOf(c.group) + (c.part && PART_TITLE[c.part] && c.part !== c.group ? ' · ' + PART_TITLE[c.part] : '');
 
 // ---- a section's numbers over a range -------------------------------------------------------
 const partsWithNumbers = (groupId) => (SECTIONS.find((s) => s.id === groupId) || { parts: [] }).parts.filter((p) => METRIC[p]);
@@ -379,8 +345,7 @@ function renderHist(groupId) {
 function refreshCharts() {
   for (const k of Object.keys(histories)) delete histories[k];
   const v = view();
-  if (v.name === 'group') for (const p of partsWithNumbers(v.id)) if ($('charts-' + p)) loadHistory(p, range).then((hst) => drawPart(p, hst), () => {});
-  for (const p of Object.keys(dayPics)) if (dayPics[p]) loadHistory(p, '24h').then((h) => { dayPics[p] = h; renderStart(); }, () => {});
+  if (v.name === 'group') for (const p of pageIds(v.id).flatMap(partsWithNumbers)) if ($('charts-' + p)) loadHistory(p, range).then((hst) => drawPart(p, hst), () => {});
   // The summaries' 14 days (pageSummary.ts): each old answer stays until its new one comes.
   for (const p of sumAsked) sumHistory(p, true);
 }
@@ -456,18 +421,6 @@ function squaresBox(part, hst, r, max, alert, only) {
     '<div class="sqrow"><span></span><div class="ax"><span>' + esc(bucketLabel(hst.buckets[0], hst.step)) + '</span><span>' + esc(bucketLabel(hst.buckets[hst.buckets.length - 1], hst.step)) + ' UTC</span></div></div></div>' +
     (rows.length > shown.length ? '<p class="muted">' + num(rows.length - shown.length) + ' more ' + esc(sq.many) + ' in ' + esc(PART_TITLE[part] || part) + '.</p>' : '') +
     '<div class="sqleg">' + states.map((c) => '<span><i class="' + c + '"></i>' + esc(sqSaid(c)) + '</span>').join('') + '</div></div>';
-}
-
-/** The last 24 hours of a part's runs as squares, for its card on the start page; '' when they cannot be read. */
-const dayPics = {};
-function squarePic(part, alert) {
-  const hst = dayPics[part];
-  if (hst === undefined) {
-    dayPics[part] = null;
-    loadHistory(part, '24h').then((h) => { dayPics[part] = h; renderStart(); }, () => { dayPics[part] = false; renderStart(); });
-  }
-  if (hst === null || hst === undefined) return skel('chart');
-  return hst ? squaresBox(part, hst, '24h', 6, alert) : '';
 }
 
 function drawPart(part, hst) {

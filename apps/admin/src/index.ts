@@ -43,7 +43,7 @@ import { claudePlanLineSection, planLineDays } from './sources/claudePlanLine';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
-import { detail, detailAsk, glance, history, isRange, PART_IDS, RANGES } from './sources/history';
+import { detail, detailAsk, history, isRange, PART_IDS, RANGES } from './sources/history';
 
 /**
  * The ops dashboard (docs/admin.md, decisions.md 160): the page at
@@ -173,13 +173,11 @@ const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
 /**
  * The small reads beside the page's parts, each at its own address; `start` gives them all in one call, which a load
  * of the page makes. The person is the one this Worker checked, never one the page names.
- * - glance: the start page's 14 days of each section's number (decisions.md 254).
  * - questions: read again each minute while a question waits.
  * - resolves: the lines the page hides until their problem comes back (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
  * - mine: the claims, and the replies on the cards this admin talked on.
  */
 const SMALL_READS: Partial<Record<string, (query: Query, profileId: string) => Promise<unknown>>> = {
-  glance,
   questions: (query) => query(QUESTIONS_SQL),
   resolves: (query) => query(RESOLVES_SQL),
   mine: (query, profileId) => query(MINE_SQL, [profileId])

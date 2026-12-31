@@ -56,6 +56,10 @@ is the answer:
 | The words of each answer on each page | `apps/admin/src/wayWords.ts` |
 | Who asks it | `sources/ops.ts` for the pages, `sources/stageMap.ts` for the map, `sources/videos.ts` for a fix in the app that a video needs |
 
+Each answer has one of six names for who acts next (`WHO` in `wayWords.ts`: You, Claude, Check, Store, Later,
+Done), with one colour, the same on every page
+([the decision](./decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md)).
+
 A page never works out on its own who acts next. It adds one thing: a message that a person sent a moment ago
 is `told` at once, before the next read (`toldNow`). When the facts cannot be read, a page says Open, and
 never guesses. An answer is never stored, and the facts and the pull requests are read again for each page

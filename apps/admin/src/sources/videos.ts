@@ -443,18 +443,18 @@ function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[]
 const APP_DONE_HOURS = 24;
 /** What happens next at each stage of a fix in the app, and what happens if the admin does nothing. */
 export const APP_NEXT: Record<AppStage, string> = {
-  filing: 'Claude files it as an issue, then its agent team changes the app. When that fails, the comments job files it at midnight Pacific. Nothing waits on you.',
-  queued: 'Claude\'s agent team changes the app, not the video, when its turn comes. What people sent goes first. Nothing waits on you.',
-  writing: 'Claude\'s agent team writes the fix now. Then a second Claude reads the change and the checks run. Nothing waits on you.',
-  checks: `The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to ${FLOW_LIMITS.tries} times. Then Claude asks you here. Nothing waits on you.`,
+  filing: 'Claude files it as an issue, then its agent team changes the app. When that fails, the comments job files it at midnight Pacific. Nothing waits for you.',
+  queued: 'Claude\'s agent team changes the app, not the video, when its turn comes. What people sent goes first. Nothing waits for you.',
+  writing: 'Claude\'s agent team writes the fix now. Then a second Claude reads the change and the checks run. Nothing waits for you.',
+  checks: `The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to ${FLOW_LIMITS.tries} times. Then Claude asks you here. Nothing waits for you.`,
   yours: 'Merge it, or tell Claude what to change. Nothing happens until you answer.',
   none: 'Read Claude\'s answer. Tell Claude what to do instead, or leave the issue for a person. Nothing happens until you answer.',
-  merged: 'The fix is in main. Claude\'s next fix run films the video again. Nothing waits on you.',
-  filming: 'The film run films the video again now. The new film goes to YouTube by itself. Nothing waits on you.',
+  merged: 'The fix is in main. Claude\'s next fix run films the video again. Nothing waits for you.',
+  filming: 'The film run films the video again now. The new film goes to YouTube by itself. Nothing waits for you.',
   filmed: 'Done: the new film is in. This card goes away a day after the film.'
 };
 /** The same for a fix that merges by itself after a time (sources/fixes.ts mergesAt), which a person can stop. */
-export const APP_LATER = 'The fix merges by itself at the time that Your questions shows. To keep it, tap Stop it there. Nothing waits on you.';
+export const APP_LATER = 'The fix merges by itself at the time that the Overview shows. To keep it, tap Stop it there. Nothing waits for you.';
 /** Why a fix in the app waits on the admin, from the agent team's record (its reason, as the gate says it). */
 function appWhy(app: AppFix, stage: AppStage, way?: Why): string | null {
   // Nothing that Claude wrote says these: the rule's own words do.
@@ -795,9 +795,9 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const fixedBy = fix?.state === 'failed' && !s.app ? s.fixedBy ?? null : null;
     if (fixedBy && s.tutorial && now - Date.parse(fixedBy.at) < APP_DONE_HOURS * 3600_000) admin.push({ kind: 'fixed', sid: s.id, title: `${on}Fixed by PR ${fixedBy.pr}, filmed again`,
       detail: `${s.kind === 'instruction' ? s.detail : s.title}\nFor the fix: pull request ${fixedBy.pr} ${fixedBy.file ? `changed ${fixedBy.file}, the file Claude named as the cause` : 'names this change'}.`, at: fixedBy.at, who: 'done', ...where, ...pictures, link: pr(fixedBy.pr),
-      next: `Pull request ${fixedBy.pr} fixed the problem in the app. The filming made the video again, and the check found no problem. Nothing waits on you. This card goes away after a day.` });
+      next: `Pull request ${fixedBy.pr} fixed the problem in the app. The filming made the video again, and the check found no problem. Nothing waits for you. This card goes away after a day.` });
     const yes = s.kind === 'instruction' ? `Your instruction: ${s.detail}` : s.clear ? `${s.title}. Claude found it clear and accepted it itself.` : `${s.title}. You accepted it.`;
-    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must show that the problem is gone, and the checks must pass. After the merge, that film is the new film of the video. If one fails, Claude closes the change and tries again, up to ${VIDEO_TRIES} times. Then Claude asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
+    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must show that the problem is gone, and the checks must pass. After the merge, that film is the new film of the video. If one fails, Claude closes the change and tries again, up to ${VIDEO_TRIES} times. Then Claude asks you under Waits for you.`, at: fix.at, link: pr(fix.pr) });
     const retrying = triedAgain(s);
     if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${VIDEO_TRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
     if (fix?.state === 'failed' && !s.app && !fixedBy && !retrying) {
@@ -856,7 +856,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         else if (!way && here && claudeActs(sg)) add({ key: 'look', text: 'Filmed again, Claude answers next', level: 'info' });
         else if (!way && !sg.decision && here) add({ key: 'approve', text: 'Suggestion to answer', level: 'warn' });
         const ap = appStage(sg, input.prs, input.ways);
-        if (ap?.stage === 'yours') add({ key: 'approve', text: 'App fix waits on you', level: 'warn', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
+        if (ap?.stage === 'yours') add({ key: 'approve', text: 'App fix waits for you', level: 'warn', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (ap?.stage === 'none') add({ key: 'approve', text: 'No app fix: read Claude\'s answer', level: 'warn' });
         if (ap?.stage === 'writing' || ap?.stage === 'queued' || ap?.stage === 'filing') add({ key: 'fixing', text: 'Claude fixes the app', level: 'info' });
         if (ap?.stage === 'checks') add({ key: 'merge', text: 'App fix waits on its checks', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
@@ -1014,7 +1014,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     next: 'Their videos on YouTube stay as they are. To film one, choose it under Language and press Turn on filming.' });
 
   // ---- the rest of the worker queue ----
-  if (feedback?.waiting) worker.push({ when: 'next', kind: 'comments', title: `10:00 UTC: Claude reads ${feedback.waiting} new ${feedback.waiting === 1 ? 'comment, change or note' : 'comments, changes and notes'}`, detail: 'Claude fixes a video itself when the fix is clear. Anything else becomes a suggestion under Waits on you, for you to accept or reject.' });
+  if (feedback?.waiting) worker.push({ when: 'next', kind: 'comments', title: `10:00 UTC: Claude reads ${feedback.waiting} new ${feedback.waiting === 1 ? 'comment, change or note' : 'comments, changes and notes'}`, detail: 'Claude fixes a video itself when the fix is clear. Anything else becomes a suggestion under Waits for you, for you to accept or reject.' });
   if (filming?.run && !filmingNow) worker.unshift({ when: 'next', kind: 'filming', title: `20:10 UTC: film the videos that changed (${(nightly ?? ['en']).join(', ')})`, detail: `Each video is tried; one films again only when its script or screen words changed. New films then go up on YouTube. Last run (${filming.run.number}): ${filming.run.conclusion ?? filming.run.status}.`, link: filming.run.url });
 
   for (const a of admin) if (a.tutorial) a.video = title(a.tutorial);

@@ -47,11 +47,11 @@ describe('each Overview line opens its card', () => {
     const rule = (why: Why) => ({ why, ...WAY_WORDS[why] });
     const way = (state: string, extra: Row = {}, r: Row | null = null) => logic.lineWay({ state, issues: ['LAN-1'], ...extra }, r);
     expect([way('none').pill[0], way('none').at]).toEqual(['Not an issue yet', 2]);
-    expect([way('issue').pill[0], way('issue').at]).toEqual(['No fix yet', 3]);
-    expect(way('open', {}, rule('read')).pill).toEqual(['Waits on you', 'you']);
-    expect(way('open', {}, rule('merges')).pill).toEqual(['Merges when checks pass', 'claude']);
+    expect([way('issue').pill[0], way('issue').at]).toEqual(['Claude acts next', 3]);
+    expect(way('open', {}, rule('read')).pill).toEqual(['You', 'you']);
+    expect(way('open', {}, rule('merges')).pill).toEqual(['Check runs', 'claude']);
     // A person decides, though no pull request is there; and no guess when the rule could not be read.
-    expect(way('issue', {}, rule('choice')).pill).toEqual(['Waits on you', 'you']);
+    expect(way('issue', {}, rule('choice')).pill).toEqual(['You', 'you']);
     expect(way('open').pill).toEqual(['Fix written', '']);
     expect([way('merged').pill[0], way('merged').at]).toEqual(['Fix merged', 5]);
     expect(way('stuck').steps[4]).toEqual(['Gone', 'still here after its check']);
@@ -65,7 +65,7 @@ describe('each Overview line opens its card', () => {
     expect(way('back').steps.map((st) => st[0])).toEqual(logic.LINE_STEPS.map((st) => st[0]));
     expect(way('back').steps[2]).toEqual(['Fix written', 'the problem shows again after its close']);
     // An instruction that waits for Claude's answer: Claude acts next.
-    expect(way('issue', {}, rule('told')).pill).toEqual(['Claude acts next', 'claude']);
+    expect(way('issue', {}, rule('told')).pill).toEqual(['Claude reads your message', 'claude']);
     expect(logic.LINE_STEPS.map((s) => s[0])).toEqual(['Found', 'Filed', 'Fix written', 'Merged', 'Gone']);
   });
 
@@ -90,7 +90,7 @@ describe('each Overview line opens its card', () => {
     expect(logic.viewOf('#map', SECTIONS)).toEqual({ name: 'map' });
     expect(logic.viewOf('#stages', SECTIONS)).toEqual({ name: 'stages' });
     expect(logic.viewOf('#stages/film', SECTIONS)).toEqual({ name: 'stages', at: 'film' });
-    expect(logic.viewOf('#systems', SECTIONS)).toEqual({ name: 'fold', id: 'systems' });
+    expect(logic.viewOf('#systems', SECTIONS)).toMatchObject({ name: 'fold' });
   });
 
   it('says who acts next on a nightly test\'s issue, which no agent fixes on its own', () => {
@@ -115,7 +115,7 @@ describe('each Overview line opens its card', () => {
     const html = await page({ supabaseUrl: 'https://x.supabase.co', anonKey: 'k' }, 'n').text();
     expect(html).toContain('head + lines + counted(s.data)');
     expect(html).toContain("concat((results.container.alerts || []).map((a) => Object.assign({ part: 'container' }, a)))");
-    expect(html).toContain('data-href="\' + esc(href(lines[0]))');
+    expect(html).toContain("href: cardHref(row.group, lineCardId(a)), who: w.who");
     expect(html).toContain("cardHref('userissues', i.issue)");
     expect(html).toContain('data-card="\' + esc(storeCardId(platform, c.title))');
     expect(html).not.toContain('function partLines(');

@@ -1,44 +1,38 @@
 /**
  * The Overview, the ops dashboard's first page
- * (docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md and
- * docs/decisions/2026-11-21-ops-dashboard-summary-and-details.md, as
- * docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md changed
- * them): one screen that says what to act on. Four numbers of today against
- * their usual range; what the dashboard itself could not read, as one row;
- * the first of your questions, with the way to all of them (pageQuestions.ts);
- * then the rows by who acts (Needs you, You decide, On its way, Watching),
- * most urgent first. A page whose work is a list of its own (User issues,
- * Research, Tutorial videos) is one row of You decide with how many of its
- * items wait, the number its menu line shows. The Frontier Claude plan shows
- * here only when it runs high; its card is on Keys and access. The map has a
- * page of its own (#map); the merges are on Releases.
- * Every number and dot comes from a part the page already loads; a part that
- * has not answered, is not connected or could not be read says so, never a
- * guess. Plain JavaScript run inside page.ts's script after pageStart.ts and
+ * (docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md, which changed
+ * docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md and
+ * docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md): one screen that says what to act on. First every
+ * thing that waits for a person, with its answer beside it (pageWaits.ts); then the urgent problems, each with who acts
+ * next, beside what happens next, in time order; then four numbers of today against their usual range. What the
+ * dashboard itself could not read is one row above them. The changes that go live without a person, the lines to watch
+ * and the resolved lines are folded at the end.
+ * Every number and dot comes from a part the page already loads; a part that has not answered, is not connected or
+ * could not be read says so, never a guess. Plain JavaScript run inside page.ts's script after pageStart.ts and
  * pageFixes.ts; everything shown is escaped.
  */
 
-import { QUESTIONS_FEW_HTML } from './pageQuestions';
-
 /** The Overview's look, inside page.ts's style element. */
 export const OVERVIEW_CSS = String.raw`
-#start > section, #start > div, #start > details { margin-bottom: 22px; }
+#start:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; } #start > * { margin: 0; }
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--sh); }
+.strip a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 54px; padding: 10px 20px; border-inline-start: 1px solid var(--line); color: var(--muted); font-size: 14px; text-decoration: none; } .strip a:first-child { border: 0; } .strip a:hover, .strip a:focus-visible { background: var(--soft); }
+.strip b { font-size: 21px; line-height: 1.2; color: var(--ink); } .strip b.none { font-size: 14px; color: var(--muted); } .strip .said { margin-inline-start: auto; font-size: 13px; font-weight: 600; }
+.nxrow { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 2px 14px; align-items: start; padding: 11px 0; border-top: 1px solid var(--line); } .nxrow:first-child { border-top: 0; } .nxrow.urg { grid-template-columns: 11px minmax(0, 1fr) auto; } .nxrow.urg::before { content: ""; width: 11px; height: 11px; margin-top: 5px; border-radius: 50%; background: var(--red); }
+.nxrow .when { font-weight: 650; font-size: 14.5px; } .nxrow .when small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.nxrow .tx { min-width: 0; overflow-wrap: anywhere; } .nxrow .tx b a { color: var(--ink); text-decoration: none; font-size: 15px; } .nxrow .tx b a:hover, .nxrow .tx b a:focus-visible { text-decoration: underline; } .nxrow .tx small { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; } .nxrow .tx small a { color: var(--primary); }
+.nxrow .wh { font-size: 13.5px; width: 128px; } .ovpair .sblock:last-child .nxrow .wh { width: 76px; } .nxrow .wh .how { font-size: 12px; white-space: normal; }
+.wchips { padding: 0 20px 18px; }
+@media (max-width: 760px) {
+  .strip { order: 1; } .ovpair, .ovpair ~ * { order: 2; } .strip a { flex-direction: column; justify-content: center; gap: 0; padding: 8px 4px; font-size: 12.5px; } .strip .said { margin: 0; font-size: 11.5px; text-align: center; } .strip a .sl { display: none; }
+  .nxrow { grid-template-columns: 74px minmax(0, 1fr); } .nxrow .wh, .ovpair .sblock:last-child .nxrow .wh { grid-column: 2; width: auto; }
+}
 .ovpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 22px; align-items: start; }
 .sblock .alerts { gap: 0; }
 .sblock .alert { border: 0; border-top: 1px solid var(--line); border-inline-start: 4px solid var(--line); border-radius: 0; box-shadow: none; padding: 12px 14px; background: none; }
 .sblock .alert:first-child { border-top: 0; }
 .sblock .alert.urgent { border-inline-start-color: var(--red); box-shadow: none; } .sblock .alert.problem { border-inline-start-color: var(--red); }
 .sblock .alert.watch { border-inline-start-color: var(--yellow); }
-.sblock .alert.by-claude { border-inline-start-color: var(--primary); } .sblock .alert.by-check { border-inline-start-color: var(--green); }
-.sblock .alert.by-store { border-inline-start-color: var(--grey); } .sblock .alert.by-dev { border-inline-start-color: var(--yellow); }
-.waykey { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--ink2); margin: -4px 0 8px; }
-.waykey i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; }
-.waykey i.by-claude, .who.by-claude { background: var(--primary); } .waykey i.by-check, .who.by-check { background: var(--green); }
-.waykey i.by-store, .who.by-store { background: var(--grey); } .waykey i.by-dev, .who.by-dev { background: var(--yellow); }
-.sblock .alert.wayrow { grid-template-columns: 104px minmax(0, 1fr) auto; }
-.wayrow .when { font-weight: 650; font-size: 14px; line-height: 1.25; color: var(--ink); } .wayrow .when small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
-.wayrow .order { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; } .wayrow .order > span { display: block; } .wayrow .order small { display: block; color: var(--muted); font-size: 12px; margin-left: 18px; }
-.who { display: inline-block; font-size: 11px; font-weight: 700; line-height: 18px; padding: 0 7px; border-radius: 6px; color: #111; margin-inline-end: 6px; }
 .alert p.why { margin: 4px 0 0; font-size: 13px; color: var(--ink2); } .sblock .alert.info { border-inline-start-color: var(--primary); } .sblock .alert.clear { border-inline-start-color: var(--green); }
 .sblock .alert .text > b { font-weight: 600; font-size: 15px; }
 .ovpair .alert { grid-template-columns: minmax(0, 1fr) auto; } .ovpair .alert .lvl, .ovpair .alert .pic { display: none; }
@@ -78,18 +72,15 @@ details.ovmore > summary { cursor: pointer; min-height: 48px; display: flex; ali
 /** The Overview's markup, inside page.ts's #board. */
 export const OVERVIEW_HTML = String.raw`
     <div id="start" hidden>
-      <section class="stiles" id="start-tiles" aria-label="Today"></section>
       <div class="alerts own" id="start-own" aria-label="What the dashboard itself could not do" hidden></div>
-      ${QUESTIONS_FEW_HTML}
-      <section class="sblock" aria-labelledby="ov-attention">
-        <div class="sh"><h2 id="ov-attention">Needs you</h2><span class="cnt need" id="ov-need-n" hidden></span><span class="sp"></span></div>
-        <div class="alerts" id="start-you"></div>
-      </section>
+      <section class="sblock waits" id="ov-waits" aria-label="Waits for you"></section>
       <div class="ovpair">
-        <section class="sblock" aria-labelledby="ov-decide"><div class="sh"><h2 id="ov-decide">You decide</h2><span class="cnt watch" id="ov-decide-n" hidden></span><span class="sp"></span></div><div class="alerts" id="start-decide"></div></section>
-        <section class="sblock" aria-labelledby="ov-way"><div class="sh"><h2 id="ov-way">On its way</h2><span class="cnt way" id="ov-way-n" hidden></span><span class="sp"></span></div><div class="waykey" aria-label="Who acts next"><span><i class="by-claude"></i>Claude does it</span><span><i class="by-check"></i>A check shows that the fix works</span><span><i class="by-dev"></i>A developer</span><span><i class="by-store"></i>Apple or Google</span></div><div class="alerts" id="start-way"></div></section>
+        <section class="sblock" aria-labelledby="ov-urgent"><div class="sh"><h2 id="ov-urgent">Urgent problems</h2><span class="cnt need" id="ov-urgent-n" hidden></span><span class="sp"></span></div><div id="start-urgent"></div></section>
+        <section class="sblock" aria-labelledby="ov-next"><div class="sh"><h2 id="ov-next">Next</h2><span class="sp"></span></div><div id="start-way"></div></section>
       </div>
-      <section class="sblock" aria-labelledby="ov-watch"><div class="sh"><h2 id="ov-watch">Watching</h2><span class="cnt" id="ov-watch-n" hidden></span><span class="sp"></span></div><div class="wchips" id="start-watch"></div></section>
+      <section class="strip" id="start-tiles" aria-label="Today"></section>
+      <details class="sblock wlater" id="ov-later" hidden></details>
+      <details class="sblock wlater" id="ov-watch" hidden><summary>Watching <span class="cnt" id="ov-watch-n"></span></summary><div class="wchips" id="start-watch"></div></details>
       <details class="resolved" id="start-resolved" hidden></details>
     </div>`;
 
@@ -112,27 +103,6 @@ function unreadSaid(parts) {
     title: 'The dashboard could not read ' + parts.length + (parts.length === 1 ? ' part' : ' parts'),
     said: [...by].map(([why, titles]) => titles.join(', ') + ': ' + why + '.').join(' ')
   };
-}
-
-/** A run of Claude's that ended before it wrote its verdict (scripts/agent-team.mjs ENDED): a run that failed, not a choice for a person. */
-const RUN_ENDED = /ended before it wrote its verdict/;
-/**
- * The user issues that wait on a person, by what waits (each list is the issues' rows): a fix to read, one that did not
- * go live, an issue where Claude stopped or asks a question, and those where Claude's run ended with no answer. ways:
- * each issue with its way (pageIssues.ts issueWay) and the agent team's record.
- */
-function issuesYou(ways) {
-  const out = { read: [], fixes: 0, live: [], stopped: [], ended: [] }, you = ways.filter((w) => w.way.tab === 'you'), read = (w) => ['read', 'stuck'].includes(w.way.why);
-  for (const w of you) (read(w) ? out.read : w.way.why === 'outage' ? out.live : w.way.why === 'noAnswer' || (w.fix && RUN_ENDED.test(w.fix.why || '')) ? out.ended : out.stopped).push(w.row);
-  // One pull request can fix several issues: it is one fix to read (pageIssues.ts decisions).
-  out.fixes = new Set(you.filter(read).map((w) => Number(w.way.pr.number))).size;
-  return out;
-}
-/** issuesYou in a few words: "5 fixes to read, for 9 issues · 4 where Claude stopped". */
-function issuesYouSaid(y) {
-  const n = (list, one, many) => list.length ? list.length + ' ' + (list.length === 1 ? one : many) : '';
-  return [y.fixes ? y.fixes + (y.fixes === 1 ? ' fix to read' : ' fixes to read') + (y.read.length > y.fixes ? ', for ' + y.read.length + ' issues' : '') : '', n(y.live, 'fix that did not go live', 'fixes that did not go live'),
-    n(y.stopped, 'where Claude stopped', 'where Claude stopped'), n(y.ended, 'where Claude\'s run ended with no answer', 'where Claude\'s run ended with no answer')].filter(Boolean).join(' · ');
 }
 
 const WEEK_MS = 7 * 864e5;
@@ -177,35 +147,6 @@ const lvl = (level, title) => '<span class="lvl ' + level + '">' + svgIcon(LVL_I
 const goLink = (href, text, out) => '<a class="go" href="' + esc(href) + '"' + (out ? ' target="_blank" rel="noopener"' : '') + '>' + esc(text) + ' ' + svgIcon('go') + '</a>';
 /** The row's own button: it opens the row's card on its section's page (pageCards.ts). */
 const rowOpenLink = (href) => '<a class="go open" href="' + esc(href) + '">Open ' + svgIcon('go') + '</a>';
-const ALSO_SHOWN = 3;
-
-/** Every card line is a merged fix (or an issue Linear closed) that waits for its check. */
-const fixing = (c) => Boolean(c.alerts && c.alerts.length) && waitingFixes(c.alerts) === c.alerts.length;
-
-/** One row for a part's alerts of one kind: the most urgent leads, up to 3 more follow, the rest are counted. */
-function alertRow(c) {
-  const t = lineWords(c.text);
-  const link = safeLink(c.link);
-  const lines = c.alerts || [];
-  // Each line opens its own card on its section's page (pageCards.ts).
-  const href = (a) => cardHref(c.group, lineCardId(a || { key: 'unreadable', subject: c.part }));
-  const also = c.more.slice(0, ALSO_SHOWN).map((x, i) => '<li><a class="card" href="' + esc(href(lines[i + 1])) + '">' + esc(lineWords(x).title) + '</a>' + fixHtml(lines[i + 1], true) + '</li>').join('');
-  const rest = c.more.length - ALSO_SHOWN;
-  // A row that needs a person has its part's own picture, on a wide screen: its runs or its list as squares, or its number over 14 days.
-  const gl = c.level === 'watch' ? null : glanceOf(c.group);
-  // A picture the page cannot draw from its part's answer is left out: the row and the rest of the Overview still show.
-  const drawn = () => { try { return SQUARES[c.part] ? squarePic(c.part, c.text) : listCardPic(c.part); } catch { return ''; } };
-  const pic = c.level === 'watch' ? '' : drawn() || (gl ? miniSvg(gl.s.values, gl.s.agg, 200, 48, gl.say) + '<small>' + esc(gl.said) + '</small>' : '');
-  return '<div class="alert ' + c.level + (fixing(c) ? ' fixing' : '') + '" data-href="' + esc(href(lines[0])) + '">' + lvl(c.level, LEVEL[c.level].title) +
-    '<div class="text"><b><a class="card" href="' + esc(href(lines[0])) + '">' + esc(t.title) + '</a>' + backTag(lines[0], 'backtag') + '</b>' + backWhy(lines[0]) + fixHtml(lines[0]) +
-    (also ? '<ul class="also">' + also + (rest > 0 ? '<li>' + num(rest) + ' more in ' + esc(titleOf(c.group)) + '</li>' : '') + '</ul>' : '') +
-    (t.next ? '<p class="next"><b>Next:</b> ' + esc(t.next) + '</p>' : '') +
-    '<div class="from">' + esc(whereOf(c)) + '</div></div><div class="pic">' + pic + '</div>' +
-    '<div class="gos">' + rowOpenLink(href(lines[0])) + (link ? goLink(link, 'Open the page', true) : '') + resolveButton(lines, c.part, 'go') + '</div></div>';
-}
-
-/** Who acts next on a row of On its way, with the colour of its edge and its key. */
-const WAY_WHO = { claude: ['by-claude', 'Claude'], check: ['by-check', 'Check'], dev: ['by-dev', 'Developer'], store: ['by-store', 'Store'] };
 const issueLink = (i) => safeLink(i.issueUrl) ? '<a href="' + esc(i.issueUrl) + '" target="_blank" rel="noopener">' + esc(i.issue || 'Issue') + '</a>' : esc(i.issue || '');
 const prOut = (n) => '<a href="' + PR_URL + Number(n) + '" target="_blank" rel="noopener">pull request ' + Number(n) + '</a>';
 const filedSaid = (i) => [issueLink(i), i.firstAt ? 'filed ' + esc(ago(i.firstAt)) : '', i.people ? num(i.people) + (i.people === 1 ? ' person' : ' people') : ''].filter(Boolean).join(' · ');
@@ -217,13 +158,13 @@ function whenOf(ms, now) {
   return [time, day(d) === day(new Date(now)) ? 'today' : day(d) === day(new Date(now + 864e5)) ? 'tomorrow' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })];
 }
 
-/** One row of On its way: when it happens (the first column), who acts, what, and its card. */
+/** One row of Next: when it happens (the first column), what, and who acts. */
 function wayRow(x) {
-  const who = WAY_WHO[x.who];
-  return '<div class="alert wayrow ' + who[0] + '" data-href="' + esc(x.href) + '"><div class="when">' + esc(x.when[0]) + (x.when[1] ? '<small>' + esc(x.when[1]) + '</small>' : '') + '</div>' +
-    '<div class="text"><b><a class="card" href="' + esc(x.href) + '">' + esc(x.title) + '</a></b><p class="next"><span class="who ' + who[0] + '">' + esc(who[1]) + '</span>' + x.said + '</p>' +
-    (x.from ? '<div class="from">' + x.from + '</div>' : '') + '</div><div class="gos">' + rowOpenLink(x.href) + '</div></div>';
+  return '<div class="nxrow"><div class="when">' + esc(x.when[0]) + (x.when[1] ? '<small>' + esc(x.when[1]) + '</small>' : '') + '</div>' +
+    '<div class="tx"><b><a href="' + esc(x.href) + '">' + esc(x.title) + '</a></b><small>' + (x.short || x.said) + '</small></div><div class="wh">' + whoMark(x.who, '') + '</div></div>';
 }
+/** One urgent problem: what, where it is from, and who acts next. */
+const urgentRow = (x) => '<div class="nxrow urg"><div class="tx"><b><a href="' + esc(x.href) + '">' + esc(x.title) + '</a></b><small>' + x.from + '</small></div><div class="wh">' + (x.who ? whoMark(x.who, x.how) : '') + '</div></div>';
 
 /**
  * What is on its way, in time order (docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md):
@@ -233,7 +174,7 @@ function wayRow(x) {
  */
 function wayItems(plan, work, store, now) {
   const out = [];
-  const add = (i, at, who, when, more) => out.push({ at, who, when, title: i.title || i.issue || 'An issue', said: esc(WAY_WORDS[i.state].said) + (more || ''), from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
+  const add = (i, at, who, when, more) => out.push({ at, who, when, title: plainTitle(i.title) || i.issue || 'An issue', said: esc(WAY_WORDS[i.state].said) + (more || ''), from: filedSaid(i), href: i.issue ? cardHref('userissues', i.issue) : '#g/userissues' });
   const next = nextRunAt(now), of = (...states) => work.filter((w) => states.includes(w.state));
   for (const i of of('working')) add(i, 0, 'claude', ['Now', i.startedAt ? 'since ' + new Date(i.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '']);
   for (const i of of('again', 'video-change')) add(i, 1, 'claude', ['Soon', 'Claude writes it']);
@@ -243,7 +184,7 @@ function wayItems(plan, work, store, now) {
   if (line.length) {
     const rest = line.length - take.length, ordered = take.some((i) => i.whyFirst);
     out.push({ at: next, who: 'claude', when: [whenOf(next, now)[0], 'next run, about'],
-      title: 'Claude tries a fix for ' + (take.length === 1 ? '1 problem' : take.length + ' problems, ' + (ordered ? 'the most urgent first' : 'one after the other')),
+      title: 'Claude tries to fix ' + countOf(take.length, 'issue', 'issues'), short: take.map(issueLink).join(', ') + (rest > 0 ? '. ' + num(rest) + ' more ' + (rest === 1 ? 'waits' : 'wait') + ' in line.' : ''),
       said: ordered ? '<span class="order">' + take.map((i) => '<span><b>' + i.place + '.</b> ' + issueLink(i) + (i.title ? ' ' + esc(i.title) : '') + '<small>' + esc(i.whyFirst) + '</small></span>').join('') + '</span>'
         : take.map(issueLink).join(' · ') + ', the oldest first. New problems the watch finds go first.',
       from: (rest > 0 ? num(rest) + ' more ' + (rest === 1 ? 'waits' : 'wait') + ' in line, ' + FIX_ROOM + ' in each run. ' : '') +
@@ -269,21 +210,21 @@ function wayItems(plan, work, store, now) {
         title: t.title.replace(/\.$/, ''), said, from: esc(titleOf(r.group)), href: cardHref(r.group, lineCardId(a)) });
     }
   }
-  for (const i of of('developer')) add(i, Infinity, 'dev', ['No time', 'an issue'], i.linear ? ' (' + esc(i.linear) + ')' : '');
+  for (const i of of('developer')) add(i, Infinity, 'later', ['No time', 'an issue'], i.linear ? ' (' + esc(i.linear) + ')' : '');
   for (const w of store) {
-    out.push({ at: Infinity, who: 'store', when: [w.lane === 'iPhone' ? 'Apple' : 'Google', 'decides'], title: w.lane + ' ' + (w.title || ''),
-      said: 'Waits on ' + (w.lane === 'iPhone' ? 'Apple' : 'Google') + ' · ' + esc(w.stage), from: [w.at ? 'sent ' + esc(ago(w.at)) : '', w.state ? esc(w.state) : ''].filter(Boolean).join(' · '),
+    out.push({ at: Infinity, who: 'store', when: [w.lane === 'iPhone' ? 'Apple' : 'Google', ''], title: 'Reviews ' + w.lane + ' ' + (w.title || ''),
+      short: w.at ? 'Sent ' + esc(ago(w.at)) : '', said: esc(w.stage), from: [w.at ? 'sent ' + esc(ago(w.at)) : '', w.state ? esc(w.state) : ''].filter(Boolean).join(' · '),
       href: cardHref('releases', storeCardId(w.laneId, w.title)) });
   }
   return out.sort((x, y) => x.at - y.at);
 }
 
 /** How many rows of a list show before the rest fold under one line, so the Overview stays one screen. */
-const OV_ROWS = 4;
+const OV_ROWS = 6;
 const foldRows = (rows) => rows.length <= OV_ROWS + 1 ? rows.join('') : rows.slice(0, OV_ROWS).join('') +
   '<details class="ovmore"><summary>' + num(rows.length - OV_ROWS) + ' more</summary>' + rows.slice(OV_ROWS).join('') + '</details>';
 
-/** Each user issue with its way on the User issues page (pageIssues.ts issueWay) and the agent team's record: what issuesYou reads. */
+/** Each user issue with its way on the User issues page (pageIssues.ts issueWay) and the agent team's record: what the questions read (pageQuestions.ts). */
 function issueWays() {
   const d = countedIssues();
   if (!d) return null;
@@ -295,30 +236,11 @@ function issueWays() {
   });
 }
 
-/**
- * One row of You decide for a page whose work is a list of its own: how many of its items wait on a person
- * (the number its menu line shows), what they are in a few words, and the way to the list.
- */
-function listRow(g, n, said, more) {
-  const href = '#g/' + g.id;
-  return '<div class="alert watch" data-href="' + esc(href) + '">' + lvl('watch', 'You decide') + '<div class="text"><b><a class="card" href="' + esc(href) + '">' +
-    esc(g.title + ': ' + n + (n === 1 ? ' waits on you' : ' wait on you')) + '</a></b>' + (said ? '<p class="next">' + esc(said) + '</p>' : '') + '</div><div class="pic"></div>' +
-    '<div class="gos">' + (more || '') + rowOpenLink(href) + '</div></div>';
-}
-
-/** The Frontier Claude plan as a row, only when it runs high (planOf): its card is on Keys and access. */
-function planRow(p) {
-  const pct = (x) => Math.round(x * 100) + '%';
-  return '<div class="alert ' + p.level + '" data-href="#g/access">' + lvl(p.level, LEVEL[p.level].title) + '<div class="text"><b><a class="card" href="#g/access">Frontier Claude plan: ' + pct(p.used) + ' used, ' + pct(p.gone) + ' of the week gone</a></b>' +
-    '<p class="next">' + esc(p.said) + (p.runsOut ? ' At this speed it runs out ' + esc(new Date(p.runsOut).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })) + '.' : '') + '</p>' +
-    '<div class="from">Keys and access</div></div><div class="pic"></div><div class="gos">' + rowOpenLink('#g/access') + '</div></div>';
-}
-
 let startQueued = false;
 function renderStart() {
   if (startQueued) return;
   startQueued = true;
-  requestAnimationFrame(() => { startQueued = false; drawNav(); drawStart(); drawQuestions(); if (!$('mapv').hidden) drawSysMap(); });
+  requestAnimationFrame(() => { startQueued = false; drawNav(); drawStart(); if (!$('mapv').hidden) drawSysMap(); });
 }
 
 /**
@@ -353,62 +275,54 @@ function overviewPlan() {
 const linesIn = (rows) => rows.reduce((n, r) => n + r.n, 0);
 function setCount(id, n) { const el = $(id); el.hidden = !n; el.textContent = n ? num(n) : ''; }
 
+/**
+ * The urgent problems: the open problems that people sent, then each line at Act now or Fix soon, with who acts next. A
+ * problem that waits for a person is in the box above, and not here: each thing shows one time.
+ */
+function urgentItems(plan, claude, waits) {
+  const out = [], d = reportsData(), inBox = new Set(waits.flatMap((r) => [r.issue].concat((r.q && r.q.also) || [])).filter(Boolean));
+  for (const r of (d && d.reports) || []) {
+    if (!['open', 'waiting'].includes(reportTab(r)) || inBox.has(r.issue)) continue;
+    const w = r.issue ? whoOf(r.way || ruleOf(r.issue)) : { who: 'claude', how: 'Looks at it at the next run' };
+    out.push({ title: reportTitle(r), from: [r.issue ? issueLink(r) : '', 'from a person'].filter(Boolean).join(' · '), href: cardHref('userreports', 'report:' + r.id), who: w.who || 'claude', how: w.how });
+  }
+  if (claude.level === 'problem') out.push({ title: 'The Claude plan is almost used up', from: esc(claude.said), href: '#g/access', who: '', how: '' });
+  for (const row of plan.need) for (const a of row.alerts) {
+    const f = fixOf(a);
+    // Claude looked and found nothing to repair: a line to watch, below.
+    if (f.state === 'person' || f.state === 'noise') continue;
+    if (f.issues.length && f.issues.every((i) => inBox.has(i))) continue;
+    const issue = f.issues[0], w = lineWho(f, issue ? whoOf(ruleOf(issue)) : null);
+    out.push({ title: lineWords(a.text).title.replace(/\.$/, ''), from: [issue ? issueLink({ issue, issueUrl: f.row && f.row.issueUrl }) : '', esc(homeTitle(row.group))].filter(Boolean).join(' · '), href: cardHref(row.group, lineCardId(a)), who: w.who, how: w.how });
+  }
+  return out;
+}
+
 function drawStart() {
   if ($('start').hidden) return;
-  const plan = overviewPlan();
+  const plan = overviewPlan(), now = Date.now();
   const waiting = startPlan(SECTIONS, results, LEVELS).waiting.length;
-  const now = Date.now();
   const work = claudeWork(countedIssues());
   const store = storeWaits(results.pipeline && results.pipeline.state === 'ok' ? results.pipeline.data : null);
-  const way = wayItems(plan, work, store, now);
-  const claude = planOf(results, now);
-  // A row of the next run counts each issue in line; every other row counts one.
-  const queued = claudeLine(userIssuesData(), work).length;
-  // Each number is the rows that wait, as each page's menu line counts them (pageSummary.ts pageActs).
-  const needN = linesIn(plan.need) + plan.reports + (claude.level === 'problem' ? 1 : 0);
-  const decideN = linesIn(plan.decide) + plan.lists.reduce((n, l) => n + l.n, 0);
-  const wayN = way.length + (queued ? queued - 1 : 0), watchN = linesIn(plan.watch) + (claude.level === 'watch' ? 1 : 0);
-  const say = [
-    needN ? needN + (needN === 1 ? ' needs you now.' : ' need you now.') : '',
-    decideN ? decideN + (decideN === 1 ? ' choice waits for you.' : ' choices wait for you.') : '',
-    wayN ? wayN + (wayN === 1 ? ' is on its way.' : ' are on their way.') : '',
-    watchN ? watchN + ' to watch.' : '',
-    waiting ? waiting + (waiting === 1 ? ' page still loads.' : ' pages still load.') : ''
-  ].filter(Boolean);
-  // While a page still loads, "Nothing needs you" is not yet known: the mark turns and says so.
-  if (view().name === 'start') sayVerdict({ tone: needN ? 'need' : decideN || watchN ? 'watch' : waiting ? 'wait' : 'ok', text: say.length ? (needN || waiting ? '' : 'Nothing needs you now. ') + say.join(' ') : waiting ? 'Checking…' : 'Nothing needs you now.' });
-  setCount('ov-need-n', needN); setCount('ov-decide-n', decideN); setCount('ov-way-n', wayN); setCount('ov-watch-n', watchN);
-  const none = (words) => waiting ? skel('lines') : '<p class="sempty">' + esc(words) + '</p>';
+  const way = wayItems(plan, work, store, now), claude = planOf(results, now);
+  const waits = waitsNow(), urgent = urgentItems(plan, claude, waits.rows);
+  sayVerdict(overviewSaid(waits.rows.length, urgent.map((u) => u.who), waits.loading || waiting > 0));
   // What the dashboard itself could not read: one row with the way to read all of it again, not a thing for the reader to do.
   const own = unreadSaid(plan.unread);
   $('start-own').hidden = !own;
   redraw($('start-own'), own ? '<div class="alert">' + lvl('info', 'The dashboard') + '<div class="text"><b>' + esc(own.title) + '</b><p class="next">' + esc(own.said) + '</p></div><div class="pic"></div>' +
     '<div class="gos"><button type="button" class="go" data-reread="' + esc(plan.unread.map((u) => u.part).join(',')) + '">Read again</button></div></div>' : '');
-  const reports = plan.reports ? '<div class="alert problem" data-href="#g/userreports">' + lvl('problem', LEVEL.problem.title) + '<div class="text"><b><a class="card" href="#g/userreports">' +
-    esc(plan.reports + (plan.reports === 1 ? ' problem a person sent waits for a fix' : ' problems people sent wait for a fix')) + '</a></b><p class="next">The fix team takes them first.</p><div class="from">User reports</div></div><div class="pic"></div>' +
-    '<div class="gos">' + rowOpenLink('#g/userreports') + '</div></div>' : '';
-  const youHtml = (claude.level === 'problem' ? planRow(claude) : '') + reports + plan.need.map(alertRow).join('') ||
-    (waiting ? skel('cards') : '<div class="alert clear">' + lvl('clear', 'All clear') + '<div class="text"><b>Nothing needs you now.</b></div><div class="pic"></div><span></span></div>');
-  if (redraw($('start-you'), youHtml)) annotate($('start-you'));
-  // You decide: a row for each page's own list, then a row for each part's lines.
-  const ways = issueWays();
-  const lists = plan.lists.map((l) => {
-    // The page's own count, which knows what GitHub says now: the part's line was counted before that.
-    if (l.g.id === 'research') return listRow(l.g, l.n, l.n + (l.n === 1 ? ' research item waits for a developer' : ' research items wait for a developer'));
-    if (l.g.id !== 'userissues' || !ways) return listRow(l.g, l.n, l.said);
-    const y = issuesYou(ways);
-    // A run that ended with no verdict is a run that failed: one tap asks Claude to try each again.
-    const again = y.ended.length ? '<button type="button" class="go" data-again-issues="' + esc(y.ended.map((r) => r.issue).filter(Boolean).join(',')) + '" data-help="Asks Claude to try again on each issue where its run ended with no answer.">Try ' +
-      (y.ended.length === 1 ? 'it' : 'the ' + y.ended.length) + ' again</button>' : '';
-    return listRow(l.g, l.n, issuesYouSaid(y), again);
-  });
-  if (redraw($('start-decide'), foldRows(lists.concat(plan.decide.map(alertRow))) || none('No choice waits for you.'))) annotate($('start-decide'));
-  redraw($('start-way'), foldRows(way.map(wayRow)) || none('Nothing is on its way.'));
-  // What to watch: a chip for each line, each opening its card.
-  const chips = plan.watch.flatMap((r) => r.alerts.map((a) => '<a class="chip watch" href="' + esc(cardHref(r.group, lineCardId(a))) + '">' + esc(lineWords(a.text).title.replace(/\.$/, '')) + '<small>' + esc(titleOf(r.group)) + '</small></a>'));
-  if (claude.level === 'watch') chips.unshift('<a class="chip watch" href="#g/access">Frontier Claude plan: ' + esc(claude.said.replace(/\.$/, '')) + '<small>Keys and access</small></a>');
-  redraw($('start-watch'), chips.join('') || none('Nothing to watch.'));
-  drawFewQuestions();
+  drawWaits();
+  const none = (words) => waiting ? skel('lines') : '<p class="sempty">' + esc(words) + '</p>';
+  setCount('ov-urgent-n', urgent.length);
+  if (redraw($('start-urgent'), foldRows(urgent.map(urgentRow)) || none('No problem is urgent now.'))) annotate($('start-urgent'));
+  redraw($('start-way'), foldRows(way.map(wayRow)) || none('Nothing starts by itself now.'));
+  // What to watch: a chip for each line, each opening its card. A line that waits for a person is in the first box.
+  const chips = plan.watch.concat(plan.need.map((r) => ({ ...r, alerts: r.alerts.filter((a) => fixOf(a).state === 'noise') }))).flatMap((r) => r.alerts.map((a) => '<a class="chip watch" href="' + esc(cardHref(r.group, lineCardId(a))) + '">' + esc(lineWords(a.text).title.replace(/\.$/, '')) + '<small>' + esc(titleOf(r.group)) + '</small></a>'));
+  if (claude.level === 'watch') chips.unshift('<a class="chip watch" href="#g/access">Claude plan: ' + esc(claude.said.replace(/\.$/, '')) + '<small>Keys and access</small></a>');
+  $('ov-watch').hidden = !chips.length;
+  setCount('ov-watch-n', chips.length);
+  redraw($('start-watch'), chips.join(''));
   drawResolved();
   drawTiles();
 }
@@ -422,16 +336,6 @@ document.addEventListener('click', async (e) => {
   await reread([...new Set(b.dataset.reread.split(',').filter(Boolean).map(readOf))]);
   if (b.isConnected) { b.disabled = false; b.textContent = 'Read again'; }
 });
-// One tap asks Claude to try again on each issue where its run ended with no answer: an instruction on each, as its card's box sends.
-document.addEventListener('click', async (e) => {
-  const b = e.target.closest && e.target.closest('[data-again-issues]');
-  if (!b || b.disabled) return;
-  const issues = b.dataset.againIssues.split(',').filter(Boolean);
-  if (!issues.length || !confirm('Ask Claude to try again on ' + (issues.length === 1 ? issues[0] : 'these ' + issues.length + ' issues') + '?')) return;
-  const text = 'Try again: your last run ended before it wrote its verdict.';
-  for (const issue of issues) await perform({ kind: 'user-issue-note', issue, text }, b, { talk: { key: 'issue:' + issue, text } });
-});
-
 /**
  * Under one closed heading: the lines an admin resolved, which stay hidden until their problem comes
  * back (pageResolve.ts), then the lines the watch tied to Linear that this page no longer shows.
@@ -454,10 +358,10 @@ function drawResolved() {
  * number is read as a Sunday's.
  */
 const OV_TILES = [
-  { group: 'people', label: 'People active today', part: 'people', metric: 'active_accounts', value: (d) => d.activeProfiles.day, src: 'people' },
-  { group: 'phones', label: 'Phones and browsers today', part: 'clients', metric: 'installs', value: (d) => d.installs.day, src: 'clients' },
-  { group: 'phones', label: 'Errors today', part: 'clients', metric: 'errors', value: (d) => d.errors.reduce((a, e) => a + Number(e.day || 0), 0), src: 'clients' },
-  { group: 'phones', label: 'Crashes today', part: 'clients', metric: 'crashes', value: (d) => d.errors.filter((e) => e.fatal).reduce((a, e) => a + Number(e.day || 0), 0), src: 'clients' }
+  { group: 'people', label: 'people today', short: 'people', part: 'people', metric: 'active_accounts', value: (d) => d.activeProfiles.day, src: 'people' },
+  { group: 'phones', label: 'phones and browsers', short: 'phones', part: 'clients', metric: 'installs', value: (d) => d.installs.day, src: 'clients' },
+  { group: 'phones', label: 'errors today', short: 'errors', part: 'clients', metric: 'errors', value: (d) => d.errors.reduce((a, e) => a + Number(e.day || 0), 0), src: 'clients' },
+  { group: 'phones', label: 'crashes today', short: 'crashes', part: 'clients', metric: 'crashes', value: (d) => d.errors.filter((e) => e.fatal).reduce((a, e) => a + Number(e.day || 0), 0), src: 'clients' }
 ];
 function drawTiles() {
   redraw($('start-tiles'), OV_TILES.map((t) => {
@@ -472,10 +376,9 @@ function drawTiles() {
     const said = comparedTo(value, usual);
     const tone = said === 'normal' ? 'ok' : said === 'none' ? 'none' : (said === 'high') === WORSE_UP.test(t.metric) ? 'warn' : 'note';
     const words = healthWords({ said, usual, grow: null }, '');
-    return '<a class="stile" href="#g/' + esc(t.group) + '"><span class="lb" data-help-key="metric:' + esc(t.part + '.' + t.metric) + '">' + esc(t.label) + '</span>' +
-      (value === null && !results[t.src] ? '<span class="sk big w40"></span>' : '<span class="v' + (value === null ? ' none' : '') + '">' + esc(value === null ? partSaid(results, t.src) || 'No number' : num(value)) + '</span>') +
-      (days ? sparkSvg(days.concat(value === null ? [] : [value]), usual, tone === 'warn' ? 'warn' : '', 240, 46) : '') +
-      '<span class="ft"><span class="said ' + tone + '">' + esc(value === null ? '' : words.said) + '</span>' + (value !== null && words.more ? ' · ' + esc(words.more) : '') + '</span></a>';
+    const none = value === null, [first, ...rest] = [t.short].concat(t.label.slice(t.short.length));
+    return '<a href="#g/' + esc(t.group) + '"' + (words.more ? ' title="' + esc(words.more) + '"' : '') + '>' + (none && !results[t.src] ? '<span class="sk big w40"></span>' : '<b' + (none ? ' class="none"' : '') + '>' + esc(none ? partSaid(results, t.src) || 'No number' : num(value)) + '</b>') +
+      '<span data-help-key="metric:' + esc(t.part + '.' + t.metric) + '">' + esc(first) + '<span class="sl">' + esc(rest.join('')) + '</span></span><span class="said ' + tone + '">' + esc(none ? '' : words.said) + '</span></a>';
   }).join(''));
 }
 
@@ -487,6 +390,10 @@ $('start-look').addEventListener('submit', (e) => {
 function lookUp(text) {
   if (!text) return;
   closeDetail();
+  topOpen('finding', 'find-open', false);
+  // The number of an issue opens the issue.
+  const issue = /^(?:lan)[- ]?(\d+)$/i.exec(text);
+  if (issue) { location.hash = 'g/issues/LAN-' + issue[1]; return; }
   location.hash = 'g/lookup';
   $('q').value = text;
   $('lookup-form').requestSubmit();

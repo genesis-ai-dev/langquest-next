@@ -3,7 +3,7 @@
  * its Timeline tab: each change asked of a video (a suggestion from a held or failed film, a comment or a screen
  * change, or an admin's instruction) is one bar, from when it was asked to the film that has it. The moments come
  * from the server (sources/videoLine.ts). A tap on a bar opens, in a window over the page, the change's cards that
- * wait on someone (with their buttons, as on Waits on you and Automatic) and what happened to it.
+ * wait on someone (with their buttons, as on Waits for you and Automatic) and what happened to it.
  */
 
 /** The colours of the states. Each class is a spec's colour (lnc-), and its variable gives the strip its colour. */
@@ -22,7 +22,7 @@ export const VL_CSS = String.raw`
 
 /** Pure: the words of each state and end. */
 export const VL_LOGIC = String.raw`
-const VL_STATES = { you: 'Waits on you', claude: 'Claude writes the change', test: 'Test film and checks, then it merges itself', film: 'Merged: waits for the next film', app: 'Claude fixes the app' };
+const VL_STATES = { you: 'You', claude: 'Claude writes the change', test: 'Test film and checks, then it merges itself', film: 'Merged: waits for the next film', app: 'Claude fixes the app' };
 const VL_ENDS = { filmed: ['✓', 'Filmed again'], unneeded: ['✓', 'No change needed'], rejected: ['×', 'Rejected', true], closed: ['×', 'Closed with no merge', true], linear: ['L', 'Filed as an app issue', true] };
 /**
  * A change's bar (pageLine.ts lnParts) from its moments (sources/videoLine.ts). sent: when a message to Claude went

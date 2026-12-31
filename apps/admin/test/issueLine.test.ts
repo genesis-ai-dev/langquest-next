@@ -48,7 +48,7 @@ describe('the states of an issue over time', () => {
     expect(states(back)).toEqual(['claude', 'you']);
   });
 
-  // Caleb Koster, 2026-12-22, on LAN-295: the bar's end said "Waits on you" while the card said that the checks run.
+  // Caleb Koster, 2026-12-22, on LAN-295: the bar's end said "Waits for you" while the card said that the checks run.
   it('is a merge from the moment it started, and waits on the developer only up to it', () => {
     const steps = [{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 }];
     const bar = (way: Way) => logic.ilLife(steps, { firstAt: at(0) }, way, NOW).segs.map((g) => [g.st, (g.s - T) / H]);
@@ -107,11 +107,11 @@ describe('the states of an issue over time', () => {
   });
 
   it('gives each part the card pill\'s words', () => {
-    for (const [why, st] of [['read', 'you'], ['new', 'nofix'], ['plan', 'proves'], ['told', 'claude'], ['merges', 'merging'], ['deploys', 'merged']] as const) {
+    for (const [why, st] of [['read', 'you'], ['new', 'nofix'], ['plan', 'proves'], ['writesAgain', 'claude'], ['merges', 'merging'], ['deploys', 'merged']] as const) {
       expect(logic.ilWayState(say(why))).toBe(st);
       expect(logic.IL_SAID[st]).toBe(say(why).pill);
     }
-    // Each answer of the rule has a state with words, and the bar waits on you when the card does.
+    // Each answer of the rule has a state with words, and the bar waits for you when the card does.
     for (const why of Object.keys(WAY_WORDS) as Why[]) {
       const st = logic.ilWayState(say(why))!;
       expect(logic.IL_SAID[st], why).toBeTruthy();
@@ -167,7 +167,7 @@ describe('the zoom', () => {
 
 // Caleb 12-16: a box over the timeline finds issues.
 describe('the find box', () => {
-  const card = 'LAN-378 Two taps on Study show "That can\'t be opened from here" Waits on you The study guide opens twice';
+  const card = 'LAN-378 Two taps on Study show "That can\'t be opened from here" Waits for you The study guide opens twice';
   it('finds an issue by its LAN number in any form', () => {
     for (const q of ['LAN-378', 'lan-378', '378', 'lan 378', '#378', '  LAN-378  ']) expect(logic.ilFound(q, card)).toBe(true);
     expect(logic.ilFound('LAN-379', card)).toBe(false);
@@ -218,19 +218,19 @@ describe('the Claimed by row', () => {
 describe('what an issue says beside its bar', () => {
   // Caleb 12-27: "The dashboard isn't clear about what action I should take here, if any."
   it('names the action when a person must act', () => {
-    expect(logic.ilNowSaid('you', { todo: 'Choose a way.', short: 'choose a way' })).toBe('Waits on you: choose a way');
-    expect(logic.ilNowSaid('you', null)).toBe('Waits on you');
+    expect(logic.ilNowSaid('you', { todo: 'Choose a way.', short: 'choose a way' })).toBe('You: choose a way');
+    expect(logic.ilNowSaid('you', null)).toBe('You');
     expect(logic.ilNowSaid('claude', { todo: 'Nothing.' })).toBe('Claude acts next');
   });
   it('says under the pointer since when, what to do, and that the problem does not show now', () => {
     expect(logic.ilTip('nofix', 'Dec 23, 4:41 AM (3 days)', { todo: 'Nothing. Claude looks.' }, true))
-      .toBe('No fix yet since Dec 23, 4:41 AM (3 days).\nWhat to do: Nothing. Claude looks.\nThe dashboard does not show this problem now, but no fix is live yet.');
-    expect(logic.ilTip('you', 'Dec 23', null, false)).toBe('Waits on you since Dec 23.');
+      .toBe('Later since Dec 23, 4:41 AM (3 days).\nWhat to do: Nothing. Claude looks.\nThe dashboard does not show this problem now, but no fix is live yet.');
+    expect(logic.ilTip('you', 'Dec 23', null, false)).toBe('You since Dec 23.');
   });
   it('says under the timeline how many wait on the admin', () => {
-    expect(logic.ilSaid(0)).toBe('No issue here waits on you. Tap an issue to open its card.');
-    expect(logic.ilSaid(1)).toContain('1 issue here waits on you');
-    expect(logic.ilSaid(6)).toContain('6 issues here wait on you');
+    expect(logic.ilSaid(0)).toBe('No issue here waits for you. Tap an issue to open its card.');
+    expect(logic.ilSaid(1)).toContain('1 issue here waits for you');
+    expect(logic.ilSaid(6)).toContain('6 issues here wait for you');
   });
 });
 

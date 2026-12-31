@@ -117,7 +117,7 @@ export function pullOf({ question, answer, needs, id }) {
       '## What people see', '', ...question.what.map((w) => `- ${open(w)}`), '',
       '## Claude\'s check', '', open(answer.why), '', ...answer.list.map((l) => `- ${open(l)}`), '',
       '## Code', '', answer.code ? open(answer.code) : 'None: the code reads these differences from `scripts/flow.json`.', ...(needs.length ? ['', ...needs.map((n) => `- ${open(n)}`)] : []), '',
-      'A developer pressed Apply on the ops dashboard\'s "Videos and issues map". This pull request merges only after a developer approves it there (docs/stage-map.md, "Make a draft the real process"). What happens to the open issues is on the map.', '',
+      'A developer pressed Apply on the ops dashboard\'s map of the videos and the issues. This pull request merges only after a developer approves it there (docs/stage-map.md, "Make a draft the real process"). What happens to the open issues is on the map.', '',
       `Launch ${id}`, '', '🤖 Generated with [Claude Code](https://claude.com/claude-code)'
     ].join('\n')
   };

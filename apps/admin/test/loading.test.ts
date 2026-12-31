@@ -3,6 +3,7 @@ import { page } from '../src/page';
 import { LOADING_SCRIPT } from '../src/pageLoading';
 import { OVERVIEW_SCRIPT } from '../src/pageOverview';
 import { SUMMARY_SCRIPT } from '../src/pageSummary';
+import { WAITS_SCRIPT } from '../src/pageWaits';
 import { DIAG_CONNECTIONS } from '../src/db';
 
 /** The page's script between two markers. */
@@ -52,7 +53,8 @@ describe('the first load shows each box loading, never an empty page', async () 
     expect(between(html, 'function partHtml(g, id, tabbed) {', '\n}')).toMatch(/if \(!s\) return head \+ skel\('lines'\)/);
     expect(SUMMARY_SCRIPT).toContain("skel('cards')");
     expect(SUMMARY_SCRIPT).not.toContain("'<p class=\"sempty\">Loading…</p>'");
-    expect(OVERVIEW_SCRIPT).toContain("skel('cards')");
+    expect(WAITS_SCRIPT).toContain("skel('cards')");
+    expect(WAITS_SCRIPT).toContain("skel('lines')");
     expect(OVERVIEW_SCRIPT).toContain("skel('lines')");
   });
 

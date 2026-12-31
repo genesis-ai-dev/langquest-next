@@ -131,18 +131,18 @@ describe('An issue that is open though its pull request ended (LAN-423, LAN-629)
   const steps = [{ at: at('16T10:37'), kind: 'merged', pr: 1186 }, { at: at('16T09:27'), kind: 'fix', pr: 1186 }];
   it.each(['merged', 'closed'])('waits on a person in every place, and no place says that its fix merges: %s', (state) => {
     const prs = [ended(state)], r = ruled(issue(423), prs, [], fix), way = logic.issueWay(r, prs, [], fix);
-    expect(way).toMatchObject({ why: 'over', tab: 'you', pill: 'Waits on you', over: 1186, pr: null });
+    expect(way).toMatchObject({ why: 'over', tab: 'you', pill: 'You', over: 1186, pr: null });
     expect(logic.claudeWork({ issues: [r], fixes: { 'LAN-423': fix } })[0]!.state).toBe('over');
     const next = logic.issueNext({ way, issue: 'LAN-423', pr: null, fix: null, notes: [] });
     expect(next).toMatchObject({ ask: { label: 'Try again' } });
     expect(next.todo).toContain('Pull request 1186 is not open now');
     expect(logic.yqAsk({ issue: 'LAN-423', title: 'T', href: '#', way, pr: null, fix, offer: '' })).toMatchObject({ ask: 'Must Claude try again?', yes: { text: next.ask!.text } });
-    expect(logic.researchWay({ ...r, decision: 'recommend', action: 'fix' })).toMatchObject({ tab: 'you', pill: ['Waits on you', 'you'], over: 1186 });
+    expect(logic.researchWay({ ...r, decision: 'recommend', action: 'fix' })).toMatchObject({ tab: 'you', pill: ['You', 'you'], over: 1186 });
     const line = steps.map((s) => ({ at: s.at, k: s.kind, pr: s.pr, ...(s.kind === 'fix' ? { dec: 'merge', ver: 'review' } : {}) }));
     expect(logic.ilLife(line, r, way, NOW, []).now).toBe('you');
   });
   it('a message to Claude goes first', () => {
-    expect(logic.issueWay(issue(423), [ended('merged')], [{ state: 'waiting' }], fix)).toMatchObject({ pill: 'Claude acts next' });
+    expect(logic.issueWay(issue(423), [ended('merged')], [{ state: 'waiting' }], fix)).toMatchObject({ pill: 'Claude reads your message' });
   });
   it('is no question while Claude writes it again, on Research as on User issues (LAN-657)', () => {
     const prs = [{ number: 1186, state: 'open', rewriting: true, issues: ['LAN-423'] }], r = ruled(issue(423), prs, [], { ...fix, decision: 'waits' });

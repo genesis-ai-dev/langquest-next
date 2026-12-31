@@ -1,6 +1,6 @@
 # User reports have their own page on the ops dashboard, and the fix team takes them first
 
-Date: 2026-11-24 · By: Caleb Koster · Status: accepted
+Date: 2026-11-24 · By: Caleb Koster · Status: partly superseded by 2026-12-31-nine-pages-and-one-name-for-who-acts-next
 
 Reason: Caleb asked (2026-11-24) for a separate page on the ops dashboard for
 the problems that people report from the app, with high priority. Before
@@ -57,3 +57,7 @@ messages fold to one line (`docs/decisions/2026-12-21-ops-dashboard-says-each-th
 Amended (2026-12-31, Caleb Koster): a problem that a person sent goes first
 only among issues of the same priority. Urgent and High issues go before it
 (`docs/decisions/2026-12-31-urgency-decides-which-fix-starts-first.md`).
+
+Amended (2026-12-31, Caleb Koster): the reports are the first tab of the page Messages, App
+reports, with a row for each report. Their card and their place in the fix team's order did not change
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

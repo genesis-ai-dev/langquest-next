@@ -29,7 +29,7 @@ import { OPS_LOOKUP_SCRIPT } from './pageOpsLookup';
  */
 export const GROUPS = [
   { id: 'lookup', title: 'Look up', src: 'An error code someone read out (E-…), an email or profile id, an install id, or an organization or language name', parts: [] },
-  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its issue. Problems a person sent go first for the fix team. Then every message as it came in, and the emails sent to contact@langquest.org', wide: true, tabs: true, parts: ['userreports', 'feedback', 'contactemails'] },
+  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its issue. Problems a person sent go first for the fix team. Then every message as it came in, and the emails sent to contact@langquest.org', wide: true, parts: ['userreports', 'feedback', 'contactemails'] },
   { id: 'userissues', title: 'User issues', src: 'What the watch for user issues filed as issues or found already fixed, each issue\'s state and the pull request that fixed it', wide: true, parts: ['userissues'] },
   { id: 'issues', title: 'Issues', src: 'ops.issues and its comments, history, links and files: every issue of the team, those Linear kept until 2026-12-22 among them (docs/issues-plan.md)', wide: true, parts: ['issues'] },
   { id: 'research', title: 'Research', src: 'What the research team looked at each week, what it found, recommends and rejected, and what the fix team fixed from it', wide: true, parts: ['research'] },
@@ -59,7 +59,7 @@ export const PART_TITLES: Record<string, string> = {
   expo: 'Phone app builds and updates (Expo)', adoption: 'Update adoption', jobs: 'Jobs', cron: 'Database timers', push: 'Push delivery and Inbox', v2: 'v2 import',
   database: 'Health', dbdetail: 'Where the space goes', supabase: 'Supabase project', cloudflare: 'Cloudflare Workers', worker: 'App Worker routes, last 24 h',
   storage: 'Storage and backups', capacity: 'Capacity and cost', support: 'Queue', feedback: 'Every message as it came in', security: 'Global Viewers and limits',
-  integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits on you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
+  integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits for you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
   userissues: 'Problems people hit', userreports: 'What people sent', contactemails: 'Emails to contact@langquest.org', forwarding: 'Who gets what', research: 'The research team', nightly: 'Nightly tests', agentruns: 'Each session', claudeplan: 'Frontier Claude plan this week',
   safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days', timings: 'The batch run', helprecordings: 'The weekly job'
 };

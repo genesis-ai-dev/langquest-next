@@ -27,6 +27,8 @@ import { ALLOWANCE } from './sources/storage';
 import { PROBLEM_DAYS, WARN_DAYS } from './sources/expiry';
 
 export const BLOCKS_CSS = String.raw`
+.nres { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .nres::before { content: ''; width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--green); } .nres.warn::before { background: var(--yellow); } .nres.bad::before { background: var(--red); }
+.sh a.more { font-size: 14px; font-weight: 600; color: var(--primary); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
 .lanes { display: grid; }
 .blane { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
 .blane:first-child { border-top: 0; padding-top: 4px; }
@@ -165,15 +167,30 @@ function nightlyView(d, now) {
   }
   return out;
 }
-/** The sentence under Nightly tests: only what the runs said. */
+/** The groups of the night tests in plain words, by the name each leaves (scripts/nightly-report.mjs). */
+const NIGHT_NAMES = [[/^Mutation tests/i, 'Mutation tests'], [/^Web UI/i, 'Web screens'], [/^Fleet/i, 'Many phones at once'], [/^iPhone/i, 'iPhone simulator'], [/^Android/i, 'Android emulator']];
+const nightName = (suite) => (NIGHT_NAMES.find(([re]) => re.test(suite)) || ['', String(suite)])[1];
+/** Each group of last night: its name, its result, a tone and its issues; the ones that broke first, then those with failed tests. */
+function nightRows(d) {
+  const rank = { bad: 0, warn: 1, ok: 2 };
+  return ((d && d.runs) || []).flatMap((r) => (r.suites || []).map((s) => ({ suite: s.suite, name: nightName(s.suite), issues: [...new Set((s.issues || []).map((i) => i.id).filter(Boolean))],
+    tone: s.broke ? 'bad' : s.failed ? 'warn' : 'ok',
+    said: s.broke ? 'Broke: ' + String(s.broke).replace(/[.]$/, '').replace(/ and left no line for this page$/, '').replace(/^./, (c) => c.toLowerCase()) : s.failed ? (s.ran > 1 && s.passed !== null ? s.ran - s.passed + ' of ' + Number(s.ran).toLocaleString('en-US') + ' failed' : 'Failed') : s.ran > 1 ? 'All ' + Number(s.ran).toLocaleString('en-US') + ' passed' : 'Passed' })))
+    .sort((a, b) => rank[a.tone] - rank[b.tone]);
+}
+/** What the night tests say, in one sentence or two: only what the runs said. */
 function nightlySay(v) {
   if (!v.total && !v.stale.length) return null;
-  const out = [];
-  if (v.total) out.push('Last night ' + v.passed + ' of ' + countOf(v.total, 'test suite', 'test suites') + ' passed.');
-  if (v.broke.length) out.push(andWords(v.broke) + ' broke.');
-  if (v.failed.length) out.push('Tests failed in ' + andWords(v.failed) + '.');
+  const out = [], b = v.broke.length, f = v.failed.length;
+  if (v.total) out.push(!b && !f ? 'Last night, all ' + v.total + ' test groups passed.' : 'Last night, ' + [b ? b + ' of ' + v.total + ' test groups broke' : '', f ? (b ? f : f + ' of ' + v.total + ' test groups') + ' had failed tests' : ''].filter(Boolean).join(' and ') + '.');
   if (v.stale.length) out.push(andWords(v.stale) + ' did not run in the last ' + NIGHT_STALE_H + ' hours.');
   return out.join(' ');
+}
+/** App reports: the open problems that people sent, and who acts on them. who(r): who acts next on a report's issue. */
+function messagesSaid(reports, who) {
+  const open = (reports || []).filter((r) => ['open', 'waiting'].includes(reportTab(r))), you = open.filter((r) => who(r) === 'you').length;
+  if (!open.length) return { tone: 'ok', text: 'No problem from people is open.' };
+  return { tone: you ? 'watch' : 'claude', text: countOf(open.length, 'problem', 'problems') + ' from people ' + (open.length === 1 ? 'is' : 'are') + ' open. ' + (you ? you + (you === 1 ? ' waits' : ' wait') + ' for you.' : 'Claude repairs ' + (open.length === 1 ? 'it' : 'them') + ' first.') };
 }
 
 /** What waits on staff (sources/ops.ts Support), and whether every count was read. The Terms promise action on a report within 24 hours. */
@@ -190,7 +207,7 @@ function supportSay(w) {
   if (w.reports) out.push(countOf(w.reports, 'content report is', 'content reports are') + ' open' + (w.late ? ', the oldest past the 24-hour promise' : '') + '.');
   // A blue check to decide is a problem of its own on the page: the verdict after this says it.
   if (out.length) return out.join(' ');
-  return w.read && !w.blue ? 'Nothing waits on staff.' : 'No content report is open.';
+  return w.read && !w.blue ? 'Nothing waits for you.' : 'No content report is open.';
 }
 
 /**
@@ -344,14 +361,27 @@ function adoptionRows(a) {
 PAGE_BLOCKS.releases = () => {
   const pipe = okData(results, 'pipeline'), code = okData(results, 'code');
   // Where each build is leads; what the stores say about the app follows it. The jobs on GitHub are in All the details.
-  return (pipe ? buildTracks(pipe) : '') +
-    (code ? block('The web app', 0, '', webRow(code)) : '') +
-    (okData(results, 'adoption') ? adoptionRows(okData(results, 'adoption')) : '') + storeBlocks();
+  const night = okData(results, 'nightly'), newest = okData(results, 'adoption') ? adoptionRows(okData(results, 'adoption')) : '', stores = storeBlocks();
+  return (pipe ? buildTracks(pipe) : '') + (night ? nightBlock(night) : '') + (newest && stores.rates ? '<div class="bpair">' + newest + stores.rates + '</div>' : newest + stores.rates) +
+    (code ? block('The web app', 0, '', webRow(code)) : '') + stores.rest;
 };
-PAGE_SAY.releases = () => {
-  const pipe = okData(results, 'pipeline'), code = okData(results, 'code');
-  return pipe || code ? releaseSay(pipe, code ? codeView(code).web : null) || null : null;
+PAGE_SAY.releases = (g, c) => {
+  const pipe = okData(results, 'pipeline'), code = okData(results, 'code'), night = okData(results, 'nightly');
+  if (!pipe && !code) return null;
+  const v = night ? nightlyView(night, Date.now()) : null, web = code ? codeView(code).web : null;
+  // The web app is said only when it is behind: in order, its own block says so.
+  const text = [releaseSay(pipe, web && web.s === 'fail' ? web : null), v ? nightlySay(v) : '', c.decide ? countOf(c.decide, 'thing waits', 'things wait') + ' for you.' : ''].filter(Boolean).join(' ') || 'No build is in review.';
+  return { tone: c.need || (v && v.broke.length) ? 'need' : c.decide || (v && (v.failed.length || v.stale.length)) ? 'watch' : 'ok', text };
 };
+/** Last night's tests: each group in plain words, its result, its issues and who acts next. All nights: the page of the tests. */
+function nightBlock(d) {
+  const rows = nightRows(d);
+  if (!rows.length) return '';
+  return '<section class="sblock"><div class="sh"><h2>Last night’s tests</h2><span class="sp"></span><a class="more" href="#g/nightly">All nights</a></div><table class="wt nights"><tbody>' + rows.map((r) => {
+    const ways = r.issues.map((i) => whoOf(ruleOf(i))).filter((w) => w.who && w.who !== 'done'), w = ways.find((x) => x.who === 'you') || ways[0] || (r.tone === 'ok' ? null : { who: 'claude' });
+    return '<tr><td class="ti"><b data-help="' + esc('Suite: ' + r.suite + '.') + '">' + esc(r.name) + '</b></td><td><span class="nres ' + r.tone + '">' + esc(r.said) + '</span></td><td>' + r.issues.map(ixIssueLink).join(', ') + '</td><td class="nw">' + (w ? whoMark(w.who, '') : '') + '</td></tr>';
+  }).join('') + '</tbody></table></section>';
+}
 
 // ---- What the stores say, on the Releases page ---------------------------------------------------
 function rateRow(label, value, line) {
@@ -363,14 +393,14 @@ function rateRow(label, value, line) {
 const starsOf = (avg) => avg === null || avg === undefined ? '' : '<span class="stars" aria-hidden="true">' + '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg)) + '</span> ';
 function storeBlocks() {
   const play = okData(results, 'googleplay'), apple = okData(results, 'appstore');
-  let out = '';
-  if (play && (play.crash || play.anr)) out += block('Android crashes and freezes against Google’s line', 0, '', '<div class="mrows">' +
+  let rates = '';
+  if (play && (play.crash || play.anr)) rates = block('Android crashes and freezes against Google’s line', 0, '', '<div class="mrows">' +
     (play.crash ? rateRow('Crashes', play.crash.userPerceived, CRASH_LINE) : '') + (play.anr ? rateRow('Freezes', play.anr.userPerceived, ANR_LINE) : '') + '</div>');
   // Each version's review state is in Where each build is, above: here only TestFlight's crash reports.
   const appleBox = apple && apple.testflightCrashes && apple.testflightCrashes.week ? block('TestFlight', 0, '', '<p class="sempty">Crash reports in 7 days: ' + num(apple.testflightCrashes.week) + '</p>') : '';
   const rev = (r, name) => r ? '<div class="fact' + (r.lowWeek ? ' warn' : '') + '"><b>' + starsOf(r.average) + (r.average === null ? '–' : esc(Number(r.average).toFixed(1))) + '</b><span>' + esc(name) + (r.count ? ', ' + num(r.count) + ' reviews' : '') + (r.lowWeek ? ' · ' + num(r.lowWeek) + ' low this week' : '') + '</span></div>' : '';
   const reviews = (play && play.reviews) || (apple && apple.reviews) ? block('Reviews', 0, '', '<div class="facts">' + rev(play && play.reviews, 'Google Play') + rev(apple && apple.reviews, 'App Store') + '</div>') : '';
-  return out + (appleBox || reviews ? '<div class="bpair">' + appleBox + reviews + '</div>' : '');
+  return { rates, rest: appleBox && reviews ? '<div class="bpair">' + appleBox + reviews + '</div>' : appleBox + reviews };
 }
 
 // ---- People and organizations --------------------------------------------------------------
@@ -385,6 +415,19 @@ PAGE_BLOCKS.people = () => {
     fact(d.globalViewers.active, 'Global Viewers') + (d.accounts.suspended ? fact(d.accounts.suspended, 'suspended accounts') : '') + '</div>');
 };
 
+PAGE_SAY.phones = (g, c) => {
+  const d = okData(results, 'clients'), crash = healthRow('clients', 'crashes');
+  if (!d || c.loading) return null;
+  const n = crash ? crash.h.value : null;
+  const text = [c.need ? countOf(c.need, 'problem is', 'problems are') + ' urgent.' : '', n === null ? '' : n ? countOf(n, 'crash', 'crashes') + ' yesterday.' : 'No crash yesterday.',
+    c.off14 === null || c.off14 === undefined ? '' : c.off14 ? countOf(c.off14, 'number is out of its', 'numbers are out of their') + ' usual range.' : 'Every number is in its usual range.', c.decide ? countOf(c.decide, 'thing waits', 'things wait') + ' for you.' : ''].filter(Boolean).join(' ');
+  return text ? { tone: c.need ? 'need' : c.decide || n ? 'watch' : 'ok', text } : null;
+};
+PAGE_SAY.people = (g, c) => {
+  const r = healthRow('people', 'active_accounts');
+  if (!r || r.h.value === null) return null;
+  return countOf(r.h.value, 'person', 'people') + ' used LangQuest yesterday.' + ({ normal: ' That is normal.', high: ' That is more than usual.', low: ' That is fewer than usual.' }[r.h.said] || '');
+};
 // ---- Work safety -------------------------------------------------------------------------------
 PAGE_BLOCKS.safety = () => {
   const v = nearbyView(okData(results, 'nearby'));
@@ -446,21 +489,14 @@ function issueCounts() {
   const ways = (d.issues || []).map((r) => claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims));
   return { d, count: issueTabs(ways, null, unlistedIssues(d)).count, you: decisions(ways) };
 }
-PAGE_BLOCKS.userissues = () => {
-  const c = issueCounts();
-  return c && c.d.issues && c.d.issues.length ? tabStrip('Where the issues are, 90 days', 'itab', ISSUE_TABS, c.count, 'you') : '';
-};
 // ---- User reports (pageReports.ts): the open problems people sent, before the counts ----------------
 function reportsData() { return okData(results, 'userreports'); }
 // Each open problem a person sent is a row that needs a person: the menu, the sentence and the page count them.
 PAGE_NEED.userreports = () => { const d = reportsData(); return d ? reportsOpen(d.reports) : 0; };
 PAGE_YOU.userissues = () => { const c = issueCounts(); return c ? c.you : null; };
-PAGE_SAY.userissues = () => {
-  const c = issueCounts();
-  if (!c) return null;
-  // What waits on you is the page's count (PAGE_YOU), said once after this.
-  const open = c.count.all - c.count.closed;
-  return (open ? countOf(open, 'problem is', 'problems are') + ' open.' : 'No problem is open.') + (c.d.last ? ' The watch last looked ' + ago(c.d.last.at) + '.' : '');
+PAGE_SAY.userreports = (g, c) => {
+  const d = reportsData();
+  return d && !c.loading ? messagesSaid(d.reports, (r) => (r.issue ? whoOf(ruleOf(r.issue)).who : 'claude')) : null;
 };
 
 // ---- Research --------------------------------------------------------------------------------
@@ -479,7 +515,7 @@ PAGE_SAY.research = () => {
   const c = researchCounts();
   if (!c) return null;
   const rep = c.rep;
-  // What waits on you is said by the page's problems (the verdict after this), so it is not said twice.
+  // What waits for you is said by the page's problems (the verdict after this), so it is not said twice.
   return (rep && rep.counts ? 'The newest report, ' + ago(rep.at) + ', found ' + countOf(rep.counts.found, 'thing', 'things') + '.' : rep ? 'The newest report is from ' + ago(rep.at) + '.' : 'No report yet.') +
     (rep && rep.lead === 'failed' ? ' The lead’s check failed.' : '');
 };
@@ -490,7 +526,7 @@ PAGE_BLOCKS.support = () => {
   if (!w) return '';
   const fact = (n, label, warn) => n === null ? '' : '<div class="fact' + (warn ? ' warn' : '') + '"><b>' + esc(num(n)) + '</b><span>' + esc(label) + '</span></div>';
   const s = okData(results, 'support');
-  return block('Waits on staff', 0, '', '<div class="facts">' +
+  return block('What people ask of the team', 0, '', '<div class="facts">' +
     fact(w.reports, w.late ? 'content reports open, past 24 hours' : 'content reports open', w.late) +
     fact(w.blue, 'blue checks to decide', w.blue > 0) + fact(s.reports.resolvedWeek, 'reports closed this week') + fact(s.suspended.total, 'suspended accounts') + '</div>');
 };
@@ -502,7 +538,7 @@ PAGE_BLOCKS.tutorials = () => {
   if (!d) return '';
   const t = videoTabs(d, null);
   const langs = (d.languages || []).length ? block('Each language', 0, '', '<div class="wchips">' + d.languages.map((l) =>
-    // A paused language with something that waits on you (Tagalog's empty channel) shows it, not only the pause.
+    // A paused language with something that waits for you (Tagalog's empty channel) shows it, not only the pause.
     '<span class="lchip' + (l.issues ? ' warn' : !l.nightly ? ' off' : ' ok') + '" data-help="' + esc((!l.nightly ? 'Filming is paused.' + (l.issues ? ' ' : '') : '') + (l.issues ? countOf(l.issues, 'thing waits', 'things wait') + ' on you.' : l.nightly ? 'Every video is in order.' : '')) + '">' +
     esc(l.language) + (l.issues ? ' · ' + num(l.issues) : '') + '</span>').join('') + '</div>') : '';
   const stages = videoStagesHtml(d);

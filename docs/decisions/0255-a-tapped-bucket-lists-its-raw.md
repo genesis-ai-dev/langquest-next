@@ -32,3 +32,7 @@ must show the same records the bar counted. Decided:
 Reverse if: a bucket's list passes 500 ms (add an index for that number), or
 the two copies of a filter drift often enough that `daily_compute` should
 read its filters from `diag.detail_filters` too.
+
+Amended (2026-12-31, Caleb Koster): the dashboard no longer draws the small 14-day
+pictures beside a line, so the Worker's read `/ops/api/glance` is gone. The database's `diag.ops_glance` stays
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

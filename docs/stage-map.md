@@ -2,7 +2,7 @@
 
 Kind: reference
 
-The page **Videos and issues map** of the ops dashboard (`#stages`,
+The **Map** of the ops dashboard, a tab of Issues and of Claude's work (`#stages`,
 `docs/admin.md`) shows every stage a tutorial video or an issue of the app
 goes through, with what waits at each stage now. An admin can change the map
 as a draft, by hand or by telling Claude. The first map is the approved flow,

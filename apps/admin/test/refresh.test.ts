@@ -20,7 +20,7 @@ describe('the five-minute refresh keeps the page still', async () => {
 
   it('keeps every answer, chart and status on the page until its new answer comes', () => {
     expect(load).not.toMatch(/delete results\[/);
-    expect(load).not.toMatch(/glanceData = null|fixData = null/);
+    expect(load).not.toMatch(/fixData = null/);
     expect(load).not.toMatch(/Loading…/);
     // renderHist draws each chart as "Loading…" first: a refresh draws over the old charts (refreshCharts).
     expect(load).not.toMatch(/renderHist\(/);
@@ -30,7 +30,7 @@ describe('the five-minute refresh keeps the page still', async () => {
   it('draws a section, the attention list, the Overview and a chart over the old one in place', () => {
     expect(between(html, 'function show(id, s) {', '\nfunction attention()')).toMatch(/redraw\(\$\('body-' \+ g\.id\)/);
     expect(between(html, 'function attention() {', '\n/** The CLI')).toMatch(/redraw\(\$\('attention-list'\)/);
-    for (const box of ['start-you', 'start-tiles', 'start-own', 'start-decide', 'start-way', 'start-watch']) {
+    for (const box of ['start-tiles', 'start-own', 'start-urgent', 'start-way', 'start-watch']) {
       expect(OVERVIEW_SCRIPT).toContain(`redraw($('${box}')`);
       expect(OVERVIEW_SCRIPT).not.toContain(`$('${box}').innerHTML`);
     }
@@ -57,7 +57,7 @@ describe('what a load asks the Worker for', async () => {
     const nothing = () => {};
     const load = new Function('api', 'results', 'show', '$', 'refreshCharts', 'rlineLoad', 'ilLoad', 'stagesLoad', 'rlineRedraw', 'renderStart', 'attention',
       'takeNavHist', 'takeResolves', 'takeQuestions', 'takeMine', 'Date',
-      `let loading = false, loadAgain = false, glanceData = null, fixData = null;\n${script}\nreturn load;`)(
+      `let loading = false, loadAgain = false, fixData = null;\n${script}\nreturn load;`)(
       answer, results, (id: string, s: unknown) => { results[id] = s; }, () => ({}), nothing, nothing, nothing, nothing, nothing, nothing, nothing,
       nothing, nothing, nothing, nothing, Object.assign(function () { return { toLocaleTimeString: () => '' }; }, { now, parse: Date.parse })) as (fresh: boolean) => Promise<void>;
     return async (fresh = false) => { calls.length = 0; await load(fresh); return calls.map((c) => c.replace('/ops/api/', '')); };

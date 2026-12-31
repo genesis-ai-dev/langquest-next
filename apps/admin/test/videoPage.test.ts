@@ -47,7 +47,7 @@ describe('the tabs of the Tutorial videos page', () => {
     // The last thing answered: the tab stays, and says that nothing waits.
     expect(logic.videoTabs(board(), 'you').tab).toBe('you');
     expect(logic.videoTabs(board({ admin: [card('reply', 'you')] }), 'nonsense').tab).toBe('you');
-    expect(logic.VIDEO_TABS.map((t) => t[1])).toEqual(['Waits on you', 'Automatic', 'All videos', 'Changes made', 'Timeline', 'YouTube use']);
+    expect(logic.VIDEO_TABS.map((t) => t[1])).toEqual(['Waits for you', 'Automatic', 'All videos', 'Changes made', 'Timeline', 'YouTube use']);
   });
 });
 

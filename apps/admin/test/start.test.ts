@@ -10,7 +10,7 @@ import { WAY_WORDS } from '../src/wayWords';
 import type { IssueWay } from '../../../server/issueWay';
 import { WAY_JS } from './ruled';
 import { SUMMARY_SCRIPT } from '../src/pageSummary';
-import { detailAsk, GLANCE, METRICS, PART_IDS } from '../src/sources/history';
+import { detailAsk, METRICS, PART_IDS } from '../src/sources/history';
 
 /** The start page's pure helpers, as the page runs them (pageStart.ts START_LOGIC). */
 const logic = new Function(`${WAY_JS} ${START_LOGIC}; return { splitAlert, startPlan, storeWaits, claudeWork, claudeQueue, claudeLine, whyInOrder, nextRunAt, rangeTotal, bucketEnd, runSquares, chartSeries, totalOf, longTime };`)() as {
@@ -53,8 +53,7 @@ describe('the Overview, what needs you first', () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     // The parts lead (their lines, pictures and numbers), and the charts over the range come after them.
     expect(html).toContain(`'<div class="body" id="body-' + s.id + '"></div><div class="hist" id="hist-' + s.id + '" hidden></div></section>'`);
-    // The menu has a line for each section (pageShell.ts); the page of all of them keeps its address, with no line.
-    expect(html).toContain("navLine('#g/' + id, id, titleOf(id)");
+    // Each section is on a page of the menu (shell.test.ts); the page of all of them keeps its address, with no line.
     expect(html).toContain("if (h === 'all') return { name: 'all' };");
   });
 
@@ -221,14 +220,6 @@ describe('the Overview, what needs you first', () => {
     }
   });
 
-  it('draws a number for each section it names, from a part that section has', () => {
-    for (const [group, g] of Object.entries(GLANCE)) {
-      const section = GROUPS.find((s) => s.id === group);
-      expect(section, group).toBeTruthy();
-      expect((section!.parts as readonly string[]).includes(g.part), `${group} has ${g.part}`).toBe(true);
-      expect(METRICS[g.part]?.[g.metric], `${g.part}.${g.metric}`).toBeTruthy();
-    }
-  });
 });
 
 describe('a tapped bucket', () => {
@@ -259,7 +250,7 @@ describe('a tapped bucket', () => {
   });
 });
 
-describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
+describe('GET /ops/api/resolves and /ops/api/<part>/detail', () => {
   const env = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'anon', DIAG: { connectionString: 'postgresql://x@127.0.0.1:1/p' } };
   const signedIn = (async (url: RequestInfo | URL) => String(url).endsWith('get_user_state')
     ? Response.json({ globalViewer: 'on' }) : Response.json({ id: 'p1' })) as typeof fetch;
@@ -281,7 +272,7 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
   it('says when the database cannot answer, without its address', async () => {
     forgetSignIns();
     vi.stubGlobal('fetch', signedIn);
-    for (const path of ['/ops/api/glance', `/ops/api/clients/detail?metric=errors&${day}`]) {
+    for (const path of ['/ops/api/resolves', `/ops/api/clients/detail?metric=errors&${day}`]) {
       const r = await get(path);
       expect(r.status, path).toBe(502);
       expect(JSON.stringify(await r.json())).not.toContain('postgresql://');
@@ -292,7 +283,7 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
   it('asks for a sign-in first, like every other call', async () => {
     forgetSignIns();
     vi.stubGlobal('fetch', (async () => new Response('{}', { status: 401 })) as typeof fetch);
-    expect((await get('/ops/api/glance', 'stale')).status).toBe(401);
+    expect((await get('/ops/api/resolves', 'stale')).status).toBe(401);
     expect((await get(`/ops/api/clients/detail?metric=errors&${day}`, 'stale')).status).toBe(401);
     vi.unstubAllGlobals();
   });
@@ -307,18 +298,18 @@ describe('GET /ops/api/start: the small reads in one call', () => {
       return text.includes('ops_line_resolves') ? null : { from: text };
     }) as never;
     const d = await smallReads(query, 'person-1');
-    expect(Object.keys(d).sort()).toEqual(['glance', 'mine', 'questions', 'resolves']);
+    expect(Object.keys(d).sort()).toEqual(['mine', 'questions', 'resolves']);
     expect(d.resolves).toBeNull();
     expect(asked.find(([text]) => text.includes('ops_mine'))?.[1]).toEqual(['person-1']);
   });
 });
 
 describe('a long page shows one list at a time (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md)', () => {
-  it('puts the parts of User reports and Tutorial videos behind tabs on their own page, and every part on All sections', async () => {
-    expect(GROUPS.filter((g) => 'tabs' in g && g.tabs).map((g) => g.id)).toEqual(['userreports', 'tutorials']);
+  it('puts the parts of Tutorial videos behind tabs on their own page, and every part on All sections', async () => {
+    expect(GROUPS.filter((g) => 'tabs' in g && g.tabs).map((g) => g.id)).toEqual(['tutorials']);
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     expect(html).toContain("const tabbed = (g) => Boolean(g.tabs) && view().name === 'group';");
-    expect(html).toContain("tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join('')");
+    expect(html).toContain("tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container' && p !== lead && !(lead && p === 'contactemails')).map((p) => partHtml(g, p)).join('')");
     // A link to a card opens the first part, where the page's list is.
     expect(START_SCRIPT).toContain("if (v.name === 'group' && v.card) delete partTab[v.id];");
   });

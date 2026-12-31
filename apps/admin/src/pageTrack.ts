@@ -59,7 +59,7 @@ export const TRACK_LOGIC = String.raw`
 /** A run of the watch ends within 70 minutes (the fix job's limit is 40): a message taken longer ago waits for the next one. */
 const TRACK_RUN_MS = 70 * 60000;
 /** What a dot's state means to the reader, for those who do not see colours. */
-const TRACK_STATE_SAID = { done: 'done', now: 'happens now', wait: 'waits', you: 'waits on you', failed: 'failed', next: 'not yet' };
+const TRACK_STATE_SAID = { done: 'done', now: 'happens now', wait: 'waits', you: 'waits for you', failed: 'failed', next: 'not yet' };
 /**
  * The message that waits for Claude's answer: the newest of the card's messages, while it is being sent, waits, is
  * worked on, was not sent, or got no answer from two runs (stopped, for 3 days). Null when Claude answered it. One
@@ -162,7 +162,7 @@ function trackMerge(dots, o, { pr, way, merged, open, live, now }) {
   // It merges by itself after a time: it waits for that time, never for a person.
   else if (open && way.why === 'day') { const at = way.later && mergesDay(way.later, now); dots.push({ key: 'merge', words: 'Merge', sub: at ? 'by itself, ' + at.join(', ') : 'at the next run of the watch', state: 'wait' }); }
   else if (open && way.tab !== 'you') dots.push({ key: 'merge', words: 'Merge', sub: way.why === 'again' ? 'Claude writes the fix again first' : way.why === 'told' ? '' : 'Claude starts it', state: 'wait' });
-  else if (open) dots.push({ key: 'merge', words: 'Merge', sub: pr.draft ? 'draft waits on your yes' : 'waits on your yes', state: 'you' });
+  else if (open) dots.push({ key: 'merge', words: 'Merge', sub: pr.draft ? 'draft waits for your yes' : 'waits for your yes', state: 'you' });
   // The checks, before the merge queue merges it.
   if (merged) dots.push({ key: 'checks', words: 'Checks passed', sub: '', state: 'done' });
   else if (open && pr.conflict) dots.push({ key: 'checks', words: 'Checks', sub: '', state: 'next' });

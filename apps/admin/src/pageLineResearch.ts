@@ -23,7 +23,7 @@ export const RSL_CSS = String.raw`
 /** Pure: an item's bar. Uses pageIssueLine.ts ilAfter for what an issue's step means. Tested in apps/admin/test/line.test.ts. */
 export const RSL_LOGIC = String.raw`
 /** The words of each state, the words of each end, and the order of the legend. */
-const RSL_STATES = { team: 'Waits on the fix team', you: 'Waits on you', claude: 'Claude acts next', proves: 'Claude proves the cause', merging: 'Merges when checks pass', watch: 'Claude watches it' };
+const RSL_STATES = { team: 'Claude takes it at its turn', you: 'You', claude: 'Claude acts next', proves: 'Claude proves the cause', merging: 'Check runs, then it merges', watch: 'Claude watches it' };
 const RSL_ENDS = { fixed: 'Fixed', reject: 'Rejected' };
 /** What an issue line state (pageIssueLine.ts ilAfter) is on this page. */
 const RSL_FROM_IL = { nofix: 'team', claude: 'claude', proves: 'proves', you: 'you', merging: 'merging', merged: 'fixed', closed: 'fixed', canceled: 'reject' };

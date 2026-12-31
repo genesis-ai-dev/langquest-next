@@ -6,7 +6,7 @@ import { RESEARCH_LOGIC } from '../src/pageResearch';
 import { ruled, WAY_JS } from './ruled';
 
 // A repair that merges by itself after one day (docs/decisions/2026-12-31-one-list-with-all-the-questions.md): the line
-// in its pull request says when, and every page says the time and has the button that stops it, never "Waits on you".
+// in its pull request says when, and every page says the time and has the button that stops it, never "Waits for you".
 
 type Row = Record<string, unknown>;
 type Way = Row & { why: string; tab: string; pill: string; pr: Row | null; later?: string };
@@ -39,7 +39,7 @@ describe('a repair that Claude writes again after the daily check', () => {
 describe('a repair that merges by itself after one day', () => {
   it('waits on nobody: Claude acts next, with the time in the reader\'s clock and Stop it', () => {
     const way = wayOf(pr());
-    expect(way).toMatchObject({ why: 'day', tab: 'claude', pill: 'Merges by itself', later: MERGES });
+    expect(way).toMatchObject({ why: 'day', tab: 'claude', pill: 'Check runs', later: MERGES });
     const next = logic.issueNext({ way, pr: pr(), fix, notes: [], issue: 'LAN-1', now: NOW });
     expect(next.todo).toBe('Nothing. Pull request 41 merges tomorrow at 9:00 PM. Tap Stop it to keep it.');
     expect(next.ask).toEqual({ label: 'Stop it', text: 'Stop it. Wait for my yes.' });
@@ -57,20 +57,20 @@ describe('a repair that merges by itself after one day', () => {
   });
 
   it('is an ordinary question once a person stopped it', () => {
-    expect(wayOf(pr(), { decision: 'waits', reason: 'instruction', pr: 41 })).toMatchObject({ why: 'read', tab: 'you', pill: 'Waits on you' });
+    expect(wayOf(pr(), { decision: 'waits', reason: 'instruction', pr: 41 })).toMatchObject({ why: 'read', tab: 'you', pill: 'You' });
   });
 
   it('that cannot merge is Claude\'s to repair when the team made it, and a question when another did', () => {
     expect(wayOf(pr({ conflict: true }))).toMatchObject({ why: 'repairs', tab: 'claude', pill: 'Claude repairs it' });
     expect(wayOf(pr({ conflict: true, team: false }))).toMatchObject({ why: 'stuck', tab: 'you' });
     // With automatic merge on, the checks decide, not the day.
-    expect(wayOf(pr({ autoMerge: true }))).toMatchObject({ why: 'merges', pill: 'Merges when checks pass' });
+    expect(wayOf(pr({ autoMerge: true }))).toMatchObject({ why: 'merges', pill: 'Check runs' });
   });
 
   it('is the same on Research, on a line of another page and on the timeline', () => {
     const item = { decision: 'recommend', action: 'ask', issue: 'LAN-1' };
-    expect(logic.researchWay(ruled(item, [pr()], [], fix), [])).toMatchObject({ tab: 'team', pill: ['Merges by itself', 'claude'], later: MERGES });
-    expect(logic.lineWay({ state: 'open', issues: ['LAN-1'] }, wayOf(pr()))).toMatchObject({ pill: ['Merges by itself', 'claude'] });
+    expect(logic.researchWay(ruled(item, [pr()], [], fix), [])).toMatchObject({ tab: 'team', pill: ['Check runs', 'claude'], later: MERGES });
+    expect(logic.lineWay({ state: 'open', issues: ['LAN-1'] }, wayOf(pr()))).toMatchObject({ pill: ['Check runs', 'claude'] });
     expect(logic.ilWayState(wayOf(pr()))).toBe('merging');
   });
 });

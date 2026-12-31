@@ -24,7 +24,7 @@ export function parseTeamAsk(input: unknown): TeamAsk | null {
 }
 
 export const teamAskDescription = (text: string) => [
-  'An admin asked for this in the chat with Claude on the ops dashboard\'s page "Videos and issues map", and sent it to the fix team from there.',
+  'An admin asked for this in the chat with Claude on the ops dashboard\'s map of the videos and the issues, and sent it to the fix team from there.',
   text.split('\n').map((l) => `> ${l}`).join('\n'),
   'The page: `apps/admin/map` and `apps/admin/src/pageStageMap.ts` (`docs/stage-map.md`; `npm run build:map` after a change in `apps/admin/map`).'
 ].join('\n\n');

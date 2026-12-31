@@ -55,7 +55,7 @@ const RESEARCH_KINDS = { vulnerability: 'Security hole', upgrade: 'New version',
 const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 const WEEK_DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
 /** The tabs of the page's list, in order. */
-const RESEARCH_TABS = [['you', 'Waits on you'], ['team', 'For the fix team'], ['fixed', 'Fixed'], ['watch', 'Watching'], ['reject', 'Rejected'], ['all', 'All']];
+const RESEARCH_TABS = [['you', 'Waits for you'], ['team', 'Claude'], ['fixed', 'Fixed'], ['watch', 'Watching'], ['reject', 'Rejected'], ['all', 'All']];
 
 /**
  * Where one item is: its tab and its pill, in the words of this page. The page decides nothing here: the server's one
@@ -151,7 +151,7 @@ function researchMap(rep, team, waiting) {
     ['5 · Then', [
       node('This report', c ? num(c.found) + ' found' : 'each week'),
       node('Fix team', c ? num(c.toFix) + ' to fix and test' : 'fixes and tests'),
-      node('Your choice', num(waiting) + ' wait now', waiting ? 'you' : '')
+      node('You', num(waiting) + ' wait for you', waiting ? 'you' : '')
     ]]
   ];
   return '<div class="rmap" role="img" aria-label="How the research team works, from the facts to this report">' + cols.map(([t, nodes]) => '<div class="col"><span>' + esc(t) + '</span>' + nodes.join('') + '</div>').join('') + '</div>';
@@ -262,7 +262,7 @@ function researchHtml(raw) {
   const stats = '<div class="stats">' +
     stat(rep && rep.counts ? num(rep.counts.found) : '–', 'found', '', rep ? 'the day\'s report' : '') +
     stat(num(recommended), 'recommended', '', '90 days') +
-    stat(num(waiting), 'wait on you', waiting ? 'warn' : '', NOW) +
+    stat(num(waiting), 'wait for you', waiting ? 'warn' : '', NOW) +
     stat(num(fixed30), 'fixed', '', '30 days') +
     stat(num(t.count.reject), 'rejected or closed with no fix', '', '90 days') + '</div>';
   return researchHead(d.reports, rep) + stats + researchMap(rep, team, waiting) +

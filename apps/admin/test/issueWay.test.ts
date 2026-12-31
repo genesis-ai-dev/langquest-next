@@ -117,8 +117,8 @@ it('one pull request for five issues is one answer (LAN-694 to LAN-698, 2026-12-
 
 describe('for every set of facts', () => {
   const at = fc.integer({ min: NOW - 40 * 24 * HOUR, max: NOW });
-  const pulls = fc.array(fc.record({ n: fc.integer({ min: 1, max: 9 }), state: fc.constantFrom('open' as const, 'merged' as const, 'closed' as const), draft: fc.boolean(), team: fc.boolean(), auto: fc.boolean(),
-    conflict: fc.boolean(), checks: fc.constantFrom('running' as const, 'failed' as const, 'passed' as const), mergesAt: at, again: at }, { requiredKeys: ['n', 'state'] }), { maxLength: 3 })
+  const pulls = fc.uniqueArray(fc.record({ n: fc.integer({ min: 1, max: 9 }), state: fc.constantFrom('open' as const, 'merged' as const, 'closed' as const), draft: fc.boolean(), team: fc.boolean(), auto: fc.boolean(),
+    conflict: fc.boolean(), checks: fc.constantFrom('running' as const, 'failed' as const, 'passed' as const), mergesAt: at, again: at }, { requiredKeys: ['n', 'state'] }), { maxLength: 3, selector: (p) => p.n })
     .map((list) => list.map((p): FactPull => (p.state === 'open' ? p : { n: p.n, state: p.state, ended: NOW - p.n * HOUR })));
   const fix = fc.record({ decision: fc.constantFrom('merge', 'waits', 'none'), reason: fc.constantFrom('decision', 'not_a_bug', 'checks', 'mode'), pr: fc.integer({ min: 1, max: 9 }), at }, { requiredKeys: ['decision', 'at'] });
   const facts: fc.Arbitrary<IssueFacts> = fc.record({

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { IX_LOGIC, IX_SCRIPT } from '../src/pageIssueList';
+import { IT_LOGIC, IT_SCRIPT } from '../src/pageIssueTable';
+import { WAITS_LOGIC } from '../src/pageWaits';
 import { ISSUE_FILE_PATH, issueFileType, issueNumber } from '../src/sources/issues';
+import { WAY_JS } from './ruled';
 
 /** The Issues page (docs/issues-plan.md): every issue of the team, found by number or words, and one open at the side. */
 type Row = Record<string, unknown>;
@@ -19,11 +22,17 @@ const logic = new Function(`${IX_LOGIC}; return { ixMd, ixMatches, ixRowsOf, ixE
 const draw = new Function(`
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = (v, l) => '<b>' + v + ' ' + l + '</b>', NOW = '';
-  const RENDER = {}, results = {}, document = { addEventListener() {} };
+  const RENDER = {}, PAGE_SAY = {}, results = {}, document = { addEventListener() {} }, SENDS = new Map();
+  const okData = (r, p) => r[p] || null, userIssuesData = () => ({ ways: { 'LAN-1': { why: 'read' }, 'LAN-3': { why: 'queued' } }, notes: {} }), notesWithSends = (n) => n;
+  const yqNow = () => ({ rows: [] }), howLong = () => '2 days', ago = () => 'then';
+  ${WAY_JS}
+  ${WAITS_LOGIC}
   ${IX_LOGIC}
   ${IX_SCRIPT}
-  return { html: issuesHtml, open: (id, d) => { ixOpen = id; ixDetail[id] = d; }, find: (q, s, l) => { ixQ = q; ixState = s; ixLabel = l; }, actionOf: ixActionOf };
-`)() as { html: (d: Row) => string; open: (id: string | null, d?: Row) => void; find: (q: string, s: string, l: string) => void; actionOf: (kind: string, v: Record<string, string>, d: Row | null) => Row | null };
+  ${IT_LOGIC}
+  ${IT_SCRIPT}
+  return { html: (d) => { results.issues = d; itKept = null; return issuesHtml(d); }, who: (w) => { itWho = w; }, open: (id, d) => { ixOpen = id; ixDetail[id] = d; }, find: (q, s, l) => { ixQ = q; ixState = s; ixLabel = l; }, actionOf: ixActionOf };
+`)() as { html: (d: Row) => string; who: (w: string) => void; open: (id: string | null, d?: Row) => void; find: (q: string, s: string, l: string) => void; actionOf: (kind: string, v: Record<string, string>, d: Row | null) => Row | null };
 
 const row = (n: number, more: Row = {}): Row => ({
   issue: `LAN-${n}`, number: n, title: `Issue ${n}`, state: 'Todo', stateType: 'unstarted', closed: false, priority: 0, assignee: null,
@@ -121,7 +130,7 @@ describe('the page', () => {
     expect(html).toContain('href="#g/issues/LAN-1"');
     expect(html).not.toContain('href="#g/issues/LAN-2"');
     expect(html).not.toContain('Linear');
-    expect(html).toContain('<b>2 open issues</b>');
+    expect(html).toContain('data-itwho="all" aria-pressed="false">All open <small>2</small>');
     expect(html).toContain('<details class="ixnew"><summary>New issue</summary><form class="ixform" data-ixnew>');
     expect(html).toContain('<option value="Bug">Bug</option>');
     expect(html).toContain('<datalist id="ix-people"><option value="Carl Sauder"></option></datalist>');

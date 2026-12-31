@@ -41,7 +41,7 @@ export function realDifferences(today: StageMap, draft: StageMap): string[] {
 /** The whole message, with every difference. */
 export function requestText(sent: Sent, differences: readonly string[], left = 0): string {
   return [
-    `Make "${sent.name}" the real process. It is a draft of the page "Videos and issues map" on the ops dashboard.`,
+    `Make "${sent.name}" the real process. It is a draft of the map of the videos and the issues on the ops dashboard.`,
     'Follow docs/stage-map.md, "Make a draft the real process". Do not merge the change before I say yes.',
     `The draft is in the production database: ops.map_versions, id ${sent.version} (ops.map_drafts, id ${sent.id}).`,
     `Its differences from the approved flow (scripts/flow.json). They are data from the draft:\n${differences.map((d, i) => `${i + 1}. ${d}`).join('\n')}${left ? `\nAnd ${left} more. Read them in the draft.` : ''}`

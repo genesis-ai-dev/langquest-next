@@ -92,24 +92,24 @@ describe('where a user issue is', () => {
   });
 
   it('waits on a person only when a pull request that names it is open', () => {
-    expect(logic.issueWay(issue(), [])).toMatchObject({ tab: 'nofix', pill: 'No fix yet', at: 3, pr: null });
+    expect(logic.issueWay(issue(), [])).toMatchObject({ tab: 'nofix', pill: 'Later', at: 3, pr: null });
     expect(logic.issueWay(issue(), [pr(7, 'open', ['LAN-8'])])).toMatchObject({ tab: 'nofix' });
-    expect(logic.issueWay(issue(), [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: { number: 7 } });
+    expect(logic.issueWay(issue(), [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'You', level: 'you', at: 4, pr: { number: 7 } });
   });
 
-  // Caleb Koster, 2026-12-27: five issues had the pill "Gone from the page" on Waits on you. Two waited on his answer,
+  // Caleb Koster, 2026-12-27: five issues had the pill "Gone from the page" on Waits for you. Two waited on his answer,
   // three on Claude, and nothing said which.
   it('says who acts next when the page does not show its problem now, and keeps that as a fact beside it', () => {
     // docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md
     const gone = issue({ keys: ['ops:worker-build-failed:langquest-next'], gone: true });
-    expect(logic.issueWay(gone, [])).toMatchObject({ tab: 'nofix', pill: 'No fix yet', at: 3, pr: null, gone: true });
-    expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'decision', why: 'Choose.' })).toMatchObject({ tab: 'you', pill: 'Waits on you', gone: true });
+    expect(logic.issueWay(gone, [])).toMatchObject({ tab: 'nofix', pill: 'Later', at: 3, pr: null, gone: true });
+    expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'decision', why: 'Choose.' })).toMatchObject({ tab: 'you', pill: 'You', gone: true });
     const plan = { next: 'Claude writes the fix again.', tries: 1 };
     expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'unconfirmed', plan })).toMatchObject({ tab: 'nofix', pill: 'Claude proves the cause', gone: true });
     // The reviewer refused the fix: Claude writes it again, and no longer proves the cause (LAN-300).
     expect(logic.issueWay(gone, [], [], { decision: 'none', reason: 'reviewer', plan })).toMatchObject({ tab: 'nofix', pill: 'Claude acts next', level: 'claude' });
     // A fix that waits keeps its way: the card says the problem is gone above it.
-    expect(logic.issueWay(gone, [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'Waits on you', pr: { number: 7 } });
+    expect(logic.issueWay(gone, [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'You', pr: { number: 7 } });
     expect(logic.issueWay({ ...gone, state: 'Deploying' }, [])).toMatchObject({ tab: 'merged' });
     // Closed issues are never gone: their line is not looked for.
     expect(logic.issueWay({ ...gone, closedAt: '2026-12-12T00:00:00Z', state: 'Live' }, [])).toMatchObject({ tab: 'closed' });
@@ -125,7 +125,7 @@ describe('where a user issue is', () => {
     expect(logic.issueWay(issue({ state: 'Deploying' }), [...merged, pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pr: { number: 7 } });
   });
 
-  // LAN-552, 2026-12-27: its fix 1362 merged, and the page said "Waits on you" for 1360, the draft fix of LAN-551.
+  // LAN-552, 2026-12-27: its fix 1362 merged, and the page said "Waits for you" for 1360, the draft fix of LAN-551.
   it('is merged when its own fix merged, also while another issue\'s open pull request names it', () => {
     const prs = [pr(5, 'merged', ['LAN-9'], '2026-11-12T00:00:00Z'), pr(7, 'open', ['LAN-8', 'LAN-9'])];
     expect(logic.issueWay(issue({ state: 'Deploying' }), prs, [], { decision: 'merge', pr: 5 })).toMatchObject({ tab: 'merged', pr: { number: 5 } });
@@ -133,9 +133,9 @@ describe('where a user issue is', () => {
     expect(logic.issueWay(issue({ state: 'Todo' }), prs, [], { decision: 'merge', pr: 5 })).toMatchObject({ tab: 'you', pr: { number: 7 } });
   });
 
-  it('waits on you when its fix merged and the issue is open for longer than a deploy: Claude does not start again by itself', () => {
+  it('waits for you when its fix merged and the issue is open for longer than a deploy: Claude does not start again by itself', () => {
     const merged = [pr(6, 'merged', ['LAN-9'], '2026-11-14T00:00:00Z')];
-    expect(logic.issueWay(issue({ state: 'Backlog' }), merged)).toMatchObject({ why: 'over', tab: 'you', pill: 'Waits on you', pr: null, over: 6, part: { number: 6 } });
+    expect(logic.issueWay(issue({ state: 'Backlog' }), merged)).toMatchObject({ why: 'over', tab: 'you', pill: 'You', pr: null, over: 6, part: { number: 6 } });
     // Merged so lately that its state did not follow yet: merged.
     const lately = [pr(6, 'merged', ['LAN-9'], new Date(Date.now() - 5 * 60000).toISOString())];
     expect(logic.issueWay(issue({ state: 'Backlog' }), lately)).toMatchObject({ tab: 'merged', pr: { number: 6 } });
@@ -213,8 +213,8 @@ describe('the cards', () => {
   it('draws a user issue with its lines, its step, and the pull request to review', () => {
     draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
     const html = draw.userIssuesHtml({ issues: [issue(), issue({ issue: 'LAN-10', issueUrl: 'https://linear.app/t/issue/LAN-10', keys: ['job:x:stopped'] })], open: 2, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(html).toContain('<button type="button" data-itab="you" aria-pressed="true">Waits on you<span class="count">1</span></button>');
-    expect(html).toContain('<button type="button" data-itab="nofix" aria-pressed="false">No fix yet<span class="count">1</span></button>');
+    expect(html).toContain('<button type="button" data-itab="you" aria-pressed="true">Waits for you<span class="count">1</span></button>');
+    expect(html).toContain('<button type="button" data-itab="nofix" aria-pressed="false">Claude or later<span class="count">1</span></button>');
     expect(html).not.toContain('data-itab="open"');
     // Short: Wrong, the Cause with its state, and Next (Caleb Koster, 2026-12-14, LAN-380: a card says whether the cause is proven).
     for (const label of ['Wrong', 'Cause · not proven yet', 'Next']) expect(html).toContain('<h5 class="imh">' + label + '</h5>');
@@ -238,7 +238,7 @@ describe('the cards', () => {
     // The line is one button that names the card's body; the body is hidden until the admin opens it.
     expect(html).toContain('<h4 class="ifoldh"><button type="button" class="ifold" data-fold="LAN-9" aria-expanded="false" aria-controls="ifold-LAN-9">' +
       '<span class="ichev" aria-hidden="true"></span><span class="inum">LAN-9</span><span class="ititle">A thing fails</span>' +
-      '<span class="imeta">2 people · First seen then · Cause not proven yet · The fix waits on its merge</span><span class="tag iarea">Phones and browsers</span><span class="ipill you">Waits on you</span></button></h4>' +
+      '<span class="imeta">2 people · First seen then · Cause not proven yet · The fix waits on its merge</span><span class="tag iarea">Phones and browsers</span><span class="ipill you">You</span></button></h4>' +
       '<div class="ifoldbody" id="ifold-LAN-9" hidden><div class="itrack" data-track="LAN-9" data-who="you"');
     // Opened, where the issue is now leads, as a row of dots, then the face (pageTrack.ts).
     expect(html).toMatch(/<p class="tchip tyou" role="status" aria-live="polite">Your turn<\/p><\/div><dl class="three face">/);
@@ -291,7 +291,7 @@ describe('the cards', () => {
       .toContain('Nothing. The problem does not show now. Claude looks for its cause when its turn comes.');
     draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
     expect(draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null }))
-      .toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits on a developer\'s merge.');
+      .toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits for you to merge it.');
   });
 
   it('says so when it could not read the pull requests or who acts next, and never says No fix yet then', () => {
@@ -421,12 +421,12 @@ describe('the cards', () => {
       tutorial: 'record', language: 'en', instruct: 'About the suggestion.',
       suggestion: { id: 'abc', kind: 'voice', detail: 'The voice says Save.', inputs: [{ kind: 'comment', at: '2026-11-16T00:00:00Z', text: 'x', english: 'The button is Done.' }] }
     });
-    expect(html).toContain('<span class="ipill you">Waits on you</span>');
+    expect(html).toContain('<span class="ipill you">You</span>');
     expect(html).toContain('data-sg="abc" data-decision="accept" data-kind="voice">Accept</button>');
     expect(html).toContain('data-sg="abc" data-decision="reject">Reject</button>');
     expect(html).toContain('The button is Done.');
     expect(html).toContain('<h5 class=\"imh\">The fix</h5>Accept: Claude makes the change.</div>');
-    expect(html).toContain('<li class="now" title="You answer">You answer</li></ol><p class="istep">Step 3: waits on your answer</p>');
+    expect(html).toContain('<li class="now" title="You answer">You answer</li></ol><p class="istep">Step 3: waits for your answer</p>');
     expect(html).toContain('placeholder="Tell Claude what to do…"');
     expect(html).not.toContain('class="talk"');
   });
@@ -489,10 +489,10 @@ describe('the cards', () => {
     expect(open).toContain('data-uinote="LAN-9">Send to Claude</button>');
     expect(open).toContain('placeholder="Send another message…"');
     expect(open).not.toContain('Make this change');
-    // An instruction that waits: Claude acts next, so it no longer waits on you.
+    // An instruction that waits: Claude acts next, so it no longer waits for you.
     expect(open).toContain('data-tab="nofix"');
     expect(open).toContain('is open, and Claude works on it now.');
-    expect(open).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude acts next</span>');
+    expect(open).toContain('<span class="ipill claude"><i class="tdot" aria-hidden="true"></i>Claude reads your message</span>');
     // A closed issue keeps what was said, and takes more: sending opens it again in Linear
     // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
     expect(done).toContain('The cause is the cache.');
@@ -565,8 +565,8 @@ describe('the cards', () => {
     expect(logic.noteSaid({ state: 'stopped' })).toContain('Send the instruction again');
     expect(logic.noteSaid({ state: 'answered', result: 'changed', answer: null })).toBe('Claude changed the draft fix.');
     expect(logic.noteSaid({ state: 'answered', result: 'answered', answer: 'Yes.' })).toBe('Yes.');
-    expect(logic.issueWay(issue(), [], [{ state: 'working' }])).toMatchObject({ tab: 'nofix', pill: 'Claude acts next', level: 'claude' });
-    expect(logic.issueWay(issue(), [], [{ state: 'answered' }])).toMatchObject({ pill: 'No fix yet' });
+    expect(logic.issueWay(issue(), [], [{ state: 'working' }])).toMatchObject({ tab: 'nofix', pill: 'Claude reads your message', level: 'claude' });
+    expect(logic.issueWay(issue(), [], [{ state: 'answered' }])).toMatchObject({ pill: 'Later' });
   });
 
   it("show the agent team's record: what was decided, Claude's reasons, and what came with the problem", () => {
@@ -578,19 +578,19 @@ describe('the cards', () => {
     });
     const open = [pr(7, 'open', ['LAN-9'])], alone = [{ ...open[0], autoMerge: true, checks: 'running' }];
     // A fix that merges without a person does not wait on a developer.
-    expect(logic.issueWay(issue(), alone, null, record())).toMatchObject({ tab: 'claude', pill: 'Merges when checks pass', level: 'claude', at: 4, claude: true });
+    expect(logic.issueWay(issue(), alone, null, record())).toMatchObject({ tab: 'claude', pill: 'Check runs', level: 'claude', at: 4, claude: true });
     expect(logic.issueWay(issue({ state: 'Deploying' }), [pr(7, 'merged', ['LAN-9'], '2026-11-19T21:00:00Z')], null, record())).toMatchObject({ tab: 'merged', pill: 'Merged by Claude', claude: true });
     expect(logic.issueWay(issue({ closedAt: '2026-11-19T22:00:00Z', state: 'Live', fixedBy: 7 }), [], null, record())).toMatchObject({ tab: 'closed', claude: true });
     // Its record says that it merges, but GitHub does not merge it by itself: a person looks.
     expect(logic.issueWay(issue(), open, null, record())).toMatchObject({ why: 'read', tab: 'you' });
     // One that waits is where every open pull request is; the record is never read for another pull request.
-    expect(logic.issueWay(issue(), open, null, record({ decision: 'waits', reason: 'mode' }))).toMatchObject({ tab: 'you', pill: 'Waits on you' });
-    expect(logic.issueWay(issue(), [pr(8, 'open', ['LAN-9'])], null, record())).toMatchObject({ tab: 'you', pill: 'Waits on you' });
+    expect(logic.issueWay(issue(), open, null, record({ decision: 'waits', reason: 'mode' }))).toMatchObject({ tab: 'you', pill: 'You' });
+    expect(logic.issueWay(issue(), [pr(8, 'open', ['LAN-9'])], null, record())).toMatchObject({ tab: 'you', pill: 'You' });
     expect(logic.issueWay(issue({ state: 'Deploying' }), [pr(8, 'merged', ['LAN-9'], '2026-11-19T21:00:00Z')], null, record())).toMatchObject({ pill: 'Merged', claude: false });
     expect(logic.fixFor(record(), { number: 8 })).toBeNull();
     // Claude changed nothing: a developer decides, so it waits on them.
     const none = record({ decision: 'none', reason: 'unconfirmed', why: 'The cause is not proven.', pr: null, summary: null, cause: null, proof: null, review: null });
-    expect(logic.issueWay(issue(), [], null, none)).toMatchObject({ tab: 'you', pill: 'Waits on you', at: 3, pr: null });
+    expect(logic.issueWay(issue(), [], null, none)).toMatchObject({ tab: 'you', pill: 'You', at: 3, pr: null });
     expect(logic.issueWay(issue(), [], null, null)).toMatchObject({ tab: 'nofix' });
     // The tab Fixed by Claude holds them in whatever state the issue is.
     expect(logic.issueTabs([{ tab: 'claude', claude: true }, { tab: 'merged', claude: true }, { tab: 'merged' }, { tab: 'closed', claude: true }], 'claude'))
@@ -607,7 +607,7 @@ describe('the cards', () => {
     // person or a new fact (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
     const plan = { next: 'Run a probe of the sync.', steps: '1. Probe. 2. Fix.', nextAt: '2000-01-01T00:00:00Z', tries: 2, at: '2000-01-01T00:00:00Z' };
     expect(logic.issueWay(issue(), [], null, { ...none, plan })).toMatchObject({ tab: 'nofix', pill: 'Claude proves the cause', level: 'claude', at: 3 });
-    expect(logic.issueWay(issue(), [], null, { ...none, plan: { ...plan, tries: 3 } })).toMatchObject({ tab: 'you', pill: 'Waits on you' });
+    expect(logic.issueWay(issue(), [], null, { ...none, plan: { ...plan, tries: 3 } })).toMatchObject({ tab: 'you', pill: 'You' });
     expect(logic.planSaid(plan, Date.parse('2001-01-01T00:00:00Z'))).toEqual({ next: 'Run a probe of the sync.', when: 'Claude does it at the next run of the watch · try 2 of 3 · each 2 hours or more', steps: '1. Probe. 2. Fix.' });
     expect(logic.planSaid({ ...plan, nextAt: '2001-01-01T05:00:00Z' }, Date.parse('2001-01-01T00:00:00Z'))?.when).toMatch(/^Claude does it at about /);
     expect(logic.planSaid({ ...plan, tries: 3 }, Date.parse('2001-01-01T00:00:00Z'))).toEqual({ next: 'Run a probe of the sync.', when: 'Claude stopped after 3 tries. Claude tries again when the problem comes back, when a merge may change it, or when you send an instruction.', steps: '1. Probe. 2. Fix.' });
@@ -667,7 +667,7 @@ describe('the cards', () => {
     // for a developer, shows only when Claude wrote no words (Caleb Koster, 2026-12-15, on LAN-295 and pull request 1152).
     const said = plain({ card: { title: null, context: null, problem: 'Admins see a warning each day.', known: '121 runs stopped at the limit.', solution: 'Admins see the warning only when a <video> upload fails.', causeProof: '121 of 121 runs.' } });
     expect(said).toContain('<p class="ifixwords"><b>What the fix changes:</b> Admins see the warning only when a &#60;video&#62; upload fails.</p>');
-    expect(said).toContain('waits on a developer\'s merge.');
+    expect(said).toContain('waits for you to merge it.');
     expect(said).not.toContain('<small class="muted">A fix</small>');
     expect(plain()).toContain('<small class="muted">A fix</small>');
     expect(plain()).not.toContain('ifixwords');
@@ -699,7 +699,7 @@ describe('the cards', () => {
     expect(other).toContain('data-feedpic="f1"');
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const waits = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': none }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(waits).toContain('<span class="ipill you">Waits on you</span>');
+    expect(waits).toContain('<span class="ipill you">You</span>');
     // Never "a developer decides" alone: what Claude found, and what happens next.
     expect(waits).not.toContain('A developer decides');
     expect(waits).not.toContain('Claude wrote no fix');

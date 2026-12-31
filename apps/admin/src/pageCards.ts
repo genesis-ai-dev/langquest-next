@@ -51,15 +51,20 @@ function cardHref(group, id) { return '#g/' + group + '/' + encodeURIComponent(i
 function viewOf(hash, sections) {
   const h = String(hash || '').replace(/^#/, '');
   if (h === 'all') return { name: 'all' };
-  // The Map, and the one page of the menu's folded group (pageShell.ts NAV fold).
+  // The map of where problems happen, and the table of the systems: the two views of Systems (pageHomes.ts).
   if (h === 'map') return { name: 'map' };
+  if (h === 'systems') return { name: 'fold', id: 'systems' };
+  // What Claude does now, and the map of the work under its tabs (pageNow.ts).
+  if (h === 'claude') return { name: 'claude' };
+  if (h === 'claude/map') return { name: 'stages', home: 'claude' };
+  // The emails to the contact address: a part of the section User reports with a tab of its own.
+  if (h === 'emails') return { name: 'group', id: 'userreports', part: 'contactemails' };
   // The map of the videos and the issues, which a person can change; #stages/<id> opens it at a stage or an area (pageStageMap.ts).
   const stage = /^stages(?:\/([\w-]+))?$/.exec(h);
   if (stage) return stage[1] ? { name: 'stages', at: stage[1] } : { name: 'stages' };
-  if (h === 'systems') return { name: 'fold', id: 'systems' };
   const g = /^g\/([a-z0-9_]+)(?:\/(.+))?$/.exec(h);
-  // Your questions is a list from many sections, so it is no section; #g/questions/<id> opens it at one question (pageQuestions.ts).
-  if (g && g[1] === 'questions') { let at = ''; try { at = decodeURIComponent(g[2] || ''); } catch {} return at ? { name: 'questions', at } : { name: 'questions' }; }
+  // Your questions are on the Overview, from many sections; #g/questions/<id> opens it at one question (pageQuestions.ts).
+  if (g && g[1] === 'questions') { let at = ''; try { at = decodeURIComponent(g[2] || ''); } catch {} return at ? { name: 'start', at } : { name: 'start' }; }
   if (g && sections.some((s) => s.id === g[1])) {
     let card = null;
     if (g[2]) { try { card = decodeURIComponent(g[2]); } catch { card = null; } }
@@ -80,7 +85,7 @@ function lineWay(f, rule) {
   const steps = LINE_STEPS;
   const way = {
     none: { pill: ['Not an issue yet', ''], at: 2 },
-    issue: { pill: rule && rule.why && rule.tab !== 'closed' ? [rule.pill, rule.level] : ['No fix yet', ''], at: 3 },
+    issue: { pill: rule && rule.why && rule.tab !== 'closed' ? [rule.pill, rule.level] : ['Claude acts next', 'claude'], at: 3 },
     part: { pill: [f.fixed + ' of ' + ((f.each && f.each.length) || 0) + ' issues have a fix', ''], at: 3 },
     open: { pill: rule && rule.why && rule.tab !== 'closed' ? [rule.pill, rule.level] : ['Fix written', ''], at: 4 },
     merged: { pill: ['Fix merged', 'claude'], at: 5 },
@@ -89,7 +94,7 @@ function lineWay(f, rule) {
     closing: { pill: ['Issue closed', ''], at: 5 },
     back: { pill: ['Claude looks again', 'claude'], at: 3, steps: steps.slice(0, 2).concat([['Fix written', 'the problem shows again after its close']], steps.slice(3)) },
     noise: { pill: ['Claude found nothing to fix', ''], at: 0 },
-    person: { pill: ['Waits on you', 'you'], at: 0 }
+    person: { pill: ['You', 'you'], at: 0 }
   }[f.state] || { pill: ['', ''], at: 0 };
   const out = { pill: way.pill, at: way.at, steps: way.steps || steps };
   return rule && rule.why === 'told' && f.issues && f.issues.length === 1 ? { ...out, pill: [rule.pill, rule.level] } : out;
@@ -134,7 +139,7 @@ function noWhere(text, titles) {
  * The word on a line's card for who acts, the same as the heading it is under on its page and on the Overview:
  * its level (Act now, Fix soon) when it needs a person, else You decide, On its way or Watching.
  */
-const BUCKET_SAID = { decide: 'You decide', way: 'On its way', watch: 'Watching' };
+const BUCKET_SAID = { decide: 'Waits for you', way: 'Next', watch: 'Watching' };
 function bucketTag(level, levelTitle, fixState) {
   return BUCKET_SAID[lineBucket(level, fixState)] || levelTitle;
 }
@@ -165,7 +170,7 @@ function lineCard(a, group, opts) {
   const rule = row ? issueWay(row, fixPrList(), notes, record) : issue ? issueWay({ issue, way: ruleOf(issue) }, fixPrList(), notes, record) : null;
   const asked = !!rule && rule.why === 'told';
   const way = f ? lineWay(f, rule)
-    : { pill: unread ? ['Could not read', ''] : ['Waits on you', 'you'], at: 0, steps: LINE_STEPS };
+    : { pill: unread ? ['Could not read', ''] : ['You', 'you'], at: 0, steps: LINE_STEPS };
   const where = 'Found in ' + esc(PART_TITLE[a.part] || titleOf(group)) + (row && row.firstAt ? ' · first seen ' + when(row.firstAt) : '') + (row && row.people ? ' · ' + num(row.people) + (Number(row.people) === 1 ? ' person' : ' people') : '');
   const link = safeLink(a.link);
   const why = f && f.issues.length > 1 ? 'count' : !issue ? (unread ? 'unreadable' : f ? f.state : 'person') : '';
@@ -291,17 +296,17 @@ function focusCard() {
   // The summary draws on the next frame, and looks for the card again then.
   if (sumQueued) return;
   // The card is in the page's summary (pageSummary.ts), or in All the details (a build in Where each build and update is).
-  const box = $('card-' + v.id);
-  const find = () => box && [...$('sum').querySelectorAll('[data-card]'), ...box.querySelectorAll('[data-card]')].find((x) => x.dataset.card === wantCard);
+  const box = $('card-' + v.id), ids = pageIds(v.id);
+  const find = () => box && [...$('sum').querySelectorAll('[data-card]'), ...ids.flatMap((id) => [...$('card-' + id).querySelectorAll('[data-card]')])].find((x) => x.dataset.card === wantCard);
   let el = find();
   if (!el) {
-    const g = SECTIONS.find((s) => s.id === v.id);
+    const g = { parts: SECTIONS.filter((s) => ids.includes(s.id)).flatMap((s) => s.parts) };
     // Every part answered and the card is not there: the line went (its check found it fixed).
-    if (g && g.parts.every((p) => results[p]) && results.userissues) { say(resolvedCard(wantCard) ? 'That problem is resolved. It is in Resolved on the Overview.' : 'That problem is gone from this page. It is fixed.', ''); wantCard = null; }
+    if (g.parts.every((p) => results[p]) && results.userissues) { say(resolvedCard(wantCard) ? 'That problem is resolved. It is in Resolved on the Overview.' : 'That problem is gone from this page. It is fixed.', ''); wantCard = null; }
     return;
   }
   const id = wantCard;
-  // A tutorial video's cards are under its row's "waits on you" button (pageVideos.ts): open them.
+  // A tutorial video's cards are under its row's "waits for you" button (pageVideos.ts): open them.
   if (el.hidden && el.classList.contains('vcards')) {
     const b = document.querySelector('[aria-controls="' + el.id + '"]');
     if (b) { b.click(); el = find() || el; }
@@ -321,7 +326,11 @@ function focusCard() {
     return;
   }
   // A card behind "Show the numbers" (a build in Where each build and update is): open what holds it.
-  for (let d = el.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS' && !d.open) d.open = true;
+  for (let d = el.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') {
+    d.open = true;
+    // A report that the filter leaves out (pageReports.ts): show them all.
+    if (d.hidden && d.dataset.view) document.querySelector('[data-rptab="all"]').click();
+  }
   // A user issue's card starts folded to one line (pageIssues.ts foldCard): open it.
   if (el.classList.contains('fold')) foldSet(el, true);
   if (box.contains(el) && box.classList.contains('collapsed')) setOpen(v.id, true);

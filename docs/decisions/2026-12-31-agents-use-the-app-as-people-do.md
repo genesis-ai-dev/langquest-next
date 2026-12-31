@@ -81,3 +81,7 @@ organization whose own name says that it is a test. The first run asked our staf
 to write to the admin of "a real team" that never recorded (LAN-724), and the
 team was a partner's test organization. Six of 36 organizations with people were
 tests by name.
+
+Amended (2026-12-31, Caleb Koster): the sessions are the tab Test agents of Claude's work, with no
+menu line of their own
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

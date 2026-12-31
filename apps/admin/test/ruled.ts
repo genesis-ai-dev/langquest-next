@@ -1,6 +1,6 @@
 import { FLOW_LIMITS } from '../../../server/flow';
 import { issueWay, type FactPull, type IssueFacts, type IssueWay } from '../../../server/issueWay';
-import { WAY_LOGIC, WAY_WORDS } from '../src/wayWords';
+import { WAY_LOGIC, WAY_WORDS, WHO } from '../src/wayWords';
 
 /**
  * The page's tests run its script on rows as the server sends them: each open issue with the one rule's answer
@@ -11,7 +11,7 @@ import { WAY_LOGIC, WAY_WORDS } from '../src/wayWords';
 export type Row = Record<string, unknown>;
 
 /** The words of each answer as the page's script has them (pageParts.ts). */
-export const WAY_JS = `const WAY_WORDS = ${JSON.stringify(WAY_WORDS)}; ${WAY_LOGIC}`;
+export const WAY_JS = `const WAY_WORDS = ${JSON.stringify(WAY_WORDS)}, WHO = ${JSON.stringify(WHO)}; ${WAY_LOGIC}`;
 
 const secs = (at: unknown) => { const t = Date.parse(String(at ?? '')); return Number.isFinite(t) ? Math.floor(t / 1000) : undefined; };
 const set = <K extends string, V>(key: K, value: V | undefined) => (value === undefined ? {} : { [key]: value }) as Partial<Record<K, V>>;

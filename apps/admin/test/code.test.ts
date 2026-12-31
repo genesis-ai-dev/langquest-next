@@ -50,7 +50,7 @@ describe('the web app and automatic jobs (pageCode.ts)', () => {
       run('new-thing', 'new-thing.yml', 'in_progress', null)
     ], needsYou: [{ workflow: 'tutorials', what: "Gemini's credit", text: 'is used up', link: 'https://x' }] }), NOW);
     expect(v.jobs.map((j) => [j.s, j.name, j.result])).toEqual([['fail', 'Tutorial videos', 'Failed'], ['part', 'Nightly phone tests', 'Failed'], ['run', 'new-thing', 'Running'], ['ok', 'Issue links', 'Passed']]);
-    expect(v.jobs[0]!.note).toBe("Needs you: Gemini's credit.");
+    expect(v.jobs[0]!.note).toBe("Waits for you: Gemini's credit.");
     expect(v.jobs[1]!.note).toMatch(/Nightly tests says/);
     expect(v.jobs[2]!.does).toBe('');
     // Only the jobs are counted: the web app is not a job.

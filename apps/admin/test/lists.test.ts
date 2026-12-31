@@ -151,7 +151,7 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
     const items = ['fail', 'part', 'run', 'ok'].map((s) => ({ s, name: s, at: null, fields: [] }));
     expect(svg('videos', items).match(/class="q /g)).toHaveLength(4);
     expect(svg('videos', items)).not.toMatch(/class="(mk|dt|rg)"/);
-    expect(svg('videos', items)).toContain('Waits for Claude\'s look');
+    expect(svg('videos', items)).toContain('Claude looks next');
     expect(svg('nightly', items).match(/class="(mk|dt|rg)"/g)).toHaveLength(3);
   });
 
