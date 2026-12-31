@@ -496,6 +496,10 @@ flowchart TD
   the fix, and a rerun uses that same main. So failed checks on a branch that
   is behind main get main merged in first (`behindMain()`); only when they
   fail again does the manager change the code.
+- GitHub can start the checks two times for one commit, and the second run
+  cancels the first. Claude does nothing while a run for the commit goes on
+  (`checking`): a rerun of the first cancelled the second, and the pull
+  request stood still with all tests green (PR 1737).
 - A change by the manager goes through check, pictures, reviewer and gate
   as a new fix does. The gate reads the whole fix against main, so the
   rule is the same. LangQuest's GitHub App pushes it, so its checks start.
