@@ -37,17 +37,27 @@ accounts as materialized (
 export const OWN_SQL = `with ${OWN} select coalesce(jsonb_agg(o.id), '[]') as v from own o`;
 
 /**
+ * A word in an organization's name that says it is a test, in the languages of our teams. A training is not one: its
+ * people learn the app for their own work. "Development" and "Old Testament" stand in the names of real teams.
+ */
+const TEST_WORDS = '(tests?|testing|testes?|demos?|samples?|sandbox|essais?|pruebas?)';
+/** That word alone or with a number ("Test01", "TEST_ORG"), for Postgres, which gives each organization a yes or a no. */
+export const TEST_NAME = `(^|[^[:alpha:]])${TEST_WORDS}([^[:alpha:]]|$)`;
+
+/**
  * Every organization, the oldest first, so that a team keeps its letter from week to week. `real`: how many people of
  * it have an account and are not ours; an organization that one of us started, or that is removed, is no real team.
+ * `test`: its own name says that it is a test. The name itself does not leave the database.
  */
 export const ORGS_SQL = `with ${OWN}, ${ACCOUNTS}
-select coalesce(jsonb_agg(jsonb_build_object('org', x.org_id, 'made', x.made, 'real', x.real) order by x.created_at, x.org_id), '[]') as v from (
+select coalesce(jsonb_agg(jsonb_build_object('org', x.org_id, 'made', x.made, 'real', x.real, 'test', x.test) order by x.created_at, x.org_id), '[]') as v from (
   select n.org_id, b.created_at, to_char(b.created_at at time zone 'utc', 'YYYY-MM-DD') as made,
     case when coalesce(r.removed, false) or coalesce(b.actor_id in (select o.id from base o), false) then 0 else (
       select count(distinct m.profile_id) from public.org_memberships m
       where m.org_id = n.org_id and not m.removed and m.profile_id in (select a.id from accounts a) and m.profile_id not in (select o.id from own o)
-    ) end as real
-  from public.org_names n left join public.org_bootstraps b on b.org_id = n.org_id left join public.org_removals r on r.org_id = n.org_id
+    ) end as real,
+    coalesce(w.name ~* '${TEST_NAME}', false) as test
+  from public.org_names n left join masked.org_names w on w.org_id = n.org_id left join public.org_bootstraps b on b.org_id = n.org_id left join public.org_removals r on r.org_id = n.org_id
 ) x`;
 
 /** The issues that this group filed, by title, so that the lead does not say the same again. A label names the group. */

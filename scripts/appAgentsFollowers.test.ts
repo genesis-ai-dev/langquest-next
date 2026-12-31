@@ -12,6 +12,8 @@ import { chartHtml } from './app-agents/team-followers-chart.mjs';
 // @ts-expect-error plain JS, run by the job without a build
 import { actsOf, chooseTeams, factFaults, factsOf, isOurTest, letterOf, MAX_ALONE, mondayOf, MOST_PHONES, newestVersions, overview, peopleOf, reasonOf } from './app-agents/team-followers-facts.mjs';
 // @ts-expect-error plain JS, run by the job without a build
+import { ORGS_SQL, TEST_NAME } from './app-agents/team-followers-read.mjs';
+// @ts-expect-error plain JS, run by the job without a build
 import { didOf, filed, numbersNotIn, pageOf, placesIn, proposalOf, screensOf, toolsIn, wordFaults } from './app-agents/team-followers.mjs';
 // @ts-expect-error plain JS, run by the job without a build
 import { GUIDE, leadPrompt, mendPrompt, secondPrompt, teamPrompt } from './app-agents/team-followers-words.mjs';
@@ -105,6 +107,15 @@ describe('a real team', () => {
     expect(isOurTest(team(), own)).toBe(false);
     expect(isOurTest(team({ did: [did('TakeComposed', 'a', 'staff', '2027-02-02'), did('TakeComposed', 'b', 'p1', '2027-02-02')] }), own)).toBe(true);
     expect(isOurTest(team({ did: [] }), own)).toBe(false);
+  });
+  it('is not one whose own name says that it is a test (LAN-724)', () => {
+    // Postgres matches the name; JavaScript writes the same class of letters another way.
+    const says = (name: string) => new RegExp(TEST_NAME.replaceAll('[:alpha:]', '\\p{L}'), 'iu').test(name);
+    for (const test of ['Partner Test Org (development)', 'TEST ORG', 'test_org', 'Test01', 'Lake Testing', 'Teste', 'Nov 30 demo', 'Sample 2', 'Essai Bénin', 'Prueba']) expect(says(test), test).toBe(true);
+    for (const team of ['River Language Development Project', 'Old Testament Team', 'Contest of Songs', 'Training Center North', 'Démocratie', 'Testé']) expect(says(team), team).toBe(false);
+    // The name is read where words we may not see are hidden, and only a yes or a no comes out.
+    expect(ORGS_SQL).toContain('masked.org_names');
+    expect(ORGS_SQL).not.toMatch(/'name'/);
   });
   it('has people, not machines that test', () => {
     const phones = Array.from({ length: MOST_PHONES + 1 }, () => phone('p1'));
