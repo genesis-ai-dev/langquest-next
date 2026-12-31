@@ -1,4 +1,14 @@
 /**
+ * Whether a screen of this size (dp) is a phone's, held to portrait
+ * (orientation.ts, decisions.md 55): its short side is under 600dp,
+ * Android's own phone/tablet line. A folding phone's cover screen is; its
+ * open screen is not.
+ */
+export function holdsPortrait(width: number, height: number): boolean {
+  return Math.min(width, height) < 600;
+}
+
+/**
  * The fixed code a failed portrait lock is reported with (orientation.ts).
  *
  * Expo's Android errors take their code from the exception's class name,

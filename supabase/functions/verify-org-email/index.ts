@@ -7,6 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
+import { jsonUpTo } from '../_shared/requestBody.ts';
 import { reply, headers, serviceClient } from '../_shared/session.ts';
 
 /** What the database answers instead of a code, and the status the app gets for it. */
@@ -41,7 +42,7 @@ Deno.serve(async (request) => {
   }
   const relayUrl = inviteRelay.replace(/\/send-invite$/, '/send-code');
   let body: { orgId?: unknown; domain?: unknown; email?: unknown; locale?: unknown };
-  try { body = await request.json(); } catch { return reply({ error: 'Invalid request', reason: 'bad_request' }, 400); }
+  try { body = await jsonUpTo(request); } catch { return reply({ error: 'Invalid request', reason: 'bad_request' }, 400); }
   const { orgId, domain, email, locale } = body;
   if (typeof orgId !== 'string' || !orgId || orgId.length > 200 || typeof domain !== 'string' || domain.length > 253
     || typeof email !== 'string' || email.length > 254) return reply({ error: 'Invalid request', reason: 'bad_request' }, 400);
