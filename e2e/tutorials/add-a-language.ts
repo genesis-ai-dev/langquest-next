@@ -156,15 +156,15 @@ export const addALanguage: Tutorial = {
       stay: 0.8
     },
     {
-      // Nothing lit, and no kind of material named: what is offered depends on the languages the team reads, so a
-      // study guide or a key word the words name may not show.
+      // Nothing lit, no kind of material named and no suggestion promised: what is offered depends on the languages
+      // the team reads, and in some languages nothing is suggested, or there is nothing at all.
       screen: 'new_language',
-      say: 'LangQuest suggests material that helps your translators. You can change it later.'
+      say: 'Here you choose material that helps your translators. What LangQuest has depends on their languages. You can change it later.'
     },
     {
       screen: 'new_language',
       part: (page) => id(page, 'primary-action'),
-      say: 'To keep what is suggested, tap Continue.',
+      say: 'To go to the next step, tap Continue.',
       tap: true,
       until: until('How will recordings get checked?'),
       stay: 0.6
