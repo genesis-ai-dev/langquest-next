@@ -20,6 +20,7 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
 import { choiceChangesLanguage } from '../i18n/uiLanguageChoice';
 import { waitForSaves } from '../storage/savesBeforeRestart';
+import { isRecording } from '../recording/recorderState';
 
 /** The language's name in the language showing: "Arabic", "Árabe", "阿拉伯语". */
 function nameHere(code: UiLanguage): string {
@@ -64,7 +65,15 @@ function LanguageSheet(props: { visible: boolean; onClose: () => void }) {
     setAsking(null);
     setChanging(true);
     // Let the sheet say so before the app restarts, and keep each tap the screens already show (LAN-458).
-    setTimeout(() => void waitForSaves().then(() => removeHelpAudio(remove.map((k) => k.language))).then(() => chooseLanguage(code)), 50);
+    setTimeout(() => void restartIn(code, remove), 50);
+  };
+  /** A recording begun during the wait stops the change, or the restart cuts it off (LAN-729): the language is picked again later. */
+  const restartIn = async (code: UiLanguage | null, remove: readonly KeptHelpAudio[]) => {
+    await waitForSaves();
+    if (!isRecording()) await removeHelpAudio(remove.map((k) => k.language));
+    // Removing takes a moment too: nothing may come between this look and the restart.
+    if (isRecording()) setChanging(false);
+    else chooseLanguage(code);
   };
   const follow = Platform.OS === 'web' ? t('uiLanguage.browserLanguage') : t('uiLanguage.phoneLanguage');
   if (asking) {
