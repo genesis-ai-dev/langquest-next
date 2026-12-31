@@ -11,7 +11,13 @@ import { looksLikeUsx, usxToUsfm } from './usfm/usx';
 import { extOf, fileName, isJunkFile, kindOfFile, namedByWords, problemOfType, type SourceFile } from './source';
 import { zipEntries, zipFile } from './zip';
 
-export interface GivenFile { path: string; bytes: number; read(): Promise<Uint8Array<ArrayBuffer>> }
+export interface GivenFile {
+  path: string;
+  bytes: number;
+  read(): Promise<Uint8Array<ArrayBuffer>>;
+  /** The file itself, where the computer has it: a long recording is read a piece at a time. */
+  blob?: Blob;
+}
 /** A file as read, and where to get the bytes of each picture, recording and video. */
 export interface ReadResult { files: SourceFile[]; media: Map<string, GivenFile> }
 

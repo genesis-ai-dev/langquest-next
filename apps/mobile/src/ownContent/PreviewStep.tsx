@@ -26,6 +26,8 @@ import { useHereUrls, useShownGuide } from './useHereUrls';
 import type { OwnContent } from './useOwnContent';
 import { FILE_ICON } from './words';
 
+/** What the assistant's panel needs of the page. A request's rules are LangQuest's: there is nobody more to ask. */
+const talking = (own: OwnContent) => ({ work: own.work, rules: own.rules, setRules: own.setRules, ...(own.request ? {} : { onTeam: () => own.setStage('ask') }) });
 const label = (own: OwnContent, ref: string) => `${own.names.name(ref.slice(0, 3))} ${ref.slice(4)}`;
 
 export function PreviewStep(props: { ctx: Ctx; own: OwnContent; assistant: Assistant; at: PreviewPlace; onAt: (at: PreviewPlace) => void; onTry: () => void }) {
@@ -57,7 +59,7 @@ export function PreviewStep(props: { ctx: Ctx; own: OwnContent; assistant: Assis
       {tab === null ? (
         <View style={styles.columns}>
           <View style={{ flex: 1 }}><EmptyState icon="file" title={t('ownContent.preview.none')} sub={t('ownContent.preview.noneBody')} /></View>
-          {props.assistant.use ? <View style={styles.panel}><AssistantPanel own={own} assistant={props.assistant} /></View> : null}
+          {props.assistant.use ? <View style={styles.panel}><AssistantPanel {...talking(own)} assistant={props.assistant} /></View> : null}
         </View>
       )
         : tab === 'bible' ? <BibleCompare own={own} at={at} onAt={onAt} />
@@ -82,7 +84,7 @@ function SidePanel(props: { own: OwnContent; assistant: Assistant; open: { file:
           <HelpRow of="ownContent.side"><Chip label={t('ownContent.assistant.byHand')} on={!chat} help={t('ownContent.assistant.byHandHelp')} onPress={() => assistant.setPanel('hand')} /></HelpRow>
         </ChipWrap>
       ) : null}
-      {chat ? <AssistantPanel own={props.own} assistant={assistant} open={props.open} {...(props.onAsk ? { onAsk: props.onAsk } : {})} /> : <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.xl }}>{props.children}</ScrollView>}
+      {chat ? <AssistantPanel {...talking(props.own)} assistant={assistant} open={props.open} {...(props.onAsk ? { onAsk: props.onAsk } : {})} /> : <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.xl }}>{props.children}</ScrollView>}
     </View>
   );
 }

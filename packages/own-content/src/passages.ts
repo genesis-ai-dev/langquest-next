@@ -19,11 +19,11 @@ const VERSES = new Map(BIBLE_BOOKS.map((b) => [usfmOf(b.itemId), b.verses as rea
 export const versesIn = (book: string, chapter: number): number | undefined => VERSES.get(book)?.[chapter - 1];
 
 /** A name with nothing but its letters and digits: "1 Coríntios" is "1corintios". */
-const bare = (s: string) => latinDigits(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+export const bare = (s: string) => latinDigits(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
 
 export interface BookNames {
-  /** The passage a text names: the first with verses, else the first whole chapter (`whole`). */
-  find(text: string): { ref: string; index: number; whole: boolean } | null;
+  /** The passage a text names, and where in the text it ends: the first with verses, else the first whole chapter (`whole`). */
+  find(text: string): { ref: string; index: number; whole: boolean; end: number } | null;
   /** The book a text names without a place in it ("en_tn_42-LUK.tsv"). */
   book(text: string): string | null;
   name(book: string): string;
@@ -90,7 +90,7 @@ export function bookNames(own: readonly { book: string; name: string }[] = []): 
     },
     find(raw) {
       const text = latinDigits(raw);
-      let chapterOnly: { ref: string; index: number; whole: boolean } | null = null;
+      let chapterOnly: { ref: string; index: number; whole: boolean; end: number } | null = null;
       for (const m of text.matchAll(SPAN)) {
         const at = m.index;
         const b = before(text, at);
@@ -101,7 +101,7 @@ export function bookNames(own: readonly { book: string; name: string }[] = []): 
           : `${n(m[5])}${m[6] !== undefined ? `-${n(m[6])}` : ''}`;
         const r = make(b.book, span);
         if (!r) continue;
-        const hit = { ref: r.ref, index: b.from, whole: r.whole };
+        const hit = { ref: r.ref, index: b.from, whole: r.whole, end: at + m[0].length };
         if (!r.whole) return hit;
         chapterOnly ??= hit;
       }

@@ -106,6 +106,47 @@ has to be chosen. The language at the top of the page decides what they are:
   dictionary beside them. Rows with the same meaning become one key word. Rows with no meaning in that
   language are not included, and the count says so.
 
+## Recordings
+
+"Recordings our teams made before" takes a folder of sound files to the passages
+of the organization's languages
+(`docs/decisions/2026-12-31-teams-recordings-come-in-with-the-assistant.md`). It is a
+path of its own (`RecordingsPage.tsx`), since a recording is a team's work and
+goes to the language, not to the library.
+
+1. **Files.** MP3, WAV, M4A, OGG, FLAC and what else the browser reads. The admin
+   may say that all are in one language, and may add a text file or table that
+   explains the names, and tell the assistant about them in words.
+2. **Where each goes** (`packages/own-content/src/recordings`). `readName` finds the
+   passage, verses, version and part in a name and its folders ("Luke 8_4-15 take
+   2.mp3", "LUK/08/v04a.wav"), with the languages' own book names. `planRecordings`
+   puts each file in the smallest passage that holds its verses. Files with
+   different verses are the parts of one version. A file that has more than one
+   passage is refused: we do not cut sound. Every file that has no place says why.
+3. **The rules** (`ContentRules.recordings`) hold what a pattern of names or a
+   folder means, what a word stands for, and the files that the admin placed by
+   hand. The assistant answers with changes to them, as it does for content; it
+   reads names and text files and does not hear. The next upload with the same
+   rules needs no choices.
+4. **The demo.** A passage with its versions and parts, as its team will see it,
+   played from the computer. "Look at these first" has the passages where two
+   files have the same verses, or verses are missing. Nothing is sent before
+   "Publish".
+5. **Publish**, for the languages the admin chooses. Mediabunny makes each file into
+   what phones play in the browser (AAC in M4A, one channel, 128 kb/s at most); an
+   M4A of a phone stays as it is. When all files of a passage are on the server,
+   its events go: `RecordingAdded`, `CardVerseSet`, `TakeComposed` and `TakeSubmitted`,
+   as the recorder writes them, by the admin. Its checks then start as for any version.
+   All ids come from the files, so the same upload again adds nothing twice.
+
+- A passage that has a published recording is left out, until the admin asks to
+  add the files as its newest version.
+- The admin needs the right to translate in each language.
+- A recording cannot be deleted once it is published (invariant: events stay), and the
+  page says so before "Publish".
+- `RecordingAdded`'s id starts with `upload:` (`BROUGHT_IN`), so the API tells partners
+  which audio was uploaded (`docs/agent-api.md`, `origin`).
+
 ## From a website, app or API
 
 An admin whose content is not in files gives its address
@@ -219,6 +260,7 @@ service that answers in the same form.
 | A document (Word, PDF, HTML) about a passage | A study guide (`study@2`) in a set of guides (`collection@1`) |
 | A table with a passage and a note or question | Notes or questions (`helps@1`, one `helpBook@1` a book) |
 | A table with a word and its meaning, a dictionary (LIFT) or a word list (TBX) | Key words (`material@1`, kind `key_terms`) |
+| A team's own recordings, given as such | The versions of their passages |
 | A picture, recording or video named in a file, or named for its passage and step | On that step, or on that key word |
 
 ## Who may

@@ -327,3 +327,86 @@ test('SETUP-101 A PDF, a dictionary from FLEx and a Bible in USX: words, heading
   // The scan alone: both pictures of the guide are in the app.
   await expectOnScreen(page, '1 part is not included', /The pages of these PDF files are pictures/);
 });
+
+/** A tone as a WAV file: sound every browser can open. */
+function tone(seconds: number, hz: number): Buffer {
+  const rate = 16_000, n = Math.round(seconds * rate), b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin((2 * Math.PI * hz * i) / rate)), 44 + i * 2);
+  return b;
+}
+
+test('SETUP-102 Recordings a team made before go to their passages: the page shows where each goes, and which are left out @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPage(page);
+  await page.getByTestId('own-content-recordings').click();
+  const alpha = world().languages.A;
+  await choose(page, [
+    given('Luke 13.1-5.wav', tone(1, 330)), given('Luke 13.6-9.wav', tone(1.5, 440)), given('Luke 15 11-32.wav', tone(1, 550)),
+    given('WhatsApp Audio 2026-03-01.wav', tone(2, 660)), given('broken.mp3', 'x')
+  ]);
+  await page.getByTestId('recordings-language').click();
+  await page.getByRole('button', { name: alpha.name, exact: true }).click();
+  await primary(page).click();
+  // Two files are one passage, and nothing is published yet.
+  await expectOnScreen(page, 'Not published', 'All · 1', 'Not included · 3', 'Luke 13:1–9', 'Verses 13:1–5', 'Verses 13:6–9', '0:02');
+  await text(page, 'Play the passage').click();
+  await expect(text(page, 'Pause')).toBeVisible();
+
+  // What has no place says why; one gets its passage by hand, and the other adds a version.
+  await text(page, 'Not included · 3').click();
+  await expectOnScreen(page, 'The name does not say the passage', 'The passage has a recording already', 'The file does not play');
+  await text(page, 'WhatsApp Audio 2026-03-01.wav').click();
+  await page.getByTestId('recording-passage').fill('Luke 14:1-14');
+  await text(page, 'Put it there').click();
+  await text(page, 'Add them as the newest version').click();
+  await expectOnScreen(page, 'All · 3', 'Not included · 1');
+
+  await primary(page).click();
+  await expectOnScreen(page, '4 of 5 recordings have a place.', 'You cannot delete a recording after you publish it.', '3 passages · 4 recordings');
+  await text(page, 'Publish 4 recordings').click();
+  await expect(text(page, 'The recordings are in the app')).toBeVisible({ timeout: 90_000 });
+  await expectOnScreen(page, '3 passages have their recordings now.');
+  const s = localServer();
+  const { data } = await createClient(s.url, s.service, { auth: { persistSession: false, autoRefreshToken: false } }).from('events').select('type, payload').eq('org_id', world().orgId).eq('stream_id', alpha.languageId).in('type', ['v1.RecordingAdded', 'v1.TakeSubmitted']);
+  const added = (data ?? []).filter((e) => JSON.stringify(e.payload).includes('"upload:'));
+  expect(added.filter((e) => e.type === 'v1.RecordingAdded')).toHaveLength(4);
+});
+
+test('SETUP-103 Recordings with names only the team knows: the assistant matches them by what the admin says and a table, and the admin corrects it @wide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const again = new Date(Date.now() + 5 * 3600_000).toISOString();
+  const asked: { about?: string; outline: string; said: { by: string; text: string }[] }[] = [];
+  const by = (c: object) => ({ rules: [], languages: [], books: [], places: [], leaveOut: [], bringBack: [], existing: 'leave_out', ...c });
+  const answers = [
+    { say: 'The table says the passage of each story.', answers: [], askTeam: false, used: 0.2, again,
+      change: by({ places: ['Alpha/Story 1.wav', 'Alpha/Story 1 first try.wav'].map((id) => ({ id, passage: 'Luke 13:22-30' })) }) },
+    { say: 'Files with "first try" are now an older version.', answers: [], askTeam: false, used: 0.3, again, change: by({ rules: [{ files: '*first try*', makes: 'recordings', version: 0 }] }) }
+  ];
+  await page.route('**/api/orgs/*/content-assistant', async (route) => {
+    const headers = { 'access-control-allow-origin': '*' };
+    if (route.request().method() === 'GET') return route.fulfill({ headers, json: { on: true, used: 0.1, again } });
+    asked.push(route.request().postDataJSON() as (typeof asked)[number]);
+    return route.fulfill({ headers, json: answers.shift()! });
+  });
+
+  await openPage(page);
+  await page.getByTestId('own-content-recordings').click();
+  await choose(page, [given('Alpha/Story 1.wav', tone(1, 330)), given('Alpha/Story 1 first try.wav', tone(1.5, 440)), given('Stories.csv', 'Story,Passage\nStory 1,Luke 13:22-30\n')]);
+  await page.getByTestId('recordings-words').fill('The table says which passage each story is.');
+  await primary(page).click();
+
+  // It reads names, the table and the admin's words; two files with the same verses are what to look at.
+  await expectOnScreen(page, 'The table says the passage of each story.', /In the app: 0% → 100% of your content/, 'Look at these first · 1', 'Luke 13:22–30', 'Two files have the same verses.');
+  expect(asked[0]).toMatchObject({ about: 'recordings', said: [{ by: 'admin', text: 'The table says which passage each story is.' }] });
+  expect(asked[0]!.outline).toContain('Story 1 | Luke 13:22-30');
+
+  await page.getByTestId('assistant-words').fill('Files with "first try" in the name are an older version.');
+  await page.getByRole('button', { name: 'Send to the assistant' }).click();
+  await expectOnScreen(page, 'Version 2 (newest)', 'Alpha/Story 1.wav');
+  await text(page, 'Version 1').click();
+  await expectOnScreen(page, 'Alpha/Story 1 first try.wav');
+  await page.getByRole('button', { name: 'Undo this change' }).click();
+  await expectOnScreen(page, 'You undid this change.', 'Two files have the same verses.');
+});

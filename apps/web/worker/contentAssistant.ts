@@ -1,5 +1,6 @@
-import { emptyRules, OUTLINE_CHARS, rulesError, type RulesChange } from '@langquest-next/own-content';
+import { emptyRecordingRules, emptyRules, OUTLINE_CHARS, recordingRulesError, rulesError, type RecordingsChange, type RulesChange } from '@langquest-next/own-content';
 import { ANSWER_SCHEMA, answerOf, INSTRUCTIONS, type Answer } from './contentAssistantPrompt';
+import { RECORDINGS_INSTRUCTIONS, RECORDINGS_SCHEMA, recordingsAnswerOf } from './recordingsAssistantPrompt';
 import { serviceClient, type Env } from './env';
 import { textUpTo } from './requestBody';
 
@@ -10,7 +11,8 @@ import { textUpTo } from './requestBody';
  *
  *   GET  /api/orgs/:org/content-assistant   { on, used, again }: whether there is one, how much of today's limit is used
  *                                           (0 to 1) and when the next day starts
- *   POST /api/orgs/:org/content-assistant   { outline, said, language }: the answer, and the same use after it
+ *   POST /api/orgs/:org/content-assistant   { outline, said, language, about? }: the answer, and the same use after it.
+ *                                           `about: 'recordings'` is for a team's own recordings, whose rules are others
  *
  * Both need a bearer token of someone with Manage Reference at the organization's level. There is an assistant only
  * while OPENROUTER_API_KEY is set. What each answer cost is kept for each organization and day; at the day's limit it
@@ -46,14 +48,14 @@ export const isAssistantPath = (path: string) => PATH.test(path);
 const shown = (u: Use) => ({ used: u.limit > 0 ? Math.min(1, u.used / u.limit) : 1, again: u.again });
 
 interface Said { by: 'admin' | 'assistant'; text: string }
-interface Asked { outline: string; said: Said[]; language: string }
+interface Asked { outline: string; said: Said[]; language: string; recordings: boolean }
 
 function askedOf(v: unknown): Asked | null {
-  const b = v as Partial<Asked> | null;
+  const b = v as (Partial<Asked> & { about?: unknown }) | null;
   if (typeof b !== 'object' || b === null || typeof b.outline !== 'string' || !b.outline || b.outline.length > OUTLINE_CHARS + 1000) return null;
   if (typeof b.language !== 'string' || !/^[A-Za-z-]{2,12}$/.test(b.language)) return null;
   if (!Array.isArray(b.said) || !b.said.every((s) => (s?.by === 'admin' || s?.by === 'assistant') && typeof s.text === 'string' && s.text.length <= MAX_WORDS)) return null;
-  return { outline: b.outline, said: b.said.slice(-MAX_SAID), language: b.language };
+  return { outline: b.outline, said: b.said.slice(-MAX_SAID), language: b.language, recordings: b.about === 'recordings' };
 }
 
 interface Message { role: 'system' | 'user' | 'assistant'; content: string }
@@ -61,10 +63,10 @@ interface Message { role: 'system' | 'user' | 'assistant'; content: string }
 function messagesOf(a: Asked): Message[] {
   const talk = a.said.map((s) => `${s.by === 'admin' ? 'Admin' : 'You'}: ${s.text}`).join('\n');
   return [
-    { role: 'system', content: INSTRUCTIONS },
+    { role: 'system', content: a.recordings ? RECORDINGS_INSTRUCTIONS : INSTRUCTIONS },
     { role: 'user', content: `<outline>\n${a.outline}\n</outline>\n\nLanguage for \`say\` and \`answers\`: ${a.language}\n\n${talk
       ? `What you and the admin said, the last is what to do now:\n${talk}`
-      : 'The admin has said nothing yet. These rules are a first try by simple code. Make them better where they are wrong, and in `say` tell what the content became. If they are right, set changed to false.'}` }
+      : `The admin has said nothing yet. These rules are a first try by simple code. Make them better where they are wrong, and in \`say\` tell what the ${a.recordings ? 'files' : 'content'} became. If they are right, set changed to false.`}` }
   ];
 }
 
@@ -75,13 +77,13 @@ interface Reply { error?: { code?: number }; choices?: { message?: { content?: s
 
 const late = (e: unknown) => (e as { name?: string } | null)?.name === 'TimeoutError';
 
-async function askModel(deps: AssistantDeps, messages: Message[], spent: Spent, signal: AbortSignal): Promise<string> {
+async function askModel(deps: AssistantDeps, messages: Message[], schema: object, spent: Spent, signal: AbortSignal): Promise<string> {
   let res: Response, body: Reply | null;
   try {
     res = await deps.fetch(`${deps.url}/chat/completions`, {
       method: 'POST', signal, headers: { authorization: `Bearer ${deps.key}`, 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: deps.model, messages, max_tokens: MAX_ANSWER, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: ANSWER_SCHEMA } },
+        model: deps.model, messages, max_tokens: MAX_ANSWER, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } },
         // Only companies that do not keep an organization's words to train on, and that hold to the shape.
         provider: { data_collection: 'deny', require_parameters: true }
       })
@@ -94,23 +96,37 @@ async function askModel(deps: AssistantDeps, messages: Message[], spent: Spent, 
   return body?.choices?.[0]?.message?.content ?? '';
 }
 
-function checked(content: string): { answer: Answer } | { wrong: string } {
+type AnyAnswer = Answer<RulesChange> | Answer<RecordingsChange>;
+
+/** Why its change is not one, or null. */
+function wrongWith(change: RulesChange | RecordingsChange): string | null {
+  const byId = <T extends { id: string }>(places: T[]) => Object.fromEntries(places.map(({ id, ...p }) => [id, p]));
+  if ('existing' in change) {
+    return recordingRulesError({
+      ...emptyRecordingRules(), rules: change.rules, languages: Object.fromEntries(change.languages.map((l) => [l.word, l.language])), books: Object.fromEntries(change.books.map((b) => [b.word, b.book])),
+      places: byId(change.places), leaveOut: change.leaveOut, existing: change.existing
+    });
+  }
+  const { documents, tables, wordMark, places, leaveOut } = change;
+  return rulesError({ ...emptyRules('eng'), documents, tables, ...(wordMark ? { wordMark } : {}), places: byId(places), leaveOut });
+}
+
+function checked(content: string, recordings: boolean): { answer: AnyAnswer } | { wrong: string } {
   let v: unknown;
   try { v = JSON.parse(content.replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { return { wrong: 'It was not JSON.' }; }
-  const answer = answerOf(v);
+  const answer: AnyAnswer | null = recordings ? recordingsAnswerOf(v) : answerOf(v);
   if (!answer) return { wrong: '`say` was missing.' };
   if (!answer.change) return { answer };
-  const { documents, tables, wordMark, places, leaveOut } = answer.change;
-  const no = rulesError({ ...emptyRules('eng'), documents, tables, ...(wordMark ? { wordMark } : {}), places: Object.fromEntries(places.map(({ id, ...p }) => [id, p])), leaveOut });
+  const no = wrongWith(answer.change);
   return no ? { wrong: `These are not rules: ${no}.` } : { answer };
 }
 
 /** One answer; a wrong one is sent back once with what is wrong with it. */
-async function answerFor(deps: AssistantDeps, asked: Asked, spent: Spent): Promise<Answer> {
+async function answerFor(deps: AssistantDeps, asked: Asked, spent: Spent): Promise<AnyAnswer> {
   const messages = messagesOf(asked), signal = AbortSignal.timeout(TIMEOUT_MS);
   for (let n = 1; ; n++) {
-    const content = await askModel(deps, messages, spent, signal);
-    const r = checked(content);
+    const content = await askModel(deps, messages, asked.recordings ? RECORDINGS_SCHEMA : ANSWER_SCHEMA, spent, signal);
+    const r = checked(content, asked.recordings);
     if ('answer' in r) return r.answer;
     if (n === 2) throw new Fault('rules', false);
     messages.push({ role: 'assistant', content: content || '{}' }, { role: 'user', content: `${r.wrong} Give the whole answer again, corrected.` });
@@ -143,7 +159,7 @@ export async function handleContentAssistant(request: Request, deps: AssistantDe
   };
   try {
     const { say, answers, askTeam, change } = await answerFor(deps, asked, spent);
-    return json(200, { say, answers, askTeam, change: change satisfies RulesChange | null, ...await done(spent.cost, null) });
+    return json(200, { say, answers, askTeam, change: change satisfies RulesChange | RecordingsChange | null, ...await done(spent.cost, null) });
   } catch (e) {
     const fault = e instanceof Fault ? e : new Fault('failed', false);
     // What kind of failure, never the words.

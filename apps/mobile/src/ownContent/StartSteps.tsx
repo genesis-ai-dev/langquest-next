@@ -24,7 +24,7 @@ import type { OwnContent } from './useOwnContent';
 import type { Sources } from './useSources';
 import { FILE_ICON } from './words';
 
-export function ChooseStep(props: { own: OwnContent; online: Sources; requests: ContentRequests; onRequest: (id: string) => void; toast: (message: string, tone?: 'problem') => void }) {
+export function ChooseStep(props: { own: OwnContent; online: Sources; requests: ContentRequests; onRequest: (id: string) => void; onRecordings: (from: SavedRules | null) => void; toast: (message: string, tone?: 'problem') => void }) {
   const { own, online, requests } = props;
   const [asking, setAsking] = useState<SavedRules | null>(null);
   return (
@@ -32,6 +32,7 @@ export function ChooseStep(props: { own: OwnContent; online: Sources; requests: 
       <Text style={txt.body}>{t('ownContent.choose.ask')}</Text>
       <Group>
         <Row testID="own-content-files" icon="upload" label={t('ownContent.choose.files')} sub={t('ownContent.choose.filesSub')} onPress={() => own.start(null)} />
+        <Row testID="own-content-recordings" icon="mic" label={t('ownContent.choose.recordings')} sub={t('ownContent.choose.recordingsSub')} onPress={() => props.onRecordings(null)} />
         <Row testID="own-content-online" icon="globe" label={t('ownContent.online.row')} sub={t('ownContent.online.rowSub')} onPress={() => { online.start(null); own.setStage('online'); }} />
         <Row testID="own-content-ask" icon="chat" label={t('ownContent.ask.row')} sub={t('ownContent.ask.rowSub')} last onPress={() => { own.start(null); own.setStage('ask'); }} />
       </Group>
@@ -55,7 +56,7 @@ export function ChooseStep(props: { own: OwnContent; online: Sources; requests: 
           <Group>
             {own.saved.map((s, i) => (
               <HelpRow key={s.id} of="ownContent.rules">
-                <Row icon="restart" label={s.name} last={i === own.saved.length - 1} help={t('ownContent.choose.againHelp')} onPress={() => own.start(s)}
+                <Row icon={s.rules.recordings ? 'mic' : 'restart'} label={s.name} last={i === own.saved.length - 1} help={t('ownContent.choose.againHelp')} onPress={() => (s.rules.recordings ? props.onRecordings(s) : own.start(s))}
                   sub={[t('ownContent.files', { count: s.lastCount.files ?? 0 }), s.publishedAt ? t('ownContent.choose.published', { day: formatDay(Date.parse(s.publishedAt)) }) : null].filter(Boolean).join(' · ')}
                   action={<IconBtn name="close" label={t('ownContent.choose.forget', { name: s.name })} help={t('ownContent.choose.forgetHelp')} onPress={() => setAsking(s)} />} />
               </HelpRow>
@@ -127,7 +128,7 @@ const groupName = (kind: FileKind, count: number): string => {
 };
 
 /** The box that takes files, and the files given so far by kind. */
-export function GiveFiles(props: { own: OwnContent; toast: (message: string, tone?: 'problem') => void }) {
+export function GiveFiles(props: { own: Pick<OwnContent, 'given' | 'add' | 'drop'>; toast: (message: string, tone?: 'problem') => void }) {
   const { own } = props;
   const [over, setOver] = useState(false);
   const { add } = own;
@@ -180,7 +181,7 @@ export function FilesStep(props: { own: OwnContent; assistant: Assistant; toast:
     <>
       <GiveFiles own={own} toast={props.toast} />
       <Card><LanguageField label={t('ownContent.give.language')} value={own.language} onChange={own.setLanguage} /></Card>
-      <AssistantSwitch own={own} assistant={props.assistant} />
+      <AssistantSwitch from={own.from} assistant={props.assistant} />
     </>
   );
 }
@@ -189,7 +190,7 @@ export function FilesFooter(props: { own: OwnContent }) {
   return <PrimaryBtn icon="eye" label={t('ownContent.give.preview')} help={t('ownContent.give.previewHelp')} disabled={!props.own.given.length} onPress={() => void props.own.read()} />;
 }
 
-export function ReadingStep(props: { own: OwnContent; assistant: Assistant }) {
+export function ReadingStep(props: { own: Pick<OwnContent, 'progress' | 'assisted' | 'getting' | 'stop'>; assistant: Pick<Assistant, 'busy' | 'skip'> }) {
   const { done, total } = props.own.progress;
   if (props.own.assisted && props.assistant.busy) {
     return (

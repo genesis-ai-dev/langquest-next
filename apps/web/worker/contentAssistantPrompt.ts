@@ -8,9 +8,9 @@ import { fieldsOf, SHOWN, type RulesChange, type TableRule } from '@langquest-ne
 const MAKES: TableRule['makes'][] = ['guides', 'notes', 'questions', 'key_words', 'none'];
 const FIELDS = [...new Set(MAKES.flatMap((m) => [...fieldsOf(m)]))];
 
-const text = (description: string) => ({ type: 'string', description });
-const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-const list = (items: unknown, description?: string) => ({ type: 'array', items, ...(description ? { description } : {}) });
+export const text = (description: string) => ({ type: 'string', description });
+export const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+export const list = (items: unknown, description?: string) => ({ type: 'array', items, ...(description ? { description } : {}) });
 
 const STEPS = obj({
   at: { type: 'string', enum: ['heading', 'bold', 'starts', 'none'], description: 'heading: a step starts at each heading of `level`. bold: at each short paragraph that is all bold. starts: at each paragraph that starts with `words`. none: one step.' },
@@ -20,11 +20,16 @@ const PARAGRAPHS = list(obj({
   style: text('The style name exactly as the outline has it, or empty'), starts: text('The first words of the paragraph, as "Question:", or empty'), as: { type: 'string', enum: [...SHOWN] }
 }), 'The first rule that fits a paragraph holds. Paragraphs no rule fits show as the file has them.');
 
-export const ANSWER_SCHEMA = obj({
+/** What every answer has before its rules. */
+export const SAYS = {
   say: text('What you tell the admin, in their language: 1 to 3 short, plain sentences'),
   answers: list({ type: 'string' }, 'When `say` is a question: 2 to 4 short answers to tap. Else empty.'),
   ask_team: { type: 'boolean', description: 'true when the rules cannot do what the admin wants, so a person at LangQuest must help' },
-  changed: { type: 'boolean', description: 'true when the rules below differ from the rules now. When false, everything below is ignored and may be empty.' },
+  changed: { type: 'boolean', description: 'true when the rules below differ from the rules now. When false, everything below is ignored and may be empty.' }
+};
+
+export const ANSWER_SCHEMA = obj({
+  ...SAYS,
   documents: list(obj({ files: text('A path, or a pattern with *: "Luke/*", "*"'), makes: { type: 'string', enum: ['guides', 'none'] }, steps: STEPS, paragraphs: PARAGRAPHS }), 'ALL the rules for documents, the most special first: the first that fits a file is its rule'),
   tables: list(obj({
     files: text('A path or a pattern'), makes: { type: 'string', enum: MAKES },
@@ -60,10 +65,10 @@ When you change the rules, give the whole lists documents and tables: a rule you
 
 In \`say\`: write in the language with the code you are given. Use short sentences and common words, active voice, no praise. Say what changed in the content as the admin sees it ("Each green box is now a Culture box"), never words such as rule, JSON, outline or id. Do not say how much is in the app: the app counts that. If the admin asks for something the app cannot show, say so, say the nearest thing it can show, and set ask_team when a person must do it.`;
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-const strs = (v: unknown) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
-const objs = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
+export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+export const strs = (v: unknown) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+export const objs = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
 
 const stepsOf = (v: unknown) => {
   const s = isObj(v) ? v : {};
@@ -71,7 +76,7 @@ const stepsOf = (v: unknown) => {
 };
 const paragraphsOf = (v: unknown) => objs(v).flatMap((p) => (str(p.style) || str(p.starts) ? [{ ...(str(p.style) ? { style: str(p.style) } : {}), ...(str(p.starts) ? { starts: str(p.starts) } : {}), as: p.as }] : []));
 
-export interface Answer { say: string; answers: string[]; askTeam: boolean; change: RulesChange | null }
+export interface Answer<C = RulesChange> { say: string; answers: string[]; askTeam: boolean; change: C | null }
 
 /** The model's answer without its empty parts; null when it is not one. Whether its rules are rules is `rulesError`'s to say. */
 export function answerOf(v: unknown): Answer | null {
@@ -92,5 +97,8 @@ export function answerOf(v: unknown): Answer | null {
     }] : [])),
     leaveOut: strs(v.leave_out), bringBack: strs(v.bring_back)
   } as RulesChange;
-  return { say: str(v.say).slice(0, 2000), answers: strs(v.answers).slice(0, 4).map((a) => a.slice(0, 80)), askTeam: v.ask_team === true, change: v.changed === true ? change : null };
+  return { ...saidOf(v), change: v.changed === true ? change : null };
 }
+
+/** What it tells the admin, whatever its rules are for. */
+export const saidOf = (v: Record<string, unknown>) => ({ say: str(v.say).slice(0, 2000), answers: strs(v.answers).slice(0, 4).map((a) => a.slice(0, 80)), askTeam: v.ask_team === true });

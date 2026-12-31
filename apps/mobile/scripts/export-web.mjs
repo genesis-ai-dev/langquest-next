@@ -121,6 +121,17 @@ const pdfjs = path.join(path.dirname(createRequire(import.meta.url).resolve('pdf
 fs.mkdirSync(path.join(dist, 'pdfjs'), { recursive: true });
 for (const name of ['pdf.min.mjs', 'pdf.worker.min.mjs']) fs.copyFileSync(path.join(pdfjs, name), path.join(dist, 'pdfjs', name));
 
+// Mediabunny and its AAC encoder, which make a team's own sound files into what phones play
+// (src/ownContent/soundFiles.ts): loaded when the first is opened. Both set a global of the page.
+fs.mkdirSync(path.join(dist, 'mediabunny'), { recursive: true });
+for (const [from, name, to] of [['mediabunny', 'mediabunny.min.cjs', 'mediabunny.min.js'], ['@mediabunny/aac-encoder', 'mediabunny-aac-encoder.min.js', 'aac-encoder.min.js']]) {
+  fs.copyFileSync(path.join(path.dirname(createRequire(import.meta.url).resolve(from)), name), path.join(dist, 'mediabunny', to));
+}
+// The encoder has FFmpeg in it: its licenses go where it goes.
+const encoder = path.join(path.dirname(createRequire(import.meta.url).resolve('@mediabunny/aac-encoder')), '../..');
+fs.cpSync(path.join(encoder, 'licenses'), path.join(dist, 'mediabunny/licenses'), { recursive: true });
+fs.copyFileSync(path.join(encoder, 'LICENSE'), path.join(dist, 'mediabunny/LICENSE'));
+
 fs.mkdirSync(path.join(dist, 'i18n'), { recursive: true });
 for (const [name, text] of wordFiles) fs.writeFileSync(path.join(dist, 'i18n', name), text);
 

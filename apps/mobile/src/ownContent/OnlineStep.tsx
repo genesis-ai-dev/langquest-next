@@ -133,7 +133,7 @@ function ChoosePart(props: StepProps) {
         ))}
       </Group>
       <Card><LanguageField label={t('ownContent.give.language')} value={own.language} onChange={own.setLanguage} /></Card>
-      <AssistantSwitch own={own} assistant={props.assistant} />
+      <AssistantSwitch from={own.from} assistant={props.assistant} />
       <Group>
         <SwitchRow label={t('ownContent.online.daily')} sub={t('ownContent.online.dailySub')} on={online.daily} last help={t('ownContent.online.dailyHelp')} onToggle={() => online.setDaily(!online.daily)} />
       </Group>

@@ -6,7 +6,7 @@ import type { GivenFile } from '@langquest-next/own-content';
 type Picked = File & { webkitRelativePath?: string };
 
 const given = (file: Picked, path?: string): GivenFile => ({
-  path: path ?? (file.webkitRelativePath || file.name), bytes: file.size, read: async () => new Uint8Array(await file.arrayBuffer())
+  path: path ?? (file.webkitRelativePath || file.name), bytes: file.size, blob: file, read: async () => new Uint8Array(await file.arrayBuffer())
 });
 
 /** Ask the browser for files, or for a whole folder. None when the person closes the picker. */

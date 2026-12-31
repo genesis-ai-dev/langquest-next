@@ -11,8 +11,8 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT } from '../ui/theme';
 import { limitState, type AssistantUse } from './assistantModel';
-import type { Assistant } from './useAssistant';
-import type { OwnContent } from './useOwnContent';
+import type { Open } from './assistantJobs';
+import type { Assistant, AssistantFor } from './useAssistant';
 
 const WORDS = 2000;
 
@@ -31,8 +31,13 @@ function UseBar(props: { use: AssistantUse }) {
   );
 }
 
-export function AssistantPanel(props: { own: OwnContent; assistant: Assistant; open?: { file: string; step?: number }; onAsk?: () => void }) {
-  const { own, assistant } = props;
+/** `rules` as they are now, and how they are changed; `onTeam` opens "Ask the LangQuest team", where there is one to ask. */
+export function AssistantPanel<W extends { rules: R }, R, C>(props: {
+  assistant: AssistantFor<W, R, C>; work: () => W; rules: R; setRules: (r: R) => void; open?: Open; onAsk?: () => void; onTeam?: () => void;
+  /** What to write, where it is not about a guide. */
+  words?: { help: string; example: string };
+}) {
+  const { assistant } = props;
   const { use, refresh } = assistant;
   // The newest message is what the admin waits for, so the list stays at its end.
   const list = useRef<ScrollViewInstance>(null);
@@ -43,7 +48,7 @@ export function AssistantPanel(props: { own: OwnContent; assistant: Assistant; o
   const say = (text: string) => {
     if (assistant.busy || full) return;
     props.onAsk?.();
-    void assistant.say(text, own.work, own.setRules, props.open);
+    void assistant.say(text, props.work, props.setRules, props.open);
   };
   return (
     <View style={styles.panel}>
@@ -58,8 +63,8 @@ export function AssistantPanel(props: { own: OwnContent; assistant: Assistant; o
                 {m.undone ? t('ownContent.assistant.undone') : m.shares.before === m.shares.after ? t('ownContent.assistant.share', { share: formatPercent(m.shares.after) }) : t('ownContent.assistant.shares', { before: formatPercent(m.shares.before), after: formatPercent(m.shares.after) })}
               </Text>
             ) : null}
-            {assistant.last?.id === m.id && assistant.last.after === own.rules ? (
-              <HelpRow of="ownContent.undo"><SmallBtn icon="restart" label={t('ownContent.assistant.undo')} help={t('ownContent.assistant.undoHelp')} onPress={() => assistant.undo(own.setRules)} /></HelpRow>
+            {assistant.last?.id === m.id && assistant.last.after === props.rules ? (
+              <HelpRow of="ownContent.undo"><SmallBtn icon="restart" label={t('ownContent.assistant.undo')} help={t('ownContent.assistant.undoHelp')} onPress={() => assistant.undo(props.setRules)} /></HelpRow>
             ) : null}
           </View>
         ))}
@@ -76,28 +81,28 @@ export function AssistantPanel(props: { own: OwnContent; assistant: Assistant; o
       {full ? null : (
         <Card>
           <View style={{ gap: space.md }}>
-            <Field testID="assistant-words" multiline label={t('ownContent.assistant.write')} help={t('ownContent.assistant.writeHelp')} placeholder={t('ownContent.assistant.example')} value={assistant.words}
+            <Field testID="assistant-words" multiline label={t('ownContent.assistant.write')} help={props.words?.help ?? t('ownContent.assistant.writeHelp')} placeholder={props.words?.example ?? t('ownContent.assistant.example')} value={assistant.words}
               onChangeText={(v) => assistant.setWords(v.slice(0, WORDS))} />
             <SmallBtn icon="send" tone="primary" label={t('ownContent.assistant.send')} help={t('ownContent.assistant.sendHelp')} disabled={!assistant.words.trim() || assistant.busy} onPress={() => say(assistant.words.trim())} />
           </View>
         </Card>
       )}
-      {own.request ? null : full ? (
-        <Group><Row icon="chat" label={t('ownContent.ask.title')} sub={t('ownContent.assistant.urgent')} last help={t('ownContent.ask.rowSub')} onPress={() => own.setStage('ask')} /></Group>
-      ) : <SmallBtn icon="chat" label={t('ownContent.ask.title')} help={t('ownContent.ask.rowSub')} onPress={() => own.setStage('ask')} />}
+      {!props.onTeam ? null : full ? (
+        <Group><Row icon="chat" label={t('ownContent.ask.title')} sub={t('ownContent.assistant.urgent')} last help={t('ownContent.ask.rowSub')} onPress={props.onTeam} /></Group>
+      ) : <SmallBtn icon="chat" label={t('ownContent.ask.title')} help={t('ownContent.ask.rowSub')} onPress={props.onTeam} />}
     </View>
   );
 }
 
 /** Whether the assistant helps with the first try; gone while there is none, or when the files go by last time's rules. */
-export function AssistantSwitch(props: { own: OwnContent; assistant: Assistant }) {
-  const { own, assistant } = props;
-  if (!assistant.use || own.from) return null;
+export function AssistantSwitch(props: { from: unknown; assistant: Pick<Assistant, 'use' | 'helps' | 'setHelps'>; sub?: string }) {
+  const { assistant } = props;
+  if (!assistant.use || props.from) return null;
   const full = limitState(assistant.use) === 'full';
   return (
     <Group>
       <SwitchRow icon="sparkle" label={t('ownContent.assistant.first')} last on={assistant.helps && !full} disabled={full} help={t('ownContent.assistant.firstHelp')} onToggle={() => assistant.setHelps(!assistant.helps)}
-        sub={full ? t('ownContent.assistant.full', { time: formatDayTime(Date.parse(assistant.use.again)) }) : t('ownContent.assistant.firstSub')} />
+        sub={full ? t('ownContent.assistant.full', { time: formatDayTime(Date.parse(assistant.use.again)) }) : props.sub ?? t('ownContent.assistant.firstSub')} />
     </Group>
   );
 }

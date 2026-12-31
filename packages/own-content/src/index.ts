@@ -17,3 +17,7 @@ export { looksLikeUsfm, readUsfm, type BibleBook, type BiblePiece, type PieceKin
 export type { BibleProblem, BibleProblemCode } from './usfm/check';
 export type { ParatextProject } from './usfm/paratext';
 export { bibleNumbering, isPartial, lastVersesOfDoc, numberingOf, NUMBERINGS, type LastVerses, type Numbering } from './numbering';
+export { emptyRecordingRules, recordingRulesError, type RecordingPlace, type RecordingRule, type RecordingRules } from './recordings/rules';
+export { planRecordings, RECORDING_OUTS, type PassagePlan, type PlanInput, type PlacedRecording, type RecordingLanguage, type RecordingLook, type RecordingOut, type RecordingPart, type RecordingPlan, type RecordingUnit } from './recordings/plan';
+export { recordingsOutline, withRecordingsChange, type RecordingsChange } from './recordings/assistant';
+export { recordingId, recordingSpecs, type StoredSound } from './recordings/publish';
