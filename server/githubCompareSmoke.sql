@@ -1,4 +1,4 @@
--- SQL test of the migration 20261231223000_github_compare.sql: the comparison of each night is made once, keeps what the
+-- SQL test of the migrations 20261231223000_github_compare.sql and 20261231233000_a_difference_that_ended.sql: the comparison of each night is made once, keeps what the
 -- Worker found with what the issues and their pull requests say against each other, and nothing of the night before.
 -- Run by npm run db:test, in a transaction rolled back.
 begin;
@@ -56,8 +56,10 @@ begin
   assert (select array_agg((x->>'what') || ' ' || coalesce(x->>'issue', '-') || ' ' || (x->>'pull') || ': ' || (x->>'ours') order by x->>'what') from jsonb_array_elements(v->'items') x)
     = array['closed-with-fix LAN-9205 92005: LAN-9205 Canceled', 'merged-not-moved LAN-9201 92001: In Progress', 'moved-not-merged LAN-9204 92004: Deploying', 'pull-state - 92006: open'], v::text;
 
-  -- What is right again is gone the next night, and what is new gets its time.
+  -- What is right again is gone at once; what the Worker corrected in the night stays until the next one.
   update ops.issues set state = 'Deploying' where number = 9201;
+  assert (select array_agg((x->>'what') || ' ' || (x->>'pull') order by x->>'what') from jsonb_array_elements(diag.ops_github_differences()->'items') x)
+    = array['closed-with-fix 92005', 'moved-not-merged 92004', 'pull-state 92006'], diag.ops_github_differences()::text;
   update ops.pull_requests set merged_at = now() - interval '1 hour', state = 'merged' where number = 92004;
   delete from ops.pull_requests where number = 92005;
   assert public.ops_github_compared(jsonb_build_object('at', now())) = 0, (select jsonb_agg(to_jsonb(d)) from ops.github_differences d)::text;

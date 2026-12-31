@@ -198,7 +198,8 @@ The reads of the day look only at what is new, so a row that one of them kept wr
 | `closed-with-fix` | a pull request is open, and all its issues closed a day ago or more |
 
 `diag.ops_github_differences()` gives them to the dashboard, which shows a line for each (`github-difference`, at
-most 5), and the watch files an issue for each line. The job run is `github_compare`, with its counts
+most 5), and the watch files an issue for each line. A line about an issue is there only while the two still
+disagree: it leaves when the issue or the pull request moves, not with the next night. The job run is `github_compare`, with its counts
 `read`, `corrected` and `differences`.
 
 **The order against the rule.** On each read the dashboard also compares the order that the agents take
