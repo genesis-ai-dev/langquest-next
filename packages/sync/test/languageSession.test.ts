@@ -849,6 +849,29 @@ describe('LanguageSession: lists of passages read lines (decisions.md 143)', () 
     });
   }
 
+  for (const keepOnDisk of [false, true]) {
+    it(`each reply to a person's note reaches their Inbox (LAN-727, ${keepOnDisk ? 'kept on disk' : 'kept in memory'})`, async () => {
+      const { server, open } = phone(keepOnDisk ? { keepOnDisk: true } : {});
+      const session = await open();
+      session.start();
+      await team(session, server);
+      await session.append('v1.NoteAdded', { noteId: 'n1', unitId: 'Luke 2', anchor: { kind: 'passage' }, text: 'Which word?' });
+      await session.sync();
+      const replies = async () => {
+        await session.sync();
+        await session.client.settleLines();
+        return (await session.updatesFor('akol')).filter((u) => u.unitId === 'Luke 2').map((u) => u.id).sort();
+      };
+      expect(await replies()).toEqual([]);
+      await from(server, 'lead', 'v1.NoteAdded', { noteId: 'n2', unitId: 'Luke 2', anchor: { kind: 'passage', replyTo: 'n1' }, text: 'This one.' });
+      expect(await replies()).toEqual(['reply:n2']);
+      // A second one changes the passage's line too, or a language kept on disk would not read the passage again.
+      await from(server, 'lead', 'v1.NoteAdded', { noteId: 'n3', unitId: 'Luke 2', anchor: { kind: 'passage', replyTo: 'n1' }, text: 'Or that one.' });
+      expect(await replies()).toEqual(['reply:n2', 'reply:n3']);
+      session.close();
+    });
+  }
+
   it('reads an Inbox passage from disk again only when its line changed', async () => {
     const { server, store, open } = phone({ keepOnDisk: true });
     const session = await open();

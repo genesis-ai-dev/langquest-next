@@ -3309,7 +3309,8 @@
       "recorded": "{{name}}ले {{passage}} रेकर्ड गर्नुभयो",
       "recordedBody": "यो अभिलेखमा छ — तयार भएपछि जाँचका लागि अनुरोध गर्नुहोस्।",
       "didReview": "{{name}}ले तपाईंले भन्नुभएको {{kind}} गर्नुभयो",
-      "didReviewBody": "{{passage}} ({{language}}) — यो अभिलेखमा छ।"
+      "didReviewBody": "{{passage}} ({{language}}) — यो अभिलेखमा छ।",
+      "replied": "{{name}}ले तपाईंको टिप्पणीको जवाफ दिनुभयो"
     },
     "remote": {
       "joinRequest": "एक व्यक्तिले पहुँच माग्नुभयो",
@@ -3326,7 +3327,9 @@
       "kept": "तपाईंको प्रतिक्रियाको जवाफ दिइयो",
       "keptOn": "तपाईंको प्रतिक्रियाको जवाफ दिइयो: {{passage}}",
       "requestDone": "तपाईंले मागेको काम भयो",
-      "requestDoneOn": "तपाईंले मागेको काम भयो: {{passage}}"
+      "requestDoneOn": "तपाईंले मागेको काम भयो: {{passage}}",
+      "reply": "तपाईंको टिप्पणीको जवाफ दिइयो",
+      "replyOn": "तपाईंको टिप्पणीको जवाफ दिइयो: {{passage}}"
     },
     "outbox": {
       "notAccepted": "स्वीकार भएन",

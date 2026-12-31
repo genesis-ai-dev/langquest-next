@@ -3309,7 +3309,8 @@
       "recorded": "{{name}} amerekodi {{passage}}",
       "recordedBody": "Kiko kwenye kumbukumbu — omba ukaguzi ukiwa tayari.",
       "didReview": "{{name}} amefanya kama ulivyoomba: {{kind}}",
-      "didReviewBody": "{{passage}} ({{language}}) — iko kwenye kumbukumbu."
+      "didReviewBody": "{{passage}} ({{language}}) — iko kwenye kumbukumbu.",
+      "replied": "{{name}} amejibu dokezo lako"
     },
     "remote": {
       "joinRequest": "Mtu ameomba ruhusa ya kuingia",
@@ -3326,7 +3327,9 @@
       "kept": "Maoni yako yamejibiwa",
       "keptOn": "Maoni yako yamejibiwa: {{passage}}",
       "requestDone": "Ulichoomba kimefanyika",
-      "requestDoneOn": "Ulichoomba kimefanyika: {{passage}}"
+      "requestDoneOn": "Ulichoomba kimefanyika: {{passage}}",
+      "reply": "Dokezo lako limejibiwa",
+      "replyOn": "Dokezo lako limejibiwa: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Haikukubaliwa",

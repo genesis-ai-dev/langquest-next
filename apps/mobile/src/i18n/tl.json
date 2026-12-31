@@ -3309,7 +3309,8 @@
       "recorded": "Ni-record ni {{name}} ang {{passage}}",
       "recordedBody": "Nasa talaan na ito — humiling ng pagrepaso kapag handa ka na.",
       "didReview": "Ginawa ni {{name}} ang {{kind}} na hiniling mo",
-      "didReviewBody": "{{passage}} ({{language}}) — nasa talaan na ito."
+      "didReviewBody": "{{passage}} ({{language}}) — nasa talaan na ito.",
+      "replied": "Sinagot ni {{name}} ang iyong tala"
     },
     "remote": {
       "joinRequest": "May taong humiling ng access",
@@ -3326,7 +3327,9 @@
       "kept": "Sinagot ang iyong puna",
       "keptOn": "Sinagot ang iyong puna: {{passage}}",
       "requestDone": "Tapos na ang hiniling mo",
-      "requestDoneOn": "Tapos na ang hiniling mo: {{passage}}"
+      "requestDoneOn": "Tapos na ang hiniling mo: {{passage}}",
+      "reply": "Sinagot ang iyong tala",
+      "replyOn": "Sinagot ang iyong tala: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Hindi tinanggap",

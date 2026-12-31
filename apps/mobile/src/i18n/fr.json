@@ -3411,7 +3411,8 @@
       "recorded": "{{name}} a enregistré {{passage}}",
       "recordedBody": "C’est dans l’historique — demandez une vérification quand vous serez prêt.",
       "didReview": "{{name}} a fait ce que vous avez demandé : {{kind}}",
-      "didReviewBody": "{{passage}} ({{language}}) — c’est dans l’historique."
+      "didReviewBody": "{{passage}} ({{language}}) — c’est dans l’historique.",
+      "replied": "{{name}} a répondu à votre note"
     },
     "remote": {
       "joinRequest": "Une personne a demandé l’accès",
@@ -3428,7 +3429,9 @@
       "kept": "On a répondu à vos remarques",
       "keptOn": "On a répondu à vos remarques : {{passage}}",
       "requestDone": "Ce que vous avez demandé est fait",
-      "requestDoneOn": "Ce que vous avez demandé est fait : {{passage}}"
+      "requestDoneOn": "Ce que vous avez demandé est fait : {{passage}}",
+      "reply": "On a répondu à votre note",
+      "replyOn": "On a répondu à votre note : {{passage}}"
     },
     "outbox": {
       "notAccepted": "Non accepté",

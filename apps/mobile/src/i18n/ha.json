@@ -3309,7 +3309,8 @@
       "recorded": "{{name}}: an naɗa {{passage}}",
       "recordedBody": "Yana cikin tarihin — ku nemi bita idan kun shirya.",
       "didReview": "{{name}}: an yi {{kind}} da kuka nema",
-      "didReviewBody": "{{passage}} ({{language}}) — yana cikin tarihin."
+      "didReviewBody": "{{passage}} ({{language}}) — yana cikin tarihin.",
+      "replied": "{{name}}: an amsa bayaninku"
     },
     "remote": {
       "joinRequest": "Wani mutum ya nemi izinin shiga",
@@ -3326,7 +3327,9 @@
       "kept": "An amsa sharhinku",
       "keptOn": "An amsa sharhinku: {{passage}}",
       "requestDone": "An yi abin da kuka nema",
-      "requestDoneOn": "An yi abin da kuka nema: {{passage}}"
+      "requestDoneOn": "An yi abin da kuka nema: {{passage}}",
+      "reply": "An amsa bayaninku",
+      "replyOn": "An amsa bayaninku: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Ba a karɓa ba",

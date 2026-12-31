@@ -2,7 +2,7 @@
 // ONB-1, ONB-2, AUTH-3).
 import { describe, expect, it } from 'vitest';
 import type { Update } from '@langquest-next/core';
-import { groupByRead, ownName, updateText } from '../src/account/accountText';
+import { groupByRead, ownName, remoteTitle, updateText } from '../src/account/accountText';
 import { joinRequestIdOf } from '../src/notifications/notificationTarget';
 import { teamLabel, VISION_STEPS, welcomeRoleFor, WELCOME_POINTS } from '../src/auth/authText';
 
@@ -38,6 +38,9 @@ describe('inbox words', () => {
     expect(updateText(revised, words).title).toBe('Sarah revised John 3:1-21');
     const kept = { ...base, id: 'answer:2', kind: 'kept', by: 'sarah', review: { kindId: 'community', response: { note: 'The elders agreed.' } } } as unknown as Update;
     expect(updateText(kept, words)).toMatchObject({ title: 'Sarah kept John 3:1-21 as is', body: 'Reason: The elders agreed.' });
+    const reply = { ...base, id: 'reply:n', kind: 'reply', by: 'sarah' } as unknown as Update;
+    expect(updateText(reply, words)).toEqual({ icon: 'chat', title: 'Sarah replied to your note', body: 'John 3:1-21' });
+    expect(remoteTitle({ kind: 'reply', title: 'Someone replied to your note: Luke 15' })).toBe('Someone replied to your note: Luke 15');
     const done = { ...base, id: 'done:1', kind: 'request_done', by: 'sarah', request: { what: 'record' } } as unknown as Update;
     expect(updateText(done, words)).toMatchObject({ icon: 'check', title: 'Sarah recorded John 3:1-21' });
   });

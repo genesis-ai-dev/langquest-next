@@ -3717,7 +3717,8 @@
       "recorded": "سجّل {{name}} {{passage}}",
       "recordedBody": "إنه في السجل — اطلب مراجعة عندما تكون مستعدًا.",
       "didReview": "أنجز {{name}} ما طلبته: {{kind}}",
-      "didReviewBody": "{{passage}} ({{language}}) — إنه في السجل."
+      "didReviewBody": "{{passage}} ({{language}}) — إنه في السجل.",
+      "replied": "ردّ {{name}} على ملاحظتك"
     },
     "remote": {
       "joinRequest": "طلب شخص الوصول",
@@ -3734,7 +3735,9 @@
       "kept": "تم الرد على تعليقاتك",
       "keptOn": "تم الرد على تعليقاتك: {{passage}}",
       "requestDone": "ما طلبته أُنجز",
-      "requestDoneOn": "ما طلبته أُنجز: {{passage}}"
+      "requestDoneOn": "ما طلبته أُنجز: {{passage}}",
+      "reply": "تم الرد على ملاحظتك",
+      "replyOn": "تم الرد على ملاحظتك: {{passage}}"
     },
     "outbox": {
       "notAccepted": "لم يُقبل",

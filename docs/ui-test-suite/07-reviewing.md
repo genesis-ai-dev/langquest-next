@@ -163,6 +163,7 @@ Expected:
 - TRANS, on a second device after Sync now, sees an Inbox update that Peer check suggests changes ("… suggests changes — revise, or keep it and say why."), and P-Q1's main button reads "Hear the feedback".
 - Decide and "What should change?" both show "1 note goes with your review".
 - In TRANS's "Hear the feedback", the voice feedback plays, "“Verse 12 is too fast”" shows, and under "Notes from Peer check" the note reads "Part 1 · 0:00" with "Slow down here" (decision 149).
+- TRANS taps "Reply" on that note, types an answer and adds it. REV's Inbox, opened from the bell on My Work, then has "{TRANS first name} replied to your note" with the passage under it; tapping it opens P-Q1's record (LAN-727).
 - TRANS's "Record a fix": Part 1's row has an amber "1" ("1 note on Part 1"); tapping it opens "Notes on Part 1" with REV's note and "Reply".
 - Resets: P-Q1's Version 1 has needs-changes feedback from REV, not yet answered.
 
