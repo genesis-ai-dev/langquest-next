@@ -39,6 +39,16 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(b.admin.filter((a) => a.kind !== 'paused')).toEqual([]);
   });
 
+  it('says when YouTube has an older film than the newest one, with the day of each and a link to the newest', () => {
+    const old = film({ sha256: sha('b'), madeAt: '2026-10-30T07:07:00.000Z', youtubeId: '73rTniugies' });
+    const newest = film({ madeAt: '2026-11-13T10:00:00.000Z', publishedAt: null, youtubeId: null });
+    const b = videoBoard(input({ films: [old, newest], feedback: feedback({ suggestions: [suggestion({ language: 'en' })] }) }), NOW);
+    expect(en(b).youtube).toBe('https://youtu.be/73rTniugies');
+    expect(en(b).older).toEqual({ madeAt: old.madeAt, newest: `/api/tutorials/en/record-a-passage/${sha('a')}.mp4`, newestAt: newest.madeAt });
+    expect(b.admin.find((a) => a.kind === 'approve')!.watch!.map((w) => w.label)).toEqual(['The newest film, made Nov 13, on LangQuest', 'On YouTube now, made Oct 30', 'The same film, on LangQuest']);
+    expect(en(videoBoard(input(), NOW)).older).toBeUndefined();
+  });
+
   it('puts a failing or held film first; Claude\'s next look fixes it, or an admin is asked', () => {
     const held = { en: status([{ tonight: 'held', held: ['a toast covers the button'] }]) };
     const b = videoBoard(input({ status: held }), NOW);
@@ -86,7 +96,7 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(card.watch).toEqual([
       { film: 'held', label: 'The held film, not on YouTube', links: [
         { text: 'At 0:09', href: `/api/tutorials/en/record-a-passage/${sha('h')}.mp4#t=9` }, { text: 'At 0:21', href: `/api/tutorials/en/record-a-passage/${sha('h')}.mp4#t=21` }] },
-      { film: 'youtube', label: 'On YouTube now, the film before it', links: [{ text: 'At 0:09', href: 'https://youtu.be/dQw4w9WgXcQ?t=9' }, { text: 'At 0:21', href: 'https://youtu.be/dQw4w9WgXcQ?t=21' }] },
+      { film: 'youtube', label: 'On YouTube now, made Nov 12, the film before it', links: [{ text: 'At 0:09', href: 'https://youtu.be/dQw4w9WgXcQ?t=9' }, { text: 'At 0:21', href: 'https://youtu.be/dQw4w9WgXcQ?t=21' }] },
       { film: 'langquest', label: 'The same film, on LangQuest, the film before it', links: [
         { text: 'At 0:09', href: `/api/tutorials/en/record-a-passage/${sha('a')}.mp4#t=9` }, { text: 'At 0:21', href: `/api/tutorials/en/record-a-passage/${sha('a')}.mp4#t=21` }] }
     ]);
@@ -95,7 +105,7 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     // Held before the stills were kept: no pictures, and the times come from the frame check's lines.
     const old = videoBoard(input({ status: { en: status([{ tonight: 'held', held: ['0:09 ("x"): A.', '1:46: B.'] }]) } }), NOW).admin.find((a) => a.kind === 'held')!;
     expect(old.pictures).toBeUndefined();
-    expect(old.watch![0]).toEqual({ film: 'youtube', label: 'On YouTube now', links: [{ text: 'At 0:09', href: 'https://youtu.be/dQw4w9WgXcQ?t=9' }, { text: 'At 1:46', href: 'https://youtu.be/dQw4w9WgXcQ?t=106' }] });
+    expect(old.watch![0]).toEqual({ film: 'youtube', label: 'On YouTube now, made Nov 12', links: [{ text: 'At 0:09', href: 'https://youtu.be/dQw4w9WgXcQ?t=9' }, { text: 'At 1:46', href: 'https://youtu.be/dQw4w9WgXcQ?t=106' }] });
 
     // A suggestion whose stills are the held film's plays that film at their times; any other card, each film from the start.
     const sg = suggestion({ pictures: [{ picture: still('2'), language: 'en', tutorial: 'record-a-passage', kind: 'still', n: 2, at: 21, caption: 'Serif.' }], language: 'en' });
@@ -103,7 +113,7 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(withSg.admin.find((a) => a.kind === 'approve')!.watch![0]).toEqual({ film: 'held', label: 'The held film, not on YouTube', links: [{ text: 'At 0:21', href: `/api/tutorials/en/record-a-passage/${sha('h')}.mp4#t=21` }] });
     const plain = videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ language: 'en' })] }) }), NOW).admin.find((a) => a.kind === 'approve')!;
     expect(plain.watch).toEqual([
-      { film: 'youtube', label: 'On YouTube now', links: [{ text: 'From the start', href: 'https://youtu.be/dQw4w9WgXcQ' }] },
+      { film: 'youtube', label: 'On YouTube now, made Nov 12', links: [{ text: 'From the start', href: 'https://youtu.be/dQw4w9WgXcQ' }] },
       { film: 'langquest', label: 'The same film, on LangQuest', links: [{ text: 'From the start', href: `/api/tutorials/en/record-a-passage/${sha('a')}.mp4` }] }
     ]);
   });
@@ -141,7 +151,9 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(held(1).admin.filter((a) => a.kind === 'fixFailed')).toEqual([]);
     expect(held(1).worker).toContainEqual(expect.objectContaining({ when: 'next', kind: 'toFix', title: expect.stringContaining('try 2 of 3'), link: 'https://github.com/genesis-ai-dev/langquest-next/pull/462' }));
     // After 3 tries, or 3 days, a person decides.
-    expect(held(3).admin[0]).toMatchObject({ kind: 'fixFailed' });
+    expect(held(3).admin[0]).toMatchObject({ kind: 'fixFailed', who: 'you' });
+    // It waits on the person, so it never says that Claude tries again.
+    expect(held(3).admin[0]!.next).toBe('Press "Try again", or tell Claude what to do. Claude does not try again by itself.');
     expect(held(1, 96).admin[0]).toMatchObject({ kind: 'fixFailed' });
   });
 

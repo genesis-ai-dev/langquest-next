@@ -32,6 +32,13 @@ describe('what recording failing says and records', () => {
     expect(calls).toEqual(['count micRefused', 'expected recorder:start perm']);
   });
 
+  it('a full phone is said in words, and still reported', () => {
+    calls.length = 0;
+    const said = recorderProblem('native', native('Could not save recording (chunk_1.wav): write failed: ENOSPC (No space left on device)'), 'native', null);
+    expect(said).toBe(t('offline.group.noRoom'));
+    expect(calls).toEqual(['count saveFail', 'error recorder:native nospace']);
+  });
+
   it('anything else is a fault with its code and an id', () => {
     calls.length = 0;
     const said = recorderProblem('start', native('Failed to start'), 'startFail', null);

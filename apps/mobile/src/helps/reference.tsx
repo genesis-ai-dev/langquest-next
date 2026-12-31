@@ -31,6 +31,7 @@ import { emptyBibleText, type VerseRow } from '../sources/model';
 import { saveNote } from '../study/studyActions';
 import { C, onColor, radius, space, target, TINT, type as T } from '../ui/theme';
 import { VoiceNote } from '../recording/voiceNote';
+import { noteIn } from '../recording/notePlace';
 import { languageLabel } from '../reference/languages';
 import { BibleSheet, type Bible } from './BibleSheet';
 import { OthersSay, WhereItIs, WordChip } from './helps';
@@ -589,7 +590,7 @@ function SayYoursSheet(props: { ctx: Ctx; v: PassageView; term: KeyTermView; dra
       sub={term.gloss ? t('reference.keyWords.saySubGloss', { gloss: term.gloss, language: v.language }) : t('reference.keyWords.saySub', { language: v.language })}
       action={<SavedMark status={draft.status} help={t('saved.draftHelp')} />}
       onClose={props.onClose} footer={<PrimaryBtn help={t('help.stock.addWord')} label={t('reference.keyWords.addYourWord')} icon="check" busy={busy} disabled={!hash && !text.trim()} onPress={() => void add()} />}>
-      <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
+      <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} at={noteIn(draft)} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
       <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} help={t('reference.keyWords.typeHelp', { language: v.language })} />
     </Sheet>
   );
@@ -710,7 +711,7 @@ export function AddWordSheet(props: {
       ) : null}
       {/* The one part Add the word needs, named as such: it sat unlabelled under the optional ones (UI audit, finding 43). */}
       <SectionLabel label={t('reference.keyWords.howSays', { language: v.language })} />
-      <VoiceNote ctx={ctx} label={t('reference.keyWords.sayItIn', { language: v.language })} hash={hash} onChange={(h) => put({ hash: h })} />
+      <VoiceNote ctx={ctx} label={t('reference.keyWords.sayItIn', { language: v.language })} hash={hash} at={noteIn(draft)} onChange={(h) => put({ hash: h })} />
       <Field value={rendering} onChangeText={(x) => put({ rendering: x })} placeholder={t('common.orTypeIt')} help={t('reference.keyWords.typeHelp', { language: v.language })} />
     </Sheet>
   );
@@ -834,7 +835,7 @@ export function NoteSheet(props: { ctx: Ctx; v: Pick<PassageView, 'unitId'>; tit
       footer={<PrimaryBtn help={t('help.stock.addNote')} label={t('common.addNote')} busy={busy} disabled={!text.trim() && !hash} onPress={() => void add()} />}>
       <View style={styles.where}><Text style={txt.smMuted}>{props.where}</Text></View>
       {props.on?.top}
-      <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
+      <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} at={noteIn(draft)} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
       <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} help={t('reference.notes.typeHelp')} multiline />
     </Sheet>
   );

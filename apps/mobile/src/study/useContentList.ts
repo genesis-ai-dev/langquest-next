@@ -77,7 +77,7 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
       await Promise.all([ensureIndex(), loadKeptIndex()]);
       const kept: BibleBrainKept = (type, c) =>
         (type === 'bible-text' ? textKept(c.fileset, c.book, c.chapter) : !!keptAudio(store, bbKey(c.fileset, c.book, c.chapter)));
-      const ask = { org, state, unitIds: units.split('\n'), bibles, guides };
+      const ask = { org, media: ctx.org.media, state, unitIds: units.split('\n'), bibles, guides };
       const found = via ? await via.parts(ask, kept) : await requestParts(ask, { orgId, online, have, sizes: documentSizes, kept, bibleBrain });
       if (live) setParts({ key, parts: found });
     };
@@ -86,7 +86,7 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
     // The language's state changes many times a second while it syncs: the list is worked out for the passages
     // asked, and again when what they are offered could have changed (the organization, the picks, the guides).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names the passages, and the state is read when the list is worked out
-  }, [shown, key, via, orgId, online, org, mine, guides, store, !!state]);
+  }, [shown, key, via, orgId, online, org, ctx.org.media, mine, guides, store, !!state]);
 
   return shown && parts && parts.key === key ? parts.parts : null;
 }

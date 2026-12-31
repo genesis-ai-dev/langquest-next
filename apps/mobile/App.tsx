@@ -21,9 +21,7 @@ import * as Account from './src/screens/account';
 import * as Entry from './src/screens/entry';
 import * as MapScreens from './src/screens/map';
 import * as Onboarding from './src/screens/onboarding';
-import * as Passage from './src/screens/passage';
 import * as Review from './src/screens/review';
-import * as Study from './src/screens/study';
 import * as Translate from './src/screens/translate';
 import * as Work from './src/screens/work';
 import { lazyScreen } from './src/shell/lazyScreens';
@@ -69,13 +67,16 @@ const loadChecks = () => import('./src/screens/checks');
 const loadConfig = () => import('./src/screens/config');
 const loadContent = () => import('./src/screens/content');
 const loadOrg = () => import('./src/screens/org');
+const loadPassage = () => import('./src/screens/passage');
 const loadReference = () => import('./src/screens/reference');
+const loadStudy = () => import('./src/screens/study');
 const loadReports = () => import('./src/screens/reports');
 const loadSources = () => import('./src/screens/sources');
 const loadGetReady = () => import('./src/screens/getReady');
 const loadGlobalViewer = () => import('./src/screens/globalViewer');
 const loadGuideEditor = () => import('./src/screens/guideEditor');
 const loadNearby = () => import('./src/screens/nearby');
+const loadOwnContent = () => import('./src/screens/ownContent');
 const loadProfileEdit = () => import('./src/screens/profileEdit');
 const loadSync = () => import('./src/screens/sync');
 
@@ -85,13 +86,13 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   request_access: Entry.RequestAccess, welcome: Onboarding.Welcome, welcome_back: Onboarding.WelcomeBack,
   my_work: Work.MyWork,
   status_home: MapScreens.StatusHome, map_home: MapScreens.MapHome, book_map: MapScreens.BookMap,
-  passage_record: Passage.PassageRecord, version_detail: Passage.VersionDetail, review_detail: Passage.ReviewDetail,
+  passage_record: lazyScreen(loadPassage, 'PassageRecord'), version_detail: lazyScreen(loadPassage, 'VersionDetail'), review_detail: lazyScreen(loadPassage, 'ReviewDetail'),
   ask_someone: lazyScreen(loadAskSomeone, 'AskSomeone'),
   guest_review: Review.GuestReview, add_record: Review.AddRecord, review_capture: Review.ReviewCapture,
-  study_guide: Study.StudyGuide, study_step: Study.StudyStep, guide_editor: lazyScreen(loadGuideEditor, 'GuideEditor'),
+  study_guide: lazyScreen(loadStudy, 'StudyGuide'), study_step: lazyScreen(loadStudy, 'StudyStep'), guide_editor: lazyScreen(loadGuideEditor, 'GuideEditor'),
   workspace: Translate.Workspace, back_translation: Translate.BackTranslation,
   key_terms: lazyScreen(loadConfig, 'KeyTerms'), key_term_detail: lazyScreen(loadConfig, 'KeyTermDetail'), key_word_fields: lazyScreen(loadConfig, 'KeyWordFields'),
-  shared_key_words: lazyScreen(loadConfig, 'SharedKeyWords'), shared_key_word: lazyScreen(loadConfig, 'SharedKeyWord'),
+  shared_key_words: lazyScreen(loadConfig, 'SharedKeyWords'), shared_key_word: lazyScreen(loadConfig, 'SharedKeyWord'), own_content: lazyScreen(loadOwnContent, 'OwnContent'),
   inbox_home: Account.InboxHome, settings_home: Account.SettingsHome, profile_edit: lazyScreen(loadProfileEdit, 'ProfileEdit'),
   org_switcher: Account.OrgSwitcher, sign_out_confirm: Account.SignOutConfirm, delete_account: Account.DeleteAccount, sync_status: lazyScreen(loadSync, 'SyncStatus'),
   org_home: lazyScreen(loadOrg, 'OrgHome'), cluster_home: lazyScreen(loadOrg, 'ClusterHome'), language_home: lazyScreen(loadOrg, 'LanguageHome'),

@@ -21,6 +21,7 @@ import { claudeRun, NOTE_STEPS_SQL, planOf, QUESTION_STEPS_SQL, runAsk } from '.
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
+import { agentRunsSection } from './sources/agentRuns';
 import { issueWaySection } from './sources/issueWay';
 import { ISSUE_FILE_PATH, issueDetail, issueFile, issueFileType, issueNumber, issuesSection } from './sources/issues';
 import { timingsSection } from './sources/timings';
@@ -28,7 +29,7 @@ import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
 import { expirySection } from './sources/expiry';
-import { opsSections, orgDetail, userIssuesSection, type OpsSections, type UserReports } from './sources/ops';
+import { emailHistory, historyAsk, opsSections, orgDetail, userIssuesSection, type OpsSections, type UserReports } from './sources/ops';
 import { lineCount, reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS, SLOW_IDS, SLOW_MS } from './pageOps';
 import { releasesSection } from './sources/releases';
@@ -96,6 +97,7 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   nightly: (env) => nightlySection(env),
   claudeplan: (env) => claudePlanSection(env),
   roadmap: (env) => roadmapSection(env),
+  agentruns: (env) => agentRunsSection(env),
   issues: (env) => issuesSection(env),
   timings: (env) => timingsSection(env)
 };
@@ -324,6 +326,16 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       const type = mediaType(bytes);
       if (!type || (file[2] === 'voice') !== type.startsWith('audio/')) return json({ error: 'Not a file this page shows' }, 415);
       return new Response(bytes, { headers: { 'content-type': type, 'cache-control': 'private, max-age=300', ...SECURITY_HEADERS } });
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
+  // The emails sent to one address of the team, or of one kind, when an admin opens its history (pageTeamEmails.ts).
+  if (section === 'team-email-history') {
+    const ask = historyAsk(url.searchParams);
+    if (!ask) return json({ error: 'to: an address, or kind: a type of email' }, 400);
+    try {
+      return json(await withDiag(diagConnection(env), (query) => emailHistory(query, ask)));
     } catch (e) {
       return json({ error: errorText(e) }, 502);
     }

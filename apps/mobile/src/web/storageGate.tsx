@@ -5,6 +5,8 @@ import { t } from '../i18n';
 import { EmptyState, GhostBtn, PrimaryBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { reportError } from '../diagnostics/report';
+import { flushDrafts } from '../drafts/flushDrafts';
+import { waitForSaves } from '../storage/savesBeforeRestart';
 import { allowStorage, onStoreFailure } from '../storage/store';
 import { startTab, type TabDeps, type TabState } from './tabLock';
 import { tabBusy } from './tabBusy';
@@ -63,6 +65,8 @@ function browserTab(): TabDeps | null {
   return {
     request: async (name, opts, callback) => { await navigator.locks.request(name, opts, callback); },
     busy: tabBusy,
+    // As the update line's reload (appVersion/UpdateBanner.web.tsx).
+    saved: async () => { await flushDrafts(); await waitForSaves(); },
     post: (m) => channel.postMessage(m),
     listen: (handler) => {
       const on = (e: MessageEvent) => handler(String(e.data));

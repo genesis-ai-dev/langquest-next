@@ -1,6 +1,6 @@
 // Invite by QR: the screen's body (screens/org.tsx InviteQr).
 import { languageName } from '@langquest-next/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../ui/text';
 import QRCode from 'react-native-qrcode-svg';
@@ -47,30 +47,46 @@ export function InviteQrPage({ ctx }: { ctx: Ctx }) {
   const [invite, setInvite] = useState<NewInvite | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Counts the codes asked for: only the newest one may show.
+  const asked = useRef(0);
   const role = roles.find((r) => r.id === roleId) ?? null;
   const canAdvance = step === 0 ? !!role : step === 1 ? name.trim().length > 0 : true;
   // The code is shown once: Back from it asks first (UI audit, finding 96). Done is the way out once they have scanned.
   const [leaving, setLeaving] = useState(false);
   const shown = step === 2 && !!invite;
   // A phone's Back from the name goes back to the role, as the header's arrow does (decision 137); from the code, it asks.
-  useHardwareBack((step === 1 && !invite) || shown, () => (shown ? setLeaving(true) : setStep(0)));
+  useHardwareBack((step === 1 && !invite) || shown, () => (shown ? setLeaving(true) : toRole()));
+  /** A code still being made is for the old choices: drop it, so no code shows under a role or a name it was not made for (LAN-627). */
+  function dropAsked() {
+    asked.current += 1;
+    setBusy(false);
+  }
+  function toRole() {
+    dropAsked();
+    setStep(0);
+  }
   async function next() {
     if (step === 0) return setStep(1);
+    const ask = ++asked.current;
+    const dropped = () => ask !== asked.current;
     setBusy(true);
     setError('');
     try {
       // A role made a moment ago must be on the server before an invite names it.
       await ctx.org.sync();
+      if (dropped()) return;
       // The name goes to the server with the invite, so the person scanning
       // sees whom it is for (docs/invites-and-accounts.md section 4).
-      setInvite(await issueInvite(ctx.language.orgId, roleId, scope, { label: name, maxUses: audience === 'group' ? GROUP_USES : 1 }));
+      const made = await issueInvite(ctx.language.orgId, roleId, scope, { label: name, maxUses: audience === 'group' ? GROUP_USES : 1 });
+      if (dropped()) return;
+      setInvite(made);
       setStep(2);
     } catch (e) {
       // Offline or refused by the server.
       noteExpected('issue invite', e);
-      setError(inviteFailureText(e));
+      if (!dropped()) setError(inviteFailureText(e));
     } finally {
-      setBusy(false);
+      if (!dropped()) setBusy(false);
     }
   }
   const params = { level, ...(ctx.params['languageId'] ? { languageId: ctx.params['languageId'] } : {}) };
@@ -79,7 +95,7 @@ export function InviteQrPage({ ctx }: { ctx: Ctx }) {
   const uri = invite ? inviteUri(ctx.language.orgId, invite.token, APP_URL) : '';
   return (
     <Screen page={String(step)} header={<Header title={t('org.qr.title')} sub={role ? role.name : t('org.qr.sub')}
-      onBack={step === 1 && !invite ? () => setStep(0) : shown ? () => setLeaving(true) : ctx.back} />}
+      onBack={step === 1 && !invite ? toRole : shown ? () => setLeaving(true) : ctx.back} />}
       footer={step < 2
         ? <PrimaryBtn label={t('org.continue')} disabled={!canAdvance} busy={busy} help={step === 0 ? t('org.qr.toNameHelp') : t('org.qr.makeCodeHelp')} onPress={() => void next()} />
         : <PrimaryBtn label={t('common.done')} icon="check" help={t('org.qr.doneHelp')} onPress={() => ctx.go('members_list', params)} />}>
@@ -106,9 +122,9 @@ export function InviteQrPage({ ctx }: { ctx: Ctx }) {
           <Choices items={[
             { id: 'one', label: t('org.qr.one'), sub: t('org.qr.oneSub') },
             { id: 'group', label: t('org.qr.group'), sub: t('org.qr.groupSub', { count: GROUP_USES }) }
-          ]} value={audience} onChoose={(id) => setAudience(id as 'one' | 'group')} />
+          ]} value={audience} onChoose={(id) => { dropAsked(); setAudience(id as 'one' | 'group'); }} />
           <Text style={txt.xs}>{audience === 'one' ? t('org.qr.nameHelpOne') : t('org.qr.nameHelpGroup')}</Text>
-          <Field label={audience === 'one' ? t('org.qr.nameLabel') : t('org.qr.groupNameLabel')} value={name} onChangeText={setName}
+          <Field label={audience === 'one' ? t('org.qr.nameLabel') : t('org.qr.groupNameLabel')} value={name} onChangeText={(v) => { dropAsked(); setName(v); }}
             placeholder={audience === 'one' ? t('org.qr.namePlaceholder') : t('org.qr.groupNamePlaceholder')} autoCapitalize="words"
             help={audience === 'one' ? t('org.qr.nameFieldHelp') : t('org.qr.groupNameFieldHelp')} />
         </>

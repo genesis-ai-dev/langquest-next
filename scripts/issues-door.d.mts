@@ -26,7 +26,8 @@ export interface IssueFilter {
   full?: boolean; comments?: boolean; links?: boolean; limit?: number;
 }
 export interface IssueFields { title: string; description?: string; state?: string; priority?: number; assignee?: string | null; labels?: string[]; parent?: string | null }
-export interface IssueChange { state?: string; title?: string; description?: string; priority?: number; assignee?: string | null; labelsAdd?: string[]; labelsRemove?: string[]; parent?: string | null }
+/** `top`: the words above "What the watch saw"; the rest of the text stays as it is. */
+export interface IssueChange { state?: string; title?: string; top?: string; priority?: number; assignee?: string | null; labelsAdd?: string[]; labelsRemove?: string[]; parent?: string | null }
 export declare function issuesDoor(opts?: { workflow?: string; as?: string | null; fetchImpl?: typeof fetch; env?: Record<string, string | undefined>; token?: string | null; deployKey?: string | null }): {
   get(issue: string): Promise<DoorIssue | null>;
   list(filter?: IssueFilter): Promise<DoorIssue[]>;

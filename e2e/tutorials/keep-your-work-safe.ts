@@ -231,7 +231,7 @@ export const keepYourWorkSafe: Tutorial = {
     {
       screen: 'sync_status',
       part: (page) => button(page, 'Restore from a backup'),
-      say: "When the internet comes back, your work goes to the server by itself. If you lose the phone before that, the video 'Get your work back from a backup' shows what to do. That video is linked in the description below.",
+      say: 'When the internet comes back, your work goes to the server by itself. If you lose the phone before that, see the video linked in the description below.',
       videos: ['get-your-work-back'],
       stay: 1
     }

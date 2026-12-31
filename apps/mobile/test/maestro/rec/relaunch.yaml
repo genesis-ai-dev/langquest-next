@@ -24,6 +24,7 @@ appId: com.frontierrnd.langquestnext
           file: ../common/open-link.yaml
           env:
             LINK: ${DEV_CLIENT_URL}
+            SHOWS: "Map|Close|Continue"
 - runFlow:
     when:
       visible: "New development server"

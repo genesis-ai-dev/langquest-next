@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "Grabaciones para compartir con {{name}}: {{n}}",
+      "files": "Archivos para compartir con {{name}}",
       "recordingsHere": "Necesitan una conexión más rápida. Toca Compartir grabaciones mientras {{name}} esté cerca de ti.",
       "recordingsThere": "Necesitan una conexión más rápida. Pídele a {{name}} que toque Compartir grabaciones en su teléfono.",
       "recordingsWifi": "Necesitan una conexión más rápida. Comprueba que los dos teléfonos tengan el Wi-Fi encendido, aunque no haya ninguna red a la que conectarse, y luego toca Compartir grabaciones en uno de ellos.",
@@ -542,18 +543,23 @@
     },
     "wait": {
       "near": "El teléfono de {{name}} está cerca pero no los tiene",
+      "unsaid": "El teléfono de {{name}} está cerca pero aún no ha dicho qué tiene",
       "comingFrom": "Llegando del teléfono de {{name}}",
       "passageComing_one": "{{here, number}} de {{count, number}} archivo aquí · llegando del teléfono de {{name}}",
       "passageNear_one": "{{here, number}} de {{count, number}} archivo aquí · el teléfono de {{name}} está cerca pero no los tiene",
+      "passageUnsaid_one": "{{here, number}} de {{count, number}} archivo aquí · el teléfono de {{name}} está cerca pero aún no ha dicho qué tiene",
       "passageNobody_one": "{{here, number}} de {{count, number}} archivo aquí · esperando a un compañero que lo tenga, o una conexión",
       "passageComing_many": "{{here, number}} de {{count, number}} archivos aquí · llegando del teléfono de {{name}}",
       "passageNear_many": "{{here, number}} de {{count, number}} archivos aquí · el teléfono de {{name}} está cerca pero no los tiene",
+      "passageUnsaid_many": "{{here, number}} de {{count, number}} archivos aquí · el teléfono de {{name}} está cerca pero aún no ha dicho qué tiene",
       "passageNobody_many": "{{here, number}} de {{count, number}} archivos aquí · esperando a un compañero que lo tenga, o una conexión",
       "passageComing_other": "{{here, number}} de {{count, number}} archivos aquí · llegando del teléfono de {{name}}",
       "passageNear_other": "{{here, number}} de {{count, number}} archivos aquí · el teléfono de {{name}} está cerca pero no los tiene",
+      "passageUnsaid_other": "{{here, number}} de {{count, number}} archivos aquí · el teléfono de {{name}} está cerca pero aún no ha dicho qué tiene",
       "passageNobody_other": "{{here, number}} de {{count, number}} archivos aquí · esperando a un compañero que lo tenga, o una conexión",
       "passageComingNone": "Llegando del teléfono de {{name}}",
       "passageNearNone": "El teléfono de {{name}} está cerca pero no los tiene",
+      "passageUnsaidNone": "El teléfono de {{name}} está cerca pero aún no ha dicho qué tiene",
       "passageNobodyNone": "Esperando a un compañero que lo tenga, o una conexión"
     }
   },

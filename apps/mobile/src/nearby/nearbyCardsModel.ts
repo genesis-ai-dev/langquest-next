@@ -33,7 +33,7 @@ export type TapNeed = 'here' | 'there' | 'either' | null;
 interface WaitingWith {
   key: string;
   profileId: string | null;
-  /** About how many recordings would move, both ways. */
+  /** About how many recordings would move, both ways; 0 where only a book's other files or text wait, which are not counted: the card then names no number. */
   count: number;
   tap: TapNeed;
   /** No tap alone would bring a link up, and an iPhone among the two may have its Wi-Fi off (2026-12-21). */

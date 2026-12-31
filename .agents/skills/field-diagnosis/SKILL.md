@@ -20,7 +20,9 @@ role on a hosted database (`DIAG_DATABASE_URL`) or the local database.
   you believe you do, stop and ask the developer.
 - **Refer to people by role and profile id,** never by looking up a name or
   email. If the person reporting names someone, ask which role and language
-  instead.
+  instead. Claude cannot read them: a name, or a word of a report we do not
+  know, is `[hidden]` (`docs/production-reads.md`). Never guess it; the
+  original is on the ops dashboard.
 - **Find who it is before you say "a person".** An install or job run from
   the store review account, Google Play's pre-launch robot, Claude's test
   account or a developer's build is not a person in the field: rule them

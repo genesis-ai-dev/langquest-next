@@ -18,6 +18,7 @@ import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { licenceName } from '../sources/licence';
 import { LicenceLine } from '../sources/LicenceSheet';
+import { DiscussionPlayer } from './DiscussionPlayer';
 
 /** A picture's own credit and licence ('© H. Zell · CC BY-SA 3.0'), its licence the set's where it names none (LAN-2). */
 function pictureCreditText(credit: string | undefined, setLicence: SourceLicence | null): string {
@@ -48,6 +49,7 @@ export function NotesSheet(props: { name: string; sub: string; notes: readonly P
                 ) : (
                   <View style={{ gap: space.xs }}>
                     {row.title ? <Text style={txt.h3}>{row.title}</Text> : null}
+                    {row.audio && props.orgId ? <DiscussionPlayer key={row.audio.hash} orgId={props.orgId} file={row.audio} label={row.title || row.ref} /> : null}
                     {row.quote ? <Text style={txt.h3}>{row.quote}</Text> : null}
                     {row.answer !== undefined ? <Text style={txt.h3}>{row.text}</Text> : null}
                     <StepPreview text={row.answer ?? row.text} />

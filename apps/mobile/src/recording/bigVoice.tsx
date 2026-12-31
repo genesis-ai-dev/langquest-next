@@ -2,7 +2,7 @@
 // a-keepWhy, r-ReviewSayWhy): tap to speak, tap to stop, then hear it back
 // or say it again. Like VoiceNote, the audio lands in the content-addressed
 // store and is named only by the event that uses it (decisions.md 30).
-import { useInsertionEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
@@ -14,10 +14,10 @@ import { t } from '../i18n';
 import { Ico } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT, withAlpha } from '../ui/theme';
-import { useRecorder } from './useRecorder';
-import type { RecordedCard } from './useTakeDelivery';
+import { useNoteRecorder } from './useNoteRecorder';
 import { useRecordingSeconds } from './useRecordingSeconds';
 import { MicRefused } from './micRefused';
+import { NoteNotSaved } from './noteNotSaved';
 
 export function BigVoice(props: {
   ctx: Ctx;
@@ -28,14 +28,11 @@ export function BigVoice(props: {
   /** The red recording colour (feedback) rather than the brand (a reason). */
   red?: boolean;
 }) {
-  const latest = useRef(props);
-  useInsertionEffect(() => { latest.current = props; });
   const [length, setLength] = useState(0);
-  const persist = (card: RecordedCard) => {
+  const rec = useNoteRecorder((card) => {
     setLength(card.durationMs / 1000);
-    latest.current.onChange(card.ref.hash, { durationMs: card.durationMs, format: card.ref.format });
-  };
-  const rec = useRecorder(persist, undefined, props.ctx.language);
+    props.onChange(card.ref.hash, { durationMs: card.durationMs, format: card.ref.format });
+  }, props.ctx.language, undefined, !props.hash);
   const elapsed = useRecordingSeconds(rec.manualOn);
   const recording = rec.manualOn;
   const toggle = useHelpSpot(props.label, t('recording.bigVoice.toggleHelp'), () => void (recording ? rec.manualUp() : rec.manualDown()));
@@ -54,6 +51,7 @@ export function BigVoice(props: {
           <Text style={[txt.sm, { fontWeight: '700' }]}>{t('recording.bigVoice.sayAgain')}</Text>
           <HelpBadge spot={again} />
         </Pressable>
+        {rec.error ? <Text style={[txt.xs, { color: TINT.redText }]} accessibilityRole="alert">{rec.error}</Text> : null}
       </View>
     );
   }
@@ -71,7 +69,7 @@ export function BigVoice(props: {
         {recording ? t('recording.listening', { time: clock(elapsed) }) : rec.busy ? t('common.saving') : props.label}
       </Text>
       {recording ? <Text style={txt.xs}>{t('recording.bigVoice.tapToStop')}</Text> : null}
-      {rec.micRefused ? <MicRefused message={rec.error} /> : rec.error ? <Text style={[txt.xs, { color: TINT.redText }]}>{rec.error}</Text> : null}
+      {rec.micRefused ? <MicRefused message={rec.error} /> : rec.failureCount > 0 && !recording ? <NoteNotSaved rec={rec} /> : rec.error ? <Text style={[txt.xs, { color: TINT.redText }]}>{rec.error}</Text> : null}
     </View>
   );
 }

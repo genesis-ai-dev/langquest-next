@@ -25,6 +25,8 @@ object Frame {
   const val FILE_END = 4
   const val FILE_CANCEL = 5
   const val BYE = 6
+  /** How much of a file came, said by its receiver over a Bluetooth pipe (`LinkTunables.fileAhead`, 2026-12-29). */
+  const val FILE_GOT = 7
 
   /** Why a file stopped: a `FILE_CANCEL` frame's last byte. */
   const val CANCELLED = 0
@@ -46,6 +48,7 @@ object Frame {
   fun fileStart(transferId: String, size: Long): ByteArray = Bytes.concat(id(transferId), Bytes.u64(size))
   fun fileData(transferId: String, data: ByteArray, from: Int = 0, count: Int = data.size): ByteArray =
     Bytes.concat(id(transferId), data.copyOfRange(from, from + count))
+  fun fileGot(transferId: String, bytes: Long): ByteArray = Bytes.concat(id(transferId), Bytes.u64(bytes))
   fun fileEnd(transferId: String): ByteArray = id(transferId)
   fun fileCancel(transferId: String, reason: Int): ByteArray = Bytes.concat(id(transferId), byteArrayOf(reason.toByte()))
 

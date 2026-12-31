@@ -27,6 +27,22 @@ describe('the frame check', () => {
     // Two right films were held on 2026-12-22 for want of these.
     expect(promptOf('Grabar un pasaje', 'es')).toContain('Each passage has its own Version 1');
     expect(promptOf('Grabar un pasaje', 'es')).toContain('Note button at its right only while nothing is being recorded');
+    expect(promptOf('Grabar un pasaje', 'es')).toContain('say "joined just now"');
+  });
+
+  it('pauses on an opening line once its part is lit, not while the voice still says what the video shows', () => {
+    expect(stillsOf({ end: 20, said: [{ t: 1, seconds: 6, litFrom: 5, words: "Here's how to invite your team. Tap Manage.", lit: 'Manage' }] })[1]).toMatchObject({ t: 6, lit: 'Manage' });
+  });
+
+  it("holds a film for a light the film itself knew was wrong, though Claude found nothing", async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'frame-check-'));
+    const problem = 'The lit part "Waiting to start" is behind something else on the screen, such as an open sheet.';
+    writeFileSync(path.join(folder, 'film.json'), JSON.stringify({ ...film, faults: [{ t: 11.2, problem }] }));
+    const look = async () => JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output: { stills: [] } });
+    const { stills } = await checkFilm(folder, 'video.mp4', 'en', { look, grab: (_mp4, _t, file) => writeFileSync(file, 'x'), usage: path.join(folder, 'usage.jsonl') });
+    expect(problemLines(stills)).toEqual([`0:11 ("Tap Record."): ${problem}`]);
+    expect(stills[2]!.boxes).toEqual([null]);
+    expect(readdirSync(path.join(folder, 'check'))).toEqual(['03.jpg']);
   });
 
   it('reads only the stills Claude found something wrong in', () => {

@@ -20,32 +20,71 @@ const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){2,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![\w:])/gi;
 const PHONE = /\+\d[\d ().-]{6,}\d/g;
 
+/** Fields that name or reach a person: their value is replaced wherever it sits in an answer. */
+const PERSONAL = 'author_?name|reviewer_?nickname|nick_?name|first_?name|last_?name|given_?name|family_?name|middle_?name|full_?name|display_?name|shared_?name|sender_?name'
+  + '|preferred_?username|user_?(?:name|email|phone)|login_?name|e_?mail|email_?address|phone(?:_?number)?|ip_?address|client_?ip|avatar(?:_?url)?|picture|actor_?(?:name|username)';
+export const PERSONAL_KEYS = new RegExp(`^(?:${PERSONAL})$`, 'i');
+/** The same fields inside a line that holds JSON, whose quotes may be escaped once or more. */
+const PERSONAL_IN_JSON = new RegExp(`(\\\\*")(${PERSONAL})\\1(\\s*:\\s*)\\1(?:(?!(?<!\\\\)\\1).)*(?:\\1|$)`, 'gi');
+
 /**
  * A line with personal data taken out: emails, IP addresses and
- * international phone numbers. Ids, codes, hashes and times stay. Every
- * login gets this on the provider APIs (logsApis.ts); agent_reader gets
- * `redact` on log lines.
+ * international phone numbers. Ids, codes, hashes and times stay. Both
+ * logins get this on the provider APIs (logsApis.ts), and `redact` on log
+ * lines.
  */
 export function maskPersonal(line: string): string {
   return line.replace(EMAIL, '[email]').replace(IPV4, '[ip]').replace(IPV6, '[ip]').replace(PHONE, '[number]');
 }
 
+/** A statement in a log line: its values in quotes can be a person's words. */
+const STATEMENT = /\b(insert\s+into|update\s+\S+\s+set|delete\s+from|select\s|with\s+\S+\s+as|call\s|values\s*\()/i;
+function valuesOut(line: string): string {
+  const out = line
+    .replace(/(Failing row contains )\(.*/i, '$1([hidden])')
+    .replace(/(\bKey \([^)]*\)=)\((?:[^()]|\([^()]*\))*\)/gi, '$1([hidden])')
+    .replace(/(invalid (?:input|byte)[^:"]*: *\\*")(?:[^"\\]|\\.)*/gi, '$1[hidden]')
+    .replace(/(\$\d+ = )'(?:[^']|'')*(?:'|$)/g, "$1'[hidden]'");
+  return STATEMENT.test(out) ? out.replace(/'(?:[^']|'')*(?:'|$)/g, "'[hidden]'") : out;
+}
+
 /**
- * A log line for agent_reader: personal data out (`maskPersonal`), and what
- * could open something too: bearer tokens and JWTs, `key=` and the like, and
- * long hex or base64 runs that are not a uuid. Ids (uuids), codes and times
- * stay, as agent_reader reads them in the database.
+ * A log line for Claude: personal data out (`maskPersonal`), a person's name
+ * in the sign-in log's JSON, and the values of a query in the database's log
+ * (a row it refused, a parameter, a text in quotes in a statement), which can
+ * be what a person wrote. What could open something goes too: bearer tokens
+ * and JWTs, `key=` and the like, and long hex or base64 runs that are not a
+ * uuid. Ids (uuids), codes and times stay, as Claude reads them in the
+ * database.
  */
 export function redact(line: string): string {
-  return line
+  return valuesOut(line)
+    .replace(PERSONAL_IN_JSON, '$1$2$1$3$1[hidden]$1')
     .replace(EMAIL, '[email]')
     .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[jwt]')
     .replace(/\bbearer\s+[^\s"',}]+/gi, 'Bearer [hidden]')
-    .replace(/\b(token|key|secret|password|apikey|authorization|code)(["']?\s*[:=]\s*["']?)[^\s"',}&]+/gi, '$1$2[hidden]')
+    .replace(/\b(token|key|secret|password|apikey|authorization)(["']?\s*[:=]\s*["']?)[^\s"',}&]+/gi, '$1$2[hidden]')
+    // A code that signs someone in, but not the database's own (42501) or an answer's (404).
+    .replace(/\b([Cc]ode|CODE)(["']?\s*[:=]\s*["']?)(?!(?:[0-9PXHF][0-9A-Z]{4}|[1-5][0-9]{2})(?![\w-]))[^\s"',}&]+/g, '$1$2[hidden]')
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?=[A-Za-z0-9+_-]*\d)(?=[A-Za-z0-9+_-]*[A-Za-z])[A-Za-z0-9+_-]{32,}={0,2}/g, (m) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m) ? m : '[long value]'))
     .replace(IPV4, '[ip]').replace(IPV6, '[ip]')
     .replace(PHONE, '[number]');
 }
+
+/**
+ * A review link's code (`/r/<code>`, `/api/v1/links/<code>`), also where the
+ * address sits escaped in another one. A code is 22 characters; from 12 on it
+ * is hidden, so one that a long line cut short is no help to guess the rest.
+ */
+const LINK_CODE = /((?:\/|%2F)(?:r|links)(?:\/|%2F))[\w%-]{12,}/gi;
+
+/**
+ * Text with the codes of review links taken out. The code alone opens a
+ * translator's recording (apps/web/worker/agent/links.ts), and neither login
+ * reads people's work, so the log gate gives every answer through this
+ * (docs/decisions/2026-12-16-claude-reads-no-work-of-people.md).
+ */
+export const hideLinkCodes = (text: string): string => text.replace(LINK_CODE, '$1[code]');
 
 /** The newest LOGS_MAX_LINES lines, each cut to LOGS_MAX_LINE characters. */
 export function tail(lines: string[], note?: string): LogAnswer {

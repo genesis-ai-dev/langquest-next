@@ -32,6 +32,7 @@ import type { StudyGuide } from '../study/guides';
 import { studyProgress } from '../study/progress';
 import { draftKey } from '../drafts/draftModel';
 import { useReviewState } from './useReviewState';
+import { noteIn, type NotePlace } from '../recording/notePlace';
 import { anyFrom, fromFilter } from '../checks/showsModel';
 import { reviewCounts, reviewWords } from '../keyTerms/reviewWordsModel';
 import { useCheckKeyWords } from '../keyTerms/useCheckKeyWords';
@@ -100,6 +101,9 @@ export function useCapture(ctx: Ctx, logged: boolean) {
   const { said, change, draft, about: version } = useReviewState(
     v ? draftKey('review', actorId, v.languageId, v.unitId, kindId, logged ? 'logged' : 'live') : null, vp, opened, request?.takeId ?? source?.takeId
   );
+  // Each of its voice answers and notes, with the version it is about: a draft is one check's, and an answer about an
+  // earlier version does not come back in the next one's.
+  const noteAt = (note: string): NotePlace => ({ ...noteIn(draft, note), loaded: draft.loaded && !!version, ...(version ? { takeId: version.takeId } : {}) });
   // A version that cannot be heard on this device is not checked from here (LAN-317,
   // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md): Listen says why and holds the way
   // forward, and a draft left at a question or at Decide opens on Listen until the recording plays here.
@@ -135,7 +139,7 @@ export function useCapture(ctx: Ctx, logged: boolean) {
     else if (stepBack) change(stepBack);
   });
   return {
-    v, actorId, kindId, kind, makes, request, source, version, opened, unheard, partVerses, why, setWhy, stageNow, wide, said, change, draft,
+    v, actorId, kindId, kind, makes, request, source, version, opened, unheard, partVerses, why, setWhy, stageNow, wide, said, change, draft, noteAt,
     questions, guide, shows, earlierFrom, anyShown, context, usage, guideItem, hint, helps, helpsByKnown, otherHelps, setOtherHelps, dictionaries,
     wordsLine, openHelp, bible, setBible, wordsOf, setWordsOf, sheet, setSheet
   };

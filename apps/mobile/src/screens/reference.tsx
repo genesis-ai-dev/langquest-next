@@ -13,8 +13,8 @@
 //                 (demo ADR-042; design principles 12, 13)
 // One main action per screen, the rest one labelled tap away (decision 56).
 // Pure reading lives in src/reference/ (model.ts, coverage.ts, timings.ts, offered.ts).
-import { newCommandId, derivePassage, sourceCredit, keyTermsForUnit, languageName, type libraryUnitRange, materialsFor, unitTitle,
-  type RecommendationSource, type SourceDoc, type TemplateDoc, type VersificationDoc
+import { newCommandId, derivePassage, sourceCredit, keyTermsForUnit, languageName, materialsFor, unitTitle,
+  type RecommendationSource, type SourceDoc, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -44,20 +44,24 @@ import { withoutEmpty } from '../reference/offeredLanguagesModel';
 import { timingsOffer, bookTimingLine, failReason, jobView, publicationLine, timedBookCount, type JobOutcome } from '../reference/timingsModel';
 import { KIND_FILTERS, activeFilterCount, filterGuides, filterOptions, guideItems, guideLine, guideRows, kindFilterLabel, type KindFilter } from '../reference/guidesModel';
 import {
-  addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, noGuideLine, noteBooks, notesHere, offeredAmong, ownGuideItem,
-  passageHelps, passageLinkSpec, refIcon, templateVersification, visibleNotes, writtenHelps, type CoverFilter
+  addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, noGuideLine, offeredAmong, ownGuideItem,
+  passageLinkSpec, refIcon, visibleNotes, writtenHelps, type CoverFilter
 } from '../reference/passagesModel';
+import { usePassageResources } from '../reference/usePassageResources';
 import { usePassages } from '../reference/usePassages';
 import { useRecommend, useRefItems, useTimingJobs, useTimingPublisher, type TimingJob } from '../reference/useReference';
 import { addBibleBrainSource, publishTimingJob, requestTimings } from '../reference/referenceActions';
 import { levelOf, referenceFailure } from '../reference/failureModel';
+import { useFilesHere } from '../audio/useFilesHere';
+import { listedMedia, subscribedMedia } from '../reference/openMediaModel';
 import { teamLanguage, teamLanguages, languageLabel } from '../reference/languages';
 import { termsInText } from '../recording/workspaceModel';
 import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
 import { NotesSheet } from '../helps/NotesSheet';
+import { KeptPictures } from '../study/KeptPictures';
 import { DictionarySheet } from '../helps/lazyDictionary';
 import type { ArticleAt } from '../helps/DictionarySheet';
-import { articleTermId, articlesHere, dictionariesOf, dictionaryBooks, firstSentence, wordLabel } from '../reference/dictionaryModel';
+import { articleTermId, firstSentence, wordLabel } from '../reference/dictionaryModel';
 import { DashedBtn } from '../recording/blocks';
 import { useBible } from '../helps/useBible';
 import { AddWordSheet, ListWordSheet } from '../helps/reference';
@@ -117,7 +121,7 @@ function RecButtons(props: { ctx: Ctx; level: Level; itemId: string; name: strin
 export function ReferenceBibles(ctx: Ctx) {
   const level = levelOf(ctx);
   const beside = useOpenDetail();
-  const { lib, rows, docs } = useRefItems(ctx);
+  const { lib, rows, docs } = useRefItems(ctx, it => !subscribedMedia(it.subscription));
   const canAct = canActAt(ctx, level);
   const rec = useRecommend(ctx);
   const shared = useSharedItems('material', lib.orgId);
@@ -199,7 +203,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
   const [tab, setTab] = useState<'ready' | 'biblebrain'>('ready');
   const [busy, setBusy] = useState(false);
   const sharedV = useSharedItems('versification', lib.orgId);
-  const readyDocs = useLibraryDocs(lib.orgId, shared.rows.map((s) => s.latest_hash));
+  const readyDocs = useLibraryDocs(lib.orgId, shared.rows.filter(s => !listedMedia(s)).map((s) => s.latest_hash));
   const ready = readySources(shared.rows, readyDocs, lib.items('material'), teamLanguages(ctx.org.state, ctx.language.state, ctx.language.languageId));
   // LangQuest has dozens of Bibles: a long list is found by typing, like any picker.
   const [readyQ, setReadyQ] = useState('');
@@ -626,11 +630,11 @@ export function ReferenceCoverage(ctx: Ctx) {
   // Coverage is read against a language's template: the one in the params, else the open one.
   const languageId = level.kind === 'language' ? level.languageId : ctx.language.languageId || null;
   const beside = useOpenDetail();
-  const { rows, docs } = useRefItems(ctx);
+  const { rows, docs, recommendations } = useRefItems(ctx, undefined, true);
   const passages = usePassages(ctx, !!languageId);
   const [filter, setFilter] = useState<CoverFilter>('all');
   const [n, setN] = useState(STEP);
-  const offered = useMemo(() => offeredAmong(ctx.org.state?.recommendations, state, rows), [ctx.org.state, state, rows]);
+  const offered = useMemo(() => offeredAmong(recommendations, state, rows), [recommendations, state, rows]);
   const map = useMemo(() => (state && passages ? coverageFor(state, passages, offered, rows, docs.get) : null),
     [state, passages, offered, rows, docs.get]);
   const names = useMemo(() => coverageNames(rows), [rows]);
@@ -692,27 +696,16 @@ export function PassageReference(ctx: Ctx) {
   const state = ctx.language.state;
   const unitId = ctx.params['unitId'] ?? '';
   const languageId = ctx.params['languageId'] ?? ctx.languageId ?? '';
-  const { rows, docs } = useRefItems(ctx);
+  const [adding, setAdding] = useState(false);
+  const selfStudy = ctx.params['study'] === 'reference';
+  const { rows, docs, passage, result, inApp, notesOf, dicts, articlesOf } =
+    usePassageResources(ctx, unitId, languageId, adding);
   const canManage = ctx.session.can('manage_reference');
   const canNote = ctx.session.can('translate') || ctx.session.can('review') || ctx.session.can('fill_reference');
-  const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const text = ctx.details(`reference:passage:${unitId}:text`);
-  const passage = useMemo(() => {
-    if (!state || !state.units[unitId] || languageId !== ctx.language.languageId) return null;
-    return { unitId, label: unitTitle(state, unitId), range: null as ReturnType<typeof libraryUnitRange> };
-  }, [state, unitId, languageId, ctx.language.languageId]);
   const bible = useBible(ctx, passage ? unitId : null, languageId, { hidden: !text.open });
-  const sel = state?.template?.value;
-  const tdocs = useLibraryDocs(ctx.language.orgId, [sel?.docHash]);
-  const offered = useMemo(() => offeredAmong(ctx.org.state?.recommendations, state, rows), [ctx.org.state, state, rows]);
-  const result = useMemo(() => {
-    if (!state || !passage) return null;
-    const template = sel?.docHash ? (tdocs.get(sel.docHash) as TemplateDoc | null) : null;
-    return passageHelps(state, passage, templateVersification(template, (h) => tdocs.get(h)), offered, rows, docs.get);
-  }, [state, passage, sel?.docHash, tdocs, offered, rows, docs.get]);
-  const inApp = useMemo(() => (state && passage ? writtenHelps(materialsFor(state, { unitId })) : []), [state, passage, unitId]);
   // Notes translators see on this passage: on a verse, a run of verses, or the whole of it.
   const notes = useMemo(() => (state && passage ? visibleNotes(derivePassage(state, unitId, indexesFor(state)).notes) : []),
     [state, passage, unitId]);
@@ -741,25 +734,11 @@ export function PassageReference(ctx: Ctx) {
     () => (result ? guideStudies({ helps: result, ownGuide, unitId, rows, get: docs.get, reads }) : new Map<string, string>()),
     [result, ownGuide, rows, docs.get, unitId, reads]);
   const studies = useLibraryDocs(ctx.language.orgId, [...guideFor.values()]);
-  // Each set of notes' books this passage needs (one book, or the part of a big book), fetched only for it.
-  const bookFor = useMemo(() => (result ? noteBooks({ helps: result, rows, get: docs.get }) : new Map<string, string[]>()), [result, rows, docs.get]);
-  const noteDocs = useLibraryDocs(ctx.language.orgId, [...bookFor.values()].flat(), { deps: false });
-  const notesOf = (itemId: string) => {
-    const set = rows.find((r) => r.it.itemId === itemId)?.doc;
-    const books = bookFor.get(itemId);
-    if (set?.format !== 'helps@1' || !result) return null;
-    return books ? notesHere(set, books, result.range, result.versification, (h) => noteDocs.get(h) ?? docs.get(h)) : [];
-  };
+  const offline = ctx.language.online === false;
+  const held = ctx.language.blobs.store;
+  useFilesHere(held, offline ? (result?.here ?? []).flatMap(r =>
+    (notesOf(r.itemId) ?? []).flatMap(p => p.row.audio ? [p.row.audio.hash] : [])) : []);
   const [openedNotes, setOpenedNotes] = useState<string | null>(null);
-  // The dictionaries on this passage (decision 2026-12-07): each book's index, fetched only for it, says which articles speak of its verses.
-  const dicts = useMemo(() => (result ? dictionariesOf(rows.filter((r) => [...result.here, ...(canManage ? result.hidden : [])].some((h) => h.itemId === r.it.itemId))) : []),
-    [result, rows, canManage]);
-  const dictBookFor = useMemo(() => (result ? dictionaryBooks(dicts, result.range, result.versification, docs.get) : new Map<string, string>()), [result, dicts, docs.get]);
-  const dictDocs = useLibraryDocs(ctx.language.orgId, [...dictBookFor.values()], { deps: false });
-  const articlesOf = (itemId: string) => {
-    const d = dicts.find((x) => x.itemId === itemId);
-    return d && result ? articlesHere(d, dictBookFor.get(itemId), result.range, result.versification, (h) => dictDocs.get(h) ?? docs.get(h)) : null;
-  };
   // The dictionary sheet: an article, or the search (start null); and a word on its way to the team's key words.
   const [reading, setReading] = useState<{ start: ArticleAt | null } | null>(null);
   const [allArticles, setAllArticles] = useState<string | null>(null);
@@ -767,7 +746,7 @@ export function PassageReference(ctx: Ctx) {
   const canAddWord = ctx.session.can('fill_reference') || ctx.session.can('manage_reference');
 
   if (!state || !passage || !result) {
-    return <Screen header={<Header title={t('passage.else.whatHelps')} onBack={ctx.back} />}><EmptyState icon="book" title={state ? t('reference.passage.gone') : t('common.loading')} /></Screen>;
+    return <Screen header={<Header title={selfStudy ? t('openMedia.study') : t('passage.else.whatHelps')} onBack={ctx.back} />}><EmptyState icon="book" title={state ? t('reference.passage.gone') : t('common.loading')} /></Screen>;
   }
   const byId = new Map(rows.map((r) => [r.it.itemId, r]));
 
@@ -785,6 +764,8 @@ export function PassageReference(ctx: Ctx) {
 
   const cards = helpCards({
     state, unitId, helps: result, ownGuide, canManage, byId, studies, guideFor, verseText, get: docs.get, detail: heldDetail, notes, inApp, termsHere, notesOf, articlesOf,
+    languages: fromLists.languages,
+    ...(offline && held ? { heldAudio: (hash: string) => held.has(hash) } : {}),
     wordsHere: fromLists.words.map((w) => ({ key: `${w.list.itemId}:${w.word.id}`, term: w.word.term })),
     onLink: (itemId, linked, message) => void link(itemId, linked, message)
   });
@@ -792,10 +773,10 @@ export function PassageReference(ctx: Ctx) {
   const addable = addableHelps(rows, result.here, q);
 
   return (
-    <Screen header={<Header title={t('passage.else.whatHelps')} sub={languageName(ctx.org.state, languageId)} onBack={ctx.back} />}
+    <Screen header={<Header title={selfStudy ? t('openMedia.study') : t('passage.else.whatHelps')} sub={languageName(ctx.org.state, languageId)} onBack={ctx.back} />}
       footer={<PrimaryBtn label={t('common.done')} icon="check" help={t('help.details.done')} onPress={ctx.back} />}>
       <PassageTextBar ctx={ctx} bible={bible} title={passage.label} open={text.open} onToggle={text.onToggle} terms={termsHere} notes={notes} />
-      {noGuide ? <Card testID="what-helps-no-guide"><Text style={txt.smMuted}>{noGuide}</Text></Card> : null}
+      {!selfStudy && noGuide ? <Card testID="what-helps-no-guide"><Text style={txt.smMuted}>{noGuide}</Text></Card> : null}
       {cards.length === 0 ? <Card><Text style={txt.smMuted}>{t('reference.passageText.none')}</Text></Card> : null}
       {cards.map((c) => (
         <HelpRow key={c.key} of={c.terms ? 'reference.keyWords' : 'reference.help'}>
@@ -835,6 +816,7 @@ export function PassageReference(ctx: Ctx) {
                 </View>
               </View>
             ) : null}
+            {c.shown && c.pictures && c.notes ? <KeptPictures notes={c.notes} /> : null}
             {c.notes ? (
               <View style={{ flexDirection: 'row' }}>
                 {c.questions

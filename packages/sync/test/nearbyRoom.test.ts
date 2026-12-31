@@ -7,7 +7,7 @@ import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyAir, memoryNearbyPair, type MemoryFiles, type MemoryNearbyAir, type MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
 import { LANG, ORG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { DISCOVERY, FIND, newTime, record, roomFacts, roomFor, sessionFor, settled, testPhone, turn, unit, type TestRoom } from './nearbyKit';
+import { DISCOVERY, FIND, LONG, newTime, record, roomFacts, roomFor, sessionFor, settled, testPhone, turn, unit, type TestRoom } from './nearbyKit';
 
 /**
  * The room's loop (docs/nearby-sync-plan.md 5.8, 5.11, 5.12), on memory radios and simulated
@@ -725,6 +725,67 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
   });
 
+  // Carl's test of 2026-12-29: a person began to record while their phone shared over Bluetooth. Their phone turned its radio
+  // off before its goodbye had gone, and its teammate's waited on nothing for a minute before it shared again. On two
+  // emulators the goodbye never went either, and a clip played on the phone that was called ended the session the same way.
+  describe.each(['called', 'calling'] as const)('on Bluetooth, the phone that was %s', (side) => {
+    /** Two rooms with work for each other; `then` runs once on the phone of this side, in the middle of their session. */
+    const midSession = async (then: (r: TestRoom) => void) => {
+      const both: TestRoom[] = [];
+      let at: number | null = null;
+      const o = (i: number) => ({
+        session: {
+          onProgress: (report: { peer: unknown }) => {
+            const { from, to } = air.pipes.at(-1)!;
+            if (at !== null || !report.peer || both[i]!.radio.name !== (side === 'called' ? to : from)) return;
+            at = time.now();
+            // Bluetooth is busy with what this phone was saying: anything more takes a moment to go.
+            const { pair } = air.pipes.at(-1)!;
+            const link = side === 'called' ? pair.b : pair.a;
+            const { send } = link;
+            link.send = async (m) => { await time.sleep(400); await send(m); };
+            then(both[i]!);
+          }
+        }
+      });
+      both.push(...await rooms(2, [o(0), o(1)]));
+      await unit(both[0]!.phone, 'a1');
+      await unit(both[1]!.phone, 'b1');
+      for (let i = 0; i < 20 && at === null; i++) await turn(air, time, both);
+      expect(at).not.toBeNull();
+      const { from, to } = air.pipes.at(-1)!;
+      const here = both.find((r) => r.radio.name === (side === 'called' ? to : from))!;
+      return { here, other: both.find((r) => r !== here)!, both };
+    };
+    const ended = (r: TestRoom) => r.events.flatMap((e) => (e.t === 'ended' ? [e.report.ended] : []));
+
+    it.each(['begins to record', 'stops sharing'] as const)('%s: its teammate hears so within seconds, and then its radio is off', async (what) => {
+      let over = false;
+      const { here, other, both } = await midSession((r) => { void (what === 'stops sharing' ? r.room.stop() : r.room.hold(true)).then(() => { over = true; }); });
+      for (let i = 0; i < 3; i++) await turn(air, time, both, false);
+      expect(ended(other)).toEqual([{ how: 'heard', reason: 'stopped' }]);
+      expect([over, here.radio.find, here.room.radiosOn]).toEqual([true, null, false]);
+      expect(here.radio.calls[what === 'stops sharing' ? 'stopAll' : 'stopFind']).toBe(1);
+    });
+
+    it('plays a clip: the session finishes, and then its radio is off until the clip is over', async () => {
+      const { here, other, both } = await midSession((r) => { void r.room.hold(false); });
+      for (let i = 0; i < 10; i++) await turn(air, time, both, false);
+      expect([ended(here), ended(other)]).toEqual([[{ how: 'done' }], [{ how: 'done' }]]);
+      expect(await idsOf(here.phone.store)).toEqual(await idsOf(other.phone.store));
+      expect([here.radio.find, here.room.radiosOn, here.room.held]).toEqual([null, false, true]);
+      await here.room.release();
+      expect([here.radio.find !== null, here.room.radiosOn]).toEqual([true, true]);
+    });
+
+    it('plays a clip that is over before the session is: its radio finds all along, and the session finishes', async () => {
+      const { here, other, both } = await midSession((r) => { void r.room.hold(false); void r.room.release(); void r.room.hold(false); void r.room.release(); });
+      for (let i = 0; i < 10; i++) await turn(air, time, both, false);
+      expect([ended(here), ended(other)]).toEqual([[{ how: 'done' }], [{ how: 'done' }]]);
+      expect([here.radio.calls.stopFind, here.radio.calls.startFind, here.room.radiosOn, here.room.held]).toEqual([0, 1, true, false]);
+    });
+  });
+
   // 2026-12-02: the room said who it heard only when the list changed, so the Map's "heard lately" for a teammate who stayed
   // in range stopped at the first hearing, and a save waiting on them read "went out of range" two minutes on.
   it('a teammate heard all along is said again every little while, though the list is the same', async () => {
@@ -867,6 +928,24 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(time.now() - from).toBeGreaterThanOrEqual(NEARBY_ROOM_DEFAULTS.tapAfterLapseMs - 4_000);
       expect(time.now() - from).toBeLessThan(NEARBY_ROOM_DEFAULTS.tapAfterLapseMs + 6_000);
     });
+  });
+
+  // 2026-12-29: at "Up to date" a phone echoed only the first teammate it heard, turn after turn. Of three phones, one
+  // whose salt had turned was echoed by nobody, and a book it asked for waited five minutes for a phone beside it.
+  it('three teammates up to date each echo both others, so one whose salt turned is echoed again within a few turns', async () => {
+    const LONG = { room: { idleLimitMs: Number.POSITIVE_INFINITY } };
+    const all = await rooms(3, [LONG, LONG, LONG]);
+    await unit(all[0]!.phone, 'a1');
+    for (let i = 0; i < 60; i++) await turn(air, time, all);
+    const echoes = (r: TestRoom) => [...r.room['heard'].values()].map((h) => h.echoed);
+    for (const r of all) {
+      expect(r.room['level']).toBe(true);
+      air.rotate(r.radio.name);
+      air.rotate(r.radio.name);
+      expect(echoes(r)).toEqual([false, false]);
+      for (let i = 0; i < 6; i++) await turn(air, time, all);
+      expect(echoes(r)).toEqual([true, true]);
+    }
   });
 
   it('refreshes the scan response every tick with a new mask, never repeated under a salt', async () => {
@@ -1063,6 +1142,29 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
 
     // 2026-12-21: two iPhones with Wi-Fi off have Bluetooth alone, so the changes went and the recording waited. The pair
     // counted as finished, so Share recordings, tapped once Wi-Fi was on, met nobody.
+    // Why (2026-12-29): the two swap no lists of what each holds over Bluetooth, so a phone that gave a recording is not told
+    // that it landed. That must neither bring them together again and again nor ask anyone for Wi-Fi.
+    it('short recordings of an iPhone and an Android cross in one session with nobody asked, and the two then leave each other be', async () => {
+      const IOS = { directByName: false, band5: true, hotspot: false, joinHotspot: true, joinDirect: true };
+      const [android, iphone] = await rooms(2, [{ arrange: true, room: { idleLimitMs: Number.POSITIVE_INFINITY } }, { ...NAMED, arrange: true, room: { radios: () => IOS, idleLimitMs: Number.POSITIVE_INFINITY } }]);
+      const all = [android!, iphone!];
+      const whole = () => all.every((r) => r.phone.files.here.size === hashes.length);
+      const hashes = [await record(android!.phone, shelf, 'ra', 'u1', 90_000), await record(iphone!.phone, shelf, 'ri', 'u2', 90_000)];
+      await until(all, whole, 120);
+      expect(whole()).toBe(true);
+      for (let i = 0; i < 300; i++) await turn(air, time, all);
+      const met = air.pipes.length;
+      expect(met).toBeLessThanOrEqual(2);
+      // One made later crosses the same way.
+      hashes.push(await record(iphone!.phone, shelf, 'ri2', 'u3', 90_000));
+      await until(all, whole, 120);
+      expect(whole()).toBe(true);
+      for (let i = 0; i < 300; i++) await turn(air, time, all);
+      expect(air.pipes.length).toBeLessThanOrEqual(met + 2);
+      expect(air.links).toEqual([]);
+      for (const r of all) expect(r.events.some((e) => e.t === 'level')).toBe(true);
+    });
+
     describe('recordings that waited for Wi-Fi between two iPhones', () => {
       const IOS = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
       /** Both with Wi-Fi off: Apple's direct Wi-Fi never comes up. Clearing `off` turns it on. */
@@ -1071,7 +1173,7 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
         // No idle stop, as the switch's room and a tapped share's have none (`roomLimitsFor`).
         const o = { ...NAMED, knobs: { neverUp: off }, arrange: true, room: { radios: () => IOS, idleLimitMs: Number.POSITIVE_INFINITY } };
         const [x, y] = await rooms(2, [o, o]);
-        await record(x!.phone, shelf, 'rx');
+        await record(x!.phone, shelf, 'rx', 'u1', LONG);
         // Work of each phone's, so each knows the other's key, as the app does from names.
         await unit(y!.phone, 'y1');
         const ended = () => x!.events.find((e) => e.t === 'ended') as { report: { linkKind: string; files: { waiting?: unknown } } } | undefined;

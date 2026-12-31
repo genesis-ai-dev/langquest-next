@@ -237,7 +237,7 @@ const JOB_WORDS = {
   account_delete: 'Delete accounts people asked to delete', blob_reconcile: 'Nightly check of recordings against the log', daily_totals: 'Daily totals for the charts',
   fold_canary: 'Nightly check that saved copies are right', issues_copy: 'Copy the Linear issues into the database (ended on 2026-12-22)', job_starts: 'Start the jobs on time', ops_counts: 'Count the numbers for this dashboard', ops_growth: 'Count new people and who stays',
   projection: 'Bring each language up to date', projection_large: 'Bring the large languages up to date', push_delivery: 'Send phone notifications',
-  snapshot: 'Make the downloads for each language', snapshot_purge: 'Remove old downloads', tutorial_comments: 'Read comments on the tutorial videos',
+  second_copy: 'Copy new recordings to Backblaze', snapshot: 'Make the downloads for each language', snapshot_purge: 'Remove old downloads', tutorial_comments: 'Read comments on the tutorial videos',
   tutorial_intake: 'Take in new tutorial films', tutorial_publish: 'Put tutorial videos on YouTube', tutorial_review: 'Claude’s look at the tutorial videos',
   user_issue_look: 'Claude’s look at user issues', user_issue_watch: 'Watch for user issues', webhook_dispatch: 'Send webhooks to partners',
   worker_cron: 'The web app’s timed jobs', worker_requests: 'Count the web app’s requests', v2_import: 'Import from LangQuest v2'
@@ -569,6 +569,7 @@ PAGE_BLOCKS.storage = () => {
   const keep = st ? block('Kept safe', 0, '', '<div class="facts">' +
     (b && !b.error ? '<div class="fact' + (!b.latest || Date.now() - Date.parse(b.latest) > 36 * 36e5 ? ' warn' : '') + '"><b>' + esc(b.latest ? ago(b.latest) : 'none') + '</b><span>newest backup' + (b.pitr ? ', any moment can be restored' : '') + '</span></div>' : '') +
     (st.reconcile ? '<div class="fact' + (st.reconcile.outcome !== 'ok' ? ' warn' : '') + '"><b>' + esc(ago(st.reconcile.at)) + '</b><span>nightly check of recordings' + esc(({ ok: ', in order', partial: ', did part of the check', error: ', failed' })[st.reconcile.outcome] || ': ' + st.reconcile.outcome) + '</span></div>' : '') +
+    (st.secondCopy ? '<div class="fact' + (st.secondCopy.outcome === 'error' ? ' warn' : '') + '"><b>' + esc(ago(st.secondCopy.at)) + '</b><span>second copy at Backblaze' + esc(st.secondCopy.outcome === 'ok' ? ', every file has one' : st.secondCopy.outcome === 'error' ? ', failed' : ', ' + num((st.secondCopy.n.left || 0) + (st.secondCopy.n.failed || 0)) + ' files wait for one') + '</span></div>' : '') +
     (st.r2 && !st.r2.error ? '<div class="fact"><b>' + esc(num(st.r2.objects)) + '</b><span>recordings and files kept</span></div>' : '') + '</div>') : '';
   return plan + keep;
 };

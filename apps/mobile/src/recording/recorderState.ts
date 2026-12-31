@@ -30,8 +30,9 @@ export class MicrophoneRefused extends Error {
  * an audio session another app or a call took, as something to try again
  * (both noted as expected, not faults); anything else is a fault, reported
  * under `recorder:<stage>` with a fixed
- * code for its cause (recorderFaultModel.ts), and shown with an id (never
- * the raw message, which is a native module's English). `failed` says what
+ * code for its cause (recorderFaultModel.ts), and shown in words when the
+ * phone is full, else with an id (never the raw message, which is a native
+ * module's English). `failed` says what
  * the language's `audio` tally counts it as.
  */
 export function recorderProblem(
@@ -54,7 +55,8 @@ export function recorderProblem(
     if (code === 'interrupted') return t('common.tryAgain');
     return t(Platform.OS === 'web' ? 'recording.recorder.micOffWeb' : 'recording.recorder.micOff');
   }
-  return t('common.somethingWentWrong', { code: reportError(where, e, false, code) });
+  const id = reportError(where, e, false, code);
+  return code === 'nospace' ? t('offline.group.noRoom') : t('common.somethingWentWrong', { code: id });
 }
 
 /** Recorders with the microphone open or a save in progress, app-wide. */

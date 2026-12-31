@@ -310,16 +310,17 @@ export function cardText(card) {
 }
 
 /**
- * The changes in Linear that put the manager's card on an issue the watch filed: the title, and the card in place
- * of the summary the watch wrote above its facts. An issue a person filed keeps the person's words (null).
+ * The changes that put the manager's card on an issue the watch filed: the title, and the card in place of the
+ * summary the watch wrote above its facts (`top`; the job reads the facts with people's words hidden, so it never
+ * sends them back). An issue a person filed keeps the person's words (null).
  */
 export function cardInLinear(issue, card) {
   const d = String(issue?.description ?? '');
   const at = d.indexOf(WATCH_SAW);
   if (!card || at < 0 || !String(issue?.title ?? '').startsWith(ISSUE_PREFIX)) return null;
-  const out = { description: `${cardText(card)}\n\n${d.slice(at)}` };
+  const out = { top: cardText(card) };
   if (card.title && `${ISSUE_PREFIX}${card.title}` !== issue.title) out.title = `${ISSUE_PREFIX}${card.title}`;
-  return out.description === d && !out.title ? null : out;
+  return out.top === d.slice(0, at).trimEnd() && !out.title ? null : out;
 }
 
 /** check.json from the job with no key: only its fixed words, since the patch's own code ran there. */
@@ -702,7 +703,23 @@ export function repairOf(raw, id) {
 export function notMerging(notes) {
   if (notes?.saysMerge !== true || notes?.approved === true) return '';
   if (notes?.claimed === true) return 'A developer claimed this issue, so the draft fix does not merge by itself. Merge it on GitHub.';
+  if (notes?.changed === true) return 'The draft fix did not merge. Claude changed it, and did not confirm that it still does what you said yes to. Read the answer above. To merge the new version, say "merge it" again.';
   return 'The draft fix did not merge, because Claude did not find it ready to merge as it is. Read the answer above.';
+}
+
+/**
+ * The version of the fix a person said "merge it" to: the change on its branch (`ref`) at that moment, as a patch
+ * against the main it was written on. Null when the branch had no commit of the fix then, or when that commit is in
+ * main already: a "merge it" is for one fix, and that one merged. `git` runs git with a list of arguments.
+ */
+export function approvedVersion(git, ref, at) {
+  const commit = git(['rev-list', '-1', '--first-parent', `--before=${at.replace(/\.\d+/, '')}`, ref]).trim();
+  if (!commit) return null;
+  // The branch's own commits have main as a parent (a new version) or before them (the first): with none of them since
+  // it left main, the commit is main's.
+  const base = git(['merge-base', 'HEAD', commit]).trim();
+  if (!base || base === commit) return null;
+  return git(['diff', '--binary', base, commit]) || null;
 }
 
 /** Claude's answer without each sentence that says the fix merges: kept only when it does (notMerging). */

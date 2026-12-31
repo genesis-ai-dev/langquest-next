@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "Rekaman untuk dibagikan dengan {{name}}: {{n}}",
+      "files": "File untuk dibagikan dengan {{name}}",
       "recordingsHere": "Rekaman ini memerlukan sambungan yang lebih cepat. Ketuk “Bagikan rekaman” selagi {{name}} berada di dekat Anda.",
       "recordingsThere": "Rekaman ini memerlukan sambungan yang lebih cepat. Minta {{name}} mengetuk “Bagikan rekaman” di ponselnya.",
       "recordingsWifi": "Rekaman ini memerlukan sambungan yang lebih cepat. Pastikan Wi-Fi menyala di kedua ponsel, meskipun tidak ada jaringan untuk disambungkan, lalu ketuk “Bagikan rekaman” di salah satunya.",
@@ -542,12 +543,15 @@
     },
     "wait": {
       "near": "Ponsel {{name}} ada di dekat Anda tetapi tidak memilikinya",
+      "unsaid": "Ponsel {{name}} ada di dekat Anda tetapi belum memberi tahu apa yang dimilikinya",
       "comingFrom": "Datang dari ponsel {{name}}",
       "passageComing_other": "{{here, number}} dari {{count, number}} file ada di sini · datang dari ponsel {{name}}",
       "passageNear_other": "{{here, number}} dari {{count, number}} file ada di sini · ponsel {{name}} ada di dekat Anda tetapi tidak memilikinya",
+      "passageUnsaid_other": "{{here, number}} dari {{count, number}} file ada di sini · ponsel {{name}} ada di dekat Anda tetapi belum memberi tahu apa yang dimilikinya",
       "passageNobody_other": "{{here, number}} dari {{count, number}} file ada di sini · menunggu rekan tim yang memilikinya, atau koneksi",
       "passageComingNone": "Datang dari ponsel {{name}}",
       "passageNearNone": "Ponsel {{name}} ada di dekat Anda tetapi tidak memilikinya",
+      "passageUnsaidNone": "Ponsel {{name}} ada di dekat Anda tetapi belum memberi tahu apa yang dimilikinya",
       "passageNobodyNone": "Menunggu rekan tim yang memilikinya, atau koneksi"
     }
   },

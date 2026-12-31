@@ -1,7 +1,7 @@
 import { WORKFLOW_RECHECK } from '../alertKinds';
 import { hoursAgo, ok, type Alert, type Section } from '../section';
 import { githubApi, type GitHubEnv } from './githubApi';
-import { NIGHTLIES } from './nightly';
+import { NIGHTLIES, parseLine } from './nightly';
 
 export { githubApi, type GitHubEnv };
 
@@ -19,7 +19,7 @@ export { githubApi, type GitHubEnv };
 
 interface Commit { sha: string; commit: { message: string; committer: { date: string } | null } }
 interface Compare { status: string; ahead_by: number; behind_by: number; files?: { filename: string }[] }
-interface Runs { workflow_runs: { id: number; name: string | null; path?: string; status: string | null; conclusion: string | null; head_sha: string; created_at: string; html_url: string; event: string; run_number: number }[] }
+interface Runs { workflow_runs: { id: number; name: string | null; display_title?: string; path?: string; status: string | null; conclusion: string | null; head_sha: string; created_at: string; html_url: string; event: string; run_number: number }[] }
 interface Workflows { workflows: { id: number; name: string; path: string; state: string }[] }
 interface Jobs { jobs: { id: number; name: string; conclusion: string | null }[] }
 interface Annotation { title: string | null; message: string; annotation_level: string }
@@ -28,6 +28,8 @@ interface Run {
   id: number; workflow: string; path?: string | undefined; status: string; conclusion: string | null; sha: string; at: string; url: string; event: string; number: number;
   /** A failed scheduled run of a nightly test workflow whose failed jobs the Nightly tests part says (sources/nightly.ts): no alert here. */
   nightly?: boolean;
+  /** A failed filming of the tutorial videos that got to its end in every language (saidByFilms): Tutorial videos says each video that failed or was held, no alert here. */
+  films?: boolean;
 }
 
 /**
@@ -96,6 +98,16 @@ export function changesApp(files: readonly { filename: string }[] | undefined): 
 export const ownWorkflows = (w: Workflows['workflows']) => w.filter((x) => x.state === 'active' && x.path.startsWith('.github/workflows/'));
 
 /**
+ * How phone-tests.yml names a phone check (its run-name): the fix team tries
+ * an unmerged change on the phones, in a run GitHub lists on main
+ * (scripts/agent-phones.mjs). It says nothing of main's own code.
+ */
+export const PHONE_CHECK = 'Phone check ';
+const phoneCheck = (r: Runs['workflow_runs'][number]) => r.event === 'workflow_dispatch' && (r.display_title ?? '').startsWith(PHONE_CHECK);
+/** How many runs to read for the latest that is not a phone check: at most 7 checks came in a row by 2026-12-26. */
+const PHONE_RUNS = 20;
+
+/**
  * Whether the Nightly tests part already says why this run failed: a
  * scheduled run of a nightly test workflow whose every failed job is one its
  * lines cover. Any other job failing there (checks, the flake report) is
@@ -104,6 +116,22 @@ export const ownWorkflows = (w: Workflows['workflows']) => w.filter((x) => x.sta
 export function saidByNightly(run: Pick<Run, 'event' | 'path'>, failedJobs: readonly string[]): boolean {
   const n = NIGHTLIES.find((x) => run.path === `.github/workflows/${x.workflow}`);
   return run.event === 'schedule' && n !== undefined && failedJobs.length > 0 && failedJobs.every((j) => n.covers.test(j));
+}
+
+/** The filming of the tutorial videos (docs/tutorial-videos.md). */
+const FILMING = '.github/workflows/tutorials.yml';
+
+/**
+ * Whether the Tutorial videos page already says why this filming failed. A video that failed or was held turns its
+ * language's job red and has a card of its own there, and the job then leaves the line "Passed" (nightly-report.mjs
+ * filmsStatus): the night got to its end and kept its films. Every failed job must have left that line. `lines` has
+ * the annotations of each failed job; one that broke, or stopped before it left a line, is still said here.
+ */
+export function saidByFilms(run: Pick<Run, 'path'>, lines: readonly (readonly Pick<Annotation, 'title' | 'message'>[])[]): boolean {
+  return run.path === FILMING && lines.length > 0 && lines.every((job) => {
+    const said = job.map((a) => parseLine(a.title, a.message)).filter((l) => l !== null);
+    return said.length > 0 && said.every((l) => !l.failed);
+  });
 }
 
 /** How long a merge may take to reach the web app before it counts as stuck: the export alone takes a few minutes. */
@@ -125,7 +153,7 @@ export function codeAlerts(code: Code, now = Date.now()): Alert[] {
     out.push({ level: 'problem', key: 'needs-you', subject: n.what, text: `${n.what}: ${n.text} (GitHub workflow "${n.workflow}")`, link: n.link });
   }
   for (const r of code.runs) {
-    if (failedRun(r) && !r.nightly && !code.needsYou.some((n) => n.workflow === r.workflow)) {
+    if (failedRun(r) && !r.nightly && !r.films && !code.needsYou.some((n) => n.workflow === r.workflow)) {
       const recheck = WORKFLOW_RECHECK[(r.path ?? '').replace('.github/workflows/', '')];
       out.push({ level: 'watch', key: 'workflow-failed', subject: r.workflow, text: `GitHub workflow "${r.workflow}" failed on main (run ${r.number}, ${r.event}).`, link: r.url, ...(recheck ? { recheck } : {}) });
     }
@@ -148,7 +176,7 @@ export function needsYouOf(run: Run, annotations: readonly Annotation[]): NeedsY
   return [...out.values()];
 }
 
-/** How many of a run's failed jobs are read for annotations: each tutorials job says the same account's problem. */
+/** How many of a run's failed jobs are read for what needs a person: each tutorials job says the same account's problem. The filming's are all read, for saidByFilms. */
 const JOBS_READ = 3;
 
 /**
@@ -179,11 +207,11 @@ export async function codeSection(env: GitHubEnv & { APP_URL: string }, fetcher:
   const live = fetcher(liveUrl, { signal: AbortSignal.timeout(8000) })
     .then(async (r) => (r.ok ? { build: String(((await r.json()) as { build?: unknown }).build ?? '') || null } : { build: null, error: `HTTP ${r.status}` }))
     .catch((e: unknown) => ({ build: null, error: e instanceof Error ? e.name : 'no answer' }));
-  // The latest run on main of each workflow, one call each; a workflow that cannot be read is left out.
+  // The latest run on main of each workflow, one call each, a phone check aside; a workflow that cannot be read is left out.
   const latestRuns = gh<Workflows>('/actions/workflows?per_page=100', 'GitHub workflows').then((w) => Promise.all(ownWorkflows(w.workflows)
-    .map((f) => gh<Runs>(`/actions/workflows/${f.id}/runs?branch=main&per_page=1`, 'GitHub Actions')
+    .map((f) => gh<Runs>(`/actions/workflows/${f.id}/runs?branch=main&per_page=${f.path.endsWith('/phone-tests.yml') ? PHONE_RUNS : 1}`, 'GitHub Actions')
       // The workflow's name, not the run's: one with a run-name gives each run a name of its own.
-      .then((r) => r.workflow_runs.map((x) => ({ ...x, name: f.name })), () => [])))).then((r) => r.flat());
+      .then((r) => r.workflow_runs.filter((x) => !phoneCheck(x)).map((x) => ({ ...x, name: f.name })), () => [])))).then((r) => r.flat());
   const [head, runs, liveBuild] = await Promise.all([gh<Commit>('/commits/main', 'GitHub main'), latestRuns, live]);
   let behind: number | null = null;
   let appChanged: boolean | null = null;
@@ -198,14 +226,16 @@ export async function codeSection(env: GitHubEnv & { APP_URL: string }, fetcher:
     if (commit) served = { ...commitTitle(commit.commit.message), at: commit.commit.committer?.date ?? null };
   }
   const latest = latestPerWorkflow([...runs].sort((a, b) => b.created_at.localeCompare(a.created_at)));
-  // A failed run's failed jobs: whether Nightly tests says them, and the first few read for what only a person can fix.
+  // A failed run's failed jobs: whether Nightly tests or Tutorial videos says them, and the first few read for what only a person can fix.
   // A source that cannot read them keeps the plain failure.
   const needsYou = (await Promise.all(latest.filter((r) => failedRun(r) && OWN_EVENTS.has(r.event)).map(async (run) => {
     const jobs = await gh<Jobs>(`/actions/runs/${run.id}/jobs?filter=latest&per_page=100`, 'GitHub jobs').catch(() => ({ jobs: [] }));
-    run.nightly = saidByNightly(run, jobs.jobs.filter((j) => j.conclusion !== null && FAILED_JOB.has(j.conclusion)).map((j) => j.name));
-    const read = jobs.jobs.filter((j) => j.conclusion === 'failure').slice(0, JOBS_READ);
-    const annotations = (await Promise.all(read.map((j) => gh<Annotation[]>(`/check-runs/${j.id}/annotations`, 'GitHub annotations').catch(() => [])))).flat();
-    return needsYouOf(run, annotations);
+    const failed = jobs.jobs.filter((j) => j.conclusion !== null && FAILED_JOB.has(j.conclusion));
+    run.nightly = saidByNightly(run, failed.map((j) => j.name));
+    const read = run.path === FILMING ? failed : failed.filter((j) => j.conclusion === 'failure').slice(0, JOBS_READ);
+    const annotations = await Promise.all(read.map((j) => gh<Annotation[]>(`/check-runs/${j.id}/annotations`, 'GitHub annotations').catch(() => [])));
+    run.films = saidByFilms(run, annotations);
+    return needsYouOf(run, annotations.flat());
   }))).flat();
   const code: Code = {
     repo: env.GITHUB_REPO,

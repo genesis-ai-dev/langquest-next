@@ -322,7 +322,9 @@ Object.assign(RENDER, {
       (r ? stat(r.error ? '?' : num(r.objects), 'R2 objects', '', 'latest daily count') : stat('–', 'R2 (needs ADMIN_CLOUDFLARE_TOKEN)')) + '</div>';
     if (b && b.error) h += '<p class="bad">' + esc(b.error) + '</p>';
     if (r && r.error) h += '<p class="bad">' + esc(r.error) + '</p>';
-    h += '<p class="notice">R2 holds the only copy of recordings: there is no second copy yet.</p>';
+    const c = d.secondCopy;
+    h += c ? '<h3>Second copy at Backblaze</h3><p>' + when(c.at) + ' · ' + esc(num((c.n.there || 0) + (c.n.copied || 0))) + ' of ' + esc(num(c.n.objects)) + ' files have a second copy · ' + esc(num(c.n.read_back)) + ' read back, ' + esc(num(c.n.read_back_bad)) + ' bad</p>'
+      : '<p class="notice">R2 holds the only copy of recordings: there is no second copy yet.</p>';
     h += '<h3>Nightly R2 check</h3>' + (d.reconcile ? '<p>' + when(d.reconcile.at) + ' · ' + esc(d.reconcile.outcome) + ' · ' + esc(Object.entries(d.reconcile.n).map(([k, v]) => k + ' ' + num(v)).join(' · ')) + '</p>' : '<p class="muted">Not run yet.</p>');
     h += '<h3>Files lost on phones (decision 92)</h3>' + table([{ h: 'Day', v: (x) => esc(x.day) }, { h: 'Installs', n: true, v: (x) => num(x.installs) }, { h: 'Files', n: true, v: (x) => num(x.files) }], d.lostFiles.slice().reverse());
     return h;
@@ -351,6 +353,10 @@ Object.assign(RENDER, {
       stat(num(d.reports.staffOnly), 'only staff can act on', d.reports.staffOnly ? 'warn' : '', NOW) + stat(num(d.reports.resolvedWeek), 'resolved this week', '', LAST_WEEK) +
       stat(num(d.suspended.total), 'suspended', '', NOW) + '</div>' +
       '<p class="muted">Act on reports with npm run moderation -- --hosted (decision 48).</p>' +
+      // An organization's own content for us to bring in (pageContentRequests.ts, docs/own-content.md).
+      contentRequestsHtml(d.contentRequests) +
+      // What the assistant cost each organization today, and its limit (pageAssistantUse.ts).
+      assistantUseHtml(d.assistant) +
       // Blue checks (decisions.md 173): an admin confirmed an address at the domain; staff check the domain is this organization.
       '<h3>Blue check requests</h3>' + (d.verifications === null ? '<p class="muted">Could not read them (the database lacks diag.org_verification_requests).</p>'
         : '<p class="muted">An admin of each confirmed an email address at the domain. Open the website first: is it this organization? npm run org-verification -- list --hosted shows the address.</p>' +
@@ -481,18 +487,8 @@ Object.assign(RENDER, {
   // The emails sent to contact@langquest.org, each with who sent it, its text, its files' names, what Claude decided and
   // staff's marks (pageReports.ts contactEmailsHtml). Staff answer from the mailbox.
   contactemails(d) { return contactEmailsHtml(d); },
-  // The addresses that get a copy of each report and contact email by email, with Add and Remove
-  // (docs/decisions/2026-12-18-reports-and-contact-emails-go-by-email-to-a-list.md); the copies of the last 7 days.
-  forwarding(d) {
-    let h = d.to.length ? '<ul class="fwdlist">' + d.to.map((a) => '<li><span>' + esc(a.email) + '</span> <small class="muted">added ' + when(a.addedAt) + '</small> ' +
-        '<button type="button" class="ghost" data-fwd-remove="' + esc(a.email) + '" aria-label="Remove ' + esc(a.email) + '">Remove</button></li>').join('') + '</ul>'
-      : '<p class="muted">No address gets a copy yet.</p>';
-    h += '<form class="fwdadd" data-fwd-form><label for="fwdnew">Add an address</label> <input id="fwdnew" type="email" autocomplete="off" maxlength="254" placeholder="name@example.org" required> <button type="submit">Add</button></form>';
-    const said = (f) => (f.kind === 'email' ? 'An email' : 'A report') + ' of ' + when(f.at) + ': ' + (f.partly ? 'some addresses did not get it' : 'no address got it') + (f.error ? ' (' + esc(f.error) + ')' : '');
-    h += '<p class="muted">' + num(d.sent) + (d.sent === 1 ? ' copy' : ' copies') + ' went in the last 7 days.' + (d.failed.length ? '' : ' None failed.') + '</p>';
-    if (d.failed.length) h += '<ul class="bad">' + d.failed.map((f) => '<li>' + said(f) + '</li>').join('') + '</ul>';
-    return h;
-  },
+  // The addresses that get emails to the team, and which kinds each gets (pageTeamEmails.ts).
+  forwarding(d) { return teamEmailsHtml(d); },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
   research(d) { return researchHtml(d); },
   // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and issues; the detail is in each issue.
@@ -509,6 +505,8 @@ Object.assign(RENDER, {
       { h: 'Issues', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
     ], rows) + '<p class="muted">Each failure, with its error and screen, is in its issue.</p>';
   },
+  // Each session of the agents that use the app (pageAgentSessions.ts, docs/app-agents.md).
+  agentruns(d) { return agentSessionsHtml(d); },
   // The Frontier Claude plan this week (sources/claudePlan.ts): the same words as the Overview's monitor (pageOverview.ts planOf), with the run they came from.
   claudeplan(d) {
     const p = planOf({ claudeplan: { state: 'ok', alerts: [], data: d } }, Date.now());

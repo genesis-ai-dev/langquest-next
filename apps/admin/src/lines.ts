@@ -1,5 +1,5 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import { lineIssues, watchLines, type WatchLine } from './alertKinds';
+import { lineIssues, mailedLines, watchLines, type WatchLine } from './alertKinds';
 import { keepAlive, type Keep } from './auth';
 import type { Env } from './env';
 import { attention, videoPlacesNow } from './index';
@@ -74,6 +74,14 @@ export class OpsLines extends WorkerEntrypoint<Env> {
    */
   async places(): Promise<[string, string, string][] | null> {
     return videoPlacesNow(this.env, keepOf(this.ctx));
+  }
+
+  /**
+   * The urgent faults the page shows now, for the emails to the team (alertKinds.ts mailedLines,
+   * docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md).
+   */
+  async faults(): Promise<{ line: string; title: string; text: string; link?: string }[]> {
+    return mailedLines((await answer(this.env, keepOf(this.ctx))).items);
   }
 
   /** The Linear issues the lines name themselves now (a nightly test's), for an admin's instruction on one. */

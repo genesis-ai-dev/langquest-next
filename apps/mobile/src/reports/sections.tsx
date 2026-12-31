@@ -31,7 +31,7 @@ import { AttentionPanel, Bar, Columns, CoverageMini, CoverageRows, Delta, Freshn
 import { ago, bookOf, dateTime, dayYear, longDay, monthName, monthShort, num, pctText, shortDate, signed, utcTime, type Tone } from './format';
 import { languagesCsv, ledgerCsv } from './csvModel';
 import { canPrint, exportCsv, fileName, printPage, safeName } from './exportFiles';
-import { alertText, fieldReportText, fieldTitle, sectionLabel, type SectionId } from './sectionsModel';
+import { alertText, fieldRange, fieldReportText, fieldTitle, sectionLabel, type SectionId } from './sectionsModel';
 
 /** What every section gets. */
 export interface SectionProps {
@@ -536,7 +536,7 @@ export function FieldReport(p: SectionProps) {
       <View nativeID={PRINT_FIELD}><Panel>
         <Text style={txt.label}>{t('reports.field.eyebrow', { org: p.orgName })}</Text>
         <Text style={{ fontSize: 28, fontWeight: '800', color: C.dark }} accessibilityRole="header">{fieldTitle(fr)}</Text>
-        <Text style={txt.smMuted}>{t('reports.field.range', { from: shortDate(fr.from), to: shortDate(fr.to), year: fr.to.slice(0, 4), asOf: dateTime(new Date(now).toISOString()) })}</Text>
+        <Text style={txt.smMuted}>{fieldRange(fr, now)}</Text>
         <Text style={txt.body}>
           <Trans i18nKey={fr.countries ? 'reports.field.summaryCountries' : 'reports.field.summary'} values={summary} components={{ b: bold }} />
           {fr.milestones.length ? <> <Trans i18nKey="reports.field.milestonesCrossed" values={{ milestones: t('reports.counts.milestones', { count: fr.milestones.length }) }} components={{ b: bold }} /></> : null}

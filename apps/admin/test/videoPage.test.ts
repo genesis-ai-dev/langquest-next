@@ -8,7 +8,7 @@ import type { AdminItem, Mark, VideoRow, Videos } from '../src/sources/videos';
 // (docs/decisions/2026-11-19-the-tutorial-videos-page-opens-on-what-waits-on-you.md).
 
 /** The page's own logic, as it runs there (pageVideos.ts VIDEO_LOGIC). */
-const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, markKind, markClass, markName, marksShown, rowMark, youtubeOf };`)() as {
+const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, markKind, markClass, markName, marksShown, rowMark, youtubeOf, olderOf };`)() as {
   VIDEO_TABS: [string, string][];
   videoTabs: (d: Videos, chosen: string | null) => { you: AdminItem[]; claude: AdminItem[]; paused: AdminItem[]; count: Record<string, number>; tab: string };
   markKind: (m: Partial<Mark>) => string;
@@ -17,6 +17,7 @@ const logic = new Function(`${VIDEO_LOGIC}; return { VIDEO_TABS, videoTabs, mark
   marksShown: (rows: { marks: Partial<Mark>[] }[]) => { cls: string; kind: string; name: string }[];
   rowMark: (v: Pick<VideoRow, 'states'>, cards: Pick<AdminItem, 'who'>[]) => string;
   youtubeOf: (d: Pick<Videos, 'videos'> | null, tutorial: string, language: string) => string | null;
+  olderOf: (d: Pick<Videos, 'videos'> | null, tutorial: string, language: string) => VideoRow['older'] | null;
 };
 
 const card = (kind: AdminItem['kind'], who: AdminItem['who'], over: Partial<AdminItem> = {}): AdminItem => ({ kind, who, title: kind, detail: '', at: null, next: '', ...over });
@@ -58,6 +59,16 @@ describe('a link to each video on YouTube', () => {
     expect(logic.youtubeOf(d, 'a', 'es')).toBeNull();
     expect(logic.youtubeOf(d, 'b', 'en')).toBeNull();
     expect(logic.youtubeOf(null, 'a', 'en')).toBeNull();
+  });
+
+  it('knows an older film on YouTube, and links only a film LangQuest keeps', () => {
+    const older = (newest: string) => ({ madeAt: '2026-10-30T07:07:00Z', newest, newestAt: '2026-12-20T00:00:00Z' });
+    const good = older(`/api/tutorials/sw/a/${'a'.repeat(64)}.mp4`);
+    const d = board({ videos: [{ ...video([]), older: good }, { ...video([]), language: 'fr', older: older('/api/tutorials/"><b>') }, { ...video([]), language: 'es' }] });
+    expect(logic.olderOf(d, 'a', 'en')).toEqual(good);
+    expect(logic.olderOf(d, 'a', 'fr')).toBeNull();
+    expect(logic.olderOf(d, 'a', 'es')).toBeNull();
+    expect(logic.olderOf(null, 'a', 'en')).toBeNull();
   });
 });
 

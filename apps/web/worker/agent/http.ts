@@ -17,6 +17,7 @@ import {
   type LinkView, type PassageListQuery, type Refusal, type ReviewLink, type VoiceNote
 } from './view';
 import { EXTERNAL_KEY_MAX } from '@langquest-next/core';
+import { fileRoute, type FileStore } from './files';
 import { readVoiceNote } from './voice';
 import { textUpTo } from '../requestBody';
 
@@ -36,6 +37,8 @@ export interface OrgStub {
   access(profileId: string): Promise<OrgAccess | null>;
   /** Count one voice note upload against a token's or link's hourly uploads; false when they are spent. */
   spend(key: string): Promise<boolean>;
+  /** Count one library file (files.ts) against a token's hourly files. */
+  spendFile(key: string): Promise<boolean>;
   /** Count one write that is not an event (a review link made with a token) against the token's writes. */
   spendWrite(key: string): Promise<boolean>;
   /** Is the link open: not revoked or expired, and its sharer can still record (decisions.md 75)? */
@@ -60,6 +63,8 @@ export interface AgentDeps {
   org(orgId: string): OrgStub;
   /** Store a voice note under the language and record it, returning its hash; null when file storage is not set up. */
   saveVoiceNote: ((orgId: string, languageId: string, bytes: Uint8Array<ArrayBuffer>, format: VoiceNote['format']) => Promise<string>) | null;
+  /** Where the library's files go (files.ts), with the file door's own rules; null when file storage is not set up. */
+  files: FileStore | null;
   /** False when this caller (by address) has asked too often. The device endpoints and review links need no sign-in. */
   publicAllowed?(request: Request, what: 'device' | 'link'): Promise<boolean>;
   now?: () => number;
@@ -180,7 +185,9 @@ export async function handleAgentApi(request: Request, deps: AgentDeps): Promise
     if (parts[0] === 'mcp' && parts.length === 1) return await handleMcp(request, auth.grant, deps.org(auth.grant.orgId), url, (data) => withAppNames(auth.grant.orgId, data, deps));
     return await tokenRoute(request, parts, url, auth, deps);
   } catch (e) {
-    console.error(`agent api ${request.method} ${url.pathname}:`, e);
+    // A review link's code opens a recording to whoever holds it (links.ts), so the log never gets it.
+    const path = parts[0] === 'links' ? ['/api/v1/links', '[code]', ...parts.slice(2)].join('/') : url.pathname;
+    console.error(`agent api ${request.method} ${path}:`, e);
     return fail(502, 'unavailable', 'The server could not answer just now. Try again.', !session);
   }
 }
@@ -208,6 +215,7 @@ function index(url: URL) {
       changes: `GET ${base}/languages/{languageId}/changes?after={cursor}&limit=500 (what changed, in order, deletions included; without after, the cursor to start from)`,
       webhooks: `POST | GET ${base}/webhooks (POST body: { "url": "https://…", "events": [ … ], "languageIds": [ … ] }; needs the read scope)`,
       webhook: `GET | DELETE ${base}/webhooks/{webhookId}; POST …/ping; GET …/deliveries`,
+      file: `PUT ${base}/files/{sha256}.{ext} (the file's bytes as the body: a picture, a video or audio for a library document to name by its hash)`,
       ...Object.fromEntries(ADMIN_OPS.map((op) => [op.id, adminLine(base, op)])),
       revokeToken: `DELETE ${base}/token (this token revokes itself)`,
       mcp: `POST ${base}/mcp (Model Context Protocol, streamable HTTP)`,
@@ -250,6 +258,7 @@ async function tokenRoute(request: Request, parts: string[], url: URL, auth: { g
     return json(200, { revoked: true });
   }
   if (parts[0] === 'webhooks') return webhookRoute(request, parts.slice(1), grant, deps);
+  if (parts[0] === 'files') return fileRoute(request, parts.slice(1), grant, deps);
   if (parts[0] === 'review-links') return tokenLinks(request, parts.slice(1), url, grant, auth.token, deps);
   if (parts[0] !== 'languages') return fail(404, 'not_found', 'Not found. GET /api/v1 lists what is here.');
   if (parts.length === 1 && get) return answer(await org.read(grant, { op: 'languages' }));

@@ -19,7 +19,7 @@ export const versionsAndHistory: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => button(page, 'Versions and history'),
-      say: 'Tap Versions and history.',
+      say: 'To see them, tap Versions and history.',
       tap: true,
       until: (page) => button(page, 'Open Version 1').waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -32,7 +32,7 @@ export const versionsAndHistory: Tutorial = {
     {
       screen: 'version_detail',
       part: (page) => words(page, 'New version'),
-      say: 'New version starts another recording. The reviews so far stay with the version they heard.'
+      say: 'To record the passage again, tap New version. The old version stays, with the reviews that it got.'
     },
     {
       screen: 'version_detail',
@@ -45,7 +45,7 @@ export const versionsAndHistory: Tutorial = {
     {
       screen: 'version_detail',
       part: (page) => [words(page, 'Community check set aside'), page.getByText(/No community meeting this month/).locator('visible=true').first()],
-      say: 'Here, Daniel set the Community check aside, and said why.'
+      say: 'In this example, Daniel set the Community check aside, and said why.'
     },
     {
       screen: 'version_detail',

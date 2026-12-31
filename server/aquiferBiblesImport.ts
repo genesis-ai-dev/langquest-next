@@ -7,7 +7,7 @@ import { withDeps, type SourceBookDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { bibleBook, biblesIn, bibleSource, chapterAudio, chapterTimes, lastVersesOfDoc, numberingOf, NUMBERINGS, timingBook, timingDoc, type BibleEdition, type BibleMeta, type Numbering } from './aquiferBibles';
 import { catalog, folder, getJson, raw, releaseIds } from './aquiferSource';
-import { keepVersification, libraryVersification, rpc, RunDocs, runDocs, SourceBusy } from './importDocs';
+import { keepVersification, libraryVersification, rpc, RunDocs, runDocs, SourceBusy, sourceFetch } from './importDocs';
 import type { AquiferMetadata } from './fiaAquifer';
 import { mp3DurationMs } from './mp3';
 import { languoidOf, withLanguoid } from './languoidLink';
@@ -166,7 +166,7 @@ async function timeBible(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, e: 
         await docs.flush();
         return { timings: { ...state, times: made, audio: read } };
       }
-      const res = await deps.fetch(c.url);
+      const res = await sourceFetch(deps, c.url);
       if (res.status === 429) throw new SourceBusy(`${c.url}: HTTP 429`);
       if (!res.ok) { made[String(chapter)] = ''; continue; }
       const audio = new Uint8Array(await res.arrayBuffer());

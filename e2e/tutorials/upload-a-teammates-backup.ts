@@ -99,7 +99,7 @@ export const uploadATeammatesBackup: Tutorial = {
     {
       screen: 'sync_status',
       part: (page) => id(page, 'sync-backup-upload'),
-      say: "The server deletes the backup file within 7 days. The work stays. A teammate who has a new phone can do this without you: the video 'Get your work back from a backup' shows how. That video is linked in the description below.",
+      say: 'The server deletes the backup file within 7 days. The work stays. A teammate who has a new phone can do this without you. To see how, see the video linked in the description below.',
       videos: ['get-your-work-back'],
       stay: 1
     }

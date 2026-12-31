@@ -6,9 +6,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import approved from '../../../scripts/flow.json';
 import { SETTING_DEFAULTS, type SettingKey } from '../../../server/tutorialStages';
+import { claudeWords } from './claudeWords';
 import type { Env } from './env';
 import type { FlowDoorDeps } from './flowDoor';
-import { FlowRun, flowQuestionOf, launchFor, type FlowMove, type FlowQuestion, type FlowWorld } from './flowLaunch';
+import { FlowRun, flowQuestionOf, launchFor, questionForClaude, type FlowMove, type FlowQuestion, type FlowWorld } from './flowLaunch';
 import { actionDeps, type ActionDeps } from './opsActions';
 import { tutorialSettings } from './tutorialFilmedDeps';
 import { RUN_REPO, startRun, type RunStart } from './startRun';
@@ -127,7 +128,7 @@ export function flowDoorDeps(env: Env, verify: FlowDoorDeps['verify']): FlowDoor
     verify,
     take: async (id) => {
       const taken = await launches(env).take(id);
-      return taken ? { launch: { step: taken.launch.step, ...(taken.launch.pr ? { pr: taken.launch.pr, sha: taken.launch.sha } : {}) }, question: { ...taken.question, issues: await withTitles(env, taken.question.issues) } } : null;
+      return taken ? { launch: { step: taken.launch.step, ...(taken.launch.pr ? { pr: taken.launch.pr, sha: taken.launch.sha } : {}) }, question: await questionForClaude({ ...taken.question, issues: await withTitles(env, taken.question.issues) }, claudeWords(env)) } : null;
     },
     hear: async (id, news) => await launches(env).hear(id, news)
   };

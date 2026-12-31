@@ -78,6 +78,10 @@ describe('affected: which videos a change may break', () => {
     expect(run({ 'apps/mobile/src/i18n/index.ts': 'export const t = 2;' })).toEqual({ record: 'en,es,fr', 'home-tour': 'en,fr' });
   });
 
+  it('walks every video when the code that plays them and moves the light changed', () => {
+    expect(run({ 'e2e/tutorials/film.ts': 'export {};' })).toEqual({ record: 'en,es,fr', 'home-tour': 'en,fr' });
+  });
+
   it('gives one walk for each language with videos', () => {
     const found = affected(videos, ['e2e/tutorials/ui.ts'], files(base), files({ ...base, 'e2e/tutorials/ui.ts': 'x' }), LANGUAGES);
     expect(walksOf(found, LANGUAGES)).toEqual([

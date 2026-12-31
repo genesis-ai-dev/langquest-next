@@ -18,7 +18,7 @@ export const changeARole: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to change what someone does on your team, or take them off it. Tap Manage.",
+      say: "Here's how to change what someone does on your team, or take them off it. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: (page) => button(page, /^Lumari /).waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -26,7 +26,7 @@ export const changeARole: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => button(page, /^Lumari /),
-      say: 'Open the language.',
+      say: 'To see the settings of this language, tap the language.',
       tap: true,
       until: (page) => words(page, 'People').waitFor({ timeout: 30_000 }),
       stay: 0.6
@@ -34,7 +34,7 @@ export const changeARole: Tutorial = {
     {
       screen: 'language_home',
       part: (page) => words(page, 'People'),
-      say: 'Then People.',
+      say: 'To see who works in it, tap People.',
       tap: true,
       until: (page) => words(page, /^Language members · /).waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -42,7 +42,7 @@ export const changeARole: Tutorial = {
     {
       screen: 'members_list',
       part: (page) => words(page, 'Ruth'),
-      say: 'Tap the person.',
+      say: 'To see the role of a person, tap the person.',
       tap: true,
       until: (page) => words(page, 'Reviewer · Lumari').waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -62,7 +62,7 @@ export const changeARole: Tutorial = {
     {
       screen: 'edit_member',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Save role.',
+      say: 'To keep the new role, tap Save role.',
       tap: true,
       until: (page) => id(page, 'toast').waitFor({ timeout: 30_000 }),
       stay: 1.5
@@ -70,7 +70,7 @@ export const changeARole: Tutorial = {
     {
       screen: 'members_list',
       part: (page) => words(page, 'Peter'),
-      say: 'To take someone off the team, open them too.',
+      say: 'To take someone off the team, tap that person.',
       tap: true,
       until: (page) => words(page, 'Remove from language').waitFor({ timeout: 30_000 }),
       stay: 0.8

@@ -185,7 +185,16 @@ describe('the app Worker and support', () => {
     const s = { reports: { open: 0, oldestAt: null, staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null }, actions: [] };
     const row = (status: 'waiting' | 'granted' | 'declined') => ({ id: 'r', orgId: 'o', orgName: 'Org', domain: 'org.example', emailDomain: 'org.example', status, createdAt: hoursAgo(3), confirmedAt: hoursAgo(3), decidedAt: null, verified: false });
     expect(supportAlerts({ ...s, verifications: [row('waiting'), row('waiting'), row('granted')] }, NOW)).toEqual([{ level: 'watch', key: 'blue-check-waiting', count: 2, text: '2 organizations waiting for a blue check (Support, Blue check requests).' }]);
+    const asked = (over: object) => ({ id: 'r', orgId: 'o', orgName: 'Hope', what: 'x', files: 1, bytes: 1, status: 'sent' as const, dueOn: '2999-01-01', sentAt: '', endedAt: null, hasRules: false, filesGone: false, messages: [], ...over });
+    const talk = (fromTeam: boolean) => [{ fromTeam, body: 'x', step: null, dueOn: null, answers: [], at: '' }];
+    expect(supportAlerts({ ...s, verifications: [], contentRequests: [asked({}), asked({ status: 'making', messages: talk(false) }), asked({ status: 'making', messages: talk(true) }), asked({ endedAt: 'x' })] }, NOW))
+      .toEqual([{ level: 'watch', key: 'content-request-waiting', count: 2, text: '2 organizations waiting for our answer about their content (Support, Content requests).' }]);
+    expect(supportAlerts({ ...s, verifications: [], contentRequests: [asked({ dueOn: '2020-01-01' }), asked({ status: 'ready', dueOn: '2020-01-01' })] }, NOW).map((a) => a.key)).toEqual(['content-request-late']);
     expect(supportAlerts({ ...s, verifications: [row('declined')] }, NOW)).toEqual([]);
+    const use = (used: number, faults = {}) => ({ limit: 5, again: '', faults, orgs: [{ orgId: 'o', orgName: 'Hope', used, limit: 5, month: used, answers: 1, own: false }] });
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(3.9, { timeout: 2 }) }, NOW)).toEqual([]);
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(4) }, NOW)).toEqual([{ level: 'watch', key: 'assistant-limit', text: "1 organization near or at the assistant's limit for today (Support, Assistant use today)." }]);
+    expect(supportAlerts({ ...s, verifications: [], assistant: use(0, { 402: 1 }) }, NOW).map((a) => [a.level, a.key])).toEqual([['problem', 'assistant-key']]);
     expect(supportAlerts({ ...s, verifications: null }, NOW)).toEqual([]);
   });
 });
@@ -218,7 +227,7 @@ describe('expiry dates', () => {
 });
 
 describe('storage, capacity and releases', () => {
-  const storage = (over: Partial<Storage> = {}): Storage => ({ backups: null, r2: null, lostFiles: [], reconcile: null, secondCopy: false, ...over });
+  const storage = (over: Partial<Storage> = {}): Storage => ({ backups: null, r2: null, lostFiles: [], reconcile: null, secondCopy: null, ...over });
 
   it('calls an old backup with no point-in-time recovery urgent, and recordings R2 lacks', () => {
     expect(storageAlerts(storage({ backups: { pitr: false, latest: hoursAgo(48), count: 3 } }), NOW)[0]).toMatchObject({ level: 'urgent' });
@@ -238,6 +247,12 @@ describe('storage, capacity and releases', () => {
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'ok', n: { missing: 0, repaired: 45 } } }), NOW))
       .toEqual([{ level: 'watch', key: 'r2-repaired', text: expect.stringContaining('copied 45 recordings') }]);
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'ok', n: { missing: 0, repaired: 0 } } }), NOW)).toEqual([]);
+  });
+
+  it('raises a line for files of the second copy whose bytes are wrong, and none for a copy that is not done yet', () => {
+    const copy = (n: Record<string, number>) => storageAlerts(storage({ secondCopy: { at: hoursAgo(1), outcome: 'partial', n } }), NOW);
+    expect(copy({ read_back: 25, read_back_bad: 1, corrupt: 2 })).toEqual([{ level: 'urgent', key: 'second-copy-bad', text: expect.stringContaining('3 files') }]);
+    expect(copy({ read_back: 25, read_back_bad: 0, corrupt: 0, left: 400_000 })).toEqual([]);
   });
 
   it('takes the newest backup from the daily list or, with point-in-time recovery, from the physical one', () => {
@@ -376,7 +391,7 @@ describe('reading as diag_reader', () => {
     const { userissues } = await opsSections(answers);
     expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
     expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
-    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks/.test(text))).toBe(true);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks|ops_issue_pictures/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {

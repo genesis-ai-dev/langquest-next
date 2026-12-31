@@ -56,7 +56,7 @@ export function MakeStage(props: { ctx: Ctx; r: Reviewing; what: string }) {
         <Text style={[txt.smMuted, styles.center]}>{t('review.screen.recordTheWhy')}</Text>
       </View>
       <View style={styles.answer}>
-        <BigMic language={ctx.language} label={made.length ? t('review.screen.recordAnotherPart') : t('review.screen.tapAndSpeak')} onClip={(clip) => change((s) => (s.made.some((x) => x.hash === clip.hash) ? {} : { made: [...s.made, clip] }))} />
+        <BigMic language={ctx.language} label={made.length ? t('review.screen.recordAnotherPart') : t('review.screen.tapAndSpeak')} at={r.noteAt('made')} several onClip={(clip) => change((s) => (s.made.some((x) => x.hash === clip.hash) ? {} : { made: [...s.made, clip] }))} />
       </View>
       {made.map((c, i) => (
         <HelpRow key={c.hash} of="review.madePart">

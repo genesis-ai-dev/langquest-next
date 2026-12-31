@@ -20,6 +20,7 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { LicenceLine } from '../sources/LicenceSheet';
+import { DiscussionPlayer } from './DiscussionPlayer';
 
 /** An article to open: its dictionary's item and the article's id. */
 export interface ArticleAt { itemId: string; id: string }
@@ -74,6 +75,7 @@ export function DictionarySheet(props: {
       ) : !article ? <Text style={txt.smMuted}>{parts.error || t('common.loading')}</Text> : (
         <View style={{ gap: space.md }}>
           {article.video ? <VideoPlayer orgId={props.orgId} film={article.video} title={article.headword} /> : null}
+          {article.audio ? <DiscussionPlayer key={article.audio.hash} orgId={props.orgId} file={article.audio} label={article.headword} /> : null}
           {article.body ? <StepPreview text={article.body} onOpenRef={(ref) => { if (dict?.dict.words.some((w) => w.id === ref)) open({ itemId: dict.itemId, id: ref }); }} /> : null}
           {refs.length ? (
             <View style={{ gap: space.xs }}>

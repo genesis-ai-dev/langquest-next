@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleLogs, LOGS_MAX_LINES, redact, tail, type LogsDeps } from '../src/logs';
+import { handleLogs, hideLinkCodes, LOGS_MAX_LINES, redact, tail, type LogsDeps } from '../src/logs';
 import { READ_RULES, sha256 } from '../src/read';
 import type { OidcRule } from '../../web/worker/githubOidc';
 
@@ -120,11 +120,12 @@ describe('Workers Logs', () => {
     expect(JSON.parse(String(d.calls[1]!.init!.body)).parameters.filters).toEqual([]);
   });
 
-  it('gives claude_reader the whole line, at the level it asks', async () => {
+  it('gives claude_reader the level it asks, with the same taken out', async () => {
     const d = await deps(() => events);
     const answer = await (await handleLogs(post({ source: 'worker-logs', worker: 'langquest-next', level: 'info' }, TOKEN), d)).json<Answer>();
     expect(JSON.parse(String(d.calls[0]!.init!.body)).parameters.filters).toHaveLength(2);
-    expect(answer.lines[1]).toContain('ann@example.org');
+    expect(answer.lines[1]).toContain('sign-in failed for [email]');
+    expect(answer.lines[1]).not.toMatch(/ann@|abc123|code=9/);
   });
 });
 
@@ -138,11 +139,54 @@ describe('Supabase logs', () => {
     expect(own.lines).toEqual(['event_message', 'sign-in for [email] from [ip]']);
   });
 
-  it('runs claude_reader\'s own SQL', async () => {
+  it('runs claude_reader\'s own SQL, with personal data taken out', async () => {
+    const said = await deps(() => ({ result: [{ event_message: 'sign-in for ann@example.org from 203.0.113.9', actor_name: 'Ann Lee', level: 'info' }] }));
+    const row = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message, actor_name, level from auth_logs' }, TOKEN), said)).json<Answer>();
+    expect(row.lines).toEqual(['event_message\tactor_name\tlevel', 'sign-in for [email] from [ip]\t[hidden]\tinfo']);
     const d = await deps(() => ({ result: [{ event_message: 'boot error' }] }));
     const answer = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from function_logs limit 5' }, TOKEN), d)).json<Answer>();
     expect(answer.lines).toEqual(['event_message', 'boot error']);
     expect(d.calls[0]!.url).toContain('/projects/ref1/analytics/endpoints/logs?sql=');
+  });
+});
+
+describe('a review link in a log', () => {
+  // A made-up code with one digit: Cloudflare hides an id in an address only when it holds two.
+  const CODE = 'aBcDeFgHiJkLmNoPqRsT_7';
+  const said = `agent api GET /api/v1/links/${CODE}/reviews: Error: no answer`;
+  const url = `https://app.langquest.org/r/${CODE}?lang=sw`;
+
+  it('never gives its code to either login: the code alone opens the recording (LAN-688)', async () => {
+    for (const token of [AGENT_JWT, TOKEN]) {
+      const worker = await deps(() => ({ result: { events: { events: [
+        { timestamp: 1763812800000, $metadata: { level: 'error', message: said, url }, $workers: { scriptName: 'langquest-next', outcome: 'ok' } },
+        { timestamp: 1763812801000, source: { referer: url, next: `/connect?to=%2Fr%2F${CODE}` } }
+      ] } } }));
+      const lines = (await (await handleLogs(post({ source: 'worker-logs' }, token), worker)).json<Answer>()).lines.join('\n');
+      expect(lines).not.toContain(CODE);
+      expect(lines).toContain('/api/v1/links/[code]/reviews: Error: no answer');
+      expect(lines).toContain('https://app.langquest.org/r/[code]');
+
+      const supabase = await deps(() => ({ result: [{ event_message: said }] }));
+      const rows = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from logs' }, token), supabase)).json<Answer>();
+      expect(rows.lines).toEqual(['event_message', 'agent api GET /api/v1/links/[code]/reviews: Error: no answer']);
+
+      // A provider's own API, and what a provider says when it refuses.
+      const api = await deps(() => ({ data: { path: `/r/${CODE}` } }));
+      expect(await (await handleLogs(post({ source: 'cloudflare-graphql', query: '{ viewer { a } }' }, token), api)).text()).not.toContain(CODE);
+      const refused = await deps(() => ({}));
+      refused.fetcher = (async () => new Response(`no such address: ${url}`, { status: 400 })) as typeof fetch;
+      const error = (await (await handleLogs(post({ source: 'worker-logs' }, token), refused)).json<Answer>()).error;
+      expect(error).toContain('/r/[code]');
+      expect(error).not.toContain(CODE);
+    }
+  });
+
+  it('hides a code that a long line cut short, and keeps ids and paths that are not a link', () => {
+    expect(hideLinkCodes(`/r/${CODE.slice(0, 20)}…`)).toBe('/r/[code]…');
+    for (const kept of [
+      `POST /api/v1/session/review-links/${BUILD}/revoke`, 'GET /api/v1/links/REDACTED', 'GET /repos/o/r/actions/runs/52115468325', `slow agent read ${BUILD}`
+    ]) expect(hideLinkCodes(kept)).toBe(kept);
   });
 });
 
@@ -193,6 +237,24 @@ describe('redact and tail', () => {
       .toBe('Bearer [hidden] password: "[hidden]" [jwt] call [number] key=[hidden]');
     expect(redact('sig a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8 end')).toBe('sig [long value] end');
     expect(redact('key not found in node_modules/expo-router/build/fork/useLinking')).toBe('key not found in node_modules/expo-router/build/fork/useLinking');
+  });
+
+  it('takes out a person\'s name in the sign-in log\'s JSON, however its quotes are escaped', () => {
+    const entry = JSON.stringify({ action: 'login', actor_id: 'a1', actor_name: 'Ann "Bo" Lee', actor_username: 'ann@example.org', user_metadata: { full_name: 'Ann Lee', picture: 'https://x.example/ann.jpg' } });
+    for (const line of [entry, JSON.stringify({ event_message: entry }), JSON.stringify({ m: JSON.stringify({ event_message: entry }) })]) {
+      const out = redact(line);
+      expect(out).not.toMatch(/Ann|Bo|Lee|example/);
+      expect(out).toMatch(/action[\\"]+:[\\"]+login/);
+    }
+  });
+
+  it('takes out the values of a query in the database\'s log, and keeps its shape and its error', () => {
+    expect(redact('new row violates check constraint "x" DETAIL: Failing row contains (1, Ann Lee, my words (here)).')).toBe('new row violates check constraint "x" DETAIL: Failing row contains ([hidden])');
+    expect(redact('Key (display_name)=(Ann (Bo) Lee) already exists.')).toBe('Key (display_name)=([hidden]) already exists.');
+    expect(redact('invalid input syntax for type uuid: "Ann Lee"')).toBe('invalid input syntax for type uuid: "[hidden]"');
+    expect(redact("parameters: $1 = 'Ann''s words', $2 = '7'")).toBe("parameters: $1 = '[hidden]', $2 = '[hidden]'");
+    expect(redact("update public.profiles set display_name = 'Ann Lee' where id = $1")).toBe("update public.profiles set display_name = '[hidden]' where id = $1");
+    expect(redact('code: 42501, "code":"PGRST" code=123456 code=404')).toBe('code: 42501, "code":"PGRST" code=[hidden] code=404');
   });
 
   it('keeps the newest lines', () => {

@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "Rekodi za kushiriki na {{name}}: {{n}}",
+      "files": "Faili za kushiriki na {{name}}",
       "recordingsHere": "Zinahitaji muunganisho wa kasi zaidi. Gusa Shiriki rekodi {{name}} akiwa karibu nawe.",
       "recordingsThere": "Zinahitaji muunganisho wa kasi zaidi. Mwombe {{name}} aguse Shiriki rekodi kwenye simu yake.",
       "recordingsWifi": "Zinahitaji muunganisho wa kasi zaidi. Hakikisha Wi-Fi imewashwa kwenye simu zote mbili, hata kama hakuna mtandao wa kuunganisha, kisha gusa Shiriki rekodi kwenye mojawapo.",
@@ -542,15 +543,19 @@
     },
     "wait": {
       "near": "Simu ya {{name}} iko karibu lakini haina hizi",
+      "unsaid": "Simu ya {{name}} iko karibu lakini bado haijasema ina nini",
       "comingFrom": "Zinakuja kutoka kwenye simu ya {{name}}",
       "passageComing_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · zinakuja kutoka kwenye simu ya {{name}}",
       "passageNear_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini haina hizi",
+      "passageUnsaid_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini bado haijasema ina nini",
       "passageNobody_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · inasubiri mwenzako aliye nacho, au muunganisho",
       "passageComing_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · zinakuja kutoka kwenye simu ya {{name}}",
       "passageNear_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini haina hizi",
+      "passageUnsaid_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini bado haijasema ina nini",
       "passageNobody_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · inasubiri mwenzako aliye nacho, au muunganisho",
       "passageComingNone": "Zinakuja kutoka kwenye simu ya {{name}}",
       "passageNearNone": "Simu ya {{name}} iko karibu lakini haina hizi",
+      "passageUnsaidNone": "Simu ya {{name}} iko karibu lakini bado haijasema ina nini",
       "passageNobodyNone": "Inasubiri mwenzako aliye nacho, au muunganisho"
     }
   },

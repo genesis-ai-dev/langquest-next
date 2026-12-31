@@ -50,7 +50,7 @@ const csv = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
  */
 function catalogOf(language: string): Tree {
   let words = JSON.parse(readFileSync(join('apps/mobile/src/i18n', `${language}.json`), 'utf8')) as Tree;
-  for (const dir of ['apps/mobile/src/disguise/i18n', 'apps/mobile/src/nearby/i18n', 'apps/mobile/src/backup/i18n']) {
+  for (const dir of ['apps/mobile/src/disguise/i18n', 'apps/mobile/src/nearby/i18n', 'apps/mobile/src/backup/i18n', 'apps/mobile/src/ownContent/i18n']) {
     const file = join(dir, `${language}.json`);
     if (existsSync(file)) words = merged(words, JSON.parse(readFileSync(file, 'utf8')) as Tree);
   }

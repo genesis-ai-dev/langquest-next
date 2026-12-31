@@ -369,6 +369,9 @@ export function adminStore(service: SupabaseClient) {
     async putDocument(tokenId: string, body: string): Promise<string> {
       return told('library_put_document_for_token', await service.rpc('library_put_document_for_token', { p_token: tokenId, p_body: body })) as string;
     },
+    async putDocuments(tokenId: string, bodies: readonly string[]): Promise<string[]> {
+      return told('library_put_documents_for_token', await service.rpc('library_put_documents_for_token', { p_token: tokenId, p_bodies: [...bodies] })) as string[];
+    },
     async documents(tokenId: string, hashes: readonly string[]): Promise<Map<string, string>> {
       if (hashes.length === 0) return new Map();
       const data = told('library_documents_for_token', await service.rpc('library_documents_for_token', { p_token: tokenId, p_hashes: [...hashes] }));

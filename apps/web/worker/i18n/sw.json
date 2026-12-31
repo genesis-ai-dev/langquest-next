@@ -177,5 +177,22 @@
     "sendFailed": "Haikutumwa. Jaribu tena.",
     "close": "Funga",
     "privacy": "Faragha"
+  },
+  "contentKey": {
+    "pageTitle": "Weka ufunguo",
+    "language": "Lugha",
+    "lead": "{{org}} inataka kuonyesha maudhui yake katika LangQuest, programu ya timu zinazotafsiri Biblia. LangQuest inahitaji ufunguo ili kusoma maudhui.",
+    "address": "Anwani ya tovuti au API",
+    "key": "Ufunguo",
+    "keyHint": "Ufunguo, au jina na nenosiri: jina:nenosiri",
+    "save": "Hifadhi ufunguo",
+    "private": "Hakuna anayeweza kusoma ufunguo baada ya kuuhifadhi. LangQuest inautumia kusoma maudhui haya tu.",
+    "saved": "Ufunguo umehifadhiwa",
+    "savedMore": "Tumewajulisha {{org}}. Unaweza kufunga ukurasa huu.",
+    "refused": "Anwani hii haikukubali ufunguo. Kagua ufunguo na anwani.",
+    "unreachable": "Anwani hii haikujibu. Kagua anwani.",
+    "gone": "Kiungo hiki hakifanyi kazi tena",
+    "goneMore": "Kiungo hufanya kazi mara moja, kwa siku 7. Mwombe aliyekituma kiungo kipya.",
+    "busy": "Majaribio mengi mno. Subiri dakika moja."
   }
 }

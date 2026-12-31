@@ -71,11 +71,11 @@ Beside them:
 
 Not used, and why:
 
-- **Jev** (model-driven journeys judged by outcome). It drives only the web,
-  its runs vary, every step is a paid model call, and it cannot say what a
-  screen showed. It was shelved on 2026-10-14 (decision 102); history keeps
-  the harness. It returns, if at all, as a nightly discoverability signal,
-  never as a gate.
+- **Jev** (model-driven journeys judged by outcome). It drove only the web,
+  its runs varied, and it could not say what a screen showed. It was shelved on
+  2026-10-14 (decision 102); history keeps the harness. Agents that use the app
+  as people do came back on 2026-12-31 as a weekly signal beside the tests, never
+  as a gate ([app-agents.md](./app-agents.md)).
 - **Detox**. Steadier than Maestro on React Native but needs native build
   configuration. Reconsidered only if Maestro's flake rate stays above a few
   percent after the fixes below.
@@ -227,11 +227,13 @@ These keep the suite fast enough to run and stable enough to trust.
   is still coming in can be lost, so after opening a screen a flow waits
   (`waitForAnimationToEnd`) before it taps there. A flow checks what lasts,
   not what shows for a moment: a tap can wait out a whole 9-second clip, so
-  Pause may be gone before the flow looks. On the iPhone, Maestro reading
-  the screen keeps SpringBoard busy, and a link the flow opened reaches the
-  app only when SpringBoard is free, so after the iPhone's Open box
-  `common/open-link.yaml` waits 5 seconds without looking: the phones' one
-  fixed wait, with its reason on the line, as decision 102 asks. The iPhone
+  Pause may be gone before the flow looks. The first link a new
+  iPhone simulator opens raises an Open box, and after Open iOS can hold the
+  link for seconds or longer before the app has it, while Maestro reading the
+  screen keeps SpringBoard busy. So `common/open-link.yaml` is told what the
+  link's screen shows (`SHOWS`) and looks for it up to 20 times, with 5
+  seconds between that do not read the screen: the phones' one fixed wait,
+  with its reason on the line, as decision 102 asks. The iPhone
   reaches its test server through a public tunnel, where a request can drop, so
   `common/sign-in.yaml` presses Sign In again, twice at most, when sign-in
   says it is not connected. On the iPhone, Maestro types without checking
@@ -254,11 +256,12 @@ These keep the suite fast enough to run and stable enough to trust.
 | `npm run guardrails` | the CI `checks` job here; `--web` adds the export and its budget, `--all` the server and `ui-web` jobs | |
 | PR (CI `checks`) | typecheck, lint, server calls, Edge Function bundle parity | under 10 min |
 | PR (CI `unit`, `coverage`) | `npm test` in three shards dealt by weight (`scripts/unit-shards.ts`), then the coverage thresholds on the merged report | under 10 min |
-| PR (CI `server`) | `db:test`, `library:seed`, `test:integration` (the sync client's and the v2 import's; it fails when the stack does not answer, where `npm test` skips them) | under 15 min |
+| PR (CI `server`) | `db:test`, `library:seed`, `test:integration` (the sync client's, the v2 import's, and the name filter's: `scripts/wordsOut.integration.test.ts`; it fails when the stack does not answer, where `npm test` skips them) | under 15 min |
 | PR (CI `web-smoke`) | the export in three engines | under 20 min |
 | PR (CI `ui-web`) | `@p0` web tests on the export, in four shards of two browsers, cut by recorded duration | under 20 min |
 | Nightly (CI) | the whole web suite, `@quarantine` apart; the fleet guard (`normalDay`, `membership`, `orgWeek` held to `scripts/fleet/expected.json`); Stryker on core and sync | not blocking; failures filed as issues, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
 | Nightly (CI, `phone-tests`) | every Maestro flow but `voice`, on an Android emulator and an iPhone simulator; a PR that changes the workflow or its scripts runs the `smoke` flows | not blocking; each failure filed in Linear under LAN-210 with its screen (`scripts/phone-tests.mjs`); the ops dashboard's Nightly tests part shows the night (decisions 208, 209) |
+| By hand (CI, `phone-uploads`) | a pile of waiting recordings on an Android emulator ("Thousands of waiting recordings" below); a PR that changes that test runs it | not blocking; its results are the run's artifact |
 | Store release | full web suite, every Maestro flow on both phones, the run sheet | |
 
 The PR jobs start together, so a PR waits for the slowest of them, not for
@@ -370,6 +373,31 @@ the machine, and two parts of it belong to the checkout that started them:
   exports and serves this checkout:
   `EXPO_PUBLIC_API_URL=http://localhost:8797 UI_PORT=8797 npm run test:ui:web -- --grep @p0`.
   Never stop another session's Worker.
+
+## Thousands of waiting recordings
+
+A translator can come back from weeks with no signal with tens of thousands
+of recordings that wait to upload (LAN-58). Three tests play it, each closer
+to life and slower than the one before:
+
+| Command | What is real | What is not |
+| --- | --- | --- |
+| `npm run bench:uploads -- 50000` | the language session on SQLite | the server, the connection, the files, the time |
+| `npm run bench:uploads:server -- 500` | also the server, the Worker, the files, the time | the phone; the connection is made slow (`e2e/uploads/slowLink.ts`) |
+| `npm run test:uploads:phone -- 20000` | also the app as built, on an Android emulator | the phone's hardware; the connection, as above |
+
+The recordings are dated 500 a day, day after day until yesterday, as weeks of
+work are: the server takes at most 20,000 events an account dates any one day
+(decision 169), and refuses the rest.
+
+The last one signs the app in, puts the recordings where the app keeps them,
+and lets the signal come back. The connection goes away every 5 minutes for
+30 seconds, in the middle of files, and the app is closed and opened every 15.
+It passes when the server's own log has every recording once and the app never
+stopped by itself, and keeps a timeline of the files, the app's memory and its
+processor time. Its report says which events the phone still holds back, and
+the server's reason. It ends when nothing arrives for 15 minutes. It runs on GitHub: the workflow `phone-uploads`, by hand, with
+the number of recordings.
 
 ## Adding a test
 

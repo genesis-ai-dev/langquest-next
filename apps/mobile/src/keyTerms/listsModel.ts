@@ -8,6 +8,7 @@ import {
   type KeyTermView, type KeyWordDoc, type LanguageState, type LibraryDoc, type LibraryItemView, type MaterialDoc, type OrgState, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { markTerms } from '../recording/workspaceModel';
+import { followedMedia, mediaRank } from '../reference/openMediaModel';
 import { sameLanguage } from '../reference/languages';
 
 /** One list the team can use: its library item, and the words its document holds. */
@@ -24,6 +25,7 @@ export interface KeyWordList {
   /** The hash of the numbering its links are in. */
   versification: string | null;
   words: KeyWordDoc[];
+  illustrated?: boolean;
 }
 
 /** Is this document a key-word list? */
@@ -50,14 +52,27 @@ export function keyWordList(itemId: string, name: string, doc: LibraryDoc | null
  */
 export function listsReaching(c: {
   items: readonly { it: LibraryItemView; doc: LibraryDoc | null }[];
+  languages?: readonly string[];
   recommendations: OrgState['recommendations'] | undefined;
   state: LanguageState | null;
 }): KeyWordList[] {
   const chosen = chosenItemIds(c.recommendations, c.state);
   return c.items
     .filter(({ it }) => chosen.has(it.itemId))
-    .map(({ it, doc }) => keyWordList(it.itemId, it.name, doc))
-    .filter((x): x is KeyWordList => x !== null);
+    .map(({ it, doc }) => {
+      const list = keyWordList(it.itemId, it.name, doc);
+      if (list && followedMedia(it.subscription, doc)?.kind === 'words') {
+        // A team's adopted word keeps its identity in every edition.
+        list.illustrated = true;
+        list.pattern = list.pattern?.replace(/ \[[a-z0-9-]+\]$/, '') ?? null;
+      }
+      return list;
+    })
+    .filter((x): x is KeyWordList => x !== null)
+    .sort((a, b) => {
+      const rank = (l: KeyWordList) => l.illustrated ? mediaRank(l.language, c.languages ?? []) : -1;
+      return rank(a) - rank(b);
+    });
 }
 
 /** The library items chosen for a language: recommended there, or by the organization and not hidden there. The only documents a phone fetches to find its key-word lists. */
@@ -169,11 +184,13 @@ export function wordsOnPassage(c: {
   const meets = linksMeeting(c.range, c.numbering, c.versificationOf);
   const linkedHere = (list: KeyWordList, word: KeyWordDoc): boolean => meets(list, word);
   const out: WordHere[] = [];
+  const shown = new Set<string>();
   // Each Bible's verses as one lowercase text: a word none of whose forms is in it is not looked for verse by verse.
   const whole = new Map(c.bibles.map((b) => [b, b.rows.map((r) => r.text).join('\n').toLowerCase()]));
   for (const list of c.lists) {
     const bibles = c.bibles.filter((b) => sameLanguage(b.language, list.language));
     for (const word of list.words) {
+      if (list.illustrated && shown.has(word.id)) continue;
       if (ownIds.has(ownTermId(list, word)) || ownWords.has(word.term.trim().toLowerCase())) continue;
       const forms = wordForms(word, list.language).map((f) => ({ termId: word.id, term: f }));
       let verses: string[] = [];
@@ -192,7 +209,10 @@ export function wordsOnPassage(c: {
         break;
       }
       const linked = linkedHere(list, word);
-      if (verses.length || linked) out.push({ list, word, verses, form, linked });
+      if (verses.length || linked) {
+        if (list.illustrated) shown.add(word.id);
+        out.push({ list, word, verses, form, linked });
+      }
     }
   }
   const firstVerse = (w: WordHere) => {

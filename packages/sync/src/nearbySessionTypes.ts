@@ -428,6 +428,12 @@ export const DOCS_AFTER_FILES_ABILITY = 'docs-after-files';
  */
 export const FILES_AFTER_DOCS_ABILITY = 'files-after-docs';
 /**
+ * This phone moves a few short recordings over the Bluetooth pipe itself (`short-ask`, 2026-12-29), where the only faster
+ * link would ask an iPhone's owner to join a network, or none comes up. Both phones must say it, and both work out alike
+ * whether these are few enough (`shortFilesBytes`): a build that changes that limit needs a new name for this.
+ */
+export const SHORT_FILES_ABILITY = 'short-files';
+/**
  * This phone reads messages packed for the Bluetooth pipe (2026-12-11, nearbyPack.ts): the long ones come to about half
  * their size. Sent packed only over the pipe, and only when both phones name it; an older phone reads one as malformed.
  */
@@ -470,6 +476,14 @@ export const LINKS_REFUSED_ABILITY = 'links-refused';
  * name it.
  */
 export const LIB_HELD_SIZES_ABILITY = 'lib-held-sizes';
+/**
+ * After the events and before `wants`, on any link, each phone says which library files it holds and each one's size
+ * (`lib-print`, `lib-list`, 2026-12-29), and only once its list changed since the other last heard it. `lib-held` goes only
+ * over a link that moves files, so two phones that never needed one never learned what each other held: a book downloaded on
+ * one was never offered on the other (docs/decisions/2026-12-29-phones-say-what-they-hold-over-bluetooth-too.md). Never on a
+ * join. Only when both phones name it.
+ */
+export const LIBRARY_LIST_ABILITY = 'lib-list';
 /**
  * After `done` and before `final`, each phone says which passages it holds whole (`units-held`, 2026-11-30), and keeps the
  * other's list under its install key, for the Map. Only when both phones name it; a phone that names it and meets one that

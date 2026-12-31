@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
+import { jsonUpTo } from '../_shared/requestBody.ts';
 import { sendsNoEmail } from '../_shared/storeReview.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*',
@@ -34,7 +35,7 @@ Deno.serve(async (request) => {
   }
   let where = 'invites';
   try {
-    const body = await request.json().catch(() => null);
+    const body = await jsonUpTo(request).catch(() => null);
     if (!body || typeof body !== 'object') return reply({ error: 'Invalid invitation details' }, 400);
     const { inviteId, token, email, locale } = body;
     if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)

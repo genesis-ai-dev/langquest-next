@@ -18,6 +18,8 @@
 //   name is cut, joined or written with a capital): every video, in every
 //   language. Pull requests 1079 and 1082 changed this code and broke two
 //   French and two Spanish films (2026-12-11).
+// - the code that plays every script and moves the light (film.ts,
+//   light-times.ts): every video, in every language.
 // Other code that many screens share slots no video, as at night
 // (screens.ts): about half the merges change some of it, and walking every
 // video in three languages for each would hold the runners for hours. The
@@ -42,6 +44,8 @@ const CATALOG = /^apps\/mobile\/src\/(?:(?:backup|nearby)\/)?i18n\/([a-z]{2,3}(?
 const FILM = /^\.\/([\w-]+)$/;
 /** The code that writes the app's words: shared by every screen, and what the films in other languages depend on most. */
 const WORDS_CODE = /^apps\/mobile\/src\/i18n\/[^/]+\.ts$/;
+/** The code that plays every script and moves the light: no script imports it. */
+const PLAYS = /^e2e\/tutorials\/(film|light-times)\.ts$/;
 
 type Catalog = { [key: string]: string | Catalog };
 /** A catalog's lines by their dotted key. */
@@ -121,6 +125,7 @@ export function affected(videos: readonly Video[], changed: readonly string[], b
   };
   const changes = new Set(changed);
   const words = changed.find((f) => WORDS_CODE.test(f));
+  const plays = changed.find((f) => PLAYS.test(f));
   const code = changed.some((f) => f.startsWith('apps/mobile/')) ? screenCode(after) : null;
   // The catalogs' changed lines, with what names them in a script: the app's own, and backups' and Share nearby's (words.ts).
   const catalogs = changed.flatMap((f) => {
@@ -136,6 +141,7 @@ export function affected(videos: readonly Video[], changed: readonly string[], b
     if (v.staff) continue;
     const film = filmFiles(after, v.id);
     if (words) add(v, languages, `the code that writes the app's words changed (${words})`);
+    if (plays) add(v, languages, `the code that plays every video changed (${plays})`);
     for (const f of film) if (changes.has(f)) add(v, languages, `${f} changed`);
     if (code) {
       for (const screen of new Set(stepScreens(v))) {

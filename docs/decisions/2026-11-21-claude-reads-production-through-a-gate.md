@@ -48,3 +48,9 @@ Amended (2026-11-24, Caleb Koster): agent_reader no longer gets the smaller
 view. It reads every table claude_reader reads except personal data, and
 what people typed through the masked views
 (`docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md`).
+
+Amended (2026-12-31, Caleb Koster): claude_reader no longer reads everything
+but secrets and emails. Both logins read no name, email address, phone
+number, picture or voice note of a person, and what people wrote only with
+the words we do not know hidden
+(`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`).
