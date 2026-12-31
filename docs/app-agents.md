@@ -80,7 +80,8 @@ rules, whatever an agent wrote:
   `scripts/app-agents/groups.mjs`), counted with the days before, so a run by
   hand adds none.
 - The title and the problem start from a person
-  ([card-words.md](./card-words.md)).
+  ([card-words.md](./card-words.md)). A text that is only a few words too long
+  is filed as it is: a true problem is worth more than one word.
 - A finding whose title an open issue has already is not filed again.
 - A picture is a small JPEG or PNG of the group's own folder.
 
@@ -156,9 +157,12 @@ each agent uses").
 ## Running it
 
 - On GitHub: run the workflow `app-agents` by hand. `group` picks one group;
-  `small` does a small part and files nothing.
+  `small` does a small part and files nothing. `file_run` takes the id of an
+  earlier run, starts no agent, and files what that run found and could not
+  file.
 - A pull request that changes the agents runs the small part of the three groups
-  on the local stack.
+  on the local stack. The local library has one Bible with its sound, in English
+  (`npm run library:seed -- --sources`), and one study guide.
 - On a developer's machine, with the local stack (`npm run db:start`) and the app
   (`bash e2e/ui-web.sh`) running:
   `npx tsx scripts/app-agents/new-people.mjs <folder>`, then
