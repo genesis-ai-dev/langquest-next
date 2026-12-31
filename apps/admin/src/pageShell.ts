@@ -23,7 +23,7 @@ type GroupId = (typeof GROUPS)[number]['id'];
  */
 export const NAV: readonly { title: string; ids: readonly GroupId[]; fold?: string }[] = [
   { title: 'The product', ids: ['releases', 'phones', 'people', 'uploads', 'safety', 'roadmap'] },
-  { title: 'Care', ids: ['userreports', 'userissues', 'issues', 'research', 'support', 'teamemails', 'tutorials', 'nightly'] },
+  { title: 'Care', ids: ['userreports', 'userissues', 'issues', 'research', 'support', 'teamemails', 'tutorials', 'nightly', 'agentsessions'] },
   { title: 'Systems', ids: ['jobs', 'database', 'traffic', 'storage', 'access', 'timings'], fold: 'systems' }
 ];
 
@@ -45,6 +45,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   teamemails: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>',
   tutorials: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
   nightly: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
+  agentsessions: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v2M15 13v2"/><circle cx="12" cy="3.5" r="1"/>',
   jobs: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   database: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   traffic: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',

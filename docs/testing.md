@@ -71,11 +71,11 @@ Beside them:
 
 Not used, and why:
 
-- **Jev** (model-driven journeys judged by outcome). It drives only the web,
-  its runs vary, every step is a paid model call, and it cannot say what a
-  screen showed. It was shelved on 2026-10-14 (decision 102); history keeps
-  the harness. It returns, if at all, as a nightly discoverability signal,
-  never as a gate.
+- **Jev** (model-driven journeys judged by outcome). It drove only the web,
+  its runs varied, and it could not say what a screen showed. It was shelved on
+  2026-10-14 (decision 102); history keeps the harness. Agents that use the app
+  as people do came back on 2026-12-31 as a weekly signal beside the tests, never
+  as a gate ([app-agents.md](./app-agents.md)).
 - **Detox**. Steadier than Maestro on React Native but needs native build
   configuration. Reconsidered only if Maestro's flake rate stays above a few
   percent after the fixes below.
