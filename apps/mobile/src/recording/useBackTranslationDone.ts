@@ -10,6 +10,8 @@ import { indexesFor } from '../sync/indexes';
 import type { PassageView } from '../passage/passageView';
 import { EMPTY_BACK_NOTES, isBackNotesDraft, noteText, piecesInOrder } from './backTranslationParts';
 import { useDraft } from '../drafts/useDraft';
+import { forgetNotesOf } from './recordingJournal';
+import { noteIn } from './notePlace';
 import { draftKey } from '../drafts/draftModel';
 import { goesWhenConnected, sentText } from '../passage/recordModel';
 import { sendTargetLabel } from '../passage/recordTextModel';
@@ -36,6 +38,8 @@ export function useBackTranslationDone(ctx: Ctx, v: PassageView, kind: KindDef, 
   const said = useDraft(draftKey('bt', me, languageId, unitId, kind.id), EMPTY_BACK_NOTES, isBackNotesDraft);
   const { notes, noteHash } = said.value;
   const setNoteHash = (h: string | null) => said.set((d) => ({ ...d, noteHash: h }));
+  /** A moment's note left with ✕: what was said goes, also when it never saved. */
+  const dropNote = () => { setNoteHash(null); if (said.key) void forgetNotesOf(said.key); };
   const [noteAt, setNoteAt] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -81,5 +85,5 @@ export function useBackTranslationDone(ctx: Ctx, v: PassageView, kind: KindDef, 
     ctx.go('passage_record', { unitId, languageId, ...(checkNow ? { checkNow } : someone ? { askSomeone: someone } : { asked: `bt:${Date.now()}` }) });
   }
 
-  return { request, pieces, said, setNoteHash, noteAt, setNoteAt, confirming, setConfirming, saving, publish, next: nextUp ? { kinds: nextUp.kinds, targets, selfCheck } : null };
+  return { request, pieces, said, setNoteHash, dropNote, noteAtDraft: noteIn(said), noteAt, setNoteAt, confirming, setConfirming, saving, publish, next: nextUp ? { kinds: nextUp.kinds, targets, selfCheck } : null };
 }

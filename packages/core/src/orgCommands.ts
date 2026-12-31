@@ -220,6 +220,16 @@ export function offerContentType(org: Pick<OrgState, 'contentTypes'> | null, typ
   return !now || now.organization === offered ? [] : [spec('v1.OrgContentTypeOffered', { type, offered })];
 }
 
+/** The publisher's offer is separate from the types a phone keeps offline.
+ * The same org register works on older clients, which retain unknown ids. */
+export function openMediaOn(org: Pick<OrgState, 'contentTypes'> | null | undefined): boolean {
+  return org?.contentTypes?.['open-bible-media']?.value !== false;
+}
+
+export function offerOpenMedia(org: Pick<OrgState, 'contentTypes'> | null, offered: boolean): OrgEventSpec<'v1.OrgContentTypeOffered'>[] {
+  return openMediaOn(org) === offered ? [] : [spec('v1.OrgContentTypeOffered', { type: 'open-bible-media', offered })];
+}
+
 // ---- shared key words (docs/decisions/2026-11-30-shared-key-words.md) ------------------------
 
 /**

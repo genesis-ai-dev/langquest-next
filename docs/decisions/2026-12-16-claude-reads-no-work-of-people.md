@@ -38,3 +38,8 @@ read the row.
 Reverse if: a class of user issues keeps waiting for a developer only
 because Claude cannot read an event's content. Then the choice comes back
 to the admins with the policy's words, not as a quiet grant.
+
+Amended (2026-12-31, Caleb Koster): feedback and roadmap notes are open to
+both logins only through the views of `masked`, with the words we do not know
+hidden, and never with who sent them, a picture or a voice note
+(`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`).

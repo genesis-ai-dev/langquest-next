@@ -27,7 +27,8 @@ export const followALanguage: Tutorial = {
     {
       screen: 'status_home',
       part: lumari,
-      say: 'Each language has a bar. The further its passages have come through the checks, the darker the band.'
+      // The numbers, not the bar's bands: with 6 of 613 passages recorded, the bar shows only its shortest band.
+      say: 'Under each language, you see how many of its passages are recorded, how many have passed each check, and how many are done.'
     },
     {
       screen: 'status_home',
@@ -61,7 +62,7 @@ export const followALanguage: Tutorial = {
         button(page, asIs(new RegExp(`^${escape(uiText('map.filters.done'))}`))),
         button(page, /^Not recorded/)
       ],
-      say: 'Feedback waiting, with reviewers, in review, done, or not recorded yet.'
+      say: 'You can see the passages that have feedback, that are with reviewers, in review, done, or not recorded yet.'
     },
     {
       screen: 'map_home',

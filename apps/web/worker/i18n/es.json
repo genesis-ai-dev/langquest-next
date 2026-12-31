@@ -177,5 +177,22 @@
     "sendFailed": "No se envió. Inténtalo de nuevo.",
     "close": "Cerrar",
     "privacy": "Privacidad"
+  },
+  "contentKey": {
+    "pageTitle": "Escribe la clave",
+    "language": "Idioma",
+    "lead": "{{org}} quiere mostrar su contenido en LangQuest, una aplicación para equipos que traducen la Biblia. LangQuest necesita una clave para leer el contenido.",
+    "address": "Dirección del sitio web o de la API",
+    "key": "Clave",
+    "keyHint": "Una clave, o un nombre y una contraseña: nombre:contraseña",
+    "save": "Guardar la clave",
+    "private": "Nadie puede leer la clave después de que la guardes. LangQuest la usa solo para leer este contenido.",
+    "saved": "La clave está guardada",
+    "savedMore": "Avisamos a {{org}}. Puedes cerrar esta página.",
+    "refused": "Esta dirección no aceptó la clave. Revisa la clave y la dirección.",
+    "unreachable": "Esta dirección no respondió. Revisa la dirección.",
+    "gone": "Este enlace ya no funciona",
+    "goneMore": "Un enlace funciona una vez, durante 7 días. Pide un enlace nuevo a la persona que lo envió.",
+    "busy": "Demasiados intentos. Espera un minuto."
   }
 }

@@ -3,7 +3,7 @@ import { jsonSecret } from './jwt';
 import { appStoreKey as parseAppStoreKey, appStoreToken, type AppStoreKey } from './sources/appstore';
 import { githubHeaders, githubRepoUrl } from './sources/githubApi';
 import { googleToken, hourParams } from './sources/googleplay';
-import { getJson, head, maskPersonal, need, num, Refused, str, upstreamStatus, type LogAnswer } from './logsShared';
+import { getJson, head, maskPersonal, need, num, PERSONAL_KEYS, Refused, str, upstreamStatus, type LogAnswer } from './logsShared';
 
 /**
  * The provider APIs behind the log gate (logs.ts, docs/production-reads.md,
@@ -13,8 +13,10 @@ import { getJson, head, maskPersonal, need, num, Refused, str, upstreamStatus, t
  * dashboard can read, for both logins alike. Each reader only reads: a GET,
  * or a GraphQL query (never a mutation) on an API that is read-only.
  * Personal data is taken out of every answer: fields that name or reach a
- * person (`PERSONAL_KEYS`), then emails, IP addresses and phone numbers in
- * any text (`maskPersonal`). The App Store's lists of people are refused.
+ * person (`PERSONAL_KEYS`), what a person wrote in a store (a review, a
+ * tester's comment and pictures: `scrub`), then emails, IP addresses and
+ * phone numbers in any text (`maskPersonal`). The App Store's lists of people
+ * are refused.
  */
 
 export interface ApisEnv {
@@ -53,9 +55,6 @@ export const API_SOURCES: Record<ApiSource, string> = {
   'bible-brain': 'Bible Brain (an outside source): {path, raw?, ...query}. Without raw, our own route as a phone gets it: /bibles lang=swh, /bibles/<id>, /languages q=, /numbered q=, /text/<fileset>/<BOOK>/<chapter>. With raw=true, Bible Brain\'s own API before our filters: /bibles language_code=swh, /bibles/<id>, /bibles/<id>/book, /bibles/filesets/<id>/<BOOK>/<chapter>, /languages, /countries'
 };
 
-/** Fields that name or reach a person: their value is replaced wherever it sits in an answer. */
-const PERSONAL_KEYS = /^(author_?name|reviewer_?nickname|nickname|first_?name|last_?name|full_?name|display_?name|e_?mail|email_?address|user_?name|login_?name|phone(_?number)?|ip_?address|client_?ip|avatar(_?url)?|actor_?name)$/i;
-
 /** People in App Store Connect: never read. */
 const PEOPLE_PATHS = /(^|\/)(users|userInvitations|betaTesters|betaTesterInvitations|actors)(\/|\?|$)/i;
 
@@ -68,10 +67,27 @@ function pathOf(v: unknown, fill: Record<string, string | undefined> = {}): stri
   return raw.replace(/\{(\w+)\}/g, (m, k: string) => fill[k] ?? m);
 }
 
-export function scrub(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(scrub);
+/** What a person wrote to a store, by the kind of App Store Connect's item or by Google Play's field that holds it. */
+const STORE_WORDS: Record<string, RegExp> = {
+  customerReviews: /^(title|body)$/,
+  customerReviewResponses: /^responseBody$/,
+  betaFeedbackScreenshotSubmissions: /^(comment|screenshots)$/,
+  betaFeedbackCrashSubmissions: /^comment$/,
+  userComment: /^(text|originalText)$/
+};
+
+/** An answer without personal data: `inside` is the store item whose words these fields are. */
+export function scrub(value: unknown, inside?: string): unknown {
+  if (Array.isArray(value)) return value.map((v) => scrub(v, inside));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, PERSONAL_KEYS.test(k) && v !== null && v !== '' ? '[hidden]' : scrub(v)]));
+    const o = value as Record<string, unknown>;
+    const kind = typeof o.type === 'string' && Object.hasOwn(STORE_WORDS, o.type) ? o.type : inside;
+    // Someone with an address beside a name: a commit's author, an account's member.
+    const person = Object.keys(o).some((k) => /^e_?mail/i.test(k));
+    return Object.fromEntries(Object.entries(o).map(([k, v]) => {
+      const hide = PERSONAL_KEYS.test(k) || (person && k === 'name') || (kind !== undefined && STORE_WORDS[kind]!.test(k));
+      return [k, hide && v !== null && v !== '' ? '[hidden]' : scrub(v, Object.hasOwn(STORE_WORDS, k) ? k : kind)];
+    }));
   }
   return value;
 }

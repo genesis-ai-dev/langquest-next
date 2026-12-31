@@ -7,12 +7,15 @@ import { formatClock, formatNumber } from '../i18n/format';
 import { Field, PrimaryBtn, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { VoiceNote } from './voiceNote';
+import type { NotePlace } from './notePlace';
 
 /** A note at a moment of a part, for whoever checks the back translation. */
 export function MomentSheet(props: {
   ctx: Ctx; part: number; atMs: number; hash: string | null; checkedBy: string | undefined;
   /** An earlier note already holds the one voice note: this one is typed. */
   spokenTaken: boolean;
+  /** The draft's one voice note (useBackTranslationDone.ts). */
+  at: NotePlace;
   onHash: (h: string | null) => void; onClose: () => void; onSave: (text: string, spoken: boolean) => void;
 }) {
   const [text, setText] = useState('');
@@ -23,7 +26,7 @@ export function MomentSheet(props: {
       footer={<PrimaryBtn help={t('help.stock.addNote')} label={t('backTranslation.addNote')} disabled={!text.trim() && !spoken} onPress={() => props.onSave(text.trim(), spoken)} />}>
       {props.spokenTaken
         ? <Text style={txt.smMuted}>{t('backTranslation.oneSpokenNote')}</Text>
-        : <VoiceNote ctx={props.ctx} label={t('common.sayIt')} hash={props.hash} onChange={(h) => props.onHash(h)} />}
+        : <VoiceNote ctx={props.ctx} label={t('common.sayIt')} hash={props.hash} at={props.at} onChange={(h) => props.onHash(h)} />}
       <Field help={t('help.stock.typeOwnWords')} value={text} onChangeText={setText} placeholder={t('backTranslation.typeNoMatch')} multiline />
     </Sheet>
   );

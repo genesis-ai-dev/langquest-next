@@ -1,5 +1,5 @@
 import { countTogether } from '@langquest-next/core';
-import type { DownloadParts } from '../sync/bookDownloadModel';
+import { partsTotal, type DownloadParts, type WaitReason } from '../sync/bookDownloadModel';
 import type { KeptOffline } from '../sync/offlineText';
 
 /**
@@ -133,6 +133,27 @@ export function inRangeNow(heard: ReadonlyMap<string, NearbyInRange>, now: numbe
 }
 
 /**
+ * The teammate in range a waiting line names, where no one in range is known to hold what waits: one whose phone has not
+ * said what it holds first (`said` false), since it may have it; else the one heard last, whose phone has none of it. The
+ * line said a phone did not have a book that phone had, when it had only never said so (Carl, 2026-12-29). Null with nobody.
+ */
+export function nearestOf(
+  inRange: ReadonlyMap<string, NearbyInRange>, lists: ReadonlyMap<string, ReadonlySet<string>>, library: ReadonlyMap<string, ReadonlySet<string>>
+): (NearbyInRange & { said: boolean }) | null {
+  let best: (NearbyInRange & { said: boolean }) | null = null;
+  for (const [key, h] of inRange) {
+    const said = lists.has(key) && library.has(key);
+    if (!best || (best.said && !said) || (best.said === said && h.at > best.at)) best = { ...h, said };
+  }
+  return best;
+}
+
+/** What a line says of the teammate `nearestOf` names, or that nobody is in range. */
+export function nearWaitOf(near: { said: boolean } | null, name: string): WaitReason {
+  return near ? { t: near.said ? 'near' : 'unsaid', name } : { t: 'nobody' };
+}
+
+/**
  * What a passage kept here lacks of the library (`nearbyLibraryNeeds.native.ts`), and each teammate's word for what its
  * phone holds (`nearbyLibHeld`, by the start of each key, `prefix`), for an offer that counts study files and reference
  * audio as well as recordings (docs/book-download-plan.md, 2026-12-01).
@@ -196,12 +217,16 @@ export type LibraryPart = 'bible-audio' | 'guides' | 'helps' | 'videos';
  * What this phone knows a teammate's phone holds, for a save from it (`partsFromTeammate`): the passages it said it holds
  * whole (`units`), its library files by the start of each key (`library`, `prefix`), each undefined where it never said;
  * and what each kept passage here lacks of the library (`lacking`), with the row each key counts in (`parts`, key for key).
+ * `heardAt`: when it said its library files, by this phone's clock. `workedOut`: the kept passages whose needs this phone
+ * has worked out, so `lacking` says all of them.
  */
 export interface TeammateHolds {
   units: ReadonlySet<string> | undefined;
   library: ReadonlySet<string> | undefined;
+  heardAt: number | undefined;
   lacking: ReadonlyMap<string, readonly string[]>;
   parts: ReadonlyMap<string, readonly LibraryPart[]>;
+  workedOut: ReadonlySet<string>;
   prefix: (key: string) => string;
 }
 
@@ -318,9 +343,33 @@ export function saveTextAre(save: NearbySave, left: readonly string[]): NearbySa
   return left.length === text.left.length ? save : { ...rest, text: { ...text, left } };
 }
 
-/** The save's sheet counts nothing yet: until its text was asked for, the files its passages are known to need read as all of them. */
-export function saveTextWaits(save: NearbySave): boolean {
+/** Text the save needs was not asked for yet: the files its passages are known to need are not all of them. */
+function saveTextWaits(save: NearbySave): boolean {
   return waitingOrMoving(save) && (save.text === 'working' || save.text?.asked === false);
+}
+
+/**
+ * A save's parts as its sheet counts them (`partsFromTeammate`), or 'checking' while its total is not known. In Carl's test
+ * of 2026-12-29 a phone that had just joined offline showed no total for a book of 442 files until the last had come. While
+ * the save goes on, there is no total:
+ * - until its teammate's phone has said what it holds, early in their first session over Wi-Fi: until then only what came
+ *   counts, and "100 of 100" reads as all of it;
+ * - while this phone works out what the passages need, `NEARBY_SAVE_SETTLE_MS` at most, since one may never be worked out;
+ * - while every file known of is here, which would read as finished, and more may be named: text is to come
+ *   (`saveTextWaits`), or what that phone holds was last heard before the save, as in an earlier session, and it may hold
+ *   more since. Known files still to come are counted meanwhile: more only adds to them.
+ */
+export function saveCounts(save: NearbySave, parts: DownloadParts, holds: TeammateHolds, now: number): DownloadParts | 'checking' {
+  if (!waitingOrMoving(save)) return parts;
+  if (holds.library === undefined || saveNeedsWait(save, holds.workedOut, now)) return 'checking';
+  const { here, total } = partsTotal(parts);
+  const mayNameMore = saveTextWaits(save) || holds.heardAt === undefined || holds.heardAt < save.since;
+  return here >= total && mayNameMore ? 'checking' : parts;
+}
+
+/** This phone is still working out what the save's passages need: time alone ends it, `NEARBY_SAVE_SETTLE_MS` on. */
+export function saveNeedsWait(save: NearbySave, workedOut: ReadonlySet<string>, now: number): boolean {
+  return waitingOrMoving(save) && now - save.since < NEARBY_SAVE_SETTLE_MS && !save.unitIds.every((u) => workedOut.has(u));
 }
 
 /**

@@ -21,7 +21,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => page.getByRole('tab', { name: 'Manage' }).locator('visible=true').first(),
-      say: "Here's how to add a language to your organization. Tap Manage.",
+      say: "Here's how to add a language to your organization. To see the languages, people and settings of your organization, tap Manage.",
       tap: true,
       until: until(recordAPassage.names.org!, 30_000),
       stay: 0.8
@@ -29,7 +29,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'org_home',
       part: (page) => words(page, 'New language'),
-      say: "Your organization's languages are here. Tap New language.",
+      say: "Your organization's languages are here. To add one, tap New language.",
       tap: true,
       until: until('6 steps'),
       stay: 0.8
@@ -43,7 +43,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'new_language',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Start.',
+      say: 'To begin, tap Start.',
       tap: true,
       until: (page) => page.getByLabel('Its name', { exact: true }).locator('visible=true').first().waitFor({ timeout: 10_000 }),
       stay: 0.6
@@ -51,14 +51,14 @@ export const addALanguage: Tutorial = {
     {
       screen: 'new_language',
       part: (page) => page.getByLabel('Its name', { exact: true }).locator('visible=true').first(),
-      say: "Type the language's name. If it shows in the language list, tap it. If not, go on, and link it later.",
+      say: 'Type the name of the language. If you see it in the list, tap it. If you do not see it, continue. You can link it to the list later.',
       type: NAME,
       stay: 1.5
     },
     {
       screen: 'new_language',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Continue.',
+      say: 'To go to the next step, tap Continue.',
       tap: true,
       until: until(/translators use\?$/),
       stay: 0.6
@@ -86,7 +86,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'new_language',
       part: (page) => id(page, 'primary-action'),
-      say: 'Then Continue.',
+      say: 'Then tap Continue.',
       tap: true,
       until: until('Bibles number verses differently'),
       stay: 0.6
@@ -107,7 +107,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'new_language',
       part: (page) => words(page, 'Pick your Bible'),
-      say: 'There are three ways to find it. Tap Pick your Bible.',
+      say: 'There are different ways to find it. The easiest is to pick the Bible that your team uses. Tap Pick your Bible.',
       tap: true,
       until: until('Which Bible do you translate from?'),
       stay: 0.6
@@ -158,7 +158,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'new_language',
       part: (page) => id(page, 'primary-action'),
-      say: 'Then Continue again, to keep the Bibles and study guides that are suggested.',
+      say: 'LangQuest suggests Bibles, study guides and key words for your translators. You can change them later. To keep them, tap Continue.',
       tap: true,
       until: until('How will recordings get checked?'),
       stay: 0.6
@@ -166,7 +166,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'new_language',
       part: (page) => words(page, 'Standard Bible Flow'),
-      say: 'Then, how recordings get checked. Standard Bible Flow is a good start.'
+      say: 'Next, how recordings get checked. A review flow is optional, and you decide. If you want one, Standard Bible Flow is a good start.'
     },
     {
       screen: 'new_language',
@@ -193,7 +193,7 @@ export const addALanguage: Tutorial = {
     {
       screen: 'new_language',
       part: (page) => id(page, 'primary-action'),
-      say: `Tap Add ${NAME}.`,
+      say: `To add the language, tap Add ${NAME}.`,
       tap: true,
       // And the invite code made: the French film reached the last line while it still said "Making the code…" (2026-12-09).
       until: async (page) => {
@@ -207,7 +207,7 @@ export const addALanguage: Tutorial = {
       // The heading and the roles to invite, not down to Done: that box took in the foot of the list, where the app's
       // round down arrow floats over the invite code.
       part: (page) => [words(page, 'Time to invite people'), role(page, 'Translators'), role(page, 'Team leads')],
-      say: `${NAME} is added. Last, invite its people, now or later.`,
+      say: `${NAME} is added, and ready for its team. Last, invite its people. You can do this now, or later.`,
       stay: 2
     }
   ]

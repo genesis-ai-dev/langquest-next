@@ -795,11 +795,12 @@ describe('a draft fix for each new issue', () => {
     const issue = { id: 'x', identifier: 'LAN-381', title: `${PREFIX}Swahili Bible missing`, description };
     const out = cardInLinear(issue, card);
     expect(out?.title).toBe(`${PREFIX}Swahili Bibles missing from More Bibles`);
-    expect(out?.description).toMatch(/^\*\*Who and where:\*\* The Kabwa team opens More Bibles\.\n\n\*\*What is wrong:\*\* The list shows only English Bibles\.\n\n\*\*The cause \(not proven yet\):\*\* .+\n\n\*\*The fix:\*\* Show the Bibles of each team language\.\n\n/);
-    expect(out?.description).not.toContain('A first guess.');
-    expect(out?.description.slice(out.description.indexOf(WATCH_SAW))).toBe(description.slice(description.indexOf(WATCH_SAW)));
+    expect(out?.top).toMatch(/^\*\*Who and where:\*\* The Kabwa team opens More Bibles\.\n\n\*\*What is wrong:\*\* The list shows only English Bibles\.\n\n\*\*The cause \(not proven yet\):\*\* .+\n\n\*\*The fix:\*\* Show the Bibles of each team language\.$/);
+    // The words below, which the job reads with people's words hidden, are not sent back.
+    expect(out).not.toHaveProperty('description');
+    expect(out?.top).not.toContain(WATCH_SAW);
     // The same card again changes nothing; an issue a person filed keeps the person's words; no card, no change.
-    expect(cardInLinear({ ...issue, ...out }, card)).toBeNull();
+    expect(cardInLinear({ ...issue, title: out!.title!, description: `${out!.top}\n\n${description.slice(description.indexOf(WATCH_SAW))}` }, card)).toBeNull();
     expect(cardInLinear({ ...issue, title: 'Bibles are missing' }, card)).toBeNull();
     expect(cardInLinear({ ...issue, description: 'A person wrote this.' }, card)).toBeNull();
     expect(cardInLinear(issue, null)).toBeNull();
@@ -1081,41 +1082,33 @@ describe('what Claude looks at besides the counts', () => {
     ]
   };
 
-  it('asks for each problem\'s pictures and phone first, then a few phones of every other kind, at most twelve', () => {
+  it('asks for each problem\'s phone first, then a few phones of every other kind, at most twelve', () => {
     const many = kind('transfer:down:lang:failOther', { installIds: Array.from({ length: 30 }, (_, i) => `inst-${i}`) });
     const plan = evidencePlan([ERR, many, FB, kind('feedback:0d000000-0000-4000-8000-000000000002', { feedback: { ...FB.feedback!, id: 'not-an-id', screenshot: true, installId: '../x' } })]);
-    expect(plan.media).toEqual(['0d000000-0000-4000-8000-000000000001']);
     expect(plan.phones[0]).toEqual({ installId: 'inst-1', at: '2026-11-03T09:00:00Z' });
     expect(plan.phones.map((p) => p.installId)).toEqual(['inst-1', 'inst-2', 'inst-0']);
     const lots = evidencePlan(Array.from({ length: 10 }, (_, i) => kind(`error:E${i}@x:-`, { installIds: [`a-${i}`, `b-${i}`, `c-${i}`] })));
     expect(lots.phones).toHaveLength(EVIDENCE_PHONES);
-    expect(lots.media).toEqual([]);
   });
 
-  it('keeps the pictures as JPEG files and the records as JSON on the runner, and goes on without what it could not have', async () => {
+  it('keeps the phones\' records as JSON on the runner, asks for no picture, and goes on without what it could not have', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'evidence-'));
     try {
-      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
       const asked: string[] = [];
-      const got = await fetchEvidence(dir, { media: ['0d000000-0000-4000-8000-000000000001', '0d000000-0000-4000-8000-000000000002'], phones: [{ installId: 'inst-1', at }, { installId: 'gone', at: null }] }, async (q: string) => {
+      const got = await fetchEvidence(dir, { phones: [{ installId: 'inst-1', at }, { installId: 'broken', at: null }, { installId: 'gone', at: null }] }, async (q: string) => {
         asked.push(q);
-        if (q.includes('000000000002')) throw new Error('GET: HTTP 500');
-        if (q.startsWith('?media=')) return { screenshot: jpeg, picture: Buffer.from('<svg>').toString('base64') };
+        if (q.includes('broken')) throw new Error('GET: HTTP 500');
         return q.includes('inst-1') ? phone : null;
       });
-      expect(asked).toEqual(['?media=0d000000-0000-4000-8000-000000000001', '?media=0d000000-0000-4000-8000-000000000002', `?phone=inst-1&at=${encodeURIComponent(at)}`, '?phone=gone']);
-      const shot = got.media['0d000000-0000-4000-8000-000000000001']!;
-      expect(readFileSync(shot.screenshot!)).toEqual(Buffer.from(jpeg, 'base64'));
-      expect(shot.picture).toBeNull();
-      expect(got.media['0d000000-0000-4000-8000-000000000002']).toEqual({ screenshot: null, picture: null });
+      expect(asked).toEqual([`?phone=inst-1&at=${encodeURIComponent(at)}`, '?phone=broken', '?phone=gone']);
       expect(JSON.parse(readFileSync(got.phones['inst-1']!.path, 'utf8'))).toEqual(phone);
       expect(got.phones['gone']).toBeUndefined();
-      expect(shot.screenshot!.startsWith(join(dir, 'evidence'))).toBe(true);
+      expect(got.phones['inst-1']!.path.startsWith(join(dir, 'evidence'))).toBe(true);
 
       const [err, fb] = withEvidence([ERR, FB], got);
-      expect(fb!.evidence).toEqual({ screenshot: shot.screenshot, picture: null, phones: [got.phones['inst-1']!.path] });
+      expect(fb!.evidence).toEqual({ phones: [got.phones['inst-1']!.path] });
       expect(fb!.phoneFacts).toEqual(phoneFacts(phone, FB.feedback!.at));
-      expect(err!.evidence).toEqual({ screenshot: null, picture: null, phones: [got.phones['inst-1']!.path] });
+      expect(err!.evidence).toEqual({ phones: [got.phones['inst-1']!.path] });
       expect(err).not.toHaveProperty('phoneFacts');
     } finally {
       rmSync(dir, { recursive: true, force: true });

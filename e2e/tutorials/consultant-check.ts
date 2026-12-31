@@ -20,7 +20,7 @@ export const consultantCheck: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => button(page, /^Do the consultant (check|review)$/i),
-      say: 'Tap Do the consultant check.',
+      say: 'To start, tap Do the consultant check.',
       tap: true,
       until: (page) => button(page, 'Listen, step 1 of 3').waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -33,16 +33,18 @@ export const consultantCheck: Tutorial = {
     {
       screen: 'review_capture',
       part: (page) => page.getByRole('button', { name: /^Play/ }).locator('visible=true').first(),
-      say: 'Listen to all of it first.',
+      say: 'Listen to the whole recording first. To start, tap play.',
       tap: true,
-      stay: 6
+      stay: 6,
+      // Paused, so the recording does not go on under the voice while it speaks of the back translation.
+      offCamera: (page) => page.getByRole('button', { name: /^Pause/ }).locator('visible=true').first().click()
     },
     {
       screen: 'review_capture',
       // The whole card, not only its heading: its foot is below the list's edge, so the film scrolls it up, and the
       // app's down arrow, which floats over the foot of the list, fades once the list is scrolled.
       part: (page) => page.getByText(/^Back translation to compare$/i).locator('visible=true').first().locator('xpath=../..'),
-      say: 'The back translation is here too, to compare its meaning with the source.'
+      say: 'You can also hear the back translation here. It tells you what the recording says, in a language that you understand.'
     },
     {
       screen: 'review_capture',
@@ -110,7 +112,7 @@ export const consultantCheck: Tutorial = {
     {
       screen: 'review_capture',
       part: (page) => button(page, 'Looks good'),
-      say: 'This check must pass before the next ones start. It looks good, so tap Looks good.',
+      say: 'This check has a lock, so the next checks wait for your answer. In this example the recording is good, so tap Looks good.',
       tap: true,
       until: (page) => id(page, 'toast').waitFor({ timeout: 30_000 }),
       stay: 2

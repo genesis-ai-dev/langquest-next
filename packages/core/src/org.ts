@@ -383,6 +383,12 @@ interface OrgMembership {
   roleId: Register<string>;
   removed: Register<boolean>;
   scope: Scope;
+  /**
+   * What says when the person joined (`joinedHlc`): the clock of every
+   * `MemberAdded`, as a change of role is one too, and of the latest
+   * `MemberRemoved`. Absent in states folded before it was kept.
+   */
+  clocks?: { added: string[]; removed: string };
 }
 
 /**
@@ -547,12 +553,16 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
     }
     case 'v1.MemberAdded': {
       const m = membership(state, event.payload.profileId, event.payload.scope);
+      const clocks = memberClocks(m);
+      if (!clocks.added.includes(event.hlc)) clocks.added = [...clocks.added, event.hlc].sort();
       m.roleId = set(m.roleId, event, event.payload.roleId);
       m.removed = set(m.removed, event, false);
       break;
     }
     case 'v1.MemberRemoved': {
       const m = membership(state, event.payload.profileId, event.payload.scope);
+      const clocks = memberClocks(m);
+      if (event.hlc > clocks.removed) clocks.removed = event.hlc;
       m.removed = set(m.removed, event, true);
       break;
     }
@@ -693,6 +703,25 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
 function membership(state: OrgState, profileId: string, scope: Scope): OrgMembership {
   const byScope = (state.members[profileId] ??= {});
   return (byScope[scopeKey(scope)] ??= { roleId: empty, removed: empty, scope: { ...scope } });
+}
+
+/**
+ * A membership's clocks, to write to. A checkpoint from before they were kept
+ * starts from what its registers still say, so a role changed after the update
+ * keeps the time of the role before it. In a state folded from its events they
+ * are there from the first one, so the fold stays order-independent.
+ */
+function memberClocks(m: OrgMembership): { added: string[]; removed: string } {
+  return (m.clocks ??= { added: m.roleId.hlc ? [m.roleId.hlc] : [], removed: m.removed.value ? m.removed.hlc : '' });
+}
+
+/**
+ * When the person joined at this scope: the first time they were added since
+ * they were last removed. A change of role does not move it. Empty when the
+ * state does not say (a membership laid over from a nearby chain).
+ */
+export function joinedHlc(m: OrgMembership): string {
+  return m.clocks?.added.find((hlc) => hlc > m.clocks!.removed) ?? m.roleId.hlc;
 }
 
 export function foldOrg(events: Iterable<AnyEvent>, initial: OrgState = emptyOrgState()): OrgState {

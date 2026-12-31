@@ -78,7 +78,7 @@ export function partAfter(parts: readonly BackPart[], current: number): number {
 }
 
 /** A recorded piece for a part: it is about the moment that part starts. */
-export function pieceFor(part: SourcePart, card: Card): Card {
+export function pieceFor(part: Pick<SourcePart, 'startMs'>, card: Card): Card {
   return { hash: card.hash, durationMs: card.durationMs, ...(card.format ? { format: card.format } : {}), atMs: part.startMs };
 }
 

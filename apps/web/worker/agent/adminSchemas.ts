@@ -103,6 +103,12 @@ export function adminSchemas(): Record<string, Schema> {
       note: text(undefined, { maxLength: 500 }),
       ifCurrent: text('Publish only when this is still the item\'s current hash (409 not_current otherwise), so two editors do not overwrite one another.', HASH)
     }, ['note', 'ifCurrent']),
+    LibraryDocumentsInput: obj({
+      documents: list(document('A document, with its format. LangQuest fills in deps.'), 'In order: one that names another comes after it.', { minItems: 1, maxItems: LIST_MAX })
+    }),
+    LibraryDocumentsResult: obj({
+      documents: list(obj({ hash: text('Name the document by this hash.', HASH), format: text('Such as study@2.') }), 'One for each document sent, in the same order.')
+    }),
     LibraryItemPatch: patch({
       name: text(undefined, NAME), description: text(undefined, LONG), shared: bool(), subscribable: bool('True also shares it.'), archived: bool(),
       recommended: bool('Offer it to every language\'s team as reference material, or stop. Needs manage:reference.')

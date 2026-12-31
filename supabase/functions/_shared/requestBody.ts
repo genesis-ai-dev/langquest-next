@@ -1,6 +1,8 @@
 /**
- * A signed-out function's JSON body, read up to a size (LAN-460). Joining,
- * a reset, a helper's code and a v2 sign-in send a few short fields, but
+ * A function's JSON body, read up to a size: the signed-out ones (LAN-460:
+ * joining, a reset, a helper's code, a v2 sign-in) and the signed-in ones
+ * (LAN-589: an invite email, a changed email, a blue check's code), since a
+ * free account is all those ask for. Each sends a few short fields, but
  * `request.json()` holds a body of any size before it parses it, and a
  * function has 256 MB. Reading stops at `max` bytes, with Content-Length or
  * without it (a chunked body has none). The Worker has the same reader

@@ -11,13 +11,15 @@ import { plainConnection } from './db';
  * Who gets in, and as which login:
  * - Claude's cloud threads and a developer's laptop, with CLAUDE_READ_TOKEN
  *   as a bearer token (the Worker keeps only its SHA-256), read as
- *   claude_reader: everything but secrets, emails and people's work.
+ *   claude_reader.
  * - The agent teams' workflows on main, with the GitHub OIDC token their job
- *   gets (githubOidc.ts, decision 186), read as agent_reader: everything
- *   claude_reader reads but personal data, and feedback through the views
- *   of `masked` (migration 20261124223000). No key is stored in GitHub.
- * Neither reads people's work, only feedback and diagnostics (migration
- * 20261217150000, docs/decisions/2026-12-16-claude-reads-no-work-of-people.md).
+ *   gets (githubOidc.ts, decision 186), read as agent_reader. No key is
+ *   stored in GitHub.
+ * Neither reads a secret, people's work (migration 20261217150000) or
+ * personal data: a name, an email address, a phone number, a picture or a
+ * voice note. What a person wrote comes through the views of `masked`, with
+ * each word we do not know as [hidden] (migration 20261231051700,
+ * docs/decisions/2026-12-31-claude-gets-no-personal-data.md).
  *
  * The database holds both logins to reading (migration
  * 20261121194800_claude_readers.sql): neither has a grant to write. This
@@ -35,7 +37,7 @@ const READ_AUDIENCE = 'https://app.langquest.org/ops/api/read';
  * shipped (docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md). stuck-look.yml reads the
  * history of stuck issues and videos before Claude looks at them (scripts/stuck-look.mjs).
  */
-export const READ_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'linear-sync.yml', 'stuck-look.yml'] as const;
+export const READ_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'linear-sync.yml', 'stuck-look.yml', 'app-agents.yml'] as const;
 export const READ_RULES: OidcRule[] = READ_WORKFLOWS.map((file) => ({
   audience: READ_AUDIENCE,
   workflowRef: `genesis-ai-dev/langquest-next/.github/workflows/${file}@refs/heads/main`

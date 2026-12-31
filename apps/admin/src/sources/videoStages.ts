@@ -131,9 +131,12 @@ export function videoStages(input: {
     if (v.states.some((s) => s.key === 'upload' && s.level !== 'bad')) lines.tube.push([i, v.film?.madeAt ?? null]);
     (v.youtube ? (v.film?.up && !stopped ? up.now : up.old) : up.none).push(i);
   });
-  // First the videos with no film on YouTube, as each stage takes them; then the longest wait.
+  // First the videos with no film on YouTube, as each stage takes them; then the longest wait. The upload has its own
+  // order, by the score (docs/decisions/2026-12-28-the-upload-order-is-a-score.md).
   const none = new Set(up.none);
   for (const k of STAGES) lines[k].sort((a, b) => Number(!none.has(a[0])) - Number(!none.has(b[0])) || (a[1] ?? '').localeCompare(b[1] ?? '') || a[0] - b[0]);
+  const place = (i: number) => videos[i]!.score?.place ?? Infinity;
+  lines.tube.sort((a, b) => (place(a[0]) === place(b[0]) ? 0 : place(a[0]) - place(b[0])));
 
   const codes = videos.map((_, i) => placeCode(STAGES.filter((k) => lines[k].some(([n]) => n === i)), up.now.includes(i) ? 'now' : up.old.includes(i) ? 'old' : 'none'));
 

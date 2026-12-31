@@ -6,6 +6,18 @@ struct LinkTunables {
   var queueMessages = 8
   /** The largest piece of a file in one frame. */
   var fileChunk = 64 * 1024
+  /**
+   * How far a file's sender may be ahead of what the other phone said came (`Frame.fileGot`), one piece at the least;
+   * 0 is no limit, and nothing is said.
+   */
+  var fileAhead = 0
+  /**
+   * Both on a Bluetooth pipe (`overPipe`), where a goodbye or a message has to get out in the middle of a file. An Android
+   * that was called sends by notification, and its own radio takes 300 KB of those in half a second for a road that needs
+   * six or more, so what is on its way is held to what the other phone said it has.
+   */
+  var pipeFileChunk = 4 * 1024
+  var pipeFileAhead = 8 * 1024
   /** How long a file that arrives before its `receiveFile` waits for it. */
   var fileWaitMs: Int64 = 10_000
   /** Bytes a Bluetooth pipe holds unread before it counts as broken. */
@@ -28,6 +40,14 @@ struct LinkTunables {
   var deadAfterMs: Int64 = 0
   /** A file being received asks the disk what it has free once each this many bytes (`PartWriter`); 0 asks at every write. */
   var freeCheckBytes: Int64 = 0
+
+  /** As a link over a Bluetooth pipe has them. */
+  func overPipe() -> LinkTunables {
+    var over = self
+    over.fileChunk = min(fileChunk, pipeFileChunk)
+    over.fileAhead = pipeFileAhead
+    return over
+  }
 }
 
 /**
@@ -103,6 +123,8 @@ struct FindTunables {
     return LinkTunables(
       queueMessages: Int(n("queueMessages", Int64(d.queueMessages), 1, 256)),
       fileChunk: Int(n("fileChunk", Int64(d.fileChunk), 1024, 512 * 1024)),
+      pipeFileChunk: Int(n("pipeFileChunk", Int64(d.pipeFileChunk), 1024, 512 * 1024)),
+      pipeFileAhead: Int(n("pipeFileAhead", Int64(d.pipeFileAhead), 1024, 1024 * 1024)),
       fileWaitMs: n("fileWaitMs", d.fileWaitMs, 0, 120_000),
       pipeBytes: Int(pipeBytes),
       byeWaitMs: n("byeWaitMs", d.byeWaitMs, 0, 10_000),

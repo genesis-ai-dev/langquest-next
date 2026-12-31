@@ -76,12 +76,14 @@ below); without it `/api/nearby/*` answers 503. `BACKUP_SERVER_KEYS` is
 optional too: the server's backup keys (The backup key, below); without it the
 job that opens an uploaded backup refuses each one, and phones whose build
 carries no `EXPO_PUBLIC_BACKUP_KEYS` offer no backup.
+`SECOND_COPY_B2_KEY` is optional the same way: Backblaze's key for the second
+copy of the recordings (The Backblaze key, below); without it nothing is copied.
 `npm run secrets` puts each where it is used, as `scripts/secrets.mjs`
 declares:
 
 | Destination | Gets |
 | --- | --- |
-| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` and `BACKUP_SERVER_KEYS` when it has them, and `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's, the job that opens an uploaded backup the backup keys (`docs/server-jobs.md`) |
+| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` and `BACKUP_SERVER_KEYS` when it has them, `OPENROUTER_API_KEY` when it has it (the content assistant, which is off without it, `docs/own-content.md`), `SECOND_COPY_B2_KEY` when it has it (the second copy of the recordings, `docs/blobs.md`), and `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's, the job that opens an uploaded backup the backup keys (`docs/server-jobs.md`) |
 | invite-email Worker | `INVITE_RELAY_SECRET` |
 | admin Worker | each provider token or key (`ADMIN_*`) when the file has them (`docs/admin.md`); `CLAUDE_READ_TOKEN_SHA256`, the SHA-256 of `CLAUDE_READ_TOKEN`, when the file has the token (`docs/production-reads.md`). Never the service-role key |
 | Hyperdrive `langquest-next-diag` | `DIAG_DATABASE_URL`, as the config's connection; the first run makes the config and writes its id into `apps/admin/wrangler.jsonc` to commit (`docs/admin.md`) |
@@ -247,6 +249,22 @@ offers to push it to EAS. `scripts/backupKeys.test.ts` holds the script to
 this. The local stack has a pair of its own (below). To use another, make it
 with `node scripts/backup-keys.mjs make` (the public entry lands in the file
 `BACKUP_PUBLIC_OUT` names) and set both in your shell, never a hosted key.
+
+## The Backblaze key
+
+`SECOND_COPY_B2_KEY`, `<key id>:<application key>`, lets the job `second-copy`
+add files to the second copy of the recordings (`docs/blobs.md`, The second
+copy). It is limited to the bucket `langquest-next-second-copy` and may list,
+read and add files there, never delete one.
+
+A person makes it once, on a machine with `.env.keys`: on
+[Backblaze](https://secure.backblaze.com/user_signin.htm), Application Keys,
+Generate New Master Application Key, then `npm run second-copy:key`, which asks
+for the master key (hidden, kept nowhere), makes the bucket, makes the limited
+key and proves that it cannot delete, commits the key encrypted into
+`.env.production`, and runs `npm run secrets -- production`. To replace the
+key, run it again, then remove the old key on Backblaze's page. The account
+needs a payment card: past 10 GB Backblaze refuses files without one.
 
 ## The local stack's keys
 

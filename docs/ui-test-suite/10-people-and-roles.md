@@ -72,7 +72,7 @@ Expected:
   finding 94.)
 - "Organization members · 3": ADMIN (as "You"), COORD and VIEW, each with an
   avatar, "{ORG name} · joined {ago}" and a role badge (Organization Admin,
-  Coordinator, Viewer).
+  Coordinator, Viewer). A change of role does not change "joined {ago}".
 - Editable rows show a chevron. For COORD, ADMIN's row also shows a chevron
   (the outranked check is on the member's page, PEOPLE-028).
 - "By language" shows "{n} members" and opens to "Alpha · 5" (LADMIN,
@@ -1202,3 +1202,26 @@ Steps:
 Expected:
 - "Checkers" is still picked, and the code is for it.
 - The teammate's role is in the list and is not picked.
+
+### PEOPLE-050 Invite by QR: a code still being made for another role never shows
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+The person who joins gets the role the code was made for. Before 2026-12-27 a
+code made for the first role showed under the role picked after it (LAN-627).
+
+Preconditions (in addition to the global ones):
+- A slow line: the server's answer to step 3's code waits.
+
+Steps:
+1. Invite by QR → "Organization Admin" → Continue. Type a name. Continue.
+2. Before the code shows, tap Back and pick "Translator".
+3. The answer arrives.
+4. Continue, Continue. Before the code shows, type another name. The answer
+   arrives.
+5. Continue.
+
+Expected:
+- Step 3: the screen stays on "Step 1 of 3 — Role", and no code shows.
+- Step 4: the screen stays on "Step 2 of 3 — Name", and no code shows.
+- Step 5: the code shows under "Translator" and the second name, and the
+  server's invite has that role and that name.

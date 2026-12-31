@@ -24,6 +24,10 @@ final class RadioKit {
   private let joined = Locked<Set<String>>([])
   /** Counts `stopAll`s, so a join under way sees that it was stopped. */
   private let stops = Locked(0)
+  /** Held for the whole of a stop: a second stop, or a Find started during it, waits for its end. */
+  private let stopping = NSLock()
+  /** The longest a stop waits for the links' goodbyes, each behind one message on its way: JavaScript's own goodbye has as long. */
+  private static let goodbyeMs: Int64 = 2_000
 
   init(registry: LinkRegistry, tune: @escaping () -> LinkTunables, events: RadioEvents) {
     self.registry = registry
@@ -58,6 +62,9 @@ final class RadioKit {
   }
 
   func startFind(kFind: [UInt8], scanKeys: [[UInt8]], payload: [UInt8], r: [UInt8], tunables: FindTunables) throws {
+    // A stop still saying goodbye would end this Find with the rest, so it finishes first.
+    stopping.lock()
+    stopping.unlock()
     radio.sync {
       find.makeCentral()
       find.makePeripheral()
@@ -199,8 +206,18 @@ final class RadioKit {
     }
   }
 
+  /**
+   * Everything stops. Nobody finds this phone from the first moment. Then its links say goodbye,
+   * for `goodbyeMs` at most, and only after that do their connections and networks go: a phone that
+   * was called cannot end a Bluetooth connection, so without the goodbye the other phone would wait
+   * on a silent link until it gave up.
+   */
   func stopAll() {
+    stopping.lock()
+    defer { stopping.unlock() }
     stops.with { $0 += 1 }
+    radio.async { self.find.quiet() }
+    registry.sayGoodbyes(withinMs: Self.goodbyeMs)
     hostsLock.lock()
     let ids = Array(hosts.keys)
     hostsLock.unlock()

@@ -39,7 +39,7 @@ The app
 - [ux/screen-path.md](./ux/screen-path.md) — Each screen's main action, secondary actions and way back
 - [localization.md](./localization.md) — The app's own words in each person's language: the catalogs, how a word reaches the screen, and what is shown as written (decision 81)
 - [tutorial-teaching.md](./tutorial-teaching.md) — What a tutorial owes the person watching: their goal first, the whole job, every line checked against the app
-- [card-words.md](./card-words.md) — The word standard for every ops dashboard card and every line Claude writes for one: the shape of a card, the words, why Claude stopped, and the checks that enforce it
+- [card-words.md](./card-words.md) — The word standard for every ops dashboard card and every line Claude writes for one: the shape of a card, its picture, the words, why Claude stopped, and the checks that enforce it
 - [tutorial-videos.md](./tutorial-videos.md) — The how-to videos: scripts the app plays through on the web export, filmed and voiced in every app language (decision 177)
 - [roadmap.md](./roadmap.md) — The public roadmap at /roadmap: what the team works on, plans and considers, what anyone can send about it, and the dashboard page that controls it
 
@@ -47,6 +47,7 @@ People, organizations and outside apps
 
 - [global-viewers.md](./global-viewers.md) — Global Viewers: LangQuest support who read every organization, as its admins see it, on an authenticator-verified session; making one on a call, revoking, a lost authenticator, how it works
 - [verified-organizations.md](./verified-organizations.md) — The blue check after an organization's name: an admin asks with a code emailed to its domain, staff grant it on the ops dashboard, and where it shows
+- [own-content.md](./own-content.md) — An organization brings in its own files on a computer: how they are read, the saved rules, the preview, the count of what is in the app, publishing, and asking the LangQuest team to do it
 - [publisher-imports.md](./publisher-imports.md) — Importers staff turn on for a publisher's organization: its admins bring in their own material (FIA from Bible Aquifer), the server builds it, they publish it
 - [org-export.md](./org-export.md) — The organization export: one zip of every recording, its metadata, progress sheets and the raw log, and who may take it
 - [agent-api.md](./agent-api.md) — The LangQuest API, review links and MCP: how partner apps, AI agents and people without an account take part in a review
@@ -61,6 +62,7 @@ Running it
 - [production-reads.md](./production-reads.md) — Read-only SQL on the production database for Claude's cloud threads and the agent teams: the two logins, the read gate, the logs it hands out (build, Worker, Supabase, EAS, GitHub job), where each key lives
 - [agent-team.md](./agent-team.md) — The agent team: Claude agents that write a fix for each user issue, the rule that decides whether it merges without a person, and the research that looks for the same mistake in other places
 - [research-team.md](./research-team.md) — The research team that looks ahead: each Sunday teams of Claude agents look for lost work, private data that shows and security holes, and write a report for the ops dashboard's Research page
+- [app-agents.md](./app-agents.md) — The agents that use the app as people do: new people with only a goal, a full team, followers of real teams and makers of hard situations, and how what they find reaches the fix team
 - [routines/](./routines/README.md) — The routines that run the Linear board without a person: each one's prompt, when it runs and what it may change
 - [play-store-declarations.md](./play-store-declarations.md) — Every answer given to Google Play (data safety, content rating, permissions, the listing), kept true in the same change as the app (decision 49)
 - [app-store-declarations.md](./app-store-declarations.md) — Its counterpart for Apple: the App Store Connect answers that Share nearby on iPhones touches (decision 256)

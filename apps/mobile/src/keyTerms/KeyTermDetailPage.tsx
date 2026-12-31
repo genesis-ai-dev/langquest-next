@@ -22,6 +22,7 @@ import { useDraft } from '../drafts/useDraft';
 import { C, space, TINT } from '../ui/theme';
 import { SavedMark } from '../ui/SavedMark';
 import { VoiceNote } from '../recording/voiceNote';
+import { noteIn } from '../recording/notePlace';
 import { BibleChip, OthersSay, OwnWord, WhereItIs } from '../helps/helps';
 import { AddWordSheet, ListWordSheet, type WordPlace } from '../helps/reference';
 import { useKeyWordLists } from './useKeyWordLists';
@@ -271,7 +272,7 @@ export function KeyTermDetailPage({ ctx }: { ctx: Ctx }) {
         <Field help={t('help.stock.termRendering')} value={rendering} onChangeText={(v) => change({ rendering: v })} placeholder={t('config.keyTerm.newRendering')} />
         {choosing ? <WordChangeChoice ctx={ctx} words={olderWords} value={replaces} onChange={setReplaces} /> : null}
         {rendering.trim() ? <Field help={t('help.stock.termWhen')} value={context} onChangeText={(v) => change({ context: v })} placeholder={t('config.keyTerm.whenToUse')} multiline autoCapitalize="sentences" /> : null}
-        {passage ? <VoiceNote ctx={ctx} label={t('config.keyTerm.sayWhy')} hash={hash} onChange={(h) => change({ hash: h })} /> : null}
+        {passage ? <VoiceNote ctx={ctx} label={t('config.keyTerm.sayWhy')} hash={hash} at={noteIn(adjust)} onChange={(h) => change({ hash: h })} /> : null}
         <Field help={t('help.stock.termWhy')} value={note} onChangeText={(v) => change({ note: v })} placeholder={passage ? t('config.keyTerm.orTypeWhy') : t('config.keyTerm.typeWhy')} multiline autoCapitalize="sentences" />
       </Sheet>
     </Screen>

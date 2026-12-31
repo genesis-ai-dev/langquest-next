@@ -148,7 +148,8 @@ do $$ declare
 begin
   foreach f in array array['public.ops_issue_new(jsonb)', 'public.ops_issue_update(text, jsonb, text)', 'public.ops_issue_comment_add(text, text, text)',
                            'public.ops_issue_link_add(text, text, text, text)', 'public.ops_issue_relate(text, text, text)', 'public.ops_issue_file_add(text, text, text)',
-                           'public.ops_issue_get(text)', 'public.ops_issue_list(jsonb)'] loop
+                           'public.ops_issue_get(text)', 'public.ops_issue_list(jsonb)', 'public.ops_claude_issue(text)', 'public.ops_claude_issues(jsonb)',
+                           'public.ops_claude_issue_update(text, jsonb, text)', 'public.ops_claude_words(text[])'] loop
     assert not has_function_privilege('anon', f, 'execute') and not has_function_privilege('authenticated', f, 'execute')
            and not has_function_privilege('diag_reader', f, 'execute'), f || ': only the service role';
     assert has_function_privilege('service_role', f, 'execute'), f || ': the service role calls it';

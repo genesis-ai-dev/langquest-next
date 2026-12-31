@@ -228,6 +228,40 @@ async function keepOrgFile(store: BlobStore, orgId: string, w: Want, timings: Tr
   return bytes;
 }
 
+/** The hashes of every chapter the sources keep on this device: files that can go, and that a source can give again. */
+export async function sourceAudioHashes(): Promise<ReadonlySet<string>> {
+  return new Set(Object.values(await loadIndex()).map((e) => e.hash));
+}
+
+/** The reference audio in a language's saved record (`source-audio:wants:…`), by passage and by hash; empty for a record that does not read. */
+export async function sourceAudioWants(raw: string | null): Promise<Map<string, string[]>> {
+  const idx = await loadIndex();
+  try {
+    const { wanted } = JSON.parse(raw ?? 'null') as WantsRecord;
+    return new Map(wanted.map(([unitId, keys]) => [unitId, keys.flatMap((k) => (idx[k] ? [idx[k].hash] : []))]));
+  } catch { return new Map(); }
+}
+
+/** A language's saved record without these passages, whose offline content a person removed; null when it says nothing of them. */
+export function sourceWantsWithout(raw: string | null, gone: (unitId: string) => boolean): string | null {
+  try {
+    const record = JSON.parse(raw ?? 'null') as WantsRecord;
+    const wanted = record.wanted.filter(([unitId]) => !gone(unitId));
+    // The next pass writes its own again, the same or not.
+    savedRecord = '';
+    return wanted.length === record.wanted.length ? null : JSON.stringify({ ...record, wanted });
+  } catch { return null; }
+}
+
+/** These files left the store by hand (offlineSpace/removeSpace.ts): the index says so. */
+export async function forgetSourceAudio(hashes: ReadonlySet<string>): Promise<void> {
+  const idx = await loadIndex();
+  const keys = Object.keys(idx).filter((k) => hashes.has(idx[k]!.hash));
+  if (keys.length === 0) return;
+  for (const k of keys) delete idx[k];
+  await saveIndex();
+}
+
 /** Delete every file of a fileset phones may no longer keep. */
 export async function purgeFileset(store: BlobStore, fileset: string): Promise<number> {
   const idx = await loadIndex();
@@ -278,7 +312,8 @@ async function docsFor(orgId: string, hashes: readonly string[], ask: boolean): 
 const freeFrom = new Map<string, Set<string>>();
 
 /** What the passages' reference audio was when last worked out, kept so a phone that opens offline knows at once. */
-const wantsKey = (orgId: string, languageId: string) => `source-audio:wants:${orgId}/${languageId}`;
+export const SOURCE_WANTS = 'source-audio:wants:';
+const wantsKey = (orgId: string, languageId: string) => `${SOURCE_WANTS}${orgId}/${languageId}`;
 interface WantsRecord {
   wanted: [string, string[]][]; known: string[]; missing: [string, ReferenceMissing][];
   /** The passages' Bible text, counted beside their audio (sync/bibleTextCounts.ts); absent in a record written before 2026-12-16. */
@@ -450,7 +485,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
     freeFrom.delete(mineKey);
     const others = new Set<string>();
     for (const k of (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]))) {
-      if (k.startsWith('source-audio:wants:') && k !== mineKey) for (const key of await wantedIn(k)) others.add(key);
+      if (k.startsWith(SOURCE_WANTS) && k !== mineKey) for (const key of await wantedIn(k)) others.add(key);
     }
     const free = keysToFree(before, keep, others).filter((k) => idx[k]);
     if (free.length) {

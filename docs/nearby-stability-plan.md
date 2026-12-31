@@ -66,7 +66,12 @@ Built. It replays the test above in 44 minutes (the middle of 12 rooms;
 44 to 55 as the app was), where the real one took 49.
 
 **2. The scorecard** (`npm run diag -- room-test <org> <from> <to>`): the
-same measures, worked out from a real test's diagnostics. Built.
+same measures, worked out from a real test's diagnostics. Built. A phone waits
+only while a phone nearby may have had something for it: time after two phones
+finished level is left out, unless what came later had reached the giver from a
+third phone the waiting one was not level with. Until 2026-12-29 all time
+between two arrivals counted, and the test of that day read as two phones over
+the 5 minutes that in truth had everything until a teammate recorded again.
 
 **3. Several emulators with the app's real radio code**
 (`npm run fleet:radios`, [fleet-simulation.md](./fleet-simulation.md), Real
@@ -146,7 +151,9 @@ Android tells a phone that is sending nothing of the other's end, so a limit
 decides. It allowed for a file at 20 KB/s. It is 100 KB/s now, still 17 times
 slower than the slowest phone in section 1, so a file of 8 MB holds a phone
 for about two and a half minutes and one of 1.4 MB for about one and a half.
-LangQuest closed, not vanished, is noticed at once on every link tried. The phone
+LangQuest closed, not vanished, is noticed at once on every link tried, except
+over Bluetooth on the phone that was called while the other only waits for its
+work (2026-12-29: nothing heard in 10 seconds). The phone
 that waited got in within about ten seconds each time.
 
 **A connection opened again right after its close.** A real fault. Android
@@ -173,6 +180,89 @@ is tried three times, 15 seconds each. In 60 simulated rooms one try in place
 of three changed nothing that can be told from chance, and it could cost a
 phone at the edge of range its connection.
 
+**One phone records or stops sharing in the middle of a Bluetooth session**
+(2026-12-29, two emulators, Android 15 and 16). In Carl's test of that day the
+other phone waited a minute before it shared again. The recording phone turned
+its radio off before its goodbye had gone, and when it was the one that had
+been called, that ended the connection with the other told nothing:
+
+| The phone that was called | The other phone, only waiting for its work |
+| --- | --- |
+| Records or stops, as it was | Heard nothing in the 10 seconds watched, 4 of 4 |
+| The same, the radio off once the connection has closed | Knew within 0.6 seconds, 8 of 8 |
+| Plays a clip, as it was | The session broke, 2 of 2 |
+| The same, the radio off once the session is over | The session finished, 2 of 2 |
+
+This is in the shared code, so it goes out with an app update. The recording
+itself could also turn every radio off: Android was asked for the microphone
+each time, and takes the app off the screen for a moment to answer even once it
+is allowed (Android 15 did here, the newest 16 did not). It is asked only while
+it is not.
+
+**LangQuest leaves the screen in the middle of a Bluetooth session** (the same
+day and emulators). The native code turns the radios off by itself then, before
+the shared code hears of it, and it took the connection's service down first:
+
+| The phone that was called | The other phone, only waiting for its work |
+| --- | --- |
+| Leaves LangQuest, as it was | Heard nothing in the 10 seconds watched, 4 of 4 |
+| The same, the goodbye said before the radios stop | Knew within 0.6 seconds, 6 of 6 |
+
+Asking Android to end the connection does nothing on the phone that was called:
+Android 16 leaves that to the phone that called. So the goodbye is what tells the
+other phone, and it has to get out. The first version missed one in four with the
+computer busy: the goodbye stood behind every message waiting to be sent and gave
+up after half a second. Now it goes next, after the message being sent; with six
+of 64 KB waiting the other phone knew after 1.3 seconds, where before it heard
+nothing. The phone stops advertising and looking at once, as before, and its
+connections stay about a second longer, two at the most. A search for phones started in that
+second was switched off with the rest (2 of 2 without the guard); it now waits
+for the stop to end (2 of 2). This is in the phones' own code, so **it needs a
+store build**. No iPhone was tried: the simulator has no Bluetooth.
+
+**The other phone's last word is lost** (2026-12-29, two emulators). In that
+day's test one phone called another that was sharing with the third. The answer,
+`busy`, and the end of the connection came before the shared code had asked for
+the next message, and the phones' own code forgot the connection with the answer
+still in it. The phone took it for a broken connection, which it waits longer to
+try again. It happened in 1 of about 66 such answers since 23 December. With the
+answer and the end sent together and the read made after both:
+
+| The phone that called | What it reads |
+| --- | --- |
+| As it was | A broken connection, 4 of 4 |
+| An ended connection kept until the shared code closes it | `busy`, 6 of 6 |
+
+The iPhone's code did the same, and has the same change and test; no iPhone's
+radio was tried. This is in the phones' own code, so **it needs a store build**.
+
+**Recordings over Bluetooth** (the same day and two emulators; the app's own
+rooms, one phone saying it is an iPhone). Recordings of 130 and 75 KB crossed,
+one each way at the same time, whole, in 3 seconds, and no network was joined. The emulators
+move about 50 KB a second; real phones moved text at 7 to 17, so expect 10 to 30
+seconds there. The first version had a fault: the phone that was called handed
+its radio the whole recording at once, and all it said after that waited:
+
+| A recording on its way, 165 KB unless it says | As first written | With the sender held to 8 KB ahead |
+| --- | --- | --- |
+| A message the same way, from the phone that called | 2.2 seconds | 0.1 |
+| The same, from the phone that was called | 2.8 seconds | 0.1 |
+| The phone that was called leaves: the other knows after | 5.9 seconds (290 KB) | 0.2 |
+| The phone that called leaves: the other knows after | 0.8 seconds (290 KB) | 0.1 |
+| Speed | 48 to 50 KB a second | the same |
+
+Simulated rooms, 40 of each, a recording of 75 KB from every phone (medians):
+
+| Room | Bluetooth, KB a second | iPhone questions a room | Longest wait of a phone, min |
+| --- | --- | --- | --- |
+| 3 phones, 1 iPhone | 16 | 2, now 0 | 1.0, now 0.4 |
+| The same | 7 | 2, now 0 | 1.0, now 0.5 |
+| 5 phones, 2 iPhones | 16 | 4, now 0 | 0.9, now 0.5 |
+| The same | 7 | 4, now 0 | 0.9, now 0.8 |
+
+A day's 30 recordings each, and a whole book, came out exactly as before: they
+are over the limit. No real phone has moved a recording over Bluetooth yet.
+
 The simulator was wrong in one thing: it let a short message through behind a
 stuck file, where the radios hold it back. Corrected. With that and the new
 limit the room where one walks off takes as long as in section 4, and the
@@ -186,7 +276,23 @@ longest wait in the slowest room in ten is 4.5 minutes, not 4.8.
   book would reach five phones in about 24 minutes, not 35. The next real test
   says what section 4's change brought.
 - **An iPhone's owner is asked to join a network more often**: 9 times in
-  the replay, against 4. iOS asks for each new network.
-- **A store build with section 5's two Bluetooth fixes.** Whether text goes
+  the replay, against 4. iOS asks for each new network. A few short recordings
+  no longer need one (section 5).
+- **A store build with section 5's Bluetooth fixes and recordings over
+  Bluetooth.** Whether text goes
   faster between real phones is then read from their diagnostics.
-- **A real test with this version**, scored and set beside the one above.
+- **LangQuest is killed in the middle of a Bluetooth session**: a crash, or
+  Android ending it for memory. It cannot say goodbye, and the phone that called
+  hears nothing (7 of 7 on emulators) and waits out its stall, a minute. Closing it
+  from Android's app switcher takes it off the screen first, so it should say
+  goodbye; that was not tried. The phone that called could notice by itself:
+  Android told it that the other's services had changed (`onServiceChanged`,
+  Android 12 and later), 2 of 2, no more than 2 seconds after the app was killed.
+  LangQuest does not listen for that yet. A phone that changes its advert says the
+  same, so the listener would have to look whether the service is still there.
+  Needs a store build.
+- **More real tests**, scored and set beside the one above. The one of
+  2026-12-29, two Androids and an iPhone, moved 979 files in 13.5 minutes, one of
+  the Androids leaving LangQuest three times on the way: nobody waited over 5
+  minutes, and the longest wait was 3.8. Files took the Androids 0.32 seconds
+  each and the iPhone 0.23.

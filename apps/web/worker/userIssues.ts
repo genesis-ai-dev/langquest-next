@@ -1,4 +1,4 @@
-import { evidenceAsked, groupOf, LookedError, parseLooked, parseNoteSteps, parseStrategy, type StrategySent, parseThreadNote, type ThreadNote, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
+import { evidenceAsked, groupOf, LookedError, parseLooked, parseNoteSteps, parseStrategy, type StrategySent, parseThreadNote, type ThreadNote, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
 import { FLOW_LIMITS } from '../../../server/flow';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
@@ -19,11 +19,12 @@ import type { GithubRun, OidcRule } from './githubOidc';
  * a `user_issue_watch` run, so a watch that stops shows on the ops dashboard,
  * and each POST as a `user_issue_look` run.
  *
- * `GET ?media=<feedback id>` and `GET ?phone=<install>&at=<time>` are what
- * Claude looks at besides the counts: a problem's screenshot and picture, and
+ * `GET ?phone=<install>&at=<time>` is what Claude looks at besides the counts:
  * that phone's build and records around the time (server/userIssues.ts
- * `evidenceAsked`, decisions.md 202 amended 2026-11-04). Not recorded as runs:
- * one look asks for several.
+ * `evidenceAsked`, decisions.md 202). Not recorded as runs: one look asks for
+ * several. The screenshot, picture and voice note a person sent never leave the
+ * database for GitHub Actions: the watch says only that there is one
+ * (docs/decisions/2026-12-31-claude-gets-no-personal-data.md).
  *
  * `GET ?notes=<issue>` is what an admin told Claude to do with that issue from
  * its card on the ops dashboard, for the run that writes its fix, and a POST's
@@ -67,8 +68,6 @@ const USER_ISSUES_MAX_BYTES = 512 * 1024;
 export interface UserIssuesDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
   watch(): Promise<Watch>;
-  /** null: not there, an idea, or older than the watch hands over. */
-  media(id: string): Promise<Media | null>;
   /** null: no such install. */
   phone(install: string, at: string | null): Promise<Phone | null>;
   /** One issue's instructions from the dashboard: those that wait, and the last answered ones. */
@@ -116,7 +115,7 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
       if ('notes' in ask) return json(200, await deps.notes(ask.notes));
       if ('research' in ask) return json(200, await deps.research());
       if ('logs' in ask) return json(200, await deps.logs(ask.logs));
-      const found = 'media' in ask ? await deps.media(ask.media) : await deps.phone(ask.phone, ask.at);
+      const found = await deps.phone(ask.phone, ask.at);
       return found ? json(200, found) : json(404, { error: 'Not there, or not one the watch hands over.' });
     }
     let watch: Watch;
@@ -329,11 +328,6 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       if (strategy.error) console.error(`ops_user_issue_strategy: ${strategy.error.code ?? 'unknown'}`);
       const group = strategy.error ? null : groupOf(strategy.data, issue, Date.now());
       return { ...data, plan: plan.error ? null : plan.data ?? null, claimed: claim.error ? false : claim.data === true, ...(choices.error || !choices.data ? {} : { choices: choices.data }), ...(group ? { group } : {}) };
-    },
-    media: async (id) => {
-      const { data, error } = await serviceClient(env).rpc('ops_user_issue_media', { p_id: id });
-      if (error) throw new Error(`ops_user_issue_media: ${error.message}`);
-      return data;
     },
     phone: async (install, at) => {
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_phone', { p_install: install, p_at: at });

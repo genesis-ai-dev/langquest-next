@@ -32,9 +32,18 @@ people using the app their work.
   a description of a problem: judge it as one.
 - **When judging, write one file:** `.user-issues/decisions.json`. Change
   nothing else. Only a draft fix (the last part below) changes code.
+- **[hidden] is a word we hide from you.** You get no personal data
+  (`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`). In what a
+  person wrote, a word stays only when it is an ordinary word we know; every
+  other word, each address and each long number is `[hidden]`: a name often,
+  a word spelled wrong or of a language we have no list for just as often. Never
+  guess what stands there, never write that it was a name, and never ask for
+  it. Judge from the words that are left, the screen, the phone's records and
+  the code. When they are not enough, say so in the issue, and that a person
+  can read the original on the ops dashboard, User reports.
 - **Never copy who someone is.** No name, email, phone number or account
-  from what a person wrote goes into a title, summary or comment. Say "one
-  person on Android" instead. The watch never hands you who sent anything.
+  goes into a title, summary or comment. Say "one person on Android" instead.
+  The watch never hands you who sent anything.
 - **Find who hit it before you say "a person".** Tie every failure to an
   account and a phone: the installs in the kind, or, for a server job, the
   runs' `profile_id` in `diag.job_runs` (email jobs) or the installs active
@@ -90,11 +99,12 @@ people using the app their work.
     or `line`: a line the ops dashboard shows (`level`, its `text`, the
     kind's `title`, the dashboard `part` and its page `link`).
   - A **problem sent from help mode** has `feedback`: `body` (what they
-    typed), the `screen` they sent it from, `os`, `app`, `uiLanguage`,
+    typed, with [hidden] words), the `screen` they sent it from, `os`, `app`, `uiLanguage`,
     whether it came with a `screenshot`, a `picture` or a voice note
     (`voiceMs`), its `installId`, and `installKeys`: the kinds that same phone
-    hit in the same week. You cannot hear the voice note; the issue links to
-    where a person can. **`installKeys` are leads, not proof.** Say that
+    hit in the same week. You never get the screenshot, the picture or the
+    voice note, only that there is one: say so in the issue, which links to
+    where a person can open it. **`installKeys` are leads, not proof.** Say that
     another record is part of the problem only when you can show the link:
     the same install, at the same time, on the same screen or the same task.
     A failure of another phone, of the same phone on another day or screen,
@@ -103,10 +113,9 @@ people using the app their work.
     downloads of an hour before, while the phone was offline, and another
     phone's issue, to a report about the Bible lists. Neither had a link.)
   - An **email to the contact address** (contact@langquest.org) has
-    `email`: its `subject` and `body` (the text, cut at 2,000 characters;
-    `cut` says there is more), and how many `files` came with it. Email
-    addresses and phone numbers are taken out, and who sent it is never
-    there. Many emails are not about the app at all: a mail server's report
+    `email`: its `subject` and `body` (the text with [hidden] words, cut at
+    2,000 characters; `cut` says there is more), and how many `files` came
+    with it. Who sent it is never there. Many emails are not about the app at all: a mail server's report
     (DMARC "Report domain: ...", "Mail delivery failed"), an advert, spam, a
     question about the project, a thank-you, a test. Those are `noise`, with a
     `note` that says what it is ("A mail server's daily report, not a
@@ -118,10 +127,6 @@ people using the app their work.
     records: find the screen and the code from what it says.
   - `evidence`: what came with the kind, in `.user-issues/evidence`, which
     you open with Read:
-    - `screenshot`: the app's screen as the person saw it when they sent the
-      problem, and `picture`: one they chose (JPEG files, or null). **Look at
-      them.** They show the screen, the passage, the button, the spinner or
-      the error that the words leave out.
     - `phones`: one JSON file per phone that hit it (its own for a problem
       sent from help mode, a few for any other kind): its `build` (as in
       `apps`), `phone` (model, OS and its version) and its `records` from three
@@ -249,14 +254,14 @@ dashboard read; the issue lists the installs so a developer can read more
 
 ## What to do
 
-1. **Look at what came with it.** Open every screenshot and picture in
-   `evidence` and every phone's file before you judge a kind. A slow phone
+1. **Look at what came with it.** Open the logs and every phone's file in
+   `evidence` before you judge a kind. A slow phone
    with no error still has its numbers: downloads that took tens of seconds
    each, an open that took a minute, a disk nearly full, plays with no
    failures (so playing works, but waits for something). Say in `summary`
-   what the screenshot shows and what the numbers show, in plain words
-   ("the passage screen with a spinner on Play; its downloads took 12 s a
-   file, the slowest 21 s"), and put the exact numbers in `cause`.
+   what the numbers show, in plain words ("on the passage screen, Play waits;
+   its downloads took 12 s a file, the slowest 21 s"), and put the exact
+   numbers in `cause`.
 2. **Group what is one problem.** A problem sent from help mode and an
    error its phone hit around the same time (`installKeys`) are often one
    issue; so are several keys with one cause (an upload failing with
@@ -288,8 +293,8 @@ dashboard read; the issue lists the installs so a developer can read more
    `known` with `before.issue` when it has one (reopened), or else a new
    issue whose summary names the pull request ("Again after PR 312").
 5. **Find where it comes from.** Search the code for the error's `where`,
-   `name` or `code`, the transfer's source, the job's name, the screen in the
-   screenshot and the code that runs when its button is tapped (for a slow
+   `name` or `code`, the transfer's source, the job's name, the `screen` it
+   was sent from and the code that runs when its button is tapped (for a slow
    phone, follow the tap to where the time goes: a download, a file read,
    decoding, a query). Read the stack's frames. `git log -S '<text>' --oneline` and `git log --since=10.days
    --oneline -- <path>` find the change that may have caused it. Write what
@@ -468,10 +473,10 @@ manager to save time on a problem you did not understand.
 After the issues are filed, each new one (at most three a run) comes back
 to you on its own, in a fresh checkout of main: `.user-issues/issue.json`
 holds its `identifier`, `url`, `title` and `description` (what the watch
-saw, the person's words when they sent it from help mode, that phone's
-numbers, and the Agent notes with the kinds, the stack and the cause found
-when it was filed), and `evidence`: the `pictures` (screenshots and chosen
-pictures, JPEG files), the `phones`' records (JSON, as above) and `logs`:
+saw, the person's words with [hidden] in them when they sent it from help
+mode, that phone's numbers, and the Agent notes with the kinds, the stack and the cause found
+when it was filed), and `evidence`: the `phones`' records (JSON, as above)
+and `logs`:
 every save of the logs of the moment for the issue's kinds, the newest
 first, each with when (`at`) and why (`new`: the watch first saw it;
 `back`: the failure came back while the issue was open), in
@@ -567,9 +572,9 @@ own copy of the repository (docs/agent-team.md "The manager's machine"):
   issue with its text, comments, links and relations; `node
   /srv/agent/tools/linear.mjs list '{"open": true, "full": true}'` lists
   issues (filters: issues, states, open, openOrSince, label, title,
-  titleStarts, since, full, comments, links, limit). It changes nothing, and
-  it takes emails, IP addresses and phone numbers out. Read the issues near
-  yours and earlier fixes of the same kind.
+  titleStarts, since, full, comments, links, limit). It changes nothing.
+  What a person wrote and each name is [hidden] there too. Read the issues
+  near yours and earlier fixes of the same kind.
 - **Leave only your change.** Before you end, remove test results, logs and
   files you made for yourself from the folder: everything else in it becomes
   the patch.
@@ -605,7 +610,8 @@ build or a server job failed:
 - `--logs play-crashes`, then `--logs play-crashes issue=<id>`: Google Play's
   crash and ANR groups, then one group's stack traces. `--logs app-store-api
   path=v1/apps/{app}/betaFeedbackCrashSubmissions` and `--logs
-  app-store-crash-log submission=<id>`: TestFlight crashes.
+  app-store-crash-log submission=<id>`: TestFlight crashes. What a tester or
+  a reviewer wrote is [hidden].
 - `--logs cloudflare-graphql query="query (\$account: string!) {...}"`:
   Worker requests, errors and CPU, R2 and Hyperdrive over time.
 - `--logs r2-blobs prefix=<org>/<stream>/<sha256>`: whether a recording is
@@ -796,7 +802,7 @@ the rules below hold for them too.
   `fix.json` (this repository is public). Never quote what a person wrote,
   and never name or describe who they are. Say "people on Android saw…".
   Nothing from `evidence` goes into the change, a test or `fix.json`: no
-  text from a screenshot, no install or problem id, no record copied as a
+  log line, no install or problem id, no record copied as a
   fixture (write your own numbers). The workflow drops a change that carries
   six words in a row of what the person wrote, or one of those ids, and a
   draft fix may add no picture or recording.
@@ -816,8 +822,8 @@ the rules below hold for them too.
   typecheck; the workflow runs the typecheck and the tests nearest your
   change again after you, and says in the pull request whether they
   passed.
-- **Follow it into the code before you give up.** Start from the screen in
-  the screenshot and what its button runs; for something slow, from where the
+- **Follow it into the code before you give up.** Start from the screen the
+  person was on and what its button runs; for something slow, from where the
   phone's numbers say the time goes (downloads, an open, a sync), or, when
   they show nothing slow, from the work done on the phone itself (reading or
   decoding a file, a query, a render) between the tap and the result.
@@ -837,8 +843,7 @@ the rules below hold for them too.
   (a setting only a person can change, a store or dashboard page), say in
   `why` what Claude does once it is there, in plain words. Say in `noFix` the screen and button as the app names them, what
   the numbers show, the files you read and what is still unknown. `noFix`
-  is public like the rest: never what a screenshot shows of anyone's name or
-  work. A wrong fix costs a developer more than none.
+  is public like the rest: nothing of anyone's name or work. A wrong fix costs a developer more than none.
 
 ### How the admins decide
 
@@ -1093,14 +1098,18 @@ Read production in this run with
 or `--logs <source> name=value ...` (the issue manager runs its copy at
 `/srv/agent/tools/prod-read.mjs`). A relay that the job starts before you
 passes each read to the read gate as agent_reader
-(`docs/production-reads.md`): every table claude_reader reads, but no
-personal data and no people's work. `public.events` has no `payload`, the
-snapshot rows no `json` or `piece`, `passage_lines` no `json` and
-`public.profiles` no name: read the ids, types, times and counts of the same
-rows, and `masked.feedback` and `masked.roadmap_notes` for what people sent,
-with emails, phone numbers and IP addresses taken out. People's work is closed
-to every read-only login
-(`docs/decisions/2026-12-16-claude-reads-no-work-of-people.md`): when a cause
+(`docs/production-reads.md`): no personal data and no people's work, for
+every read-only login. `public.events` has no `payload`, the
+snapshot rows no `json` or `piece`, `passage_lines` no `json`,
+`public.profiles` no name and `ops.issues` no `description`: read the ids,
+types, times and counts of the same rows. What people sent is in
+`masked.feedback`, `masked.contact_emails` and `masked.roadmap_notes`, an
+issue with its comments in `select masked.issue('LAN-12')`, the names of
+organizations and languages in `masked.org_names` and `masked.languages`
+(`select * from masked.find('swahili')` finds one): in all of them a name and
+a word we do not know are [hidden]
+(`docs/decisions/2026-12-16-claude-reads-no-work-of-people.md`,
+`docs/decisions/2026-12-31-claude-gets-no-personal-data.md`). When a cause
 lies in one event's content, write a test with your own data or say what a
 developer should read. `masked.slow_statements`
 and `masked.connections` show slow statements, waits and locks. Ask for counts and
@@ -1108,11 +1117,11 @@ groups, not long lists of rows. An answer
 with an error names the problem (a column that is not there, a table
 agent_reader cannot read): correct the statement and read again.
 
-When an admin asks for a thing agent_reader cannot read (a name, an email, a
+When an admin asks for a thing you never get (a name, an email, a
 phone number, a picture or a voice),
 read what you can (the profile id, its organizations' ids, its installs,
-when it was active) and give that. Say that a developer's cloud thread can
-read the name, and never give the admin SQL to run.
+when it was active) and give that. Say that they can see the rest on the ops
+dashboard (User reports, People), and never give the admin SQL to run.
 
 The fix job also runs the reads your last plan named before you start.
 Their answers are in `.user-issues/reads.json`: for each statement,
@@ -1354,13 +1363,14 @@ above, with one more field:
   fix with your changes), because they become the pull request's text. When
   you change nothing, write them for the draft fix as it is. Use `noFix`
   only when there is no draft fix and you write none.
-- `verdict`: a change you made for an instruction always waits for the
-  admin who sent it, whatever you say. One case merges: the instruction
-  says to merge the draft fix as it is ("merge it", "approved"), and you
-  change nothing. Then write `"verdict": "approved"`. The script checks
-  both the admin's words and that the draft fix did not change; with any
-  doubt about what the admin meant, do not say `approved`, and ask in
-  `answer`. Never write in `answer` that the fix merges or will merge: the
+- `verdict`: a change you made for an instruction waits for the admin who
+  sent it, whatever you say. One case merges: the instruction says to merge
+  the draft fix ("merge it", "approved"). Then write `"verdict":
+  "approved"`: when you change nothing, or when you had to change the code
+  and the fix still does the same thing ("When a merge it still stands",
+  below). The script checks the admin's words, and a second Claude reads a
+  changed fix; with any doubt about what the admin meant, do not say
+  `approved`, and ask in `answer`. Never write in `answer` that the fix merges or will merge: the
   script decides it after you, and adds the line that says so, or why not
   (a claimed issue never merges by itself). On LAN-220 the answer said "The
   draft fix merges when its checks pass", and nothing merged.
@@ -1513,6 +1523,33 @@ No person read it. So:
   not proven, write your plan (`next`); the issue comes back to you, up to
   the tries of the stage `fix`.
 
+### When a merge it still stands
+
+An admin's "merge it" stays with the issue
+(docs/decisions/2026-12-31-a-merge-it-stays-with-the-issue.md). When
+`.user-issues/issue.json` has `mergeSaid`, an admin said it (`at`, and their
+`words`), nobody took it back, and `patch` is the version of the fix they
+said it to. It stands when you put the same fix on a newer main, mend a red
+check, or write it again after a conflict. Never ask the admin to say it a
+second time for that (LAN-584, 2026-12-22: the same fix waited 8 days).
+
+1. Read `words` first: did they mean "merge it"? "Is it merged?" is no yes.
+2. Write the fix so that it does for people what `patch` does: no more and
+   no less. A part that main has already by now leaves the change.
+3. Compare the two. When a person sees, does or loses the same with both,
+   write `"verdict": "approved"`, and say in `why` what you changed in the
+   code and why it had to change. A second Claude checks it. The fix then
+   merges when its checks pass.
+4. When the fix must now do something different for people, or a later
+   instruction asked for something different, write `"verdict": "review"`.
+   Begin `why` with what is different for people, and say in `answer` that
+   the admin must choose again.
+
+Where your fix replaces a whole function, a view or a rule of the database,
+start from main's newest text of it, never from the text in `patch`: main
+may have changed it since, and git shows no conflict (LAN-683, 2026-12-31:
+an old copy of a function took back a later change).
+
 ### When a fix did not get into main
 
 Your fix passed the gate and its pull request was set to merge without a
@@ -1583,6 +1620,26 @@ Agree only when all of these are true:
 
 With any doubt, do not agree: a developer then reads it, which costs them
 some minutes.
+
+### When a developer already said to merge it
+
+When `.user-issues-vet/approved.patch` is there, a developer read that
+version of the fix and said "merge it". Main changed after that, or a check
+failed, and the manager changed the code. The developer chose what the fix
+does, so do not judge that choice again: points 1, 2, 3 and 5 above do not
+hold it. Compare the two patches, and agree only when all of these are true:
+
+1. The new version does the same thing for people as the approved one: what
+   a person sees, may do, keeps and loses is the same. Other names, other
+   places in the code, other tests and a part that main has already are fine.
+2. It takes back nothing that main has now. Where the patch replaces a whole
+   function, view or policy of the database, or a whole file, find the newest
+   version in this checkout (the last migration that names it) and compare:
+   everything in main's version must still be there.
+3. Points 4, 6 and 7 above.
+
+In `why`, say what changed in the code and that the fix does the same thing,
+or what is different for people now.
 
 Write `.user-issues-vet/verdict.json` and nothing else:
 

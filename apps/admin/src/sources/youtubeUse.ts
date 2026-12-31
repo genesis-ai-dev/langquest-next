@@ -7,7 +7,7 @@
  */
 
 /** One film, as diag.ops_tutorial_films() gives it (sources/videos.ts FilmRow). */
-interface UseFilm { tutorial: string; language: string; madeAt: string; chosenAt: string | null; publishedAt: string | null; youtubeId: string | null }
+interface UseFilm { tutorial: string; language: string; sha256?: string; madeAt: string; chosenAt: string | null; publishedAt: string | null; youtubeId: string | null }
 
 /** One run of tutorial_publish or tutorial_comments, as diag.ops_youtube_runs() gives it. */
 export interface YouTubeRun { job: 'tutorial_publish' | 'tutorial_comments'; at: string; ms: number; outcome: string; error: string | null; n: Record<string, number> }
@@ -68,7 +68,8 @@ export function dayStop(runs: YouTubeRun[]): DayStop {
   return 'done';
 }
 
-export function youtubeUse(films: UseFilm[] | null, runs: YouTubeRun[] | null, title: (tutorial: string) => string, now = Date.now()): YouTubeUse {
+/** `stay`: the films (SHA-256) that use no upload, as a viewer sees no difference (an upload score of 0). */
+export function youtubeUse(films: UseFilm[] | null, runs: YouTubeRun[] | null, title: (tutorial: string) => string, now = Date.now(), stay: ReadonlySet<string> = new Set()): YouTubeUse {
   const all = films ?? [];
   const byVideo = new Map<string, UseFilm[]>();
   for (const f of all) {
@@ -113,7 +114,7 @@ export function youtubeUse(films: UseFilm[] | null, runs: YouTubeRun[] | null, t
   for (const list of byVideo.values()) {
     const sorted = [...list].sort((a, b) => a.madeAt.localeCompare(b.madeAt));
     const newest = sorted[sorted.length - 1]!;
-    if (newest.youtubeId || !newest.chosenAt) continue;
+    if (newest.youtubeId || !newest.chosenAt || stay.has(newest.sha256 ?? '')) continue;
     const lastUp = sorted.filter((f) => f.youtubeId).map((f) => f.madeAt).pop() ?? '';
     const since = sorted.find((f) => f.madeAt > lastUp)!.madeAt;
     const w = waits.get(newest.language) ?? { videos: 0, since };

@@ -5,9 +5,10 @@
  * answers comes in by mapChatDoor.ts.
  */
 import { DurableObject } from 'cloudflare:workers';
+import { claudeWords } from './claudeWords';
 import type { Env } from './env';
 import { UUID, type MapChatDeps } from './mapChatDoor';
-import { MapTalk, questionOf, usualOf, type MapQuestion } from './mapTalk';
+import { MapTalk, questionOf, usualOf, withoutNames, type MapQuestion } from './mapTalk';
 import { startRun, type RunStart } from './startRun';
 
 /** One question, named by its id; and one named 'usual' that knows how long the last answers took. */
@@ -64,5 +65,12 @@ export async function followMap(env: Env, by: string, id: string, from: number):
 export async function stopMap(env: Env, by: string, id: string): Promise<void> { if (UUID.test(id)) await talkOf(env, id).stop(by); }
 
 export function mapChatDeps(env: Env, verify: MapChatDeps['verify']): MapChatDeps {
-  return { verify, take: async (id, run) => await talkOf(env, id).take(run), write: async (id, run, from, lines) => await talkOf(env, id).write(run, from, lines) };
+  return {
+    verify,
+    take: async (id, run) => {
+      const question = await talkOf(env, id).take(run);
+      return question && await withoutNames(question, claudeWords(env));
+    },
+    write: async (id, run, from, lines) => await talkOf(env, id).write(run, from, lines)
+  };
 }

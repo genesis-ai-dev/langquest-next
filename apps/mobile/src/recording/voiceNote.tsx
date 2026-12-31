@@ -3,7 +3,7 @@
 // content-addressed store and is named only by the note, review or reason
 // that uses it (docs/decisions.md 30); that event is what uploads it. A
 // voice note someone records and then abandons never reaches the log.
-import { useInsertionEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
@@ -15,27 +15,32 @@ import { formatClock } from '../i18n/format';
 import { Ico, IconBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT } from '../ui/theme';
-import { useRecorder } from './useRecorder';
-import type { RecordedCard } from './useTakeDelivery';
+import type { NotePlace } from './notePlace';
+import { useNoteRecorder } from './useNoteRecorder';
 import { useRecordingSeconds } from './useRecordingSeconds';
 import { MicRefused } from './micRefused';
+import { NoteNotSaved } from './noteNotSaved';
 
-export function VoiceNote(props: {
+type VoiceNoteProps = {
   ctx: Ctx;
   label: string;
   hash: string | null;
+  /** The draft on this phone that it goes into (`noteIn`): a note that did not save, or that the app closed on, comes back there. */
+  at?: NotePlace;
   /** The hash, and the card's length and format for events that keep them (review artifacts). */
   onChange: (hash: string | null, card?: { durationMs: number; format: 'wav' | 'm4a' }) => void;
   /** What plays a note already made, when its file is not the open language's (a shared key word's is the organization's). */
   player?: ReactNode;
-}) {
-  const latest = useRef(props);
-  useInsertionEffect(() => { latest.current = props; });
-  // The recorder has already put the file in the blob store; the hash is
-  // all the note needs. No journal target: nothing is appended until the
-  // note itself is saved.
-  const persist = (card: RecordedCard) => { latest.current.onChange(card.ref.hash, { durationMs: card.durationMs, format: card.ref.format }); };
-  const rec = useRecorder(persist, undefined, props.ctx.language);
+};
+
+/** One for each place: what is still saving when another place shows goes where it was said. */
+export function VoiceNote(props: VoiceNoteProps) {
+  return <OneNote key={props.at?.key ?? ''} {...props} />;
+}
+
+function OneNote(props: VoiceNoteProps) {
+  const rec = useNoteRecorder((card) => props.onChange(card.ref.hash, { durationMs: card.durationMs, format: card.ref.format }),
+    props.ctx.language, props.at, !props.hash);
   const elapsed = useRecordingSeconds(rec.manualOn);
   const toggle = useHelpSpot(rec.manualOn ? t('common.stopRecording') : props.label,
     rec.manualOn ? t('recording.voiceNote.stopHelp') : t('recording.voiceNote.recordHelp'),
@@ -43,11 +48,15 @@ export function VoiceNote(props: {
 
   if (props.hash && !rec.manualOn) {
     return (
-      <View style={[styles.box, { backgroundColor: TINT.green, borderColor: `${C.green}55` }]}>
-        <View style={{ flex: 1 }}>
-          {props.player ?? <AudioClip language={props.ctx.language} hashes={[props.hash]} label={t('recording.voiceNote.play')} />}
+      <View style={{ gap: space.xs }}>
+        <View style={[styles.box, { backgroundColor: TINT.green, borderColor: `${C.green}55` }]}>
+          <View style={{ flex: 1 }}>
+            {props.player ?? <AudioClip language={props.ctx.language} hashes={[props.hash]} label={t('recording.voiceNote.play')} />}
+          </View>
+          <IconBtn name="trash" label={t('recording.voiceNote.delete')} help={t('recording.voiceNote.deleteHelp')} onPress={() => props.onChange(null)} bg="transparent" color={TINT.greenText} />
         </View>
-        <IconBtn name="trash" label={t('recording.voiceNote.delete')} help={t('recording.voiceNote.deleteHelp')} onPress={() => props.onChange(null)} bg="transparent" color={TINT.greenText} />
+        {/* A phone that filled while it was said keeps the start of it, and says that the rest is not there (LAN-686). */}
+        {rec.error ? <Text style={[txt.xs, { color: TINT.redText }]} accessibilityRole="alert">{rec.error}</Text> : null}
       </View>
     );
   }
@@ -65,7 +74,8 @@ export function VoiceNote(props: {
         </Text>
         <HelpBadge spot={toggle} />
       </Pressable>
-      {rec.micRefused ? <MicRefused message={rec.error} /> : rec.error ? <Text style={[txt.xs, { color: TINT.redText }]}>{rec.error}</Text> : null}
+      {rec.micRefused ? <MicRefused message={rec.error} /> : rec.failureCount > 0 && !recording ? <NoteNotSaved rec={rec} />
+        : rec.error ? <Text style={[txt.xs, { color: TINT.redText }]}>{rec.error}</Text> : null}
     </View>
   );
 }

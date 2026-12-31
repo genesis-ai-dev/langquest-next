@@ -36,3 +36,8 @@ So:
 
 Reverse if: staff want to answer an email from the dashboard (then a reply needs the mailbox's password in the
 Worker), or the watch's 20 kinds a run fill with emails (then emails get their own limit).
+
+Amended (2026-12-31, Caleb Koster): the watch and Turn into an issue no longer hand over a person's words with only
+addresses and phone numbers taken out (`masked.personal`). Every word we do not know is hidden first
+(`masked.words_out`), so the issue holds [hidden] in its place, and staff read the original on the User reports page
+([2026-12-31-claude-gets-no-personal-data](./2026-12-31-claude-gets-no-personal-data.md)).

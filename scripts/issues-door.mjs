@@ -36,12 +36,15 @@ export function fieldsOf(input) {
   return out;
 }
 
-/** A change's fields from what the scripts wrote for Linear's issueUpdate: priority, title, description and stateId. */
+/**
+ * A change's fields from what the scripts wrote for Linear's issueUpdate: priority, title and stateId, and `top`,
+ * the words above "What the watch saw". The door takes no whole text: a job reads it with people's words hidden.
+ */
 export function changeOf(input) {
   const out = {};
   if (Number.isInteger(input?.priority)) out.priority = input.priority;
   if (typeof input?.title === 'string') out.title = input.title;
-  if (typeof input?.description === 'string') out.description = input.description;
+  if (typeof input?.top === 'string') out.top = input.top;
   if (input?.stateId) out.state = String(input.stateId);
   return out;
 }
@@ -79,13 +82,13 @@ export function issuesDoor({ workflow = 'its workflow', as = null, fetchImpl = f
     return json?.result ?? null;
   }
   return {
-    /** One issue whole (text, comments, links, relations), or null. */
+    /** One issue (text, comments, links, relations), or null. A word we hide from Claude is [hidden]. */
     get: (issue) => call('get', { issue }),
     /** Issues by { issues, states, open, openOrSince, label, title, titleStarts, since, full, comments, links, limit }, the newest change first. */
     list: (filter = {}) => call('list', { filter }),
     /** A new issue: { title, description, state, priority, assignee, labels, parent }. Answers { issue, number }. */
     create: (issue) => call('new', { issue }),
-    /** A change: { state, title, description, priority, assignee, labelsAdd, labelsRemove, parent }. Answers the issue. */
+    /** A change: { state, title, top, priority, assignee, labelsAdd, labelsRemove, parent }. Answers the issue. */
     update: (issue, change) => call('update', { issue, change }),
     comment: (issue, body) => call('comment', { issue, body }),
     link: (issue, url, title) => call('link', { issue, url, ...(title ? { title } : {}) }),

@@ -17,7 +17,8 @@ import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { cameraPath, titleShows, viewExpression, type Focus } from './camera';
+import { cameraPath, chapterShows, LEAD, titleShows, viewExpression, type Focus } from './camera';
+import { heardSeconds, type Spoken } from './speech';
 import { TUNE, tuneChain } from './tune';
 
 type Film = {
@@ -28,8 +29,10 @@ type Film = {
   focus?: Focus[];
   frames: { file: string; t: number }[];
   said: { t: number; file: string; seconds: number }[];
-  spoken?: { t: number; file: string }[];
+  spoken?: Spoken[];
   heard?: { t: number; file: string; from: number; to: number }[];
+  /** The parts of a video made in parts: each part's title takes the video's place from where the part starts. */
+  chapters?: { t: number; title: string }[];
   /** A general, introductory video: the tune plays quietly under its voice (tune.ts). */
   tune?: boolean;
 };
@@ -114,16 +117,19 @@ const mask = `<!doctype html><html><body style="margin:0;background:#000;width:$
 const browser = await chromium.launch();
 const tab = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: K });
 await tab.setContent(page);
-await tab.locator('#title').evaluate((el, title) => {
+/** Writes a title on the page, as big as fits. */
+const write = (words: string) => tab.locator('#title').evaluate((el, title) => {
   el.textContent = title;
-  if (/[\u1000-\u109f]/.test(title)) el.classList.add('tall');
+  el.classList.toggle('tall', /[\u1000-\u109f]/.test(title));
   // A long title gets smaller, to fit the page: on one line over a window, on three at most beside a phone.
   // (No function is named in here: what tsx adds to name one is not in the page.)
+  el.style.fontSize = '';
   let size = parseFloat(getComputedStyle(el).fontSize);
   while ((el.scrollWidth > el.clientWidth || (el.closest('.side') && el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight) > 3.2)) && size > 20) {
     el.style.fontSize = `${(size -= 2)}px`;
   }
-}, film.title);
+}, words);
+await write(film.title);
 await tab.evaluate(() => document.fonts.ready);
 // A camera that moves in fades the title (and the app's mark) out as it goes, so the ends of its words never show at
 // the edge of a close shot, and back in whenever it goes out: the title is a picture of its own over the page.
@@ -131,7 +137,7 @@ const heading = tab.locator(WIDE ? '#title' : '.side');
 // The picture takes in more than the title's boxes: a letter can reach past its line's box (the tail of the g in
 // "language" was cut flat, as in 22 of the 46 English titles; a YouTube viewer saw it, 2026-11-12), and Thai or Burmese
 // marks reach further. Around it is clear, so the picture is cut 0.6 of the biggest letters' size out, within the page.
-const title = K > 1 ? await heading.evaluate((el) => {
+const around = () => heading.evaluate((el) => {
   const parts = el.id === 'title' ? [el] : [...el.children];
   const boxes = parts.map((c) => c.getBoundingClientRect());
   const room = Math.ceil(0.6 * Math.max(...parts.map((c) => parseFloat(getComputedStyle(c).fontSize))));
@@ -139,17 +145,23 @@ const title = K > 1 ? await heading.evaluate((el) => {
   const [x, y] = [Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.left))) - room), Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.top))) - room)];
   const [right, bottom] = [Math.min(page.width, Math.ceil(Math.max(...boxes.map((b) => b.right))) + room), Math.min(page.height, Math.ceil(Math.max(...boxes.map((b) => b.bottom))) + room)];
   return { x, y, width: right - x, height: bottom - y };
-}) : undefined;
-if (title) await heading.evaluate((el) => { el.style.visibility = 'hidden'; });
+});
+// The video's own title, then each part's.
+const titles: { x: number; y: number; width: number; height: number }[] = [];
+if (K > 1) await heading.evaluate((el) => { el.style.visibility = 'hidden'; });
 await tab.screenshot({ path: path.join(work, 'page.png') });
-if (title) {
+if (K > 1) {
   await heading.evaluate((el) => {
     el.style.visibility = 'visible';
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
     for (const other of document.body.children) if (other !== el) (other as HTMLElement).style.visibility = 'hidden';
   });
-  await tab.screenshot({ path: path.join(work, 'title.png'), clip: title, omitBackground: true });
+  for (const [i, words] of [film.title, ...(film.chapters ?? []).map((c) => c.title)].entries()) {
+    await write(words);
+    titles.push(await around());
+    await tab.screenshot({ path: path.join(work, `title-${i}.png`), clip: titles[i]!, omitBackground: true });
+  }
 }
 await tab.setViewportSize({ width: SW, height: SH });
 await tab.setContent(mask);
@@ -170,10 +182,10 @@ const raw = (png: string, format: string) => {
 // A frame of another size (the screencast now and then sends one twice as big) is scaled like the rest, not
 // a reason to start the filters again, which put the camera back at the start and cut the video short.
 const inputs = ['-reinit_filter', '0', '-f', 'concat', '-safe', '0', '-i', path.join(work, 'frames.txt'), ...raw(path.join(work, 'page.png'), 'yuv420p'), ...raw(path.join(work, 'mask.png'), 'gray'),
-  ...(title ? raw(path.join(work, 'title.png'), 'yuva420p') : [])];
+  ...titles.flatMap((_, i) => raw(path.join(work, `title-${i}.png`), 'yuva420p'))];
 const chains: string[] = [];
 const mix: string[] = [];
-let n = title ? 4 : 3;
+let n = 3 + titles.length;
 for (const [i, s] of film.said.entries()) {
   inputs.push('-i', s.file);
   chains.push(`[${n++}:a]aresample=48000,adelay=${Math.round(s.t * 1000)}:all=1[v${i}]`);
@@ -182,11 +194,13 @@ for (const [i, s] of film.said.entries()) {
 /** Quieter while a voice line is said over it (between a and b on the film's clock). */
 const duck = (a: number, b: number) =>
   film.said.filter((s) => s.t < b && s.t + s.seconds > a).map((s) => `between(t,${(s.t - 0.15).toFixed(2)},${(s.t + s.seconds + 0.3).toFixed(2)})`).join('+') || '0';
-// What the speaker says into the microphone, where they said it.
+// What the speaker says into the microphone, where they said it, until the recording is stopped (speech.ts).
 for (const [j, sp] of (film.spoken ?? []).entries()) {
   const a = sp.t;
+  const heard = heardSeconds(sp, seconds(sp.file));
+  if (heard <= 0) continue;
   inputs.push('-i', sp.file);
-  chains.push(`[${n++}:a]aresample=48000,adelay=${Math.round(a * 1000)}:all=1,volume='if(${duck(a, a + seconds(sp.file))},0.22,0.85)':eval=frame[sp${j}]`);
+  chains.push(`[${n++}:a]aresample=48000,atrim=0:${heard.toFixed(3)},afade=t=out:st=${Math.max(0, heard - 0.15).toFixed(3)}:d=0.15,adelay=${Math.round(a * 1000)}:all=1,volume='if(${duck(a, a + heard)},0.22,0.85)':eval=frame[sp${j}]`);
   mix.push(`[sp${j}]`);
 }
 // What the app played aloud, from its own audio, where it played it.
@@ -203,15 +217,19 @@ const camera = K > 1 ? `,zoompan=z='${W}/(${view('width')})':x='${K}*(${view('x'
 // The title goes as the camera moves in and comes back whenever it goes out to the whole page (titleShows), so a
 // whole shot in the middle has its title too, not an empty page beside the phone (the frame check found three).
 // Each stretch is an overlay of its own, off while it is not seen, so it costs nothing then.
-const shows = titleShows(moves, { width: W, height: H });
-const titled = title && moves.length
-  ? `[3:v]split=${shows.length}${shows.map((_, i) => `[t${i}]`).join('')};` + shows.map((w, i) => {
+// A part's title starts as the camera sets off for its first step, a little before the step.
+const shows = chapterShows(titleShows(moves, { width: W, height: H }), (film.chapters ?? []).map((c) => ({ t: c.t - LEAD })));
+const titled = titles.length > 0;
+const copies = titles.map((_, i) => shows.flatMap((w, j) => (w.title === i ? [`[t${j}]`] : [])));
+const overlays = titled
+  ? copies.map((c, i) => (c.length ? `[${3 + i}:v]split=${c.length}${c.join('')};` : `[${3 + i}:v]nullsink;`)).join('') + shows.map((w, i) => {
     const fades = [w.from > 0 ? `fade=t=in:st=${w.from.toFixed(2)}:d=${w.in.toFixed(2)}:alpha=1` : '', w.to !== null ? `fade=t=out:st=${w.to.toFixed(2)}:d=0.5:alpha=1` : ''].filter(Boolean);
     const on = w.to === null ? `gte(t,${w.from.toFixed(2)})` : `between(t,${w.from.toFixed(2)},${(w.to + 0.5).toFixed(2)})`;
-    return `[t${i}]${fades.join(',') || 'null'}[f${i}];[${i ? `p${i - 1}` : '1:v'}][f${i}]overlay=${K * title.x}:${K * title.y}:enable='${on}'[${i === shows.length - 1 ? 'page' : `p${i}`}];`;
+    const at = titles[w.title]!;
+    return `[t${i}]${fades.join(',') || 'null'}[f${i}];[${i ? `p${i - 1}` : '1:v'}][f${i}]overlay=${K * at.x}:${K * at.y}:enable='${on}'[${i === shows.length - 1 ? 'page' : `p${i}`}];`;
   }).join('')
   : '';
-const video = `${titled}[0:v]fps=30,scale=${K * SW}:${K * SH}:flags=lanczos,format=yuva420p[s];[s][2:v]alphamerge[sm];` +
+const video = `${overlays}[0:v]fps=30,scale=${K * SW}:${K * SH}:flags=lanczos,format=yuva420p[s];[s][2:v]alphamerge[sm];` +
   `[${titled ? 'page' : '1:v'}][sm]overlay=${K * SX}:${K * SY}:shortest=1:format=yuv420${camera},format=yuv420p[v]`;
 // The tune goes in after the voice is evened, so it is as quiet under every video's voice, and is not itself
 // made louder where nobody speaks. It is played round again if the film outlasts it.

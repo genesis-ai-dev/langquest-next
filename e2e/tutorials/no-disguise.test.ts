@@ -12,7 +12,7 @@ const helpLine = (key: string) => key.split('.').reduce<string | Catalog | undef
 describe('the phone\'s disguise', () => {
   it('is in no video: not its title, its words, the help it follows, nor what it lights, taps or waits for', () => {
     for (const t of Object.values(SCRIPTS)) {
-      const said = [t.id, t.title, ...t.steps.flatMap((s) => [s.screen, s.say ?? '', s.help ?? '', s.help ? JSON.stringify(helpLine(s.help) ?? '') : ''])];
+      const said = [t.id, t.title, ...t.steps.flatMap((s) => [s.screen, s.chapter ?? '', s.say ?? '', s.help ?? '', s.help ? JSON.stringify(helpLine(s.help) ?? '') : ''])];
       // A step's locators are code: their source names the catalog keys and words they find.
       const done = t.steps.flatMap((s) => [s.part, s.press, s.until, s.first, s.offCamera].map((f) => (f ? String(f) : '')));
       for (const text of [...said, ...done, t.before ? String(t.before) : '']) {

@@ -223,8 +223,9 @@ test('AUTH-011 The terms are one tap from Sign In', async ({ page }) => {
   const order = ['Terms of Use', 'Not allowed', 'Reporting and blocking', 'Privacy Policy'].map((h) => body.indexOf(h));
   expect(order.every((x) => x >= 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
-  expect(body).toContain('Updated 2026-12-08');
+  expect(body).toContain('Updated 2026-12-29');
   expect(body).toContain('You must be 18 or older.');
+  expect(body).toContain('The license covers only the work that your organization submits or publishes.');
   expect(body).toContain('You are responsible for following the license of each one you use.');
   expect(body).toContain('Do not record, write or share:');
   const rules = await page.getByText(/^(Hate:|Harassment|Sexual|Content that encourages|Anything illegal|Someone else's private|Pretending|Spam|Trying to break into LangQuest)/)

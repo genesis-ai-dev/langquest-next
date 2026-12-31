@@ -18,8 +18,6 @@ import { timedTransfer } from '../diagnostics/diagnostics';
 import { formatNumber } from '../i18n/format';
 import { t } from '../i18n';
 import type { StudyMediaKind } from '../study/guides';
-import type { GuideDraft } from './draftModel';
-import { draftFiles } from './draftModel';
 import { noteLibraryFiles } from '../library/libraryOrigins';
 
 /** Supabase Storage's limit for one file (supabase/config.toml). */
@@ -140,41 +138,11 @@ export function mediaKindFor(kind: PickKind, panel: 'media' | 'map'): StudyMedia
 // ---- for any library material with audio or pictures (notes for translators, later) ----
 
 /** Send one file to the organization's guide files, tallied as a `guide` upload of the organization. */
-function uploadGuideFile(orgId: string, f: StoredFile, store: BlobStore): Promise<number> {
+export function uploadGuideFile(orgId: string, f: StoredFile, store: BlobStore): Promise<number> {
   return timedTransfer('up', { orgId, streamId: ORG_STREAM, src: 'guide' }, async (timings) => {
     await uploadBlob(orgId, ORG_STREAM, f, store, timings);
     // Now one of the organization's guide files: a teammate may be given it as a library file.
     noteLibraryFiles([f.hash]);
     return store.sizeOf(f.hash) ?? 0;
   });
-}
-
-/** The stored name of each file the draft's document names (phone copies are always JPEG pictures or MP4 films). */
-function storedFilesOf(d: GuideDraft): StoredFile[] {
-  const out = new Map<string, StoredFile>();
-  for (const f of draftFiles(d)) {
-    const fallback: StoredFormat = f.kind === 'audio' ? 'm4a' : f.kind === 'video' ? 'mp4' : 'jpg';
-    const format = !f.low && isStoredFormat(f.format) ? f.format : fallback;
-    out.set(f.hash, { hash: f.hash, format });
-  }
-  return [...out.values()];
-}
-
-/**
- * Upload every file of the draft that is on this device to the
- * organization's guide files. Content-addressed and upserted, so uploading
- * again is harmless; a file not on this device was uploaded by whoever added
- * it. Returns how many were sent.
- */
-export async function uploadDraftFiles(orgId: string, d: GuideDraft, onProgress?: (done: number, total: number) => void): Promise<number> {
-  const store = await getBlobStore();
-  const here = storedFilesOf(d).filter((f) => store.has(f.hash));
-  let done = 0;
-  for (const f of here) {
-    onProgress?.(done, here.length);
-    await uploadGuideFile(orgId, f, store);
-    done++;
-  }
-  onProgress?.(done, here.length);
-  return done;
 }

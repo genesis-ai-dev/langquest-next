@@ -68,8 +68,8 @@ Expected:
   "Reports", "Manage", "Me"; VIEW "Map", "Reports", "Inbox", "Me".
 - VIEW's "Inbox" has a red count badge; a screen reader reads "Inbox, {n}".
   A count over 99 shows "99+".
-- Below the tabs, "World languages and codes" (WEB-005) and a purple
-  "Connect" button (WEB-030).
+- Below the tabs, "World languages and codes" (WEB-005) and a "Connect"
+  button with a purple outline (WEB-030).
 
 ### WEB-004 Resizing keeps your place
 Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
@@ -282,6 +282,35 @@ Expected:
 - Step 3: the browser asks whether to leave the site.
 - Step 4: no question this time.
 - The same question appears while a recording is still uploading.
+
+### WEB-031 Closing the tab asks first while the browser is still saving a change
+Roles: TRANS · Priority: P1 · Platforms: Web · Run: Auto
+
+Preconditions:
+- The browser's database is busy for some seconds (the test holds it with one
+  long read, as a page of a big language's sync does).
+
+Steps:
+1. Add a note to P-SUBMITTED, close the sheet and close the tab at once.
+
+Expected:
+- The browser asks whether to leave the site: the note shows on the screen and
+  is not saved yet (LAN-681). A tab that only downloads closes with no question.
+
+### WEB-032 "Use it here" waits for a change the first tab is still saving
+Roles: TRANS · Priority: P1 · Platforms: Web · Run: Auto
+
+Preconditions:
+- Tab 2 shows "LangQuest is open in another tab". Tab 1's database is busy for
+  some seconds, as in WEB-031.
+
+Steps:
+1. In Tab 1, add a note to P-SUBMITTED and close the sheet.
+2. In Tab 2, tap "Use it here" at once.
+
+Expected:
+- Tab 1 saves the note, then says "LangQuest moved to another tab". Tab 2 opens
+  the app and sends the note: COORD sees it once (LAN-681).
 
 ---
 

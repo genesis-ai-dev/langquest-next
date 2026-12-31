@@ -15,9 +15,10 @@ body.view-stages .shell { height: 100vh; height: 100dvh; min-height: 0; grid-tem
 body.view-stages .mainw { display: flex; flex-direction: column; min-height: 0; }
 body.view-stages .top { width: 100%; max-width: none; margin: 0; padding: 12px 18px; }
 body.view-stages .top h1 { font-size: 20px; }
-body.view-stages main { flex: 1; width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; position: relative; }
-body.view-stages #out, body.view-stages #claude-limit { position: absolute; z-index: 5; inset: 8px 18px auto; }
-body.view-stages #board { height: 100%; margin: 0; }
+body.view-stages main { flex: 1; width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
+/* An answer or a limit has its own row over the map: it covers no part of the map, and the map's bar does not cover it. */
+body.view-stages #out:not(:empty), body.view-stages #claude-limit { flex: none; position: static; margin: 0 18px 10px; } body.view-stages #out .notice { margin: 0; }
+body.view-stages #board { flex: 1; min-height: 0; margin: 0; }
 #stagesv { height: 100%; border-top: 1px solid var(--line); } #stagesv > .notice { margin: 18px; }
 /* The map has its own chat with Claude, which can change it. */
 body.view-stages #ask-top { display: none; }

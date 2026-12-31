@@ -584,6 +584,17 @@ describe.each(impls)('%s nearby contract', (_name, make) => {
     await s.clearMeta('nothing-holds-this');
   });
 
+  it("metaKeysHeld gives one prefix's keys, exactly, and leaves out a key cleared to ''", async () => {
+    // Why: a resumed download takes a key it gives as a saved piece; a piece cleared to '' is not one (LAN-524).
+    const s = await make();
+    await s.commit({ meta: { 'snapchunks:o/p:7:0': 'text', 'snapchunks:o/p:7:1': '', 'snapchunks:o/p:7:2': 'text', 'snapchunks:o/p#incoming:7:0': 'text', 'SNAPCHUNKS:o/p:7:3': 'text', 'snapchunks_o/p:7:4': 'text' } });
+    expect((await s.metaKeysHeld('snapchunks:o/p:7:')).sort()).toEqual(['snapchunks:o/p:7:0', 'snapchunks:o/p:7:2']);
+    // Neither `_` nor `%` is a wildcard here.
+    expect(await s.metaKeysHeld('snapchunks%')).toEqual([]);
+    expect((await s.metaKeysHeld('snapchunks_')).sort()).toEqual(['snapchunks_o/p:7:4']);
+    expect(await s.metaKeysHeld('')).toEqual([]);
+  });
+
   it('metaUnder answers one prefix by what follows it, exactly, and nothing for an empty one', async () => {
     const s = await make();
     for (const k of ['files:o/p', 'files:o/q', 'FILES:o/r', 'filesOther', 'file_:x']) await s.setMeta(k, k);
@@ -898,6 +909,27 @@ describe('SqliteStore hidden kept rows', () => {
     expect(await again.keptCount('o', 'p', 'recording')).toBe(0);
     expect(await again.sweepKept(500)).toBe(1);
     expect(db.prepare('select count(*) as n from kept_rows').get()).toEqual({ n: 0 });
+  });
+
+  it('a sweep step reads only hidden rows, never every kept row to find them (LAN-399)', async () => {
+    const db = new DatabaseSync(':memory:');
+    const plans: string[] = [];
+    const driver: SqlDriver = {
+      run: async (sql, params = []) => { db.prepare(sql).run(...(params as never[])); },
+      all: async <T,>(sql: string, params: unknown[] = []) => {
+        if (/\bkept_rows\b/.test(sql)) plans.push(...db.prepare(`explain query plan ${sql}`).all(...(params as never[])).map((r) => String(r['detail'])));
+        return db.prepare(sql).all(...(params as never[])) as T[];
+      }
+    };
+    const store = await SqliteStore.open(driver);
+    const row = (id: string) => ({ kind: 'recording', id, unitId: 'u', ref: '', json: '{}' });
+    await store.commit({ kept: { orgId: 'o', streamId: 'p', upsert: [row('a'), row('b')] } });
+    await store.commit({ kept: { orgId: 'o', streamId: 'q', upsert: [row('c')] } });
+    await store.commit({ kept: { orgId: 'o', streamId: 'p', clear: true } });
+    plans.length = 0;
+    expect(await store.sweepKept(500)).toBe(2);
+    expect(plans.some((p) => /^SEARCH k /.test(p)), plans.join('; ')).toBe(true);
+    expect(plans.filter((p) => /^SCAN k /.test(p))).toEqual([]);
   });
 });
 

@@ -266,9 +266,10 @@ jobs:
   server:
     # The server against a local Supabase built from the migrations: the SQL
     # smokes, the SQL parity check against core's folds (npm run db:test), the
-    # client and v2 import integration tests (npm run test:integration), and, when the pull
-    # request changes a migration, the sync test from each store build's
-    # commit (npm run test:old-sync).
+    # client and v2 import integration tests and the test that no name comes out
+    # of the filter Claude reads through (npm run test:integration), and, when
+    # the pull request changes a migration, the sync test from each store
+    # build's commit (npm run test:old-sync).
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.server == 'true' }}
     runs-on: ubuntu-latest
@@ -293,7 +294,7 @@ jobs:
       - name: The library back after the reset
         run: npm run library:seed
       # Fails, not skips, when the stack does not answer (REQUIRE_STACK=1).
-      - name: Client and v2 import integration tests
+      - name: Client, v2 import and name filter integration tests
         run: npm run test:integration
       # Older store builds keep syncing with this pull request's database
       # (scripts/old-sync-tests.mjs, decisions.md 152). Only a pull request

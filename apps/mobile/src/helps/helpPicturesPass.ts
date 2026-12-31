@@ -44,7 +44,7 @@ async function picturesOfKept(language: LanguageHandle, org: OrgHandle): Promise
   if (scope.size > 0 && contentTypeOffered(org.state, state, 'helps')) {
     const choices = await readContentChoices(orgId, languageId);
     for (const g of unitsByChoice(scope, (unitId) => choiceOfUnit(choices.kept, choices.choice, unitId))) {
-      const items = await readAskedItems({ org: org.state, state, unitIds: g.unitIds, bibles: [], guides: new Map() }, { orgId, online: false });
+      const items = await readAskedItems({ org: org.state, media: org.media, state, unitIds: g.unitIds, bibles: [], guides: new Map() }, { orgId, online: false });
       const index = new Map<string, PictureFile[]>();
       for (const item of items) {
         if (item.kind !== 'helps' || !choiceIncludes(g.choice, 'helps', item.itemId)) continue;

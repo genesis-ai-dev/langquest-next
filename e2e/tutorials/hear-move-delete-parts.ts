@@ -43,7 +43,7 @@ export const hearMoveDeleteParts: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => partRow(page, 2),
-      say: 'Part two is verse thirty-three, said too soon. It belongs after part three.'
+      say: 'In this example, part two is verse thirty-three. It was recorded too early, and must come after part three.'
     },
     {
       screen: 'workspace',
@@ -55,8 +55,12 @@ export const hearMoveDeleteParts: Tutorial = {
     },
     {
       screen: 'workspace',
+      part: (page) => partRow(page, 4),
+      say: 'In this example, part four is a mistake, and you do not need it.'
+    },
+    {
+      screen: 'workspace',
       part: (page) => button(page, 'Play Part 4'),
-      say: 'Part four is a false start.',
       tap: true,
       stay: 2.4
     },
@@ -81,7 +85,7 @@ export const hearMoveDeleteParts: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => id(page, 'undo'),
-      say: 'Changed your mind? Undo brings it back.',
+      say: 'If you change your mind, tap Undo to bring it back.',
       help: 'recording.recorder.undoHelp',
       tap: true,
       until: (page) => button(page, /^Parts 1–4, 4 parts · /).waitFor({ timeout: 10_000 }),

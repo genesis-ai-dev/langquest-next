@@ -1,8 +1,12 @@
+import { ASSISTANT_USE_LOGIC } from '../src/pageAssistantUse';
+import { CONTENT_REQUESTS_LOGIC } from '../src/pageContentRequests';
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { OPS_RENDER_SCRIPT } from '../src/pageOpsRender';
 import { RENDER_SCRIPT } from '../src/pageRender';
 import { REPORT_LOGIC, REPORT_MARKS_SCRIPT } from '../src/pageReports';
+import { TEAM_EMAILS_LOGIC } from '../src/pageTeamEmails';
+import { AGENT_SESSIONS_LOGIC } from '../src/pageAgentSessions';
 
 // Every part of the dashboard draws what came from outside as text, never as page code (LAN-503): feedback, store
 // reviews, crash causes, error names, organization and language names, a job's error. Each part is drawn here with a
@@ -27,6 +31,7 @@ const HELPERS = [
   between(html, 'function storeCardId(lane, title) {', '\n'),
   between(html, 'function nearbyTotals(d) {', '\n}\n') + '\n}',
   between(html, 'const SQLSTATE = ', '\n'),
+  between(html, 'const wcls = ', '\n'),
   // A message folds to its line as a user issue's card does (pageIssues.ts foldCard), so its words go through the real one.
   between(html, 'function foldCard(c, attrs, pill, body) {', '\n}\n') + '\n}',
   'const issueOpen = new Set();'
@@ -52,6 +57,10 @@ const draw = new Function(`
   ${REPORT_LOGIC}
   ${REPORT_MARKS_SCRIPT}
   ${RENDER_SCRIPT}
+  ${CONTENT_REQUESTS_LOGIC}
+  ${ASSISTANT_USE_LOGIC}
+  ${TEAM_EMAILS_LOGIC}
+  ${AGENT_SESSIONS_LOGIC}
   ${OPS_RENDER_SCRIPT}
   return { RENDER, plan: (p) => { planned = p; } };
 `)() as { RENDER: Record<string, (d: unknown, now?: unknown) => string>; plan: (p: unknown) => void };
@@ -228,6 +237,9 @@ const cases = (): Case[] => [
     verifications: [{ id: t('support.ver.id'), orgName: t('support.ver.orgName'), orgId: t('support.ver.orgId'), domain: t('support.ver.domain'), emailDomain: t('support.ver.emailDomain'), createdAt: AT, status: 'waiting', decidedAt: AT }],
     languageRequests: [{ id: t('support.lang.id'), name: t('support.lang.name'), languoidCode: t('support.lang.code'), otherNames: [t('support.lang.otherNames')], place: t('support.lang.place'),
       country: t('support.lang.country'), links: 1, createdAt: AT, status: 'waiting', foundCode: t('support.lang.foundCode'), decidedAt: AT }],
+    contentRequests: [{ id: t('support.content.id'), orgId: 'o', orgName: t('support.content.orgName'), what: t('support.content.what'), files: 3, bytes: 2048, status: 'making', dueOn: '2027-01-07', sentAt: AT, endedAt: null,
+      hasRules: false, filesGone: false, messages: [{ fromTeam: false, body: t('support.content.body'), step: null, dueOn: null, answers: [t('support.content.answer')], at: AT }] }],
+    assistant: { limit: 5, again: AT, faults: {}, orgs: [{ orgId: t('support.assistant.orgId'), orgName: t('support.assistant.orgName'), used: 4.5, limit: 5, month: 9, answers: 3, own: true }] },
     deletions: [{ week: t('support.deletions.week'), n: 1 }],
     actions: [{ at: AT, profileId: t('support.actions.profileId'), action: t('support.actions.action'), target: cut('support.actions.target'), result: t('support.actions.result'), detail: t('support.actions.detail') }]
   }],
@@ -266,6 +278,11 @@ const cases = (): Case[] => [
     ] },
     { title: t('nightly.none.title'), run: null }
   ] }],
+  ['agentruns', [
+    { run: 7, group: t('agentruns.group'), at: AT, situation: t('agentruns.situation'), findings: [{ title: t('agentruns.finding.title'), issue: 'LAN-1' }, { title: t('agentruns.finding.unfiled'), issue: cut('agentruns.finding.issue') }],
+      sessions: [{ n: 1, who: t('agentruns.who'), goal: t('agentruns.goal'), ended: t('agentruns.ended'), steps: 3, minutes: 2, did: t('agentruns.did'), features: [t('agentruns.feature')], finding: 1, picture: t('agentruns.picture'), look: cut('agentruns.look') }] },
+    { run: 6, group: 'full-team', at: '2026-11-01T10:00:00Z', situation: null, findings: [], sessions: [{ n: 1, who: t('agentruns.old.who'), goal: 'g', ended: 'done', features: [], finding: null }] }
+  ]],
   ['claudeplan', { run: { url: t('claudeplan.run.url'), at: AT } }],
   ['contactemails', {
     total: 1, week: 1,
@@ -281,7 +298,7 @@ const cases = (): Case[] => [
       subject: '', body: '', cut: false, files: [], mark: null, markedAt: null, verdict: 'noise', note: t('contactemails.noiseNote'), issue: null }]
   }],
   ['forwarding', {
-    to: [{ email: t('forwarding.to.email'), addedAt: AT }], sent: 3,
+    to: [{ email: t('forwarding.to.email'), addedAt: AT, kinds: ['feedback', 'urgent'] }, { email: 'none@example.org', addedAt: AT, kinds: [] }], sent: 3,
     failed: [{ kind: 'feedback', at: AT, error: t('forwarding.failed.error'), tries: 3, partly: false }, { kind: 'email', at: AT, error: null, tries: 1, partly: true }]
   }],
   ['timings', {

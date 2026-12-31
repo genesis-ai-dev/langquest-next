@@ -4,7 +4,7 @@ import { byWorker, cloudflareAlerts, cloudflareSection } from '../src/sources/cl
 import { clientAlerts, databaseAlerts, diagSections, errorText, jobsSection, mediaType, v2Section, type Clients, type JobRow, type V2Project } from '../src/sources/diag';
 import { expoAlerts, expoFrom } from '../src/sources/expo';
 import { filmingRun, filmingSection, filmJobs, type Filming } from '../src/sources/filming';
-import { APP_BUILD_PATHS, changesApp, codeAlerts, codeSection, latestPerWorkflow, needsYouOf, ownWorkflows, saidByNightly, type Code } from '../src/sources/github';
+import { APP_BUILD_PATHS, changesApp, codeAlerts, codeSection, latestPerWorkflow, needsYouOf, ownWorkflows, PHONE_CHECK, saidByFilms, saidByNightly, type Code } from '../src/sources/github';
 import { SQLSTATE, errorGroups, httpErrorsSql, pathShape, pgErrorsSql, projectsOf, supabaseAlerts, supabaseSection } from '../src/sources/supabase';
 
 const NOW = Date.parse('2026-10-19T22:00:00Z');
@@ -288,6 +288,93 @@ describe('code and deploys', () => {
     const s = await codeSection({ GITHUB_REPO: 'o/r', APP_URL: 'https://next.langquest.org' }, fetcher);
     expect((s.data as Code).runs[0]).toMatchObject({ workflow: 'guardrails', nightly: true });
     expect(s.alerts).toEqual([]);
+  });
+
+  // From 2026-12-22 a held film has a card of its own and the job says "Passed", and the dashboard still said each
+  // morning that "tutorials" failed on main, so its issue opened again each time (LAN-295).
+  describe('a filming of the tutorial videos that ends red', () => {
+    const film = { path: '.github/workflows/tutorials.yml' };
+    const ended = (language: string, message = 'Passed') => [{ title: '', message: 'Process completed with exit code 1.' }, { title: `Nightly: tutorials-${language}`, message }];
+
+    it('is left to Tutorial videos only when every failed job got to its end', () => {
+      expect(saidByFilms(film, [ended('fr'), ended('ar')])).toBe(true);
+      expect(saidByFilms(film, [ended('fr'), ended('ar', 'Failed\nLAN-12')])).toBe(false);
+      expect(saidByFilms(film, [ended('fr'), ended('ar', 'Broke: The job was cancelled.')])).toBe(false);
+      // A job that stopped before it left its line, or whose line could not be read.
+      expect(saidByFilms(film, [ended('fr'), []])).toBe(false);
+      expect(saidByFilms(film, [])).toBe(false);
+      expect(saidByFilms({ path: '.github/workflows/guardrails.yml' }, [ended('fr')])).toBe(false);
+    });
+
+    const night = (last: unknown[]) => {
+      const run = { id: 7, name: 'tutorials', path: film.path, status: 'completed', conclusion: 'failure', head_sha: 'cccccccccc', created_at: hAgo(1), html_url: tutorials.url, event: 'schedule', run_number: 6 };
+      return codeSection({ GITHUB_REPO: 'o/r', APP_URL: 'https://next.langquest.org' }, routes([
+        ['/version.json', { build: 'fedcba987654' }],
+        ['/commits/main', { sha: 'fedcba9876543210', commit: { message: 'x', committer: { date: hAgo(3) } } }],
+        ['/actions/runs/7/jobs', { jobs: [{ id: 70, name: 'grace', conclusion: 'success' }, ...['fr', 'ar', 'my', 'sw'].map((l, i) => ({ id: 71 + i, name: `film (${l})`, conclusion: 'failure' }))] }],
+        ['/check-runs/71/annotations', ended('fr')], ['/check-runs/72/annotations', ended('ar')], ['/check-runs/73/annotations', ended('my')],
+        ['/check-runs/74/annotations', last],
+        ['/actions/workflows/1/runs', { workflow_runs: [run] }],
+        ['/actions/workflows?', { workflows: [workflow(1, 'tutorials')] }]
+      ]));
+    };
+
+    it('raises no line when only videos failed or were held, and one when a language did not get to its end', async () => {
+      const held = await night(ended('sw'));
+      expect((held.data as Code).runs[0]).toMatchObject({ workflow: 'tutorials', films: true });
+      expect(held.alerts).toEqual([]);
+      // The fourth failed job, past the first few that are read for what needs a person.
+      expect((await night(ended('sw', 'Failed'))).alerts).toMatchObject([{ key: 'workflow-failed', subject: 'tutorials' }]);
+    });
+
+    it('still says what needs a person', async () => {
+      expect((await night([...ended('sw'), credit])).alerts).toMatchObject([{ key: 'needs-you', subject: 'Gemini credit' }]);
+    });
+  });
+
+  // 2026-12-24: the fix team tried an unmerged change on phones, the try failed, and the dashboard said phone-tests failed on main.
+  describe('the fix team\'s phone checks', () => {
+    const PHONES = '.github/workflows/phone-tests.yml';
+    const run = (n: number, title: string, event: string, conclusion: string | null) => ({
+      id: n, name: title, display_title: title, path: PHONES, status: conclusion ? 'completed' : 'in_progress', conclusion, head_sha: 'aaaaaaaaaa',
+      created_at: hAgo(100 - n), html_url: `u${n}`, event, run_number: n
+    });
+    const check = (n: number, conclusion: string | null) => run(n, `Phone check LAN-1-${n}-1`, 'workflow_dispatch', conclusion);
+    /** The section with these runs of phone-tests on main, newest first, as many as the page asks GitHub for. */
+    const section = (runs: ReturnType<typeof run>[]) => {
+      const rest = routes([
+        ['/version.json', { build: 'fedcba987654' }],
+        ['/commits/main', { sha: 'fedcba9876543210', commit: { message: 'x', committer: { date: hAgo(3) } } }],
+        ['/jobs', { jobs: [{ id: 60, name: 'Android emulator', conclusion: 'failure' }] }],
+        ['/annotations', []],
+        ['/actions/workflows?', { workflows: [{ ...workflow(1, 'phone-tests'), path: PHONES }] }]
+      ]);
+      const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        if (!url.pathname.endsWith('/actions/workflows/1/runs')) return rest(input, init);
+        return Response.json({ workflow_runs: runs.slice(0, Number(url.searchParams.get('per_page'))) });
+      }) as typeof fetch;
+      return codeSection({ GITHUB_REPO: 'o/r', APP_URL: 'https://next.langquest.org' }, fetcher);
+    };
+
+    it('says nothing of main when one fails, and shows the newest run of main\'s own code', async () => {
+      // Seven in a row is the most main had between two runs of its own (2026-12-20).
+      const s = await section([...[19, 18, 17, 16, 15, 14, 13].map((n) => check(n, 'failure')), run(12, 'phone-tests', 'schedule', 'failure')]);
+      expect(s.alerts).toEqual([]);
+      expect((s.data as Code).runs.map((r) => [r.workflow, r.number, r.nightly])).toEqual([['phone-tests', 12, true]]);
+    });
+
+    it('still says a failed run of main\'s own code, whatever a check after it did', async () => {
+      for (const after of [[], [check(13, 'success')], [check(13, 'failure')], [check(13, null)]]) {
+        const s = await section([...after, run(12, 'phone-tests', 'workflow_dispatch', 'failure')]);
+        expect(s.alerts.map((a) => a.text)).toEqual(['GitHub workflow "phone-tests" failed on main (run 12, workflow_dispatch).']);
+      }
+    });
+
+    it('knows a check by the name the workflow gives it', () => {
+      const name = /^run-name: .*format\('([^']*)\{0\}', inputs\.label\)/m.exec(readFileSync(PHONES, 'utf8'))?.[1];
+      expect(name).toBe(PHONE_CHECK);
+    });
   });
 
   it('compares the served commit with main through GitHub', async () => {

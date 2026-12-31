@@ -11,24 +11,13 @@ import { refKindOf } from '../reference/model';
 import { isWordSet, setName, type GuideSet, guideShortName } from '../reference/guideSets';
 import { memberIn } from '../reference/languageChoices';
 import { docCodes, docInLanguages, docLanguage, languagesLine, sameLanguage, languageLabel } from '../reference/languages';
+import { followedMedia, listedMedia, mediaCode, verifiedMedia } from '../reference/openMediaModel';
 import type { MaterialChoice } from './newLanguage';
 
 /** An item of this organization's own library, as the offers read it. */
 interface OwnMaterial {
   itemId: string; name: string; current: string | null;
   subscription?: { sourceOrgId: string; sourceItemId: string; active: boolean } | null;
-}
-
-// Only the publisher's actual items or active subscriptions to them. A title,
-// a copied list or another publisher using the same id is never a default.
-const starters = new Set(['open-media.pictures.eng', 'open-media.read.eng', 'open-media.words.eng']);
-const optional = new Set(['open-media.topics.eng', 'open-media.speech.eng']);
-function mediaKind(org: string | undefined, id: string | undefined, doc: LibraryDoc | null) {
-  if (org !== 'langquest' || !id || !(starters.has(id) || optional.has(id))) return null;
-  if (!doc || !sameLanguage(docLanguage(doc) ?? '', 'eng')) return null;
-  if (id === 'open-media.words.eng') return doc.format === 'material@1' && doc.kind === 'key_terms' ? 'words' : null;
-  if (id === 'open-media.topics.eng') return doc?.format === 'dictionary@1' ? 'note' : null;
-  return doc?.format === 'helps@1' && doc.kind === (id === 'open-media.pictures.eng' ? 'pictures' : 'notes') ? 'note' : null;
 }
 
 /** Guide sets order FIA's first, examples last. */
@@ -101,16 +90,35 @@ export function newLanguageOffers(input: OfferInput): { items: MaterialChoice[];
     label: kind === 'source' ? bibleOffer((doc as SourceDoc | null)?.name || name) : kind === 'guide' ? guidesOffer(name, doc) : name,
     sub: [languagesLine([docLanguage(doc)]), owner].filter(Boolean).join(' · ')
   });
+  // For a language with several scripts, suggest one and offer all.
+  // Prefer an exact selection, then the base edition, then a stable code.
+  const defaults = new Map<string, { key: string; code: string; count: number }>();
+  let neutral: { key: string; count: number } | undefined;
+  function offer(key: string, doc: LibraryDoc | null, media: ReturnType<typeof verifiedMedia>) {
+    if (inSets.has(key) || (!inTeam(doc) && media?.language !== 'zxx')) return null;
+    if (!media) return kindOfDoc(doc);
+    const count = doc?.format === 'helps@1' ? doc.pictures ?? 0 : 0;
+    if (media.language === 'zxx') neutral = { key, count };
+    else if (media.kind !== 'speech' && media.kind !== 'topics') {
+      const code = media.language;
+      const base = mediaCode(code);
+      const slot = media.kind + '/' + (readsAll.find(l => sameLanguage(l, code)) ?? base);
+      const prior = defaults.get(slot);
+      if (!prior || code === base || (prior.code !== base && code < prior.code)) {
+        defaults.set(slot, { key, code, count });
+      }
+    }
+    return media.kind === 'words' ? 'words' : 'note';
+  }
   const ownRows = own.flatMap((it) => {
     const doc = it.current ? input.doc(it.current) : null;
-    const sub = it.subscription;
-    const kind = mediaKind(sub?.sourceOrgId, sub?.sourceItemId, doc) ?? kindOfDoc(doc);
-    return kind && inTeam(doc) && !inSets.has(it.itemId) ? [row(it.itemId, it.itemId, null, it.name, doc, kind, '')] : [];
+    const kind = offer(it.itemId, doc, followedMedia(it.subscription, doc));
+    return kind ? [row(it.itemId, it.itemId, null, it.name, doc, kind, '')] : [];
   });
   const sharedRows = others.flatMap((s) => {
     const doc = input.doc(s.latest_hash!);
-    const kind = mediaKind(s.org_id, s.item_id, doc) ?? kindOfDoc(doc);
-    return kind && inTeam(doc) && !inSets.has(sharedKey(s)) ? [row(sharedKey(s), null, s, s.name, doc, kind, s.org_name)] : [];
+    const kind = offer(sharedKey(s), doc, verifiedMedia(listedMedia(s), doc));
+    return kind ? [row(sharedKey(s), null, s, s.name, doc, kind, s.org_name)] : [];
   });
   const held = bibleBrainIdsOf([...own.map((it) => (it.current ? input.doc(it.current) : null)), ...others.map((s) => input.doc(s.latest_hash!))]);
   const brainRows: MaterialChoice[] = (input.bibleBrain ?? [])
@@ -132,15 +140,12 @@ export function newLanguageOffers(input: OfferInput): { items: MaterialChoice[];
   // The key words that go with the guides suggested come ticked with them (decision 172).
   const words = guide?.set ? setRows.find((x) => x.set?.key === `${guide.set!.key}|words`) : undefined;
   const suggested = new Set([bible?.key, guide?.key, words?.key].filter((k): k is string => !!k));
-  for (const it of own) {
-    const sub = it.subscription;
-    if (sub?.active && it.current && starters.has(sub.sourceItemId)
-        && mediaKind(sub.sourceOrgId, sub.sourceItemId, input.doc(it.current))
-        && ownRows.some((r) => r.key === it.itemId)) suggested.add(it.itemId);
+  // The same covers without words fill gaps for a team without a full translation.
+  let labeled = 0;
+  for (const { key, count } of defaults.values()) {
+    suggested.add(key);
+    labeled = Math.max(labeled, count);
   }
-  for (const row of sharedRows) {
-    const s = row.shared;
-    if (s?.latest_hash && starters.has(s.item_id) && mediaKind(s.org_id, s.item_id, input.doc(s.latest_hash))) suggested.add(row.key);
-  }
+  if (neutral && labeled < neutral.count) suggested.add(neutral.key);
   return { items, suggested };
 }

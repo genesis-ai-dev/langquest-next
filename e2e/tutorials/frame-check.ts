@@ -42,8 +42,8 @@ const USAGE = process.env['TUTORIAL_GEMINI_USAGE'] ?? path.join('e2e', 'results'
 export interface Still { t: number; says: string; lit?: string }
 /** Where a problem is in its still: [left, top, width, height] as parts of the still's width and height (0 to 1). */
 export type Box = [number, number, number, number];
-/** A line of a film (film.ts's film.json): when it starts, how long it is, its words, and what was lit while it was said. */
-interface Said { t: number; seconds: number; words?: string; lit?: string }
+/** A line of a film (film.ts's film.json): when it starts, how long it is, its words, what was lit while it was said, and when it was lit, if after the start. */
+interface Said { t: number; seconds: number; words?: string; lit?: string; litFrom?: number }
 /** A still with what is wrong in it, and for each problem the box round it (null when Claude gave none). */
 export interface Checked extends Still { file: string; problems: string[]; boxes?: (Box | null)[] }
 /** One look: Claude Code given the message (a line of stream-json), and what it printed (stream-json lines). */
@@ -52,11 +52,11 @@ export type Look = (message: string) => Promise<string>;
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 /**
- * Where to pause a film (film.ts's film.json): the title at the start, the middle of each line (the part lit,
- * the camera arrived), and the end, which compose.ts makes a second longer than the film.
+ * Where to pause a film (film.ts's film.json): the title at the start, the middle of each line, from when its part is
+ * lit (the camera arrived), and the end, which compose.ts makes a second longer than the film.
  */
 export function stillsOf(film: { end: number; said: Said[] }): Still[] {
-  const all: Still[] = [{ t: 0.5, says: '' }, ...film.said.map((s) => ({ t: s.t + s.seconds / 2, says: s.words ?? '', lit: s.lit })), { t: film.end + 0.8, says: '' }];
+  const all: Still[] = [{ t: 0.5, says: '' }, ...film.said.map((s) => ({ t: ((s.litFrom ?? s.t) + s.t + s.seconds) / 2, says: s.words ?? '', lit: s.lit })), { t: film.end + 0.8, says: '' }];
   return all.filter((s, i) => i === 0 || s.t - all[i - 1]!.t >= 0.3).map((s) => ({ t: Math.round(s.t * 100) / 100, says: s.says, ...(s.lit === undefined ? {} : { lit: s.lit }) }));
 }
 
@@ -69,7 +69,7 @@ export function promptOf(title: string, code: string): string {
   const language = UI_LANGUAGES.find((l) => l.code === code)?.english ?? code;
   return [
     `These are stills from a LangQuest tutorial video, "${title}", with the app in ${language}, at the moments a viewer might pause it.`,
-    'Each shows the app on a phone (or in a browser window) on a pale page, with the title beside it at the start and the end; in between the camera is zoomed in, so the page, the title and the phone are cut off at the picture\'s edges on purpose.',
+    'Each shows the app on a phone (or in a browser window) on a pale page, with the title beside it at the start and the end (a video in parts has each part\'s own title beside the phone from where the part starts); in between the camera is zoomed in, so the page, the title and the phone are cut off at the picture\'s edges on purpose.',
     'While the voice talks about a part of the screen, the rest of the screen is dimmed on purpose and that part stays bright: the bright area is the part\'s own button or card, or a little round words or an icon. Words, a number or a bar that the voice names inside a card or a button light that whole card or button, also when the still before lit only a small part of another card. A white ring opening out is a finger\'s tap; a round white dot is a finger held down. The people, teams and languages have made-up names, and Bible text may be in English in every language, as may the names of books and passages taken from it.',
     // Nine holds from 2026-12-07 to 2026-12-11 said "nothing is lit". In each still looked at, a Start, Record, Add a
     // note, Review it now, play or pause button was: solid purple to its edge, with nothing white round it.
@@ -84,6 +84,8 @@ export function promptOf(title: string, code: string): string {
     'In help mode each part of the screen has a small round purple number on its upper corner, half outside the part. The edge of the bright area follows the part, so it may cut through that number and leave it partly bright and partly dimmed. That is right.',
     'A passage\'s row of small round marks starts with a green microphone, which says the passage is recorded, and then has one mark for each step of its checks: a green tick is done, a ring half filled with green is a step with some of its checks done and not all, an amber speech bubble is feedback waiting, a clock is asked of someone, an empty ring is not started, a lock is not open yet, and a grey mark with a skip-forward sign (two small arrowheads and a bar) is a step set aside. A thin line round a mark says that step must pass before the ones after it. A passage just recorded shows the microphone and then only empty rings and a lock.',
     'The number in a passage\'s round badge ("2/6") counts the steps behind it, of all the steps numbered on the passage\'s own page: Study when it has a study guide, Record, then the checks. So a passage just recorded is "2/6", or "1/5" with no study guide, beside the microphone and only empty rings. A step can hold two checks (Peer check + Back translation): it is behind the passage, and its mark a green tick, only when both are done, so "2/6" beside a half-filled mark is right. A step whose check was set aside is behind it too, so "3/6" beside a set-aside mark with no green tick is right.',
+    // Held on 2026-12-31 (en): four videos, for what the app itself shows.
+    'In a list of members, "joined" gives the time since the person joined. A video\'s people have just joined, so a row may say "joined just now". Where a few passages of many are recorded, the bands of a language\'s progress bar are all short and close together at its start: the numbers under it are the ones to read. A shortened email address ("s…@example.org") may go on to the next line after its three dots. A row of choices that scrolls sideways may show the edge of the choice before or after the lit one. All of these are right.',
     'The red recording panel\'s clock counts all the time it listened; a part kept from it is the voice alone, with the silence before and after cut off, so the part can be a few seconds shorter than the clock said. On a passage\'s page, the Record step\'s "Version 1 · Published Tuesday · asked Ruth" and the player under it (with its length, "0:48") are the passage\'s own recording, not a back translation or anything recorded since.',
     // Held wrongly on 2026-12-22: two passages' players as one whose length changed (es), and the Bible card with no
     // Note button while it recorded (en).
@@ -288,7 +290,7 @@ export async function checkFilm(
   { open = [], look = claudeLooks as Look, grab = grabStill, usage = USAGE, wait = 7_500 }: { open?: readonly OpenItem[]; look?: Look; grab?: (mp4: string, t: number, file: string) => void; usage?: string; wait?: number } = {}
 ): Promise<{ stills: Checked[]; open: FilmAnswer[] }> {
   const items = open.slice(0, OPEN_MAX);
-  const film = JSON.parse(readFileSync(path.join(folder, 'film.json'), 'utf8')) as { title: string; end: number; said: Said[] };
+  const film = JSON.parse(readFileSync(path.join(folder, 'film.json'), 'utf8')) as { title: string; end: number; said: Said[]; faults?: { t: number; problem: string }[] };
   const dir = path.join(folder, 'check');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -311,6 +313,12 @@ export async function checkFilm(
   })}\n`);
   const found = foundOf(result.structured_output ?? result.result ?? '', stills.length);
   const checked: Checked[] = stills.map((s, i) => ({ ...s, problems: found.get(i + 1)?.problems ?? [], ...(found.has(i + 1) ? { boxes: found.get(i + 1)!.boxes } : {}) }));
+  // What the film knew was wrong with its light (film.ts, litFault) goes with the still of that moment: Claude need not see it.
+  for (const f of film.faults ?? []) {
+    const s = checked.reduce((a, b) => (Math.abs(b.t - f.t) < Math.abs(a.t - f.t) ? b : a));
+    s.problems = [...s.problems, f.problem];
+    s.boxes = [...(s.boxes ?? s.problems.slice(1).map(() => null)), null];
+  }
   for (const s of checked) if (!s.problems.length) rmSync(s.file, { force: true });
   const answers = openOf(result.structured_output ?? result.result ?? '', items);
   writeFileSync(path.join(folder, 'check.json'), JSON.stringify({ model, stills: checked, ...(answers.length ? { open: answers } : {}) }, null, 1));

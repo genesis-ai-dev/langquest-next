@@ -22,6 +22,7 @@ const DIR = join(ROOT, 'src/i18n');
 const DISGUISE_DIR = join(ROOT, 'src/disguise/i18n');
 const NEARBY_DIR = join(ROOT, 'src/nearby/i18n');
 const BACKUP_DIR = join(ROOT, 'src/backup/i18n');
+const OWN_CONTENT_DIR = join(ROOT, 'src/ownContent/i18n');
 type Tree = { [k: string]: string | Tree };
 const catalog = (code: string, dir = DIR): Tree => JSON.parse(readFileSync(join(dir, `${code}.json`), 'utf8')) as Tree;
 
@@ -46,6 +47,8 @@ const nearbyEn = leaves(catalog('en', NEARBY_DIR));
 const nearbyBases = basesOf(nearbyEn);
 const backupEn = leaves(catalog('en', BACKUP_DIR));
 const backupBases = basesOf(backupEn);
+const ownContentEn = leaves(catalog('en', OWN_CONTENT_DIR));
+const ownContentBases = basesOf(ownContentEn);
 const placeholders = (s: string) => new Set([...s.matchAll(/\{\{\s*([\w.]+)[^}]*\}\}/g)].map((m) => m[1]!));
 const tags = (s: string) => [...s.matchAll(/<\/?(\w+)\s*\/?>/g)].map((m) => m[0]).sort();
 
@@ -88,11 +91,11 @@ describe('the app writes no words into its code (LAN-42)', { timeout: 30_000 }, 
     }
     // A string literal that is a key is a use (t('a.b'), or a key kept in a table and passed to t later).
     // `native.*` is read by iOS from apps/mobile/locales (checked below), not by the code.
-    const unused = [...enBases, ...disguiseBases, ...nearbyBases, ...backupBases].filter((k) => !k.startsWith('native.') && !literals.has(k) && ![...prefixes].some((p) => k.startsWith(p)));
+    const unused = [...enBases, ...disguiseBases, ...nearbyBases, ...backupBases, ...ownContentBases].filter((k) => !k.startsWith('native.') && !literals.has(k) && ![...prefixes].some((p) => k.startsWith(p)));
     expect(unused).toEqual([]);
     // Every `t('…')` names a key English has (the typecheck says so too, unless a key is built at run time).
     const tCalls = files.flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/\bt\(\s*'([^'$]+)'/g)].map((m) => m[1]!));
-    expect(tCalls.filter((k) => !enBases.has(k) && !disguiseBases.has(k) && !nearbyBases.has(k) && !backupBases.has(k))).toEqual([]);
+    expect(tCalls.filter((k) => !enBases.has(k) && !disguiseBases.has(k) && !nearbyBases.has(k) && !backupBases.has(k) && !ownContentBases.has(k))).toEqual([]);
     // The disguise's words are used only where an iPhone build never goes (disguiseIphone.test.ts).
     const disguiseUsers = files.filter((path) => [...readFileSync(path, 'utf8').matchAll(/\bt\(\s*'([^'$]+)'/g)].some((m) => disguiseBases.has(m[1]!)));
     expect(disguiseUsers.map((p) => p.slice(ROOT.length + 1)).filter((p) => !p.startsWith('src/disguise/'))).toEqual([]);
@@ -142,6 +145,15 @@ describe('the catalogs', () => {
     expect(readFileSync(join(ROOT, 'src/backup/BackupFold.web.tsx'), 'utf8')).toContain("import './backupWords';");
   });
 
+  it("has the words of an organization's own content for each language too, on the web alone, and none in the catalogs every visit carries", () => {
+    const files = readdirSync(OWN_CONTENT_DIR).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
+    expect(files).toEqual(UI_LANGUAGES.map((l) => l.code).sort());
+    for (const l of UI_LANGUAGES) expect([...leaves(catalog(l.code)).keys()].filter((k) => ownContentBases.has(k.replace(PLURAL, ''))), l.code).toEqual([]);
+    expect(readFileSync(join(ROOT, 'src/ownContent/OwnContentPage.web.tsx'), 'utf8')).toContain("import './ownContentWords';");
+    // A phone has the page that says to use a computer, whose words are in the app's catalogs.
+    for (const file of ['OwnContentPage.tsx', 'UseAComputer.tsx']) expect(readFileSync(join(ROOT, 'src/ownContent', file), 'utf8'), file).not.toMatch(/ownContentWords|own-content'/);
+  });
+
   it("gives the web backups' upload and outcome words as the catalog has them, and its fold shows no others", () => {
     const full = catalog('en', BACKUP_DIR).backup as Tree;
     const web = JSON.parse(readFileSync(join(ROOT, 'src/backup/webWords.json'), 'utf8')) as Tree;
@@ -156,14 +168,14 @@ describe('the catalogs', () => {
     // Both put words under the same sections ("offline"): a shallow join replaced the catalog's section with nearby sync's.
     for (const l of UI_LANGUAGES) {
       if (l.code === 'en') continue;
-      const merged = leaves(mergeWords(mergeWords(catalog(l.code), catalog(l.code, NEARBY_DIR)), catalog(l.code, BACKUP_DIR)) as Tree);
-      const lost = [DIR, NEARBY_DIR, BACKUP_DIR].flatMap((dir) => [...leaves(catalog(l.code, dir)).keys()]).filter((k) => !merged.has(k));
+      const merged = leaves(mergeWords(mergeWords(mergeWords(catalog(l.code), catalog(l.code, NEARBY_DIR)), catalog(l.code, BACKUP_DIR)), catalog(l.code, OWN_CONTENT_DIR)) as Tree);
+      const lost = [DIR, NEARBY_DIR, BACKUP_DIR, OWN_CONTENT_DIR].flatMap((dir) => [...leaves(catalog(l.code, dir)).keys()]).filter((k) => !merged.has(k));
       expect(lost, l.code).toEqual([]);
     }
     for (const file of ['scripts/export-web.mjs', 'metro.config.js']) {
       const source = readFileSync(join(ROOT, file), 'utf8');
       expect(source, file).toContain('mergeWords(words, ');
-      expect(source, file).toContain("'src/nearby/i18n', 'src/backup/i18n'");
+      expect(source, file).toContain("'src/nearby/i18n', 'src/backup/i18n', 'src/ownContent/i18n'");
       expect(source, file).not.toContain('Object.assign(words');
     }
   });
@@ -202,7 +214,8 @@ describe('the catalogs', () => {
     { where: 'src/i18n', dir: DIR, en, enBases, pluralBases: pluralsOf(en) },
     { where: 'src/disguise/i18n', dir: DISGUISE_DIR, en: disguiseEn, enBases: disguiseBases, pluralBases: pluralsOf(disguiseEn) },
     { where: 'src/nearby/i18n', dir: NEARBY_DIR, en: nearbyEn, enBases: nearbyBases, pluralBases: pluralsOf(nearbyEn) },
-    { where: 'src/backup/i18n', dir: BACKUP_DIR, en: backupEn, enBases: backupBases, pluralBases: pluralsOf(backupEn) }
+    { where: 'src/backup/i18n', dir: BACKUP_DIR, en: backupEn, enBases: backupBases, pluralBases: pluralsOf(backupEn) },
+    { where: 'src/ownContent/i18n', dir: OWN_CONTENT_DIR, en: ownContentEn, enBases: ownContentBases, pluralBases: pluralsOf(ownContentEn) }
   ];
   for (const { where, dir, en, enBases, pluralBases } of sources) for (const lang of UI_LANGUAGES.filter((l) => l.code !== 'en')) {
     describe(`${lang.english} (${lang.code}) in ${where}`, () => {

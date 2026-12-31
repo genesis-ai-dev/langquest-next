@@ -6,7 +6,9 @@ import {
   selectFlowSpecs, validateDoc, type AnyEvent, type EventPayloads, type EventSpec, type EventType, type FlowDoc, type MaterialDoc
 } from '@langquest-next/core';
 import { buildOrgFixture } from '../../../packages/core/test/fixtures';
-import { draftChanged, draftFromDoc, draftFromLanguage, flowDocFrom, flowLabel, flowUse, moveStep } from '../src/flows/model';
+import { restoreChecks } from '../src/checks/undo';
+import { flowLabel as mapFlowLabel } from '../src/map/mapModel';
+import { copyFlowSpecs, draftChanged, draftFromDoc, draftFromLanguage, flowDocFrom, flowLabel, flowUse, moveStep } from '../src/flows/model';
 import { holdersOf, PRIVILEGE_INFO, roleRows, scopeName, viewLevelFrom } from '../src/roles/model';
 import { isFiaTerm, matchesTerm, termsInPassage, termSearchWords } from '../src/keyTerms/model';
 import { libraryMaterialLine, libraryQuestions, materialDocFrom, materialItemId, nextFieldId, parseRefLinks, questionCount, questionDrafts, questionSetToReviews, referenceKindName, referenceView, newKindId } from '../src/reference/model';
@@ -83,6 +85,19 @@ describe('review flows', () => {
     expect(use.steps.map((s) => s.kindIds)).toEqual([['peer'], ['final']]);
     p.run(commands(p.state()).saveFlowSteps({ commandId: 'c', steps: [{ kindIds: ['peer'], checkpoint: false }] }));
     expect([flowLabel(flowUse(p.state())), flowUse(p.state()).itemId]).toEqual(['Custom flow', null]);
+  });
+
+  it('names copied checks the same on every screen: the ready-made flow until one is changed, and again after Undo', () => {
+    // Why: the lists of languages said "Standard Bible Flow" and Review flows said "Custom flow" for the same checks.
+    const p = language();
+    const both = () => [flowLabel(flowUse(p.state())), mapFlowLabel(p.state())];
+    p.run(copyFlowSpecs(p.state(), { commandId: 'a', name: 'Quick Check', doc: quick, kinds: [] }));
+    expect(both()).toEqual(['Quick Check', 'Quick Check']);
+    const was = { flow: p.state().flow!.value, steps: deriveFlow(p.state()).steps };
+    p.run(commands(p.state()).saveFlowSteps({ commandId: 'b', steps: [{ kindIds: ['peer'], checkpoint: false }] }));
+    expect(both()).toEqual(['Custom flow', 'Custom flow']);
+    p.run(restoreChecks(p.state(), was, 'undo'));
+    expect(both()).toEqual(['Quick Check', 'Quick Check']);
   });
 
   it('publishes a valid flow document: empty steps dropped, ids kept, kinds carried whole', () => {

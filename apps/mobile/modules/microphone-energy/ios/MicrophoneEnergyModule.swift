@@ -369,13 +369,12 @@ public class MicrophoneEnergyModule: Module {
             switch a {
             case .open(let frames):
                 do {
-                    let url = SegmentWriter.stagingDirectory().appendingPathComponent("chunk_\(UUID().uuidString).wav")
-                    let writer = try SegmentWriter(url: url, sampleRate: Int(sampleRate))
+                    let writer = try openWriter("chunk")
                     let head = ringBuffer.suffix(min(ringBuffer.count, frames)).map { $0.buffer }
                     wavWriteQueue.async { for buffer in head { writer.append(buffer, keepSamples: 0) } }
                     chunkWriter = writer
                 } catch {
-                    sendEvent("onError", ["message": "Could not start recording a part: \(error.localizedDescription)"])
+                    sendEvent("onError", ["message": "Could not start recording a part: \(writeProblem(error))"])
                 }
             case .mark(let from, let to):
                 guard let writer = chunkWriter else { continue }
@@ -387,6 +386,17 @@ public class MicrophoneEnergyModule: Module {
                 chunkWriter = nil
                 if keep { finishChunk(writer) } else { wavWriteQueue.async { writer.discard() } }
             }
+        }
+    }
+
+    /// A new file for a chunk or a take. A write that fails (a full phone) reaches JS as onError at once,
+    /// not when the file ends, so nobody goes on speaking into a file that keeps nothing.
+    private func openWriter(_ kind: String) throws -> SegmentWriter {
+        let url = SegmentWriter.stagingDirectory().appendingPathComponent("\(kind)_\(UUID().uuidString).wav")
+        return try SegmentWriter(url: url, sampleRate: Int(sampleRate)) { [weak self] error in
+            guard let self = self else { return }
+            let message = "Could not save recording (\(url.lastPathComponent)): \(writeProblem(error))"
+            DispatchQueue.main.async { self.sendEvent("onError", ["message": message]) }
         }
     }
 
@@ -446,8 +456,7 @@ public class MicrophoneEnergyModule: Module {
     private func openSegment(headFrames: Int) throws {
         guard isActive else { throw NSError(domain: "MicrophoneEnergy", code: 4, userInfo: nil) }
         if isRecordingSegment { return }
-        let fileURL = SegmentWriter.stagingDirectory().appendingPathComponent("segment_\(UUID().uuidString).wav")
-        let writer = try SegmentWriter(url: fileURL, sampleRate: Int(sampleRate))
+        let writer = try openWriter("segment")
         segmentStartTime = Date().timeIntervalSince1970 * 1000
         let preroll = ringBuffer.suffix(min(ringBuffer.count, headFrames)).map { $0.buffer }
         wavWriteQueue.async { for buffer in preroll { writer.append(buffer, keepSamples: 0) } }
@@ -474,11 +483,22 @@ public class MicrophoneEnergyModule: Module {
     
 }
 
+/// What a failed write says to JS: a full phone says ENOSPC whatever language the phone speaks (recorderFaultModel.ts reads it).
+private func writeProblem(_ error: Error) -> String {
+    let e = error as NSError
+    let cause = (e.userInfo[NSUnderlyingErrorKey] as? NSError) ?? e
+    let full = (e.domain == NSCocoaErrorDomain && e.code == NSFileWriteOutOfSpaceError)
+        || (cause.domain == NSPOSIXErrorDomain && cause.code == Int(ENOSPC))
+    return full ? "ENOSPC: \(e.localizedDescription)" : e.localizedDescription
+}
+
 /**
  * Streams one segment's PCM to a WAV file as buffers arrive. Only the last
  * `keepSamples` stay in memory so a trailing trim (half the pause) is still
  * possible; everything older is already on disk. A long utterance costs
- * disk, not RAM. The first write error is kept and rethrown by finish().
+ * disk, not RAM. The first write error goes to `onFailure` at once and nothing
+ * more is written; what was written before it is kept, and `durationMs` says
+ * how much that is.
  */
 final class SegmentWriter {
     let url: URL
@@ -487,6 +507,7 @@ final class SegmentWriter {
     private var tail: [AVAudioPCMBuffer] = []
     private var tailSamples = 0
     private var samplesWritten = 0
+    private let onFailure: (Error) -> Void
     private var failure: Error?
     private var closed = false
     /// The finished file's length: head, voice and tail.
@@ -506,9 +527,10 @@ final class SegmentWriter {
         return dir
     }
     
-    init(url: URL, sampleRate: Int) throws {
+    init(url: URL, sampleRate: Int, onFailure: @escaping (Error) -> Void) throws {
         self.url = url
         self.sampleRate = sampleRate
+        self.onFailure = onFailure
         guard FileManager.default.createFile(atPath: url.path, contents: nil, attributes: nil) else {
             throw NSError(domain: "MicrophoneEnergy", code: 5, userInfo: [NSLocalizedDescriptionKey: "Could not create \(url.lastPathComponent)"])
         }
@@ -532,10 +554,13 @@ final class SegmentWriter {
         do {
             try handle.write(contentsOf: SegmentWriter.pcm16(buffer, samples: samples))
             samplesWritten += samples
-        } catch { failure = error }
+        } catch {
+            failure = error
+            onFailure(error)
+        }
     }
     
-    /// Flush the tail minus `trimSamples`, patch the header, close.
+    /// Flush the tail minus `trimSamples`, patch the header, close. After a failed write: keep what was written, or delete a file that holds no sound.
     func finish(trimSamples: Int) throws {
         guard !closed else { return }
         closed = true
@@ -548,10 +573,20 @@ final class SegmentWriter {
             remaining -= n
         }
         tail.removeAll()
-        if let error = failure {
+        if failure == nil {
+            try complete()
+        } else if samplesWritten == 0 {
             try? FileManager.default.removeItem(at: url)
-            throw error
+        } else {
+            // JS cuts parts by the file's length (wavModel.ts), so a header a full phone cannot patch loses nothing.
+            do {
+                try handle.truncate(atOffset: UInt64(44 + samplesWritten * 2))
+                try complete()
+            } catch {}
         }
+    }
+    
+    private func complete() throws {
         try handle.seek(toOffset: 0)
         try SegmentWriter.writeWAVHeader(fileHandle: handle, dataSize: Int64(samplesWritten * 2), sampleRate: sampleRate, channels: 1, bitsPerSample: 16)
         try handle.synchronize()

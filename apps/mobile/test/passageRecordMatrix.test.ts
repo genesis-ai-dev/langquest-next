@@ -236,7 +236,7 @@ describe('the passage record, per role (05-passage-record.md)', () => {
       expect(r.else.sub, who).toBe(`${labelOf('P-NEW')} · Record`);
       const all = r.else.options.join('\n');
       const asks = !['REV', 'VIEW'].includes(who);
-      expect(all.includes('Someone else should do this Ask a person on the team, or someone outside by WhatsApp or text'), who).toBe(asks);
+      expect(all.includes('Someone else should do this Ask a person on the team'), who).toBe(asks);
       for (const gone of ['We already did this', 'Not now', 'Record a new version']) expect(all, `${who}: ${gone}`).not.toContain(gone);
       // Add a note and Say it instead come with the note privilege.
       expect(r.else.note, who).toBe(who !== 'VIEW');

@@ -4,13 +4,16 @@ import {
   alertsFor, fieldReport,
   type AlertLevel, type LanguageReport, type LanguageRow, type PaceBand, type PassageWork, type RecencyBand, type TargetScope
 } from '@langquest-next/core';
-import { t } from '../src/i18n';
+import th from '../src/i18n/th.json';
+import bn from '../src/i18n/bn.json';
+import zhHans from '../src/i18n/zh-Hans.json';
+import { addCatalog, showLanguage, t } from '../src/i18n';
 import {
   bottleneckText, LEVEL_TONE, levelCount, levelLabel, milestoneText, PACE_TONE, paceAdvice, paceLabel, recencyAdvice, recencyDaysLabel, recencyLabel,
   RECENCY_TONE, scopeLabel, scopeShort, stageName, WORK_TONE, workLabel
 } from '../src/reports/labels';
 import { ago, bookOf, dateTime, dayYear, longDay, monthName, monthShort, partOf, shortDate, signed, utc, utcTime, weekday } from '../src/reports/format';
-import { alertText, fieldReportText, fieldTitle, openAlerts, SECTIONS, sectionHelp, sectionLabel } from '../src/reports/sectionsModel';
+import { alertText, fieldRange, fieldReportText, fieldTitle, openAlerts, SECTIONS, sectionHelp, sectionLabel } from '../src/reports/sectionsModel';
 
 const WORK: PassageWork[] = ['not_started', 'drafting', 'in_review', 'feedback', 'done'];
 const RECENCY: RecencyBand[] = ['active', 'check_in', 'reminder', 'four_weeks', 'five_weeks', 'inactive', 'not_started'];
@@ -147,6 +150,38 @@ describe('the field report, as text to paste', () => {
     const fr = fieldReport([row(quiet)], 'week', NOW);
     expect(fr.wentQuiet).toHaveLength(1);
     expect(fieldReportText(fr, 'O')).toContain(t('reports.fieldText.wentQuiet', { names: 'Mursi' }));
+  });
+});
+
+describe('the field report\'s year, in each language\'s own calendar and digits (LAN-670)', () => {
+  const JAN = Date.parse('2026-01-05T09:00:00Z');
+  const said = (code: 'th' | 'bn' | 'zh-Hans' | 'en', catalog: object | null) => {
+    if (catalog) addCatalog(code, catalog);
+    showLanguage(code);
+    try {
+      const year = fieldReport([], 'ytd', NOW);
+      return { range: fieldRange(fieldReport([], 'week', JAN), JAN), title: fieldTitle(year), copied: fieldReportText(year, 'O').split('\n').slice(0, 2).join('\n') };
+    } finally { showLanguage('en'); }
+  };
+
+  it('is the year of the dates beside it', () => {
+    expect(said('th', th).range).toBe('30 ธ.ค. – 5 ม.ค., 2569 · ณ 5 ม.ค. 2569, 09:00 UTC');
+    expect(said('th', th).title).toBe('ปี 2569 จนถึงตอนนี้');
+    expect(said('bn', bn).range).toMatch(/, ২০২৬ · .*২০২৬/);
+    expect(said('bn', bn).title).toBe('২০২৬ এ পর্যন্ত');
+    // Chinese has 年 in its own words: Intl's is not said a second time.
+    expect(said('zh-Hans', zhHans).range).toMatch(/^2026年 /);
+    expect(said('zh-Hans', zhHans).title).toBe('2026年至今');
+    expect(said('en', null).range).toBe('Dec 30 – Jan 5, 2026 · as of Jan 5, 2026, 09:00 UTC');
+    expect(said('en', null).title).toBe('2026 so far');
+  });
+
+  it('stays the ISO year in the copied text, whose days are ISO days', () => {
+    for (const [code, words] of [['th', th], ['bn', bn], ['zh-Hans', zhHans], ['en', null]] as const) {
+      const { copied } = said(code, words);
+      expect(copied).toContain('2026-01-01');
+      expect(copied.split('\n')[0]).toContain('2026');
+    }
   });
 });
 

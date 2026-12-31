@@ -17,6 +17,7 @@ import { useStudyGuideSet } from './useStudyGuides';
 import { setStudyWanted, STUDY_FILES_OFFLINE, studyUrls } from './studyFiles';
 import { guideStoredFiles, setGuideFilesWanted, type GuideFile } from './guideFilesAhead';
 import { wishListWhole } from './prefetchModel';
+import { saveStudyUnits } from './studyUnits';
 import { useSlowly } from '../ui/useSlowly';
 import { useKeptCounted } from '../sync/useKeptOffline';
 import { useVideosAhead } from './videosAhead';
@@ -127,6 +128,7 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
     // then it may have one, and its study files are not counted as here (decisions.md 166).
     setStudyWanted(next, online, { orgId, languageId }, lookedUp, complete);
     setGuideFilesWanted(stored, online, orgId, { orgId, languageId }, complete);
+    if (complete && orgId && languageId) saveStudyUnits(orgId, languageId, next, stored);
   }, [guides, chosen, includes, lookedUp, online, orgId, languageId, complete, videos.byUnit, wordFiles, pictureFiles, helpUnits.length, sharedFiles]);
   return (
     <>

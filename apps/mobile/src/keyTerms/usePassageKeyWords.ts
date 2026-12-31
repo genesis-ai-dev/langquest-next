@@ -13,6 +13,7 @@ import { useKeyWordLists } from './useKeyWordLists';
 export interface PassageKeyWords {
   /** The lists the open language uses. */
   lists: KeyWordList[];
+  languages: string[];
   /** The lists' words on the passage, first verse first; without the team's own unless `includeOwn`. */
   words: WordHere[];
   /** The team's words that a list places on the passage (they show with the team's words). */
@@ -32,7 +33,7 @@ export function usePassageKeyWords(ctx: Ctx, unitId: string | null | undefined, 
   includeOwn?: boolean;
 } = {}): PassageKeyWords {
   const state = ctx.language.state;
-  const { lists, versificationOf, loading } = useKeyWordLists(ctx);
+  const { lists, languages, versificationOf, loading } = useKeyWordLists(ctx);
   const templateHash = state?.template?.value.docHash;
   const docs = useLibraryDocs(ctx.language.orgId, [templateHash]);
   const template = docs.get<TemplateDoc>(templateHash);
@@ -55,5 +56,5 @@ export function usePassageKeyWords(ctx: Ctx, unitId: string | null | undefined, 
     const split = splitOwn(all, own);
     return includeOwn ? { words: all, own: split.own } : split;
   }, [unitId, lists, range, numbering, versificationOf, rows, rowsLanguage, own, includeOwn]);
-  return { lists, words: found.words, own: found.own, loading: loading || (!!templateHash && !template) };
+  return { lists, languages, words: found.words, own: found.own, loading: loading || (!!templateHash && !template) };
 }

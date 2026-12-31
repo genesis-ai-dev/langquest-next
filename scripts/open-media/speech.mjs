@@ -13,20 +13,23 @@ export const episodeId = (key) => key.replace(/[^a-zA-Z0-9-]+/g, '_');
 export const sourceUrl = (id) =>
   'https://translation-podcasts.empty-hill-6049.workers.dev/audio/' + id + '.m4a';
 
-async function prepare(dir, [key, , , duration]) {
-  const id = episodeId(key);
+async function prepare(dir, [key, , , duration], local) {
+  const id = local ? key : episodeId(key);
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw Error('Invalid recording id');
+  const src = join(dir, id + '.source.m4a');
   const meta = join(dir, id + '.json');
   if (existsSync(meta)) {
     const m = JSON.parse(readFileSync(meta));
-    if (m.id !== id || !/^[0-9a-f]{64}$/.test(m.hash) || m.duration !== duration ||
+    if ((local && m.original !== sha(readFileSync(src))) || m.id !== id || !/^[0-9a-f]{64}$/.test(m.hash) || m.duration !== duration ||
         sha(readFileSync(join(dir, m.hash + '.m4a'))) !== m.hash) throw Error('Stale copy ' + id);
     return;
   }
   const temp = join(dir, id + '.part.m4a');
-  const src = join(dir, id + '.source.m4a');
-  const { stdout } = await run('curl', ['-q', '-sSf', '--max-time', '120',
+  if (!local) {
+    const { stdout } = await run('curl', ['-q', '-sSf', '--max-time', '120',
     '--max-filesize', '24000000', '--output', src, '-w', '%{http_code}', sourceUrl(id)]);
-  if (stdout !== '200') throw Error('Source HTTP ' + stdout);
+    if (stdout !== '200') throw Error('Source HTTP ' + stdout);
+  }
   const original = readFileSync(src);
   if (original.toString('ascii', 4, 8) !== 'ftyp') throw Error('Wrong source type');
   await run('ffmpeg', ['-v', 'error', '-xerror', '-y', '-nostdin', '-protocol_whitelist', 'file',
@@ -46,8 +49,12 @@ async function prepare(dir, [key, , , duration]) {
 }
 
 async function main(catalog, dir) {
-  const { audio } = JSON.parse(readFileSync(catalog));
-  const rows = [...audio.overviews, ...audio.passages, ...audio.topics];
+  const { audio, episodes } = JSON.parse(readFileSync(catalog));
+  // Additional languages bring their source recordings alongside the
+  // profile. Never fetch an arbitrary publisher URL with local authority.
+  const rows = audio ? [...audio.overviews, ...audio.passages, ...audio.topics]
+    : episodes.filter(e => e.variants?.some(v => v.type === 'audio/mp4' && v.role === 'original'))
+      .map(e => [e.id, null, null, e.seconds]);
   if (new Set(rows.map(([key]) => episodeId(key))).size !== rows.length) throw Error('Duplicate episode');
   mkdirSync(dir, { recursive: true });
   let next = 0, done = 0, failed = 0, stop = false;
@@ -55,7 +62,7 @@ async function main(catalog, dir) {
     while (next < rows.length && !stop) {
       const row = rows[next++];
       try {
-        await prepare(dir, row);
+        await prepare(dir, row, !audio);
         if (++done % 100 === 0) console.log(done, 'of', rows.length);
       } catch (e) {
         console.error(episodeId(row[0]), e.message.slice(-180));

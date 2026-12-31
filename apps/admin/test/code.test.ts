@@ -57,6 +57,11 @@ describe('the web app and automatic jobs (pageCode.ts)', () => {
     expect(v.counts).toEqual({ fail: 1, part: 1, run: 1, ok: 1, off: 0 });
   });
 
+  it('points to Tutorial videos for a filming where only videos failed or were held', () => {
+    const v = logic.codeView(code({ runs: [{ ...run('tutorials', 'tutorials.yml', 'completed', 'failure'), films: true }] }), NOW);
+    expect(v.jobs[0]).toMatchObject({ s: 'part', result: 'Failed', note: 'Tutorial videos says which videos failed or were held, and why.' });
+  });
+
   it('has a plain name for each workflow in the repository', async () => {
     const { readdirSync } = await import('node:fs');
     const files = readdirSync(pathBeside('../../../.github/workflows/', import.meta.url)).filter((f) => f.endsWith('.yml'));

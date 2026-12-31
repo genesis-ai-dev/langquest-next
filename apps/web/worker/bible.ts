@@ -389,7 +389,7 @@ class BibleBrain {
         return { body: { rows }, maxAge: 3600 };
       }
       case 'audio': {
-        const a = await this.audio(route.fileset, route.book, route.chapter);
+        const a = await this.audio(route.fileset, route.book, route.chapter, q.get('offline') === '1');
         return { body: a, maxAge: Math.max(0, Math.min(3600, Math.floor((Date.parse(a.expiresAt) - this.now()) / 1000) - 3600)) };
       }
       case 'audioSizes': return { body: { chapters: await this.audioSizes(route.fileset, route.book) }, maxAge: 3600 };
@@ -404,7 +404,7 @@ class BibleBrain {
    * fileset FCBH lets us download, and nothing is kept on the way.
    */
   async file(fileset: string, book: string, chapter: number): Promise<Response> {
-    const a = await this.audio(fileset, book, chapter);
+    const a = await this.audio(fileset, book, chapter, true);
     if (!a.offline) throw new Answer(403, 'This Bible can be heard here, but not kept.');
     return passAudioThrough(this.fetchImpl, a.url);
   }
@@ -710,25 +710,36 @@ class BibleBrain {
     return { chapter: 1, verses: verses.length, bytes: new TextEncoder().encode(JSON.stringify({ verses })).length };
   }
 
-  private audio(fileset: string, book: string, chapter: number) {
+  /**
+   * A chapter's audio link. `keep`: the caller asks in order to keep the file (`?offline=1`, the `file` route), and a
+   * phone told `offline: false` deletes every chapter it kept of the fileset. So such a caller hears it only when
+   * Bible Brain refuses (401/403); a `/download` that failed, or has not got the chapter, is an error (LAN-607).
+   * Whoever only listens gets the streaming link either way.
+   */
+  private audio(fileset: string, book: string, chapter: number, keep: boolean) {
     type Audio = { url: string; durationMs?: number; bytes?: number; expiresAt: string; offline: boolean };
     // A streaming-only link is kept no longer than the refusal behind it, so a phone hears soon that it may keep it.
-    const ttl = (a: Audio) => Math.min(a.offline ? AUDIO_TTL : REFUSED_TTL, Math.floor((Date.parse(a.expiresAt) - this.now()) / 1000) - 3600);
+    // One given because /download failed is not kept: the next phone that asks to keep the chapter would read it as a refusal.
+    let refused = false;
+    const ttl = (a: Audio) => (!a.offline && !refused ? 0 : Math.min(a.offline ? AUDIO_TTL : REFUSED_TTL, Math.floor((Date.parse(a.expiresAt) - this.now()) / 1000) - 3600));
     return this.cached<Audio>(`audio/${fileset}/${book}/${chapter}`, ttl, async () => {
       const path = `${encodeURIComponent(fileset)}/${book}/${chapter}`;
       let row: Record<string, unknown> | undefined;
       let offline = false;
       // Whether /download is allowed is learnt from the request itself the first time.
       const known = await this.knownOffline(fileset);
-      if (known !== false) {
+      refused = known === false;
+      if (!refused) {
         const r = await this.dbp(`/download/${path}`);
         if (r.status === 200) {
           row = arr((r.body as { data?: unknown })?.data)[0];
           offline = true;
           if (known === undefined) await this.rememberOffline(fileset, true);
         } else if (r.status === 401 || r.status === 403) {
+          refused = true;
           await this.rememberOffline(fileset, false);
         }
+        if (keep && !row && !refused) throw r.status === 200 || r.status === 404 ? notFound('Bible Brain has no audio to keep for this chapter.') : upstreamFailed();
       }
       if (!row) {
         offline = false;

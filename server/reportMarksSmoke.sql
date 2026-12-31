@@ -1,7 +1,7 @@
 -- Staff marks on reports and contact emails, Turn into an issue, and the watch reading the emails (migration
 -- 20261221170000_report_marks.sql, docs/decisions/2026-12-21-staff-mark-reports-and-emails-and-the-watch-reads-emails.md):
 -- a mark is the newest row and sets a report's Seen and Done; the watch hands an email without its sender and with
--- addresses and phone numbers out, and stops once staff resolve it or an issue holds it; Turn into an issue keeps the
+-- every word we do not know hidden, and stops once staff resolve it or an issue holds it; Turn into an issue keeps the
 -- issue as the watch keeps one, which the fix team then takes first; the dashboard reads each mark; and nobody signed
 -- in reads or writes a mark. Run by `npm run db:test`. Every write rolls back.
 \set ON_ERROR_STOP on
@@ -16,7 +16,7 @@ begin
   insert into diag.feedback (id, profile_id, kind, body, install_id) values (fb, 'marks-smoke-person', 'idea', 'Add a dark mode', 'inst-marks-1');
   insert into ops.contact_emails (mailbox, uid_validity, uid, received_at, sender_name, sender_email, subject, body)
     values ('contact@langquest.org', 1, 9101, now() - interval '1 hour', 'Ana Sender', 'ana@example.org', 'The app crashes',
-            'Every time I tap Record it closes. Call me on +1 555 123 4567 or write to ana@example.org.')
+            E'Every time I tap Record it closes. Call me on +1 555 123 4567 or write to ana@example.org.\nThanks, ana\nAna Sender, 0712 345 678')
     returning id into mail;
   insert into ops.contact_emails (mailbox, uid_validity, uid, received_at, sender_email, subject, body)
     values ('contact@langquest.org', 1, 9102, now() - interval '2 hours', 'noreply-dmarc@google.com', 'Report domain: langquest.org', 'A report')
@@ -28,8 +28,9 @@ begin
   assert item is not null, 'the watch hands the email';
   assert item->>'family' = 'email' and (item->>'people')::int = 1, 'one person sent it';
   assert item->'email'->>'subject' = 'The app crashes', 'with its subject';
-  assert item::text not like '%ana@example.org%' and item::text not like '%Ana Sender%' and item::text not like '%555 123%', 'never who sent it, addresses and numbers out';
-  assert item->'email'->>'body' like '%[email]%' and item->'email'->>'body' like '%[number]%', 'the text says where they were';
+  assert item::text not like '%@%' and item::text !~* '\m(ana|sender)\M' and item::text !~ '555|0712|345', 'never who sent it: no address, no number, no signature (LAN-659): ' || (item->'email')::text;
+  assert item->'email'->>'body' = E'Every time I tap Record it closes. Call me on [hidden] or write to [hidden]\nThanks, [hidden]\n[hidden]', 'the rest of the text stays: ' || (item->'email'->>'body');
+  assert (select m.body = item->'email'->>'body' and m.subject = 'The app crashes' from masked.contact_emails m where m.id = mail), 'a read-only login reads the same words';
 
   -- A mark: the newest row wins, a report's Seen and Done follow it, and Open undoes Done.
   assert public.ops_report_mark('report', fb::text, 'in_progress', 'staff-1') = 'marked', 'marks a report';
@@ -54,7 +55,7 @@ begin
 
   -- Turn into an issue: what the issue may say (masked, no sender), then the issue kept as the watch keeps one.
   v := public.ops_report_for_issue('email', mail::text);
-  assert v->>'subject' = 'The app crashes' and v->>'text' like '%[email]%' and v::text not like '%ana@example.org%', 'the issue gets the text masked';
+  assert v->>'subject' = 'The app crashes' and v->>'text' like '%[hidden]%' and v::text not like '%@example.org%' and v::text !~* '\m(ana|sender)\M' and v::text !~ '0712|345 678', 'the issue holds no address, number or signature';
   assert v->>'issue' is null, 'in no issue yet';
   assert public.ops_report_for_issue('report', '0f000000-0000-4000-8000-0000000000ff') is null, 'nothing for no report';
   assert public.ops_report_filed('email', mail::text, 'LAN-9101', 'https://linear.app/frontierrandd/issue/LAN-9101', 'The app crashes') = 'filed', 'keeps the issue';
