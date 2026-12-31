@@ -630,16 +630,16 @@ merge" with what the check found. A developer can also start a check of every
 open item, with no merge: is it still a problem now? (`linear-sync.yml`, mode
 `recheck-all`; docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md,
 docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
-The watch reads that state like any other, below.
+The watch's rows follow that state like any other, below.
 
-**Closed in Linear stays closed.** Every run reads the state of each issue
-the watch filed or commented on (180 days back) and sends what changed. An
-issue closed in Linear (Live, Canceled or Duplicate; not Outage, which says
-a deploy failed) closes its kinds too: they become already fixed, with the
-pull request linked on the issue (the newest) or the merge on main that
-names it, and a problem sent from help mode about it is marked done. An
-issue opened again in Linear is open for the watch again. A fixed kind, by
-Claude or by Linear, comes back only for people who hit it more than a day
+**Closed stays closed.** The issues list (`ops.issues`) says how each issue
+is, and the watch's rows follow it in the same transaction
+(`docs/dashboard-truth.md`, One issues list). An issue that closes (Live,
+Canceled or Duplicate; not Outage, which says a deploy failed) closes its
+kinds too: they become already fixed, with the newest merge on main that is
+for the issue, and a problem sent from help mode about it is marked done. An
+issue opened again is open for the watch again. A fixed kind, by
+Claude or by its issue, comes back only for people who hit it more than a day
 after the fix (time for browsers to reload and phones to take the update),
 at least twice as many as when it was last looked at and at least two. A
 close counts the people from 0 again, so two people bring a closed kind

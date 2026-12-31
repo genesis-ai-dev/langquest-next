@@ -2,12 +2,34 @@
 
 Kind: reference
 
-Caleb Koster, with Claude, 2026-12-31. The part about pull requests is built; each part below says its state.
+Caleb Koster, with Claude, 2026-12-31. Two parts are built; each part below says its state.
 
 What the pages of the ops dashboard say about issues, fixes and pull requests comes from facts that are
 kept once, and from one rule that reads them. The reason and the choices are in
 [the decision](./decisions/2026-12-31-one-list-and-one-rule-for-the-dashboard.md). What each page shows is in
 [admin.md](./admin.md); the process that the agents follow is in [stage-map.md](./stage-map.md).
+
+## One issues list
+
+State: built.
+
+`ops.issues` says how an issue is: its state, title and priority, and whether it is closed
+(`ops.issue_closed()`: Live, Canceled or Duplicate, never Outage) or in the bin. Nothing else says it on its own.
+
+| What | How it stays true |
+| --- | --- |
+| The watch's kinds (`ops.user_issues`: `issue_state`, `verdict`, `closed_at`, `fixed_by`, `title`) | The trigger `ops.issue_follow` on `ops.issues` writes them in the transaction that changes the issue. A row that is made or written about an issue takes what the list says (`ops.user_issue_as_listed`). |
+| The problems of the tutorial videos (`ops.tutorial_suggestions.issue_closed_at`) | The same trigger. A problem that ended (refused, no change needed, gone) stays ended when somebody opens its issue again. |
+| What the fix team takes next (`ops_user_issue_order`, `_untried`, `_plans_due`, `ops_research_waiting`) | Asks the view `ops.issues_open`, and takes the priority from the list. |
+
+So a close on a card, by an agent or by a merge is on every page at the next read, and a job never sends
+a state. `fixed_by` is the newest merge into main that is for the issue (`branch`, `title` or `fixes`,
+below) since it was last opened again.
+
+No code calls `ops_user_issue_states()` or `ops_user_issue_priorities_done()` any more, and
+`ops.user_issue_priorities` is not read. They stay, with their data, until a person says that they can go.
+
+Tests: `server/oneIssueListSmoke.sql`, `server/userIssuesSmoke.sql`.
 
 ## Pull requests in the database
 
@@ -48,6 +70,8 @@ went, the merge started, the checks failed or passed. Each change is said once.
 | `fixes` | "Fixes LAN-12 and LAN-13" in the text (also fix, finish, close, resolve) | yes |
 | `part` | "Part of LAN-12" in the text | no, the issue needs more |
 | `named` | LAN-12 elsewhere in the text | no, only a mention |
+
+A pull request whose base is not main (a copy onto a release branch) is no issue's fix.
 
 **The webhook** is set by hand once, by an administrator of the repository
 (https://github.com/genesis-ai-dev/langquest-next/settings/hooks): the address

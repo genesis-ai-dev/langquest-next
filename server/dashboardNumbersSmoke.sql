@@ -56,7 +56,11 @@ reset role;
 
 -- One arrived: what failed before it no longer counts. And two issues whose state the watch did not read again.
 insert into diag.job_runs (job, started_at, ms, outcome, n) values ('push_delivery', now() - interval '1 hour', 1, 'partial', '{"sent": 1, "receipts": 3, "receiptErrors": 1}');
+-- The list's trigger keeps each row as its issue is (server/oneIssueListSmoke.sql), so it is off for this one: the check
+-- finds a row that says another thing, whatever made it so.
+alter table ops.user_issues disable trigger user_issue_as_listed;
 update ops.user_issues set verdict = 'filed', closed_at = null, fixed_at = null where key in ('error:numbers-7', 'error:numbers-8');
+alter table ops.user_issues enable trigger user_issue_as_listed;
 update ops.issues set updated_at = now() where number = (select n + 8 from made);
 set local role diag_reader;
 do $$

@@ -676,9 +676,10 @@ High) and what people sent (unless it is Low), at most one in a run (`filmsToTak
 Issues of the same urgency keep the Worker's order: what a person sent, then a
 failure that came back, then the strategist's plan, then the most people of one of its kinds in 7
 days, then how many kinds point to it, then how many places the research found
-with the same mistake, then times, then the oldest. Each run reads each open
-issue's priority with its state (`ops.user_issue_priorities`), so a developer
-who changes a priority on the Issues page changes the order at the next run.
+with the same mistake, then times, then the oldest. The order
+is asked of the issues list itself (`ops.issues`), so a developer who changes a
+priority on the Issues page changes the order at the next run, and an issue of
+the research comes back at its time as each other one does.
 The run that files new issues reads the order again after it files them, so a
 new urgent issue goes first at once. The job log says each issue's place and why. The Overview's
 "On its way" shows the next run's issues in this order with the same why

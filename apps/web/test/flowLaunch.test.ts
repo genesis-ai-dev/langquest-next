@@ -163,7 +163,7 @@ describe('what the object asks of the world', () => {
   it('moves an issue with the same calls as its card, and writes it in the log of actions', async () => {
     const log: string[] = [];
     const deps = (answer: string) => ({
-      instructIssue: async (...args: string[]) => { log.push(args.join(' ')); return answer; }, closeIssue: async () => 'Canceled', keepIssueStates: async () => 1,
+      instructIssue: async (...args: string[]) => { log.push(args.join(' ')); return answer; }, closeIssue: async () => 'Canceled',
       record: async (row: { action: string; target: string; result: string; detail?: string }) => { log.push(`${row.action} ${row.target} ${row.result} ${row.detail}`); }, now: () => 0
     });
     const move = { issue: 'LAN-1', stage: 'fix', why: '' };

@@ -194,7 +194,7 @@ describe('the lead\'s report', () => {
 });
 
 describe('the day\'s report for the Worker', () => {
-  const base = { sha: 'a'.repeat(40), runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/12', looked: [], grew: [], states: [] };
+  const base = { sha: 'a'.repeat(40), runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/12', looked: [], grew: [] };
 
   it('reads the time and turns from the session, and nothing from a broken file', () => {
     expect(sessionOf(JSON.stringify([{ type: 'system' }, { type: 'result', duration_ms: 1_234_000, num_turns: 41 }]))).toEqual({ minutes: 20.6, turns: 41 });

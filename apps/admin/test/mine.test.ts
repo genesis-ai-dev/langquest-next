@@ -37,11 +37,11 @@ function page() {
     let udata = null;
     const userIssuesData = () => udata;
     const reread = async (parts) => { posts.push({ reread: parts }); };
-    return { loadMine, openMine, closeMine, claimTag, claimButton, closeButton, syncIssueStates, issues: (d) => { udata = d; }, set: (m) => { MINE = m; }, redrawn: () => redrawn };
+    return { loadMine, openMine, closeMine, claimTag, claimButton, closeButton, issues: (d) => { udata = d; }, set: (m) => { MINE = m; }, redrawn: () => redrawn };
   `)(els, posts, api) as {
     loadMine: () => Promise<void>; openMine: () => void; closeMine: () => void;
     claimTag: (issue: string) => string; claimButton: (issue: string, closed?: boolean) => string; set: (m: Mine | null) => void; redrawn: () => number;
-    closeButton: (issue: string, closed?: boolean) => string; syncIssueStates: () => Promise<void>; issues: (d: Row | null) => void;
+    closeButton: (issue: string, closed?: boolean) => string; issues: (d: Row | null) => void;
   };
   return { ...fns, els, posts, api };
 }
@@ -149,7 +149,7 @@ describe('a claim on an issue', () => {
   });
 });
 
-describe('Close on an issue card, and the states in Linear at once (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
+describe('Close on an issue card (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
   it('offers done or no fix needed on an open issue, and nothing on a closed one', () => {
     const p = page();
     const html = p.closeButton('LAN-327');
@@ -158,18 +158,5 @@ describe('Close on an issue card, and the states in Linear at once (docs/decisio
     expect(html).toContain('data-close="LAN-327" data-close-as="canceled">Canceled: no fix is needed</button>');
     expect(p.closeButton('LAN-327', true)).toBe('');
     expect(p.closeButton('')).toBe('');
-  });
-
-  it('asks the Worker for the open issues\' states at most each 2 minutes, and reads the issues again after a change', async () => {
-    const p = page();
-    p.posts.length = 0;
-    p.api.visible = true;
-    p.els.board!.hidden = false;
-    p.issues({ issues: [{ issue: 'LAN-327', closedAt: null }, { issue: 'LAN-9', closedAt: '2026-11-20T00:00:00Z' }, { issue: 'LAN-327', closedAt: null }] });
-    p.api.result = 'changed:2';
-    await p.syncIssueStates();
-    expect(p.posts).toEqual([{ kind: 'issue-states', issues: ['LAN-327'] }, { reread: ['ops'] }]);
-    await p.syncIssueStates();
-    expect(p.posts).toHaveLength(2);
   });
 });

@@ -17,11 +17,10 @@ import { RUN_REPO, startRun, type RunStart } from './startRun';
 export type FlowAnswer = { ok: true; launch: ReturnType<typeof launchFor> } | { ok: false; status: number; error: string };
 
 /** One move, with the same call as the button on the issue's card, and in the log of actions under the same name. */
-export async function moveIssue(deps: Pick<ActionDeps, 'instructIssue' | 'closeIssue' | 'keepIssueStates' | 'record' | 'now'>, move: FlowMove, by: string): Promise<{ ok: boolean; said: string }> {
+export async function moveIssue(deps: Pick<ActionDeps, 'instructIssue' | 'closeIssue' | 'record'>, move: FlowMove, by: string): Promise<{ ok: boolean; said: string }> {
   const note = (action: string, ok: boolean, detail: string) => deps.record({ profileId: by, action, target: move.issue, result: ok ? 'ok' : 'refused', detail: `flow:${detail}`.slice(0, 80) });
   if (move.does === 'closes') {
     const state = await deps.closeIssue(move.issue, 'canceled');
-    if (state) await deps.keepIssueStates([{ issue: move.issue, state, closed: true, closedAt: new Date(deps.now()).toISOString(), fixedBy: null }]);
     await note('issue_close', !!state, state ?? 'not_set_up');
     return state ? { ok: true, said: 'closed' } : { ok: false, said: 'It is still open. Close it on its card.' };
   }

@@ -50,8 +50,6 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       return op === 'new' ? { issue: 'LAN-580', number: 580 } : op === 'comment' ? 'c0000000-0000-4000-8000-000000000001' : { issue: p['issue'], state: p['state'] ?? 'Todo' };
     },
     closeIssue: async (issue, as) => { done.push(`close ${issue} ${as}`); return as === 'completed' ? 'Live' : 'Canceled'; },
-    issueStates: async (issues) => { done.push(`states ${issues.join(',')}`); return issues.map((issue) => ({ issue, state: 'Live', closed: true, closedAt: '2026-10-28T08:00:00Z', fixedBy: 700 })); },
-    keepIssueStates: async (states) => { done.push(`keep ${states.map((x) => x.issue + ':' + x.state).join(',')}`); return states.length; },
     issueInfo: async (issues) => { done.push(`info ${issues.join(',')}`); return issues.map((issue) => ({ issue, title: 'The v2 import failed', createdAt: '2026-11-17T22:34:00Z', state: 'Live', closed: true })); },
     removeLesson: async (id, by) => { done.push(`lesson off ${id} by ${by}`); return id === LESSON; },
     claimIssue: async (issue, claim, by) => {
@@ -790,7 +788,7 @@ describe('the Issues page files, comments on and changes issues by the person\'s
     }
   });
 
-  it('files a new issue, comments and changes one as the person, keeps a new state on the dashboard, and logs each', async () => {
+  it('files a new issue, comments and changes one as the person, and logs each', async () => {
     const d = deps();
     expect(await act(d, 'aal2', { kind: 'issue-new', title: 'Record closes the app', description: 'd', priority: 2 })).toEqual({ ok: true, result: 'LAN-580' });
     expect(await act(d, 'aal2', { kind: 'issue-comment', issue: 'LAN-12', body: 'Seen again.' })).toEqual({ ok: true, result: 'ok' });
@@ -798,8 +796,7 @@ describe('the Issues page files, comments on and changes issues by the person\'s
     expect(d.done).toEqual([
       `staff new {"title":"Record closes the app","description":"d","priority":2,"labels":[],"assignee":null} by ${VIEWER}`,
       `staff comment {"issue":"LAN-12","body":"Seen again."} by ${VIEWER}`,
-      `staff change {"issue":"LAN-12","state":"Canceled"} by ${VIEWER}`,
-      'keep LAN-12:Canceled'
+      `staff change {"issue":"LAN-12","state":"Canceled"} by ${VIEWER}`
     ]);
     expect(d.rows).toEqual([
       { profileId: VIEWER, action: 'issue_new', target: 'new issue', result: 'ok', detail: 'LAN-580' },
@@ -818,21 +815,23 @@ describe('the Issues page files, comments on and changes issues by the person\'s
   });
 });
 
-describe('an issue closed from its card, and its state on the dashboard at once (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
+describe('an issue closed from its card (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
   it('takes an issue and done or no fix needed, and at most 100 issues to read', () => {
     expect(parseAction({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' })).toEqual({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' });
     expect(parseAction({ kind: 'issue-close', issue: 'LAN-327', as: 'canceled' })).toEqual({ kind: 'issue-close', issue: 'LAN-327', as: 'canceled' });
-    expect(parseAction({ kind: 'issue-states', issues: ['LAN-1', 'LAN-1', 'LAN-2'] })).toEqual({ kind: 'issue-states', issues: ['LAN-1', 'LAN-2'] });
-    for (const bad of [{ kind: 'issue-close', issue: 'LAN-327', as: 'deleted' }, { kind: 'issue-close', issue: 'lan-327', as: 'completed' }, { kind: 'issue-states', issues: [] },
-      { kind: 'issue-states', issues: ['LAN-1; drop'] }, { kind: 'issue-states', issues: Array.from({ length: 101 }, (_, i) => 'LAN-' + (i + 1)) }]) {
+    expect(parseAction({ kind: 'issue-info', issues: ['LAN-1', 'LAN-1', 'LAN-2'] })).toEqual({ kind: 'issue-info', issues: ['LAN-1', 'LAN-2'] });
+    // The timed copy of the states is gone: a page of before still asks for it, and gets a no (2026-12-31).
+    expect(parseAction({ kind: 'issue-states', issues: ['LAN-1'] })).toBeNull();
+    for (const bad of [{ kind: 'issue-close', issue: 'LAN-327', as: 'deleted' }, { kind: 'issue-close', issue: 'lan-327', as: 'completed' }, { kind: 'issue-info', issues: [] },
+      { kind: 'issue-info', issues: ['LAN-1; drop'] }, { kind: 'issue-info', issues: Array.from({ length: 101 }, (_, i) => 'LAN-' + (i + 1)) }]) {
       expect(parseAction(bad), JSON.stringify(bad)).toBeNull();
     }
   });
 
-  it('closes the issue in Linear, keeps the close on the dashboard at once, and logs it', async () => {
+  it('closes the issue, and logs it', async () => {
     const d = deps();
     expect(await act(d, 'aal2', { kind: 'issue-close', issue: 'LAN-327', as: 'completed' })).toEqual({ ok: true, result: 'Live' });
-    expect(d.done).toEqual(['close LAN-327 completed', 'keep LAN-327:Live']);
+    expect(d.done).toEqual(['close LAN-327 completed']);
     expect(d.rows).toEqual([{ profileId: VIEWER, action: 'issue_close', target: 'LAN-327', result: 'ok', detail: 'state:Live' }]);
     expect(await act(deps(), 'aal1', { kind: 'issue-close', issue: 'LAN-327', as: 'completed' })).toMatchObject({ ok: false, status: 403 });
   });
@@ -844,16 +843,6 @@ describe('an issue closed from its card, and its state on the dashboard at once 
     const d = deps({ closeIssue: async () => { throw new IssueError('not_found'); } });
     expect(await act(d, 'aal2', { kind: 'issue-close', issue: 'LAN-9999', as: 'canceled' })).toMatchObject({ ok: false, status: 502, error: 'It did not work (issues_not_found).' });
     expect(d.done).toEqual([]);
-  });
-
-  it('reads the open issues\' states and logs only a change', async () => {
-    const d = deps();
-    expect(await act(d, 'aal2', { kind: 'issue-states', issues: ['LAN-327'] })).toEqual({ ok: true, result: 'changed:1' });
-    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'issue_states', target: '1 issues', result: 'ok', detail: 'changed:1' }]);
-    const same = deps({ keepIssueStates: async () => 0 });
-    expect(await act(same, 'aal2', { kind: 'issue-states', issues: ['LAN-327'] })).toEqual({ ok: true, result: 'changed:0' });
-    expect(same.rows).toEqual([]);
-    expect(await act(deps({ issueStates: async () => null }), 'aal2', { kind: 'issue-states', issues: ['LAN-327'] })).toEqual({ ok: true, result: 'not_set_up' });
   });
 });
 

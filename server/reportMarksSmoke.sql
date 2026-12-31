@@ -6,6 +6,17 @@
 -- in reads or writes a mark. Run by `npm run db:test`. Every write rolls back.
 \set ON_ERROR_STOP on
 begin;
+-- Each issue the watch names here is on the issues list too, as in production (ops.issues says how it is).
+create function pg_temp.on_the_list() returns trigger language plpgsql as $$
+begin
+  if new.issue is not null then
+    insert into ops.issues (number, title, state, state_type, created_at, updated_at)
+      values (ops.issue_number(new.issue), coalesce(new.title, 'An issue'), 'Backlog', 'backlog', now() - interval '1 day', now() - interval '1 day') on conflict do nothing;
+  end if;
+  return new;
+end $$;
+create trigger a_on_the_list before insert on ops.user_issues for each row execute function pg_temp.on_the_list();
+create trigger a_on_the_list before insert on ops.research_items for each row execute function pg_temp.on_the_list();
 
 do $$ declare
   v jsonb; r text; item jsonb;

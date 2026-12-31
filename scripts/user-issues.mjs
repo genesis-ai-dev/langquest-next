@@ -11,9 +11,7 @@
 //   node scripts/user-issues.mjs thread-note <dir>
 //                                              a developer's Claude thread's note (NOTE_ISSUE, NOTE_TEXT), from a run
 //                                              it dispatched (scripts/fix-team.mjs note), to the Worker
-//   node scripts/user-issues.mjs fetch <dir>   first tells the Worker which of its issues closed or opened again
-//                                              (with the pull request that fixed each, when named);
-//                                              then what is new (watch.json), with what came with it in
+//   node scripts/user-issues.mjs fetch <dir>   what is new (watch.json), with what came with it in
 //                                              <dir>/evidence (its phones' records, never a picture a
 //                                              person sent), the team's issues (linear.json), and the issues
 //                                              other agents filed that the watch does not know yet (others.json);
@@ -60,7 +58,7 @@ import { limit } from './flow.mjs';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
 import { isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
 import { DAY_HOURS, dayEnd, dayOf, ENDED, gate, gateInput, github as githubAs, graphql, markReady, saidWhen, waitedItsDay, LABELS, MERGE_MARK, mergeSaidAt, MERGE_TRIES, TEAM_WORKS, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
-import { LIMITS, backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, agentIssueLooked, agentIssuesToAdd, claudeTakes, nightlyNoResult, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
+import { LIMITS, backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, agentIssueLooked, agentIssuesToAdd, claudeTakes, nightlyNoResult, noteReopenComment, plural, redact, text } from './user-issues-text.mjs';
 import { issuesDoor } from './issues-door.mjs';
 import { LINEAR_DAYS, watchIssues } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
@@ -73,7 +71,7 @@ import { messagesOf, refusedOf } from './claude-usage.mjs';
 import { approvedVersion, branchComment, cardInLinear, closedSaid, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, NO_START_NOFIX, NO_START_SAID, noStartAgainOf, againComment, filmsToTake, goesFirst, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, mostUrgentFirst, notesForClaude, orderForClaude, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
-export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
+export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, redact, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
 export { LINEAR_DAYS, statusFor, watchIssues } from './user-issues-linear.mjs';
 export { API, AUDIENCE, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, phoneFacts, PHONES_PER_KIND, privateOf, quotedBySomeone, withEvidence } from './user-issues-evidence.mjs';
 export { askOf, BUILD_LINE, buildReads, kindLogs, LOGS_BATCH, LOGS_DAY, LOGS_KINDS, LOGS_MINUTES, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs } from './user-issues-logs.mjs';
@@ -107,23 +105,8 @@ const headSha = () => execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'ut
 
 async function fetchWatch(dir) {
   mkdirSync(dir, { recursive: true });
+  // What it says about each issue is what the issues list says at this moment (ops.issue_follow in the database).
   let watch = await call('GET');
-  // Issues closed are closed for the watch before anything is looked at, so a fixed
-  // problem is neither commented on as grown nor handed to Claude.
-  if (watch.issues?.length) {
-    // The issues in the order too: the research's have no kind of the watch's, and their priority says which go first.
-    const waits = (Array.isArray(watch.order) ? watch.order : []).filter((o) => !watch.issues.some((i) => i.issue === o.issue));
-    const read = [...(await linearClient().states(watch.issues.map((i) => i.issue))), ...(waits.length ? await linearClient().states(waits.map((o) => o.issue)) : [])];
-    const states = statesToSend(watch.issues, read, gitMerges());
-    // Each open issue's priority, for the order the fix team takes them (docs/agent-team.md "Which issue Claude takes first").
-    const priorities = prioritiesToSend([...watch.issues, ...waits], read);
-    if (states.length || priorities.length) {
-      const done = await call('POST', { sha: headSha(), runUrl: runUrl(process.env), looked: [], grew: [], states, priorities });
-      for (const s of states) console.log(`${s.issue} is ${s.state}: ${s.closed ? `closed for the watch${s.fixedBy ? `, fixed by PR ${s.fixedBy}` : ''}` : 'open'}`);
-      console.log(`told the Worker: ${done.closed} closed, ${done.reopened} open again`);
-      watch = await call('GET');
-    }
-  }
   if (watch.look.length) watch = { ...watch, look: withEvidence(watch.look, await fetchEvidence(dir, evidencePlan(watch.look))) };
   writeFileSync(join(dir, 'watch.json'), JSON.stringify(watch, null, 2));
   const busy = watch.look.length > 0 || watch.grew.length > 0;
@@ -186,7 +169,6 @@ async function file(dir) {
   const merges = plan.fixed.length ? gitMerges() : null;
   // Every issue this run filed; they wait in the order with the others (orderToTake).
   const fixes = [];
-  const priorities = [];
   const plans = {};
   const diagrams = [];
 
@@ -205,7 +187,6 @@ async function file(dir) {
       }
       for (const k of kinds) looked.push(lookedOf(k, 'filed', issue, null, { title: f.title, context: f.context, problem: f.problem, known: f.known, solution: f.solution }));
       fixes.push(issue.identifier);
-      priorities.push({ issue: issue.identifier, priority: f.priority });
       plans[issue.identifier] = f.manager;
       if (f.steps) diagrams.push({ issue: issue.identifier, steps: f.steps });
       console.log(`filed ${issue.identifier}, priority ${f.priority}: ${f.keys.join(', ')}`);
@@ -228,9 +209,8 @@ async function file(dir) {
       // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
       const reopen = isClosedState(issue.state);
       if (reopen) {
-        const state = openState(issue.identifier, await api.reopen(issue.id));
-        // The Worker takes each issue's state once.
-        if (!opened.some((o) => o.issue === state.issue)) opened.push(state);
+        await api.reopen(issue.id);
+        opened.push(issue.identifier);
       }
       for (const kind of kinds) looked.push(lookedOf(kind, 'known', issue, null, { context: k.context, problem: k.problem, known: k.known, solution: k.solution }));
       console.log(`known ${issue.identifier}${reopen ? ', reopened' : ''}: ${k.keys.join(', ')}`);
@@ -307,7 +287,8 @@ async function file(dir) {
     try {
       const issue = await api.issue(id);
       if (!issue || !isClosedState(issue.state)) continue;
-      opened.push(openState(issue.identifier, await api.reopen(issue.id)));
+      await api.reopen(issue.id);
+      opened.push(issue.identifier);
       const film = watch.notes.some((n) => n.issue === id && n.claude === true);
       await api.comment(issue.id, noteReopenComment(run, film));
       console.log(`reopened ${id}: ${film ? 'Claude\'s look at the tutorial films' : 'an admin\'s instruction'} from the ops dashboard waits on it`);
@@ -337,8 +318,8 @@ async function file(dir) {
     }
   }
   // What was done goes back first, also when some of it failed, so it is not done twice: then the new issues are in the order.
-  if (looked.length || grew.length || opened.length || noted.taken.length || diagrams.length || priorities.length) {
-    const done = await call('POST', { sha: headSha(), runUrl: run, looked, grew, states: opened, notes: noted.taken.map((n) => ({ id: n, taken: true })), diagrams, priorities });
+  if (looked.length || grew.length || noted.taken.length || diagrams.length) {
+    const done = await call('POST', { sha: headSha(), runUrl: run, looked, grew, notes: noted.taken.map((n) => ({ id: n, taken: true })), diagrams });
     console.log(`told the Worker: ${done.looked} kinds looked at, ${done.grew} grown${noted.taken.length ? `, ${done.taken ?? 0} instructions taken` : ''}`);
   }
   // Then every issue that waits for the fix team, the most important first: the new ones, the plans whose
@@ -361,7 +342,7 @@ async function file(dir) {
     noted.fixes.push(...first.take);
     const films = filmsToTake(notes, noted.fixes);
     if (films.taken.length) {
-      await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: films.taken.map((n) => ({ id: n, taken: true })) });
+      await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], notes: films.taken.map((n) => ({ id: n, taken: true })) });
       noted.fixes.splice(0, noted.fixes.length, ...films.fixes);
     }
     const rest = orderToTake(order, noted.fixes);
@@ -391,7 +372,7 @@ async function file(dir) {
   // Every issue the fix jobs get this run, so the dashboard knows when Claude started on it.
   const tried = noted.fixes.slice(0, 10);
   if (handed.length || tried.length) {
-    await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: [], handed, tried });
+    await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], notes: [], handed, tried });
     console.log(`told the Worker: ${tried.join(', ')} handed to the fix team${handed.length ? `, ${handed.join(', ')} from the research` : ''}`);
   }
   // The new issues Claude writes a draft fix for, and the issues with an instruction, in the jobs after this one.
@@ -1004,7 +985,7 @@ async function fixOpen(dir, id) {
     if (!record && !answers.length) return;
     // Each record also says what Claude does next when the cause is not proven yet, or removes the old plan.
     const plans = record ? [planRecord(id, planFix ?? fix, probeText, record.reason)] : [];
-    const done = await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: answers, fixes: record ? [record] : [], plans });
+    const done = await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], notes: answers, fixes: record ? [record] : [], plans });
     told = true;
     console.log(`${id}: told the Worker${record ? ` the fix ${record.decision === 'merge' ? 'merges without a person' : record.decision === 'waits' ? `waits (${record.reason})` : `has no change (${record.reason})`}` : ''}${answers.length ? `${record ? ' and' : ''} Claude's answer to ${plural(done.answered ?? 0, 'instruction')} (${result})` : ''}`);
   };
@@ -1129,7 +1110,7 @@ async function fixOpen(dir, id) {
     await github('PATCH', `/pulls/${p.number}`, { body: withOutcome(p.body, cut(`${redact(why)} The fix is as it was.`.replace(/\s+/g, ' '), 600)) });
     const said = cut(`The daily check found: ${check.why} Claude tried to write the fix again (try ${again.count} of ${TRIES}), and the fix is as it was. ${redact(why)}`.replace(/\s+/g, ' '), 600);
     await api.comment(issue.id, [`**Claude did not change the draft fix** ([PR ${p.number}](${p.html_url})). ${said}`, '', `The watch for user issues: ${run}`].join('\n')).catch(() => console.log(`${id}: Linear did not take the comment`));
-    await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: [], fixes: [waitsRecord(id, p.number, said)] });
+    await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], notes: [], fixes: [waitsRecord(id, p.number, said)] });
     console.log(`${id}: PR ${p.number} waits as it was: the new version did not take its place`);
     return { done: true };
   }
