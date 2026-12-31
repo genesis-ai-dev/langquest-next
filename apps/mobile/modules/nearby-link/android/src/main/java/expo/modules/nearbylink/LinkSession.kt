@@ -18,6 +18,18 @@ data class LinkTunables(
   val queueMessages: Int = 8,
   /** The largest piece of a file in one frame. */
   val fileChunk: Int = 64 * 1024,
+  /**
+   * How far a file's sender may be ahead of what the other phone said came (`Frame.FILE_GOT`), one piece at the least;
+   * 0 is no limit, and nothing is said.
+   */
+  val fileAhead: Int = 0,
+  /**
+   * Both on a Bluetooth pipe (`overPipe`), where a goodbye or a message has to get out in the middle of a file. An Android
+   * that was called sends by notification, and its own radio takes 300 KB of those in half a second for a road that needs
+   * six or more, so what is on its way is held to what the other phone said it has.
+   */
+  val pipeFileChunk: Int = 4 * 1024,
+  val pipeFileAhead: Int = 8 * 1024,
   /** How long a file that arrives before its `receiveFile` waits for it. */
   val fileWaitMs: Long = 10_000,
   /** Bytes a Bluetooth pipe holds unread before it counts as broken. */
@@ -40,7 +52,10 @@ data class LinkTunables(
   val deadAfterMs: Long = 0,
   /** A file being received asks the disk what it has free once each this many bytes (`PartWriter`); 0 asks at every write. */
   val freeCheckBytes: Long = 0,
-)
+) {
+  /** As a link over a Bluetooth pipe has them. */
+  fun overPipe() = copy(fileChunk = minOf(fileChunk, pipeFileChunk), fileAhead = pipeFileAhead)
+}
 
 /**
  * One link over any byte stream (docs/nearby-sync-plan.md 5.12), the same class on a Wi-Fi Direct
@@ -90,15 +105,21 @@ class LinkSession(
   private class Incoming(val writer: PartWriter) {
     val done = CompletableFuture<PartWriter.Result>()
     var started = false
+    /** Bytes written; the reader thread's own. */
+    var got = 0L
   }
 
   private class Outgoing {
     /** -1 while it runs; a `Frame` reason once the other side cancelled; `LOCAL` once this side did. */
     val stop = AtomicInteger(-1)
+    /** Bytes the other side said came, under `state`. */
+    var got = 0L
   }
 
   val isSecured: Boolean get() = sealer != null
   val isEnded: Boolean get() = ended != null
+  /** This phone closed it, so what the other said is not read any more. */
+  val isClosedHere: Boolean get() = closedHere.get()
   /** The other side has proven it holds the keys given to `secure`: a frame of its opened. */
   val isProven: Boolean get() = proven
 
@@ -209,6 +230,7 @@ class LinkSession(
             cancelOut(transferId, Frame.UNREADABLE)
             throw NearbyException(NearbyCode.FILE_SIZE_MISMATCH, "the file grew")
           }
+          roomFor(out, sent, n)
           frame(Frame.FILE_DATA, Frame.fileData(transferId, buffer, 0, n))
           sent += n
         }
@@ -248,6 +270,7 @@ class LinkSession(
     var tell = false
     state.withLock {
       outgoing[transferId]?.stop?.compareAndSet(-1, LOCAL)
+      changed.signalAll()
       val held = incoming.remove(transferId)
       skipped.add(transferId)
       if (held != null) {
@@ -267,13 +290,14 @@ class LinkSession(
    * `byeDrainMs` passes), so nothing is left unread to turn the close into a reset. No goodbye on a
    * link the other side has not proven: a hotspot hands up every connection under one attempt's
    * keys, so one sealed on a stranger's would repeat the real link's nonce under the same key.
+   * The goodbye goes next after a frame being written, and waits `waitMs` for that one at most.
    */
-  fun close() {
+  fun close(waitMs: Long = tune.byeWaitMs) {
     if (!closedHere.compareAndSet(false, true)) return
     state.withLock { changed.signalAll() }
     val s = sealer
     var said = false
-    if (s != null && proven && ended == null && writeLock.tryLock(tune.byeWaitMs, TimeUnit.MILLISECONDS)) {
+    if (s != null && proven && ended == null && writeLock.tryLock(waitMs, TimeUnit.MILLISECONDS)) {
       try {
         transport.output.write(s.seal(Frame.BYE, ByteArray(0)))
         transport.output.flush()
@@ -288,6 +312,18 @@ class LinkSession(
     if (said && r != null && r !== Thread.currentThread()) {
       try { r.join(tune.byeDrainMs.coerceAtLeast(1)) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
     }
+    end(NearbyCode.LINK_CLOSED)
+  }
+
+  /** Waits until this link has ended, for `ms` at most: a second `close` returns at once, while the first still says goodbye. */
+  fun awaitEnd(ms: Long) = state.withLock {
+    var left = TimeUnit.MILLISECONDS.toNanos(ms)
+    while (ended == null && left > 0) left = changed.awaitNanos(left)
+  }
+
+  /** The stream goes now, also under a `close` still saying its goodbye. */
+  fun cut() {
+    closedHere.set(true)
     end(NearbyCode.LINK_CLOSED)
   }
 
@@ -310,6 +346,7 @@ class LinkSession(
           Frame.FILE_DATA -> fileData(body)
           Frame.FILE_END -> fileEnd(body)
           Frame.FILE_CANCEL -> fileCancelled(body)
+          Frame.FILE_GOT -> fileGot(body)
           Frame.BYE -> {
             clean = true
             return stop(NearbyCode.LINK_DROPPED)
@@ -395,8 +432,29 @@ class LinkSession(
     try {
       held.writer.write(f.rest, f.restFrom, f.rest.size - f.restFrom)
     } catch (e: NearbyException) {
-      failIncoming(f.transferId, held, e, true)
+      return failIncoming(f.transferId, held, e, true)
     }
+    held.got += f.rest.size - f.restFrom
+    if (tune.fileAhead > 0) try { frame(Frame.FILE_GOT, Frame.fileGot(f.transferId, held.got)) } catch (_: NearbyException) {}
+  }
+
+  /** The other side has this much of a file of ours: its sender may go on. */
+  private fun fileGot(body: ByteArray) {
+    val f = Frame.readFileBody(body)
+    if (f.rest.size - f.restFrom != 8) throw NearbyException(NearbyCode.LINK_DROPPED, "a broken count of a file")
+    state.withLock {
+      outgoing[f.transferId]?.let { it.got = maxOf(it.got, Bytes.readU64(f.rest, f.restFrom)) }
+      changed.signalAll()
+    }
+  }
+
+  /** Until the next `n` bytes keep the sender within `fileAhead` of the other side, or the file or the link stops. */
+  private fun roomFor(out: Outgoing, sent: Long, n: Int) {
+    if (tune.fileAhead <= 0) return
+    state.withLock {
+      while (sent > out.got && sent + n - out.got > tune.fileAhead && ended == null && !closedHere.get() && out.stop.get() == -1) changed.await()
+    }
+    stopped(out)
   }
 
   private fun fileEnd(body: ByteArray) {
@@ -416,6 +474,7 @@ class LinkSession(
     val reason = if (f.rest.size > f.restFrom) f.rest[f.restFrom].toInt() and 0xff else Frame.CANCELLED
     val held = state.withLock {
       outgoing[f.transferId]?.stop?.compareAndSet(-1, reason)
+      changed.signalAll()
       incoming.remove(f.transferId)
     }
     if (held != null) {
@@ -461,6 +520,8 @@ class LinkSession(
     sealedOnly()
     writeLock.withLock {
       ended?.let { throw endedError() }
+      // Its turn came once this side was closing: the goodbye goes before it, or would wait behind every message queued.
+      if (closedHere.get()) throw NearbyException(NearbyCode.LINK_CLOSED, "closed here")
       // Sealed under the lock, so the order of nonces is the order on the wire. A link that ended
       // since the check above has forgotten its keys, and the sealer refuses: the link's own end.
       val bytes = try {

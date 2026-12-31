@@ -177,5 +177,22 @@
     "sendFailed": "Hindi naipadala. Subukan ulit.",
     "close": "Isara",
     "privacy": "Privacy"
+  },
+  "contentKey": {
+    "pageTitle": "Ilagay ang key",
+    "language": "Wika",
+    "lead": "Gustong ipakita ng {{org}} ang nilalaman nito sa LangQuest, isang app para sa mga pangkat na nagsasalin ng Bibliya. Kailangan ng LangQuest ng key para mabasa ang nilalaman.",
+    "address": "Address ng website o API",
+    "key": "Key",
+    "keyHint": "Isang key, o pangalan at password: pangalan:password",
+    "save": "I-save ang key",
+    "private": "Walang makakabasa ng key pagkatapos mo itong i-save. Ginagamit lang ito ng LangQuest para basahin ang nilalamang ito.",
+    "saved": "Naka-save na ang key",
+    "savedMore": "Sinabihan na namin ang {{org}}. Maaari mo nang isara ang pahinang ito.",
+    "refused": "Hindi tinanggap ng address na ito ang key. Tingnan ang key at ang address.",
+    "unreachable": "Hindi sumagot ang address na ito. Tingnan ang address.",
+    "gone": "Hindi na gumagana ang link na ito",
+    "goneMore": "Isang beses gumagana ang link, sa loob ng 7 araw. Humingi ng bagong link sa nagpadala nito.",
+    "busy": "Masyadong maraming subok. Maghintay ng isang minuto."
   }
 }

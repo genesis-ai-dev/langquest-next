@@ -14,15 +14,15 @@ const PUBLISHED = {
   disabled: 'Chosen, but publishing is off here (no YouTube client).'
 };
 /** What a button says while its tap goes, by the tap's kind. */
-const BUSY = { run: 'Starting…', 'tutorials-publish': 'Publishing…', 'tutorial-note': 'Sending…', 'user-issue-note': 'Sending…', 'tutorial-suggestion': 'Saving…', 'issue-new': 'Filing…', 'issue-comment': 'Sending…', 'issue-change': 'Saving…', 'tutorial-reply': 'Saving…', 'tutorial-filming': 'Saving…', 'tutorial-setting': 'Saving…', 'tutorial-start': 'Starting…', 'tutorial-fix': 'Sending…', 'card-question': 'Sending…', 'line-resolve': 'Saving…', 'line-show': 'Saving…', 'issue-claim': 'Saving…', 'issue-close': 'Closing…', 'forward-address': 'Saving…', 'report-mark': 'Saving…', 'report-issue': 'Filing…' };
+const BUSY = { run: 'Starting…', 'tutorials-publish': 'Publishing…', 'tutorial-note': 'Sending…', 'user-issue-note': 'Sending…', 'tutorial-suggestion': 'Saving…', 'issue-new': 'Filing…', 'issue-comment': 'Sending…', 'issue-change': 'Saving…', 'tutorial-reply': 'Saving…', 'tutorial-filming': 'Saving…', 'tutorial-setting': 'Saving…', 'tutorial-start': 'Starting…', 'tutorial-fix': 'Sending…', 'card-question': 'Sending…', 'line-resolve': 'Saving…', 'line-show': 'Saving…', 'issue-claim': 'Saving…', 'issue-close': 'Closing…', 'forward-address': 'Saving…', 'forward-kind': 'Saving…', 'report-mark': 'Saving…', 'report-issue': 'Filing…', 'content-request': 'Sending…', 'content-files': 'Getting the links…', 'assistant-limit': 'Saving…' };
 /** The parts a tap changes, read again from their source when it is done (page.ts reread). */
 const AFTER = { 'tutorial-note': ['videos', 'ops'], 'tutorial-suggestion': ['videos', 'ops'], 'tutorial-fix': ['videos', 'ops'], 'tutorial-reply': ['videos', 'ops'], 'tutorial-filming': ['videos', 'ops'], 'tutorial-setting': ['videos'], 'tutorial-start': ['videos'], 'tutorials-publish': ['videos', 'ops'],
-  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'issue-new': ['issues'], 'issue-comment': [], 'issue-change': ['issues', 'ops'], 'agent-lesson-remove': ['ops'], 'quiet-account': ['ops'], 'forward-address': ['ops'], 'report-mark': ['ops'], 'report-issue': ['ops'], verification: ['ops'], 'language-request': ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
+  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'issue-new': ['issues'], 'issue-comment': [], 'issue-change': ['issues', 'ops'], 'agent-lesson-remove': ['ops'], 'quiet-account': ['ops'], 'forward-address': ['ops'], 'forward-kind': ['ops'], 'report-mark': ['ops'], 'report-issue': ['ops'], verification: ['ops'], 'content-request': ['ops'], 'content-files': [], 'assistant-limit': ['ops'], 'language-request': ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
 /** Why the app Worker refused a tap: its own words, or the HTTP status when it sent none. */
 function refusedWords(status, body) { return (body && body.error) || ('HTTP ' + status); }
 /**
  * What a tap answers when the app Worker took it, by its kind. page: the page's helpers that read the clock or the
- * page ({ num, languageName, fixRunSaid, watchSaid, askNext, startsSaid }), and keptUntil: while the Claude plan is
+ * page ({ num, languageName, emailKind, fixRunSaid, watchSaid, askNext, startsSaid }), and keptUntil: while the Claude plan is
  * full, when it starts again (pageLimit.ts), else ''.
  */
 function actionSaid(action, body, page) {
@@ -44,10 +44,14 @@ function actionSaid(action, body, page) {
     : k === 'issue-comment' ? 'Your comment is on ' + action.issue + '.'
     : k === 'issue-change' ? 'You changed ' + action.issue + '.' + (action.state ? ' It is ' + action.state + ' now.' : '')
     : k === 'agent-lesson-remove' ? 'Removed. Claude no longer follows that rule.'
-    : k === 'forward-address' ? (body.result === 'added' ? action.email + ' gets a copy of each new report and contact email from now on.' : action.email + ' gets no more copies.')
+    : k === 'forward-address' ? (body.result === 'added' ? action.email + ' gets every kind of email from now on. Clear the checkmarks that this address does not need.' : action.email + ' gets no more emails.')
+    : k === 'forward-kind' ? 'Saved. ' + action.email + (body.result === 'on' ? ' gets these emails from now on: ' : ' gets no more of these emails: ') + page.emailKind(action.what) + '.'
     : k === 'report-mark' ? ({ in_progress: 'Marked in progress.', resolved: 'Marked resolved.', archived: 'Archived.', open: 'Open again.' }[action.mark] || 'Saved.')
     : k === 'report-issue' ? 'Filed as ' + body.result + '. ' + (page.keptUntil ? 'Claude\'s plan is used up: its agent team takes it after the plan starts again, ' + page.keptUntil + '.'
       : body.run === 'started' ? 'Claude\'s agent team starts on it now.' : 'Claude\'s agent team takes it at the next run of the watch, ' + page.watchSaid() + '.')
+    : k === 'content-request' ? ({ making: 'The day is set. The organization sees it in the app.', say: 'Sent. The organization sees it in the app.', ready: 'Sent. The organization can check the content now.', close: 'Closed. The organization reads your words in the app.' }[body.result] || 'Saved.')
+    : k === 'assistant-limit' ? 'The limit is set. It holds now.'
+    : k === 'content-files' ? 'The links are next to the button. They work for 6 hours.'
     : k === 'quiet-account' ? (action.ok ? 'Marked not an issue. Its quiet installs no longer count in the warning.' : 'Its quiet installs count in the warning again.')
     : k === 'tutorial-filming' ? page.languageName(action.language) + (body.result === 'on' ? ' is filmed from the next filming at 20:10 UTC.' : ' is paused. Its videos on YouTube stay as they are.')
     : k === 'tutorial-setting' ? 'Saved: ' + page.num(action.value) + '. The next run uses it.'
@@ -117,7 +121,7 @@ function redrawSends() { for (const id of ['videos', 'userissues', 'userreports'
  * card: a tutorial video card the answer takes off the list ({ key, a, said, where }), which leaves a short
  * card in its place that says what happened and where the card is now. What the tap answers, and what a
  * refused tap says and gives back, are OPS_ACTIONS_LOGIC's actionSaid and refusalOf. tell: shows the answer in
- * place of both, for a button on a part that covers the top of the page (the Videos and issues map).
+ * place of both, for a button on a part that has its own place for an answer (the Videos and issues map).
  */
 async function perform(action, button, opts) {
   const o = opts || {}, talk = o.talk || null;
@@ -128,7 +132,7 @@ async function perform(action, button, opts) {
   try {
     const body = await post(action);
     const full = claudeLimit(results, Date.now());
-    const said = actionSaid(action, body, { num, languageName, fixRunSaid, watchSaid, askNext, startsSaid: STARTS_SAID, keptUntil: full ? limitWhen(full) : '' });
+    const said = actionSaid(action, body, { num, languageName, emailKind, fixRunSaid, watchSaid, askNext, startsSaid: STARTS_SAID, keptUntil: full ? limitWhen(full) : '' });
     if (talk) { if (body.run) markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); if (action.kind === 'user-issue-note' || action.kind === 'card-question') liveSoon(); }
     if (o.card) {
       const c = o.card;

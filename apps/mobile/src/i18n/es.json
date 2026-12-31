@@ -363,7 +363,8 @@
     "give_app": "Dar la app",
     "key_word_fields": "Campos de palabras clave",
     "shared_key_words": "Palabras clave compartidas",
-    "shared_key_word": "Palabra clave compartida"
+    "shared_key_word": "Palabra clave compartida",
+    "own_content": "Traer nuestro propio contenido"
   },
   "native": {
     "microphone": "LangQuest graba tu voz para traducir pasajes.",
@@ -3001,7 +3002,7 @@
       "termsTitle": "Términos de uso",
       "updated": "Actualizado el {{date}}",
       "intro": "LangQuest es para que los equipos de traducción graben, revisen y organicen su trabajo. Al crear una cuenta o iniciar sesión, aceptas estos términos. Debes tener 18 años o más. Usa tu propia cuenta y no le digas a nadie tu contraseña.",
-      "yourWork": "Lo que grabas y escribes es parte del trabajo de tu organización y se comparte bajo su licencia. Los miembros de tu organización pueden verlo.",
+      "yourWork": "Lo que grabas y escribes es parte del trabajo de tu organización. Los miembros de tu organización pueden verlo. La licencia cubre solo el trabajo que tu organización entrega o publica. No cubre borradores, revisiones, comentarios, notas de voz ni nombres de personas.",
       "licenses": "Las Biblias y otras ayudas de LangQuest tienen sus propias licencias. Tú eres responsable de cumplir la licencia de cada una que uses.",
       "notAllowedTitle": "No se permite",
       "notAllowedLead": "No grabes, escribas ni compartas:",
@@ -3415,6 +3416,9 @@
     "remote": {
       "joinRequest": "Una persona pidió acceso",
       "contentReport": "Se reportó algo",
+      "contentRequest": "LangQuest respondió sobre tu contenido",
+      "contentKey": "La clave de {{site}} está aquí",
+      "contentNew": "{{site}} tiene contenido nuevo",
       "request": "Te pidieron ayuda",
       "requestOn": "Te pidieron ayuda: {{passage}}",
       "review": "Se revisó tu grabación",
@@ -3738,6 +3742,13 @@
       "waitFor_other": "Demasiados intentos. Vuelve a intentarlo en {{count, number}} minutos."
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "Completa lo que falta en cada idioma con imágenes, palabras ilustradas y conversaciones. Las grabaciones se reproducen cuando tú lo pides.",
+    "help": "Activa o desactiva Open Bible Media para todos los equipos de esta organización.",
+    "study": "Estudiar con material de referencia",
+    "studyHelp": "Abre las imágenes, las palabras y las conversaciones disponibles para este pasaje."
+  },
   "study": {
     "listSeparator": ", ",
     "nothingWritten": "Todavía no hay nada escrito.",
@@ -3875,6 +3886,7 @@
       "opensPicture": "Abre la imagen",
       "answer": "Responder",
       "answerNote": "Respuesta",
+      "noLongerHere": "Ya no está en la guía: “{{words}}”",
       "picture": "Imagen: {{title}}",
       "help": {
         "question": "Una pregunta",
@@ -4415,6 +4427,16 @@
       "linkOffline": "No tienes conexión. Conéctate a internet para crear un enlace.",
       "linkNotUploaded": "Esta grabación todavía no llegó al servidor. Espera a que se suba y vuelve a intentarlo.",
       "linkFailed": "No se pudo crear el enlace. Inténtalo de nuevo.",
+      "openLinks": "Enlaces abiertos",
+      "openLinksHelp": "Los enlaces a este pasaje que todavía reproducen la grabación.",
+      "openLinksFailed": "No se pudieron obtener los enlaces abiertos. Revisa la conexión a internet.",
+      "linkCloses": "Se cierra el {{date}}",
+      "closeLink": "Cerrar enlace",
+      "closeLinkAsk": "¿Cerrar este enlace?",
+      "closeLinkSub": "Después, nadie podrá escuchar ni responder con este enlace.",
+      "closingLink": "Cerrando el enlace…",
+      "linkClosed": "Enlace cerrado.",
+      "closeLinkFailed": "No se pudo cerrar el enlace. Revisa la conexión a internet e inténtalo de nuevo.",
       "writeMessage": "Agrega tus propias palabras",
       "linkDays_one": "{{count, number}} día",
       "linkDays_many": "{{count, number}} de días",
@@ -4749,9 +4771,9 @@
       }
     },
     "license": {
-      "subChoose": "Quién puede usar lo que tu equipo graba y escribe. Puedes abrirlo más adelante, pero nunca volver a cerrarlo.",
+      "subChoose": "Quién puede usar el trabajo que tu equipo entrega o publica. No se incluyen los borradores, las revisiones ni las notas de voz. Puedes abrir el trabajo más adelante, pero nunca volver a cerrarlo.",
       "subOpen": "Abrirlo es permanente: quien copie tu trabajo conserva estas condiciones.",
-      "subView": "Las condiciones bajo las que tu organización comparte sus grabaciones y escritos.",
+      "subView": "La licencia del trabajo que tu organización entrega o publica. No se incluyen los borradores, las revisiones ni las notas de voz.",
       "use": "Usar esta licencia",
       "opening": "Abriendo…",
       "yesOpenTo": "Sí, abrir: {{terms}}",
@@ -4834,7 +4856,8 @@
       "refused": "Nube roja con una advertencia: el servidor rechazó algo. Toca para ver qué y qué hacer.",
       "tooOld": "Nube ámbar con una flecha hacia abajo: esta app es demasiado antigua para descargar los cambios de tu equipo. Toca para actualizarla.",
       "withWaiting": "{{standing}} El número indica cuántas cosas esperan para subirse.",
-      "withReceiving": "{{standing}} El anillo gira mientras se descargan archivos en este dispositivo. No hay nada por subir."
+      "withReceiving": "{{standing}} El anillo gira mientras se descargan archivos en este dispositivo. No hay nada por subir.",
+      "lowStorage": "Marca ámbar: a este dispositivo casi no le queda espacio. Toca para ver qué lo usa."
     },
     "stock": {
       "addBible": "Te deja agregar una Biblia para este idioma.",
@@ -4962,6 +4985,44 @@
       "size": "{{size}} en este dispositivo",
       "noFiles": "Todavía no hay archivos",
       "shared": "Un archivo que usan varios pasajes cuenta en el tamaño de cada uno, y una sola vez en el total."
+    },
+    "space": {
+      "title": "Espacio usado en este dispositivo",
+      "help": "Muestra lo que hay dentro y el espacio que usa cada parte.",
+      "rest": "Archivos que no son de un solo pasaje",
+      "spare": "Descargas que ningún pasaje guardado usa",
+      "other": "Otros archivos",
+      "notCounted": "La app en sí no se cuenta.",
+      "waiting_one": "{{count, number}} pasaje tiene trabajo que aún no se ha subido",
+      "waiting_many": "{{count, number}} pasajes tienen trabajo que aún no se ha subido",
+      "waiting_other": "{{count, number}} pasajes tienen trabajo que aún no se ha subido",
+      "remove": "Quitar {{name}} de este dispositivo",
+      "removeHelp": "Muestra lo que se va y pregunta antes de quitar nada. El trabajo que aún no se ha subido siempre se queda.",
+      "askTitle": "¿Quitar {{name}} de este dispositivo?",
+      "askWhat_one": "Se van {{size}}: las grabaciones y el material de referencia de {{count, number}} pasaje.",
+      "askWhat_many": "Se van {{size}}: las grabaciones y el material de referencia de {{count, number}} pasajes.",
+      "askWhat_other": "Se van {{size}}: las grabaciones y el material de referencia de {{count, number}} pasajes.",
+      "askMaterial": "Se van {{size}} de material de referencia.",
+      "askNothing": "Ahora no se puede quitar nada.",
+      "askMore_one": "{{count, number}} más",
+      "askMore_many": "{{count, number}} más",
+      "askMore_other": "{{count, number}} más",
+      "askServer": "El servidor lo guarda todo. Para reproducirlo otra vez sin conexión, descárgalo de nuevo.",
+      "askStay_one": "{{count, number}} pasaje se queda en este dispositivo, porque tiene trabajo que aún no se ha subido: {{names}}.",
+      "askStay_many": "{{count, number}} pasajes se quedan en este dispositivo, porque tienen trabajo que aún no se ha subido: {{names}}.",
+      "askStay_other": "{{count, number}} pasajes se quedan en este dispositivo, porque tienen trabajo que aún no se ha subido: {{names}}.",
+      "confirm": "Quitar {{size}}",
+      "cancelHelp": "Cierra esto. No se quita nada.",
+      "done": "Se quitaron {{size}} de este dispositivo.",
+      "low": "Almacenamiento casi lleno",
+      "free": "{{size}} libres en este dispositivo",
+      "lowHere": "Las marcas de abajo muestran lo que usa más espacio.",
+      "lowElsewhere": "El contenido sin conexión de LangQuest usa solo {{size}} aquí. Para tener más espacio, quita fotos, videos u otras apps.",
+      "largest": "Usa más espacio",
+      "texts": "Textos e historial",
+      "barLangquest": "LangQuest",
+      "barOther": "Otros",
+      "barFree": "Libre"
     },
     "web": {
       "title": "Si se corta la conexión",
@@ -6917,7 +6978,7 @@
     "hold": {
       "tip": "Mantén presionado para agregar una nota",
       "tipHelp": "Mantén presionada una fila para agregar una nota sobre ella. Toca aquí para quitar esto.",
-      "line": "Mantén presionado cualquier cosa para agregar una nota",
+      "line": "Mantén presionada cualquier cosa para agregar una nota",
       "lineHelp": "Mantener presionada una parte, una palabra clave, un paso del estudio o cualquier otra cosa aquí agrega una nota sobre ella. Tus notas van con tu revisión.",
       "andHold": "{{help}} Mantenlo presionado para agregar una nota sobre él.",
       "changeHelp": "Agrega una nota sobre lo que cambió. Va con tu revisión.",
@@ -9181,6 +9242,16 @@
       "help": "Abre los interruptores de lo que se descarga para usar sin conexión con los pasajes en los que trabajas.",
       "sub": "Los pasajes que te pidieron y aquellos en los que trabajaste se descargan solos para usar sin conexión. Llevan lo que esté activado aquí, y la lista de la próxima descarga empieza así. En línea, todo se sigue abriendo.",
       "note": "Un libro que ya descargaste conserva su propia lista. Cámbiala en el libro."
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "Guías, notas, imágenes, grabaciones y palabras clave que ya tienes",
+      "help": "Abre la página que convierte los archivos de tu organización en guías, notas y palabras clave en la app. Necesitas una computadora."
+    },
+    "phone": {
+      "title": "Usa una computadora para esto",
+      "body": "Abre LangQuest en el navegador de una computadora. Luego abre Material de referencia y elige Traer nuestro propio contenido."
     }
   }
 }

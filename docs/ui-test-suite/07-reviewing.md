@@ -299,6 +299,26 @@ Expected:
 - Step 4 leaves with the toast "Your review is kept on this phone. It is not sent yet.", and sends nothing (decision 127).
 - After step 5 the row reads "Said aloud" again, and step 6 shows the recording with its play button (LAN-418).
 
+### REV-077 A voice note that did not save is tried again, and is back after the app closes
+Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- On a passage nobody has recorded, TRANS published Version 1. REV opens it and taps "Do the peer check", on a device with no room left.
+
+Steps:
+1. Tap "Who is listening?", then "Say who is listening and where", speak, and tap "Stop recording".
+2. Make room for the recording and tap "Retry saving".
+3. Kill the app (iOS, Android) or reload (Web) while the review itself still has no room to be kept.
+4. Make room, open the review again and tap "Who is listening?".
+
+Expected:
+- Step 1 says what went wrong and offers "Retry saving". Nobody has to say it again.
+- After step 2 the recording is there with its play button, and "Retry saving" is gone.
+- After step 4 the recording is there again, and "Done" shows "Said aloud".
+- The same holds for every voice note in something kept on the device until it is done (decision 127): notes on a passage, a verse or a study, a question's answer, "What should change?", key words, a back translation's note, and what changed in a version. Another account on the same device never gets it, and sending or finishing drops it.
+
+How: the recording journal keeps which draft, and which of its notes, a recording is for (`JournalPlace`, `noteKeyOf`) until the draft is written; the note's microphone takes back what waits for it (`useNoteRecorder.ts`). In a form that keeps nothing on the device, "Retry saving" works while the form is open. The full phone itself is in `apps/mobile/test/recorderSaves.test.ts`.
+
 ### REV-010 What changed in a later version
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -577,7 +597,7 @@ Expected:
 - Sending the review drops the draft; a draft about a version that is gone is dropped and the review starts fresh.
 - The phone steps are in the Maestro flow `flows/REV-008.yaml` (after REV-008's Back).
 
-Changed (2026-10-15, decision 127): "Leave without saving?" with "Keep reviewing" and "Leave" is gone; leaving keeps the review instead (`reviewing/reviewDraft.ts`). Still open: if the app is killed, voice notes and big-mic recordings are not resumed, because the recording journal only resumes parts that have a passage target (`src/recording/`, REC-023).
+Changed (2026-10-15, decision 127): "Leave without saving?" with "Keep reviewing" and "Leave" is gone; leaving keeps the review instead (`reviewing/reviewDraft.ts`). A voice answer or note that ended, or whose save failed, comes back too when the app is killed (REV-077); one still being spoken is lost (REC-023).
 
 ### REV-074 Words typed just before an update's restart are kept with the review
 Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -940,7 +960,27 @@ Expected:
 - After step 3 both parts are still there.
 - If the device's copy cannot be read, the screen shows "Your earlier parts could not be read on this device (code X). Nothing was deleted." and does not crash.
 
-Known issue (2026-10-12): a part still being spoken when the app is killed is lost, and a back translation piece is not resumed by the recording journal (its entry has no passage target).
+Known issue (2026-10-12): a part still being spoken when the app is killed is lost (REC-023). A piece that ended, or whose save failed, comes back (REV-076).
+
+### REV-076 A part whose save failed is back after the app closes
+Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- A back translation in progress of a version with three or more parts, on a device with no room left.
+
+Steps:
+1. Tap Part 3, record a piece of it and tap "Done".
+2. Without "Retry saving", kill the app (iOS, Android) or reload (Web).
+3. Make room, relaunch and reopen the back translation.
+4. Kill or reload again, reopen it, and tap Undo.
+
+Expected:
+- Step 1 says that the part did not save and offers "Retry saving".
+- After step 3 the piece is in Part 3, where it was said, and "Retry saving" is gone. On a device still full, step 3 offers "Retry saving" again.
+- After step 4 the piece is there once, and Undo takes it out.
+- Another account on the same device never gets the piece.
+
+How: the recording journal keeps the draft and the part with each piece (`JournalPlace`), and the draft's screen takes back what waits for it (`useWaitingTakes.ts`). On the web a piece whose sound never reached the browser's files does not outlive a reload. The full phone itself is in `apps/mobile/test/recorderSaves.test.ts`.
 
 ### REV-038 Hearing the version while saying a part
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto

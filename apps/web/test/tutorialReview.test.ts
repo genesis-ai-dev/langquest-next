@@ -3,6 +3,7 @@ import { GITHUB_ISSUER, githubOidc } from '../worker/githubOidc';
 import { BadDigest, type BlobBucket } from '../worker/blobs';
 import { handleTutorialPicture, handleTutorialReview, REVIEW_RULE, type ReviewDeps } from '../worker/tutorialReview';
 import { FIX_UPDATES_MAX, parseFixUpdates, parseReview, PICTURE_MAX, ReviewError, type FixPlan, type FixUpdate, type Review } from '../../../server/tutorialFeedback';
+import type { Rating } from '../../../server/tutorialTruth';
 import type { JobRun } from '../../../server/jobRuns';
 
 /** Claude's nightly look at the tutorial videos' feedback (decisions.md 186): who gets in, and what it may send. */
@@ -232,6 +233,8 @@ describe('handleTutorialReview', () => {
       refilmed: async (r) => (r.id === UNKNOWN ? 'refused' : 'ok'),
       fixedElsewhere: async (r) => { moves.push(r as never); return r.id === UNKNOWN ? 'not_found' : 'ok'; },
       plan: async (p) => { plans.push(p); return p.id === UNKNOWN ? 'refused' : 'ok'; },
+      unrated: async () => [PAIR],
+      rated: async (r) => { ratings.push(r); return r.youtubeId === PAIR.youtubeId; },
       now: () => NOW,
       ...over
     };
@@ -239,6 +242,8 @@ describe('handleTutorialReview', () => {
   }
   const moves: FixUpdate[] = [];
   const plans: FixPlan[] = [];
+  const ratings: Rating[] = [];
+  const PAIR = { tutorial: 'record-a-passage', language: 'sw', youtubeId: '73rTniugies', upSha256: 'a'.repeat(64), upMadeAt: '2026-10-30T00:00:00Z', sha256: 'b'.repeat(64) };
   const UNKNOWN = '0d000000-0000-4000-8000-0000000000ff';
   const req = (method: string, auth: string | null, body?: unknown, path = '/api/tutorial-review') =>
     new Request(`https://next.langquest.org${path}`, { method, headers: auth ? { authorization: `Bearer ${auth}` } : {}, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -322,6 +327,29 @@ describe('handleTutorialReview', () => {
     const posted = await handleTutorialReview(req('POST', 'good', { runUrl, updates: [], fixedElsewhere: fixed }, '/api/tutorial-review/fixes'), d);
     expect(await posted.json()).toEqual({ results: [], refilmed: [], fixedElsewhere: ['ok', 'not_found'], plans: [] });
     expect(moves).toEqual(fixed);
+  });
+
+  it('hands out the films on YouTube to compare, and takes how untrue each is, from this run only', async () => {
+    // docs/decisions/2026-12-28-the-upload-order-is-a-score.md
+    const { d } = deps();
+    const TRUTH = '/api/tutorial-review/truth';
+    const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
+    expect((await handleTutorialReview(req('GET', 'stolen', undefined, TRUTH), d)).status).toBe(401);
+    expect(await (await handleTutorialReview(req('GET', 'good', undefined, TRUTH), d)).json()).toEqual([PAIR]);
+    const rating = { youtubeId: PAIR.youtubeId, sha256: PAIR.sha256, wrong: 3, why: ' The light is on the wrong button. ' };
+    const posted = await handleTutorialReview(req('POST', 'good', { runUrl, ratings: [rating, { ...rating, youtubeId: 'wentUp00000', wrong: 0 }] }, TRUTH), d);
+    expect(await posted.json()).toEqual({ kept: 1, gone: 1 });
+    expect(ratings[0]).toEqual({ ...rating, why: 'The light is on the wrong button.' });
+    for (const [body, error] of [
+      [{ runUrl, ratings: [{ ...rating, wrong: 2 }] }, 'ratings[0].wrong: 0, 1 or 3'],
+      [{ runUrl, ratings: [{ ...rating, why: '' }] }, 'ratings[0].why: text of 1 to 300 characters'],
+      [{ runUrl: runUrl.replace('123456', '999'), ratings: [] }, "runUrl: this run's address"]
+    ] as const) {
+      const refused = await handleTutorialReview(req('POST', 'good', body, TRUTH), d);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual({ error });
+    }
+    expect(ratings).toHaveLength(2);
   });
 
   it('takes the steps Claude chose for an instruction', async () => {

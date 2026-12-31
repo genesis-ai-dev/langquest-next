@@ -153,9 +153,9 @@ function ConnectButton() {
   return (
     <Pressable testID="nav-connect" onPress={spot.onPress} accessibilityRole="link"
       accessibilityLabel={t('shell.nav.connectNewTab')}
-      style={({ pressed }) => [styles.sideItem, styles.connect, pressed && { opacity: 0.8 }]}>
-      <Ico name="link" size={22} color={C.white} />
-      <Text style={[txt.body, { flex: 1, fontWeight: '700', color: C.white }]} numberOfLines={1}>{t('shell.nav.connect')}</Text>
+      style={({ pressed }) => [styles.sideItem, styles.connect, pressed && { opacity: 0.6 }]}>
+      <Ico name="link" size={22} color={C.primary} />
+      <Text style={[txt.body, { flex: 1, fontWeight: '600', color: C.primary }]} numberOfLines={1}>{t('shell.nav.connect')}</Text>
       <HelpBadge spot={spot} inset />
     </Pressable>
   );
@@ -176,5 +176,6 @@ const styles = StyleSheet.create({
   sidebar: { width: measure.sidebar, backgroundColor: C.card, borderRightWidth: StyleSheet.hairlineWidth, borderColor: C.border, paddingHorizontal: space.md, paddingTop: space.lg, gap: space.xs },
   sidebarHead: { gap: space.sm, paddingHorizontal: space.sm, paddingBottom: space.lg, marginBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.min, paddingHorizontal: space.md, borderRadius: radius.md },
-  connect: { minHeight: target.primary, marginTop: space.md, backgroundColor: C.primary }
+  // An outline, not a fill: the lit tab stays the strongest thing in the sidebar. The padding gives back the border's width, so the icons line up.
+  connect: { marginTop: space.md, borderWidth: 1.5, borderColor: C.primary, paddingHorizontal: space.md - 1.5 }
 });

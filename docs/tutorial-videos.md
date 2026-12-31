@@ -15,8 +15,13 @@ no taps ("How LangQuest works", "The path of a passage"). Only those have a
 tune under the voice
 (`docs/decisions/2026-11-18-tune-on-introductory-videos.md`). Some videos walk
 through one whole task from its start to its end, and take in what several
-short videos each show ("Create your account and look around": the account,
-the invite, the look around). They have no tune.
+short videos each show ("Create your account or join your team": the account,
+the organization, the invite). They have no tune.
+
+Where the viewers of a video do different things, the video has a part for
+each person, each with its own title (`chapter` on the part's first step),
+and each part is that person's whole way through
+(`docs/decisions/2026-12-30-a-video-with-a-part-for-each-person.md`).
 
 Each language chooses its own checks, their order and who does each one. So
 no video says that passages all take the same path or the same checks. A
@@ -25,15 +30,14 @@ Lumari chose") and that another language has others, fewer or none
 (`look.test.ts` holds it).
 
 A video never sends the viewer to "another video" or "the next videos". A
-line that speaks of another video names it by its title, and says that the
-video is linked in the description below: "The video 'Start an organization'
-shows how. That video is linked in the description below." The step lists
-the videos that its line names (`videos: ['start-an-organization']`), and the
-video's description on YouTube links each one
-(`docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md`). A line
-that names more than two videos counts them ("Four videos show each part")
-and the description lists them. A video names only videos that exist:
-`look.test.ts` holds all of this, in every language's lines too.
+line that speaks of another video says what the viewer finds there, never its
+title, and says that the video is linked in the description below: "To see
+how to finish and ask for a check, see the video linked in the description
+below." The step lists the videos that its line speaks of
+(`videos: ['finish-and-ask-for-a-check']`), and the video's description on
+YouTube has each one's title and link
+(`docs/decisions/2026-11-19-a-video-links-the-videos-it-names.md`). A video names only videos that exist:
+`look.test.ts` holds all of this.
 
 ## Making them
 
@@ -64,6 +68,7 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | --- | --- |
 | `all.ts`, `<id>.ts` | the scripts: who is signed in, the world they start from, each step (what is lit, what is said, what is tapped) |
 | `film.ts` | plays one script against the web export, which shows what a phone offers (its download buttons: `e2e/asPhone.ts`) unless the video is one for the web, and keeps every frame with its time, when each line is said, what the speaker says into the microphone and what the app plays aloud; it lights each step's part with a spotlight: the rest of the screen dims, and the part's whole button, row or card stays bright, exactly to its own edge and corners, so no line is drawn; a part with no box of its own (words, an icon) is lit 6 points round, nearer where that would take in other words or an edge; several parts lit as one box take in whole any button, line of words or icon its edge would cut (a button by what shows of it, its box or face, not its tap area; a box the edge only grazes, by under a quarter, is not cut); a button with no box of its own is lit as the round face or card it shows (a part's play button) |
+| `light-times.ts` | how long the light takes to move, and when the voice names the first part ([The light](#the-light)) |
 | `compose.ts` | puts a film together as a wide (16:9) MP4: the frames in a phone beside the app's mark and the title (or in a browser window under the title, for web videos), the camera moving in on what each step lights (then 2560x1440, so YouTube makes its sharper versions, and the title fades while the camera is in and comes back whenever it is out on the whole page), and the sound evened to -16 LUFS |
 | `camera.ts` | where the camera looks: in on each lit part (its words about twice their size), further out where a close shot would be mostly empty screen, back out to the whole page where a step lights nothing or something most of the screen's height, at the start and at the end |
 | `frame-check.ts` | a new film's stills, one while each line is said, looked at by Claude (Sonnet, through Claude Code) for what is drawn wrong |
@@ -81,6 +86,38 @@ GEMINI_API_KEY`); run with it as `npx dotenvx run -f .env.production -fk
 | `said.ts` | the script and the lines a language's films say now |
 | `banners.ts` | each channel's banner, drawn by the browser into the web app's `public/youtube` |
 | `playlists.ts` | what YouTube shows: the title, a description of one line and its links, and the playlist of who it is for |
+
+## The light
+
+One light moves over the screen in a video (`light` in `film.ts`, times in
+`light-times.ts`). It never blinks off and on:
+
+1. A list scrolls the next part into view first, with the light open.
+2. The light closes in from the whole screen onto the part (0.45 s), as the
+   camera arrives, and the voice starts.
+3. When the next step is on the same screen and this one changes nothing, the
+   light glides from part to part. The rest of the screen stays dim.
+4. When the finger taps, its ring shows on the lit part. Then the light opens
+   out to the whole screen (0.3 s). Then the screen changes. So neither the ring
+   nor the light is left on the next screen.
+5. A tap with nothing said, on the way to what the voice names, has no light:
+   the finger's ring shows it.
+6. A video's first line says what the video shows, then names the first part.
+   The light goes on as the voice comes to its second sentence (the pause in
+   the recording, `namedAt`).
+
+The film also checks its own light (`litFault`). When a lit part is off the
+screen, or wholly behind something (a row behind an open sheet that says the
+same words), from a line's start to its end (of several parts lit as one,
+when the first does not show and at most one other does):
+
+- a pull request's walk stops there (`TUTORIAL_STRICT=1` in `film-steps.yml`);
+- at night the frame check holds the film for it, whatever Claude saw in the
+  stills.
+
+How a step says what to light is in `docs/tutorial-teaching.md`, "Where the
+light goes". Why the light moves this way:
+`docs/decisions/2026-12-28-one-light-that-moves.md`.
 
 ## Voice
 
@@ -125,6 +162,11 @@ parts where it asks for five. A reading is made again only when what it is
 made from changes (its words, voice, speed or pauses, or `MAKING` in
 `make-readings.ts`); `speech/<language>/made.json` says what each was made
 from, and the release keeps it with the readings.
+
+The speaker is heard until the finger stops the recording, not until the
+reading ends (`speech.ts`): a script starts them with `speak`, and the step
+that stops them has `atSpeech` and `tap`. `speech.test.ts` fails for a script
+that starts a speaker and never stops them.
 
 ## Tune
 
@@ -337,7 +379,9 @@ shows all the changes. These are filmed at once: a video with no film yet, a
 change to its script (it can be a correction), a video with a problem that
 waits for an answer from its next film, and a video that a person named. A
 film that the frame check held is not made again while the video reads the
-same (`read` in the status); it is as soon as the video reads another way. The
+same (`read` in the status); it is as soon as the video reads another way, or
+the code that plays the scripts and moves the light changes (`PLAYS` in
+`collect.ts`). The
 number of days is the setting "Changes collect for" of the stage Filming on
 the map of the videos and the issues (`days` in `scripts/flow.json`).
 
@@ -386,7 +430,8 @@ A pull request that changes the app or the films runs `film-steps.yml`.
 - a video whose script names an app line that changed, by its key or its
   English words: in that line's language, or in every language for English;
 - every video, when the code that writes the app's words
-  (`apps/mobile/src/i18n/*.ts`) changed.
+  (`apps/mobile/src/i18n/*.ts`) or the code that plays the videos (`film.ts`,
+  `light-times.ts`) changed.
 
 Each language filmed each night (`FILM_LANGUAGES`) then walks those videos
 without voice or film (`make-videos.ts --dry`), on the local stack and the
@@ -473,6 +518,45 @@ next day. A playlist YouTube will not take in the channel's language
 (Hausa) is made without one. The links under a channel's name can only
 be set in YouTube Studio. Comments that may be inappropriate are held for review, and the ops
 dashboard counts them for each channel.
+
+### A video that is taken out
+
+To take a video out because another one has its steps, delete its script, take
+it out of `all.ts`, write `apps/web/worker/tutorialScreens.ts` again
+(`screen-videos.ts --write`), and add a row to `ops.tutorials_replaced` in a
+migration: the video, the one that has its steps, and since when. In each
+language, once a film with the steps is up on YouTube, the old video's links
+go to the other one, the videos page leaves it out, and the publish job
+unlists it with a line to the other one. The reason is in
+[the decision](decisions/2026-12-30-a-video-taken-out-gives-way-to-the-one-with-its-steps.md).
+
+### The upload order
+
+YouTube takes about 65 films a day, and more wait. The order is a score,
+`W × (V + 1)`: how untrue the film on YouTube is (3, 1 or 0) times the views
+of its channel. First go the videos with nothing on YouTube in their
+language, then the films with W 3, then those with W 1, each by the score. A
+film with W 0 uses no upload. The reason, and what else was considered, is in
+[the decision](decisions/2026-12-28-the-upload-order-is-a-score.md): read it
+before you change the order.
+
+- `ops.tutorial_queue()` is the only place that has the order. The upload
+  (`ops_tutorials_due`) and the ops dashboard (`diag.ops_tutorial_queue`)
+  read it, and `server/tutorialsSmoke.sql` holds it to the decision.
+- W comes from the job `truth` of `tutorial-review.yml`
+  (`scripts/tutorial-truth.mjs`), each 30 minutes, 10 films at a time: Claude
+  sees 16 stills of the film on YouTube and 16 of the newest film. It hears
+  no voice. `ops.tutorial_truth` keeps each answer with its reason. A 3 holds
+  until the film is replaced; a 1 or a 0 is looked at again when a newer film
+  comes in. When the question to
+  Claude changes, a migration gives `ops.tutorial_truth_from()` a new time:
+  each 1 and 0 from before it is asked again. To try two films by hand:
+  `node scripts/tutorial-truth.mjs try <youtube.mp4> <newest.mp4>`.
+- V is read by each upload run before its first upload
+  (`ops.youtube_channels.views`), for one unit a channel.
+- The dashboard shows the score with its reason on the tab YouTube use (the
+  whole order), on each video's row, card and window, and at the stage
+  YouTube upload of the map (`apps/admin/src/pageScore.ts`).
 
 ## The trailer
 
@@ -708,8 +792,10 @@ for is gone and the change made no new one
 (`scripts/tutorial-review-test.mjs`,
 `docs/decisions/2026-12-22-claude-answers-each-waiting-video-problem.md`):
 the film in the fault's own language gets to its end, no other language's
-film stops where the last one on main did not, and Claude, with no tools,
-says that each thing the frame check found (artifact
+film stops where the last one on main did not (unless its error, `stopped.error`
+in the status file, shows a cause outside the change, such as a server that
+answered 503: `docs/decisions/2026-12-28-one-late-answer-stops-nothing.md`),
+and Claude, with no tools, says that each thing the frame check found (artifact
 `test-film-<language>`) is another fault; the pull request lists those. A
 change for several problems passes when at least one is gone and none is new;
 the ones still there keep their issues open and are tried again after the
@@ -829,7 +915,7 @@ one language, and stands at the stage it waits for:
 | A person answers | a suggestion, or a change Claude could not make, that has a card on "Waits on you"; a question about a video in every language waits on its English square only | no limit | always |
 | Claude makes the change | an accepted change, and each stopped film that the same change mends | 3 videos, 1 to 6 (`fixChanges`), one after the other, each with all its accepted problems | :20 and :50, and Run now |
 | Test film | a change's open pull request | all together | always; Claude reads the ones that are ready at :20 and :50, and Run now |
-| YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day | after midnight in California, and Run now |
+| YouTube upload | a new film that is not up | Google's 100 uploads and 10,000 units a day, more when Google gives more: the job has no maximum of its own | after midnight in California, and Run now |
 
 A video is in one line of the repair path (look, person, change, test), and
 can also be in the line for the filming and the line for YouTube. After the

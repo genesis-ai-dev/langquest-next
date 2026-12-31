@@ -30,7 +30,7 @@ export const finishAndAskForACheck: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => page.getByText('Say something about it', { exact: true }).locator('visible=true').first(),
-      say: 'To tell the team something about this version, say it here. They hear it with your recording.'
+      say: 'If you want to tell the team something about this version, say it here. They hear it with your recording.'
     },
     {
       screen: 'workspace',
@@ -40,7 +40,7 @@ export const finishAndAskForACheck: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => page.getByPlaceholder('Ask something specific').locator('visible=true').first(),
-      say: 'You can add a question for them to answer.',
+      say: 'You can also add a question for them to answer. This is optional.',
       type: 'Is verse 34 easy to follow?',
       stay: 0.6
     },
@@ -54,7 +54,7 @@ export const finishAndAskForACheck: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => [button(page, 'Someone else'), button(page, "Done, don't ask anyone")],
-      say: "Tap Someone else to choose another person. Or tap Done, don't ask anyone: your version is finished, and nobody is asked."
+      say: "To ask a different person, tap Someone else. If you do not want to ask anyone now, tap Done, don't ask anyone. Then your version is finished, and nobody is asked."
     },
     {
       screen: 'workspace',

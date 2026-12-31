@@ -387,8 +387,18 @@ select pg_temp.body('K', format('{"deps":[],"format":"material@1","kind":"key_te
 select set_config('request.jwt.claim.sub', 'alice', false);
 select pg_temp.put('libA', 'G');
 select pg_temp.put('libA', 'K');
+select pg_temp.body('verse-media', format('{"book":"RUT","deps":[],"format":"helpBook@1","rows":[{"id":"barley","picture":"https://example.org/barley.webp","pictureFile":{"format":"webp","hash":"%s"},"ref":"2:17","text":"Barley"},{"audio":{"bytes":100,"format":"m4a","hash":"%s","seconds":5},"id":"discussion","ref":"2:1-23","text":"Discussion"}]}',
+  repeat('6', 64), repeat('7', 64)));
+select pg_temp.put('libA', 'verse-media');
 select set_config('request.jwt.claim.sub', '', false);
 do $$ declare f text := 'libA/_org/'; begin
+  if public._library_media_readable(f || repeat('6', 64) || '.webp', 'carol') then raise exception 'a picture before adoption'; end if;
+  perform public._library_grant('libC', pg_temp.h('verse-media'));
+  if not public._library_media_readable(f || repeat('6', 64) || '.webp', 'carol')
+     or not public._library_media_readable(f || repeat('7', 64) || '.m4a', 'carol')
+     or public._library_media_readable(f || repeat('7', 64) || '.m4a', 'bob')
+     or has_function_privilege('authenticated', 'public._help_files_named(text)', 'execute')
+     then raise exception 'only a reader of the book gets its files'; end if;
   if public._library_media_readable(f || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a guide file before the guide was given'; end if;
   perform public._library_grant('libC', pg_temp.h('G'));
   perform public._library_grant('libC', pg_temp.h('K'));
@@ -397,6 +407,16 @@ do $$ declare f text := 'libA/_org/'; begin
      or not public._library_media_readable(f || repeat('2', 64) || '.jpg', 'carol') then raise exception 'a picture and its phone copy'; end if;
   if not public._library_media_readable('langquest/_org/' || repeat('4', 64) || '.mp3', 'carol') then raise exception 'a key word''s recording'; end if;
   if public._library_media_readable(f || repeat('5', 64) || '.mp3', 'carol') then raise exception 'a file no document names'; end if;
+  -- Who stored it (library_file_home): carol's organization follows, and asks under its own name.
+  if public.library_file_home('libC/_org/' || repeat('3', 64) || '.mp3', 'carol') is not null then raise exception 'a home for a file nobody stored'; end if;
+  perform public.record_blob('libA', '_org', repeat('3', 64), 10);
+  perform public.record_blob('libA', '_org', repeat('5', 64), 10);
+  perform public.record_blob('libA', 'L1', repeat('1', 64), 10);
+  if public.library_file_home('libC/_org/' || repeat('3', 64) || '.mp3', 'carol') is distinct from 'libA' then raise exception 'the publisher''s copy was not found'; end if;
+  if public.library_file_home('libA/_org/' || repeat('3', 64) || '.mp3', 'carol') is not null then raise exception 'the organization asked under is not another home'; end if;
+  if public.library_file_home('libC/_org/' || repeat('5', 64) || '.mp3', 'carol') is not null then raise exception 'a stored file no document names was given away'; end if;
+  if public.library_file_home('libB/_org/' || repeat('3', 64) || '.mp3', 'bob') is not null then raise exception 'a file of a guide bob may not read'; end if;
+  if public.library_file_home('libC/_org/' || repeat('1', 64) || '.jpg', 'carol') is not null then raise exception 'a language''s file is no guide file'; end if;
   if public._library_media_readable(f || pg_temp.h('V') || '.mp3', 'carol') then raise exception 'a dependency read as a file'; end if;
   if public._library_media_readable('libA/L1/' || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a file outside guide files'; end if;
   if public._library_media_readable(f || repeat('3', 64) || '.mp3', 'bob') then raise exception 'an organization the guide was not given to'; end if;
@@ -459,5 +479,47 @@ do $$ begin
     raise exception 'the sizes are not granted as they should be';
   end if;
 end $$;
+
+-- A reader without admin rights gets only official, public editions.
+-- Neither the team's recommendations nor its subscriptions change.
+begin;
+do $$ declare h text; n int; r record; begin
+  h := public.library_seed_document('langquest',
+    '{"format":"material@1","kind":"key_terms","title":"Words","language":"eng","deps":[]}');
+  perform public.library_seed_events('langquest', jsonb_build_array(
+    pg_temp.ev('obm-def', 'langquest', 'server', 'v1.LibraryItemDefined',
+      '{"itemId":"open-media.words.eng","kind":"material","name":"Words","description":""}'),
+    pg_temp.ev('obm-pub', 'langquest', 'server', 'v1.LibraryVersionPublished',
+      jsonb_build_object('itemId','open-media.words.eng','kind','material','docHash',h))));
+  perform set_config('request.jwt.claim.sub', 'vic', true);
+  if exists (select from public.library_open_media('libB', array['eng'])) then
+    raise exception 'private material returned';
+  end if;
+  perform public.library_seed_events('langquest', jsonb_build_array(
+    pg_temp.ev('obm-shared', 'langquest', 'server', 'v1.LibrarySharingSet',
+      '{"itemId":"open-media.words.eng","kind":"material","shared":true,"subscribable":true}')));
+  begin
+    perform public.library_open_media('libC', array['eng']);
+    raise exception 'reader outside the organization';
+  exception when insufficient_privilege then null; end;
+  if exists (select from public.library_open_media('libB', array['fra'])) then
+    raise exception 'another edition returned';
+  end if;
+  select count(*) into n from public.events where org_id = 'libB';
+  for i in 1..2 loop
+    select * into strict r from public.library_open_media('libB', array['eng']);
+    if r.item_id <> 'open-media.words.eng' or r.doc_hash <> h
+      or not exists (select from public.library_document_access where org_id = 'libB' and hash = h)
+      or n <> (select count(*) from public.events where org_id = 'libB')
+    then raise exception 'default access wrong'; end if;
+  end loop;
+  perform set_config('request.jwt.claim.sub', 'bob', true);
+  perform pg_temp.push1(pg_temp.ev('obm-off', 'libB', 'bob', 'v1.OrgContentTypeOffered',
+    '{"type":"open-bible-media","offered":false}'));
+  if exists (select from public.library_open_media('libB', array['eng'])) then
+    raise exception 'admin disabled defaults';
+  end if;
+end $$;
+rollback;
 
 select 'library smoke ok' as result;

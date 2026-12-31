@@ -111,6 +111,8 @@ export interface ImportDeps {
   fetch: typeof fetch;
   /** Milliseconds; a test's clock. */
   now?: () => number;
+  /** The wait before a source is asked again (`sourceFetch`); a test's takes no time. */
+  wait?: (ms: number) => Promise<void>;
   /**
    * The source's JSON read so far, in characters, and the files asked for: a
    * schedule stops taking new steps past `IMPORT_BYTES` (a Worker's CPU is

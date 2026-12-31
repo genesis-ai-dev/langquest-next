@@ -14,6 +14,7 @@ export * from './transferWorker';
 export * from './device';
 export * from './snapshotFetch';
 export * from './languageFiles';
+export * from './offlineSpace';
 export * from './keptLanguage';
 export * from './writeQueue';
 export * from './diagnostics';

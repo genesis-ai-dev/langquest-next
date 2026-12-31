@@ -2,6 +2,13 @@
 
 Kind: reference
 
+Every language starts with Open Bible Media. With no guide for a passage,
+**Study** opens available pictures, words, articles and discussions.
+With a guide, **Study** opens its steps and **What helps here** opens
+the other material. An organization admin can turn off **Open Bible Media**
+under **Manage → Setup → Reference material**. See
+[Open Bible Media](./open-bible-media.md) for language choices and downloads.
+
 Everything a translator consults beside the recorder: Bible text and audio
 to read and hear, study guides (FIA and guides an organization writes), and
 notes for translators. Decision 62 in `docs/decisions.md` says why it is
@@ -400,8 +407,8 @@ holds, and `fromTeammate` joins them:
 - A document this phone holds names its files, and of a key-word list or a
   set of pictures only those of the passages' chapters, as the server's list
   counts them (`passageFiles`). Those not here are still to fetch, and Sam's
-  phone has the ones its last `lib-held` named (`nearbyLibHeld`,
-  `docs/nearby-sync-plan.md` 5.12). A newcomer keeps no such list from its
+  phone has the ones its last `lib-held` or `lib-list` named (`nearbyLibHeld`,
+  `docs/nearby-sync-plan.md` 5.12 and 15.35). A newcomer keeps no such list from its
   join, whose `lib-held` names only the work it was given: until an ordinary
   session with Sam's phone says what it holds, each row keeps its switch and
   says what is still to fetch.
@@ -609,7 +616,7 @@ organization), JSON. `503 {"error"}` when the Worker has no
 | `/api/bible/bibles?lang=fra` | `{ bibles: [BibleSummary] }` |
 | `/api/bible/bibles/:bibleId` | `{ bible: BibleDetail }` |
 | `/api/bible/text/:filesetId/:book/:chapter` | `{ verses: [[verseStart, verseEnd, text], …] }` |
-| `/api/bible/audio/:filesetId/:book/:chapter` | `{ url, durationMs?, bytes?, expiresAt, offline }` (a signed MP3 link without the key; through `/download` when `offline`) |
+| `/api/bible/audio/:filesetId/:book/:chapter` | `{ url, durationMs?, bytes?, expiresAt, offline }` (a signed MP3 link without the key; through `/download` when `offline`). With `?offline=1`, as a phone asks to keep a chapter, `offline: false` means Bible Brain refused: a `/download` that fails is 502, and one with nothing of the chapter 404 |
 | `/api/bible/timestamps/:filesetId/:book/:chapter` | `{ rows: [{ verse, seconds }] }`: FCBH's, or when FCBH has none, the passing chapter LangQuest's batch run made ("Timing jobs", below); 404 when neither has one |
 | `/api/bible/file/:filesetId/:book/:chapter` | the MP3 itself, for a browser to keep (decisions.md 201): only when `/download` allows the fileset (403 otherwise), streamed through and never cached |
 | `/api/bible/sizes/audio/:filesetId/:book` | `{ chapters: [{ chapter, bytes }] }`: each chapter's recording size, the first file FCBH's `/download/{fileset}/{book}` lists for it (one call, kept a week); a file with no size is left out. 403 when `/download` refuses the fileset, 404 when it has nothing of the book |
@@ -635,11 +642,17 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
   are a Bible's details that say a medium may not be kept and a streaming
   link: Bible Brain has refused one machine every Bible for half an hour
   (LAN-517), and a phone told `offline: false` deletes what it kept of the
-  fileset (LAN-558).
+  fileset (LAN-558). For the same reason only a refusal answers `offline:
+  false` to a phone that asks to keep a chapter (`?offline=1`) or to the
+  `file` route: any other failure of `/download` is an error, after which
+  the phone keeps what it has and asks again (LAN-607). A person who only
+  listens then gets the streaming link, which is not cached.
 - **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
   included; a call that takes longer answers 502, like any other FCBH
   failure. The app's client holds each request to its own 2-minute limit
-  (`limitedFetch`).
+  (`limitedFetch`), and shows the last list or details it kept when the
+  answer is a failure, as it does offline (`fresh`,
+  `apps/mobile/src/sources/bibleBrain.ts`).
 - **Caching** uses the Workers Cache API under our own URLs, never the
   caller's token or the key: a day for languages, Bibles, text, timestamps,
   copyright and the offline probe that allowed (an hour when it refused);

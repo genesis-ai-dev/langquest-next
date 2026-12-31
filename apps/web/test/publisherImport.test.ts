@@ -82,6 +82,9 @@ function fakeGitHub(opts: { fail?: boolean; status?: number } = {}) {
   return { fetch, asked };
 }
 
+/** A source that fails for a moment is asked again with no time gone by. */
+const noWait = () => Promise.resolve();
+
 const run = (over: Partial<OpenRun> = {}): OpenRun => ({
   id: 'run-1', orgId: 'org-wc', importer: 'fia', source: 'BibleAquifer', options: { languages: ['eng', 'xyz'] }, cursor: {}, done: 0, total: null, ...over
 });
@@ -120,13 +123,30 @@ describe('publisher import steps', () => {
 
   it('counts a try before making it, leaves a failing part for later, and fails the run after three', async () => {
     const db = fakeDb(run());
-    const out = await runImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch }, 60_000);
+    const out = await runImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch, wait: noWait }, 60_000);
     // The first failure itself, for the Worker's run to name (worker_cron).
     expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 503/) }) });
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1 } });
     expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
     expect(await importStep(db.sb, { fetch: fakeGitHub().fetch }, run({ cursor: { tries: MAX_TRIES } }))).toBeNull();
     expect(db.last('import_run_fail')).toMatchObject({ p_failure: `The import stopped at eng after ${MAX_TRIES} tries.` });
+  });
+
+  it('asks again when GitHub fails for a moment, and builds the language as if nothing happened', async () => {
+    const gh = fakeGitHub();
+    const waits: number[] = [];
+    // Each file fails once: the first with HTTP 503, the next with a broken connection, and so on.
+    const failed = new Set<string>();
+    const fetch = (async (input: RequestInfo | URL) => {
+      if (failed.has(String(input))) return gh.fetch(input);
+      failed.add(String(input));
+      if (failed.size % 2) return new Response('busy', { status: 503 });
+      throw new TypeError('fetch failed');
+    }) as typeof globalThis.fetch;
+    const db = fakeDb(null);
+    const after = await importStep(db.sb, { fetch, wait: async (ms) => { waits.push(ms); } }, run());
+    expect(after!.cursor.items![0]).toMatchObject({ itemId: 'fia.eng', count: 1 });
+    expect(waits).toEqual([...failed].map(() => 1000));
   });
 
   it('gives the try back and waits ten minutes when GitHub says too many requests', async () => {
@@ -169,7 +189,7 @@ describe('publisher import steps', () => {
 
   it('counts a look that fails, and goes on to the next', async () => {
     const db = fakeDb(null, [{ orgId: 'org-wc', importer: 'fia', source: 'BibleAquifer', parts: { eng: [] } }]);
-    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
+    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch, wait: noWait })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
     expect(db.calls.some((c) => c.fn === 'import_check_save')).toBe(false);
   });
 });
@@ -259,7 +279,7 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
   it('a failed step counts a try and keeps the books already built', async () => {
     const db = fakeDb(null);
     const at = { part: 'eng', books: { GEN: { doc: 'a'.repeat(64), rows: 1 } } };
-    await expect(importStep(db.sb, { fetch: fakeAquifer({ fail: true }).fetch }, notesRun({ cursor: { at } }))).rejects.toThrow(/HTTP 503/);
+    await expect(importStep(db.sb, { fetch: fakeAquifer({ fail: true }).fetch, wait: noWait }, notesRun({ cursor: { at } }))).rejects.toThrow(/HTTP 503/);
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1, at } });
   });
 
@@ -289,7 +309,7 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
     expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-notes', p_found: { eng: { added: 1, updated: 1 } } });
     // A catalog that does not answer is a failed look, tried again another day.
     const down = fakeDb(null, [job({ eng: [] })]);
-    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
+    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch, wait: noWait })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
   });
 });
 

@@ -17,7 +17,7 @@ export const answerFeedback: Tutorial = {
     {
       screen: 'my_work',
       part: (page) => button(page, /^\d+ more for you$/),
-      say: "Here's how to answer feedback. Tap here to see all your work.",
+      say: "Here's how to answer feedback on your recording. To see all your work, tap here.",
       tap: true,
       stay: 0.8
     },
@@ -27,7 +27,7 @@ export const answerFeedback: Tutorial = {
       // The whole row is lit, its download button too: the row's button stops short of it, and it is the next thing
       // in the box round both. The finger taps the row's button (the first part named).
       part: (page) => [button(page, /Feedback to hear/), button(page, /Feedback to hear/).locator('xpath=..')],
-      say: 'Feedback to hear means a check came back with changes to make. Tap it.',
+      say: 'Feedback to hear means that someone checked your recording, and asked for a change. Tap it.',
       tap: true,
       until: (page) => id(page, 'primary-action').waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -35,7 +35,7 @@ export const answerFeedback: Tutorial = {
     {
       screen: 'passage_record',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Hear the feedback.',
+      say: 'To open it, tap Hear the feedback.',
       tap: true,
       until: (page) => button(page, 'Record a fix').waitFor({ timeout: 30_000 }),
       stay: 0.8
@@ -55,7 +55,7 @@ export const answerFeedback: Tutorial = {
     {
       screen: 'review_detail',
       part: (page) => button(page, 'Keep it, say why'),
-      say: "If you think it's right as it is, tap Keep it, and say why. Ruth and the team will hear your reason."
+      say: 'You decide what to do. If you think your recording is right as it is, tap Keep it, and say why. Ruth and the team will hear your reason.'
     },
     {
       screen: 'review_detail',
@@ -121,7 +121,7 @@ export const answerFeedback: Tutorial = {
     {
       screen: 'workspace',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap here to send it back to the Peer check.',
+      say: 'To ask the Peer check team to listen to Version 2, tap here.',
       tap: true,
       until: (page) => id(page, 'toast').waitFor({ timeout: 30_000 }),
       stay: 2

@@ -3,10 +3,10 @@
 // a recorded clip as a playable pill ("Their answer · 0:14"), the dashed
 // optional row ("Who is listening? · optional"), and a speaker that reads a
 // question aloud where the device can speak. Recording goes through
-// useRecorder (the clip lands in the blob store and is named only by the
+// useNoteRecorder (the clip lands in the blob store and is named only by the
 // review that keeps it, decision 30); playback is useClip's (audio/useClip.ts),
 // so starting one stops every other player.
-import { useInsertionEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { AudioLanguage } from '../audio/audioTally';
 import { Text } from '../ui/text';
@@ -22,10 +22,11 @@ import { txt } from '../ui/textStyles';
 import type { VoiceAnswer } from './capture';
 import { lift } from '../ui/shadow';
 import { C, onColor, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { useRecorder } from '../recording/useRecorder';
-import type { RecordedCard } from '../recording/useTakeDelivery';
+import type { NotePlace } from '../recording/notePlace';
+import { useNoteRecorder } from '../recording/useNoteRecorder';
 import { useRecordingSeconds } from '../recording/useRecordingSeconds';
 import { MicRefused } from '../recording/micRefused';
+import { NoteNotSaved } from '../recording/noteNotSaved';
 import { canSpeak, synth, Utterance } from './speech';
 
 // ---- speaking a line aloud ----------------------------------------------------------------
@@ -57,19 +58,29 @@ export function SpeakBtn(props: { text: string; size?: number }) {
  * Tap and speak: one big round button. Tap to start, tap to stop; the clip
  * comes back with its length and format.
  */
-export function BigMic(props: {
+type BigMicProps = {
   label: string;
   onClip: (clip: VoiceAnswer) => void;
+  /** The review draft's note that it records: one that did not save, or that the app closed on, comes back there. */
+  at?: NotePlace;
+  /** Each clip is one more part, and none takes the place of another. */
+  several?: boolean;
   tone?: 'red' | 'brand';
   size?: number;
   disabled?: boolean;
   /** The language the answer is about, for the recording tally in field diagnostics. */
   language?: AudioLanguage | null;
-}) {
-  const latest = useRef(props);
-  useInsertionEffect(() => { latest.current = props; });
-  const persist = (card: RecordedCard) => { latest.current.onClip({ hash: card.ref.hash, durationMs: card.durationMs, format: card.ref.format }); };
-  const rec = useRecorder(persist, undefined, props.language);
+};
+
+/** One for each place: an answer still saving when the next question shows goes to its own question. */
+export function BigMic(props: BigMicProps) {
+  return <OneMic key={props.at?.key ?? ''} {...props} />;
+}
+
+function OneMic(props: BigMicProps) {
+  // Drawn only while nothing is recorded there, unless it records several.
+  const rec = useNoteRecorder((card) => props.onClip({ hash: card.ref.hash, durationMs: card.durationMs, format: card.ref.format }),
+    props.language, props.at, true, props.several);
   const elapsed = useRecordingSeconds(rec.manualOn);
   const recording = rec.manualOn;
   const size = props.size ?? 112;
@@ -89,7 +100,7 @@ export function BigMic(props: {
       <Text style={styles.bigLabel} accessibilityLiveRegion="polite">
         {recording ? t('review.voice.recordingTime', { time: formatClock(elapsed * 1000) }) : rec.busy ? t('common.saving') : props.label}
       </Text>
-      {rec.micRefused ? <MicRefused message={rec.error} /> : rec.error ? <Text style={[txt.error, { textAlign: 'center' }]} accessibilityRole="alert">{rec.error}</Text> : null}
+      {rec.micRefused ? <MicRefused message={rec.error} /> : rec.failureCount > 0 && !recording ? <NoteNotSaved rec={rec} /> : rec.error ? <Text style={[txt.error, { textAlign: 'center' }]} accessibilityRole="alert">{rec.error}</Text> : null}
     </View>
   );
 }

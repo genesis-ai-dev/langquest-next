@@ -72,3 +72,16 @@ upload, or the same file begun again in its own row's place, is never
 refused. The other choices were a limit only on how often a person starts an
 upload, which still lets one person hold much storage for a week, and no
 limit until the bill shows misuse.
+
+Amended (2026-12-22, the admin who chose on LAN-586): the job started only
+when an upload completed or its uploader looked, so an upload left opening by
+a run that died stayed, its work not delivered and its file not deleted,
+until someone looked; expiry skipped it. The admin chose, on the ops
+dashboard, to start the job again over letting it expire or saying so in the
+privacy policy, because then the server delivers the work late and deletes
+the file. So the Worker's ten-minute tick also starts the job when an upload
+in its week waits: queued, or opening past the job's 2-hour limit
+(`backupTick`). The job's own expiry route does not, since the job would
+start itself. The 7 days stay the limit: an upload still opening by a dead run
+when its week ends expires, with its file, so a backup the job cannot open is
+not taken again every two hours.

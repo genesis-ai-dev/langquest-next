@@ -325,7 +325,12 @@ Two kinds are clear nearly every time:
 
 - **The wrong place is lit, or too much or too little of it.** The voice
   names a part and the film lights another, or cuts through it. What the
-  voice says decides what must be lit, so there is one right fix.
+  voice says decides what must be lit, so there is one right fix. Follow
+  "Where the light goes" in `docs/tutorial-teaching.md`. A part "behind
+  something else" is nearly always the row behind an open sheet with the same
+  words: find the part inside the sheet.
+- **The voice names a button by another word than the button shows**, in one
+  language: the line in `lines/<language>.json` takes the button's own word.
 - **The app's words are wrong in one language other than English**: a
   doubled word, a wrong letter, gender, number or capital, a word that is
   not the one the rest of the app uses for the same thing, or words too long
@@ -699,7 +704,8 @@ right on its own.
 - **What to change.** A line said: the step's `say`. A line in another
   language: its entry in `lines/<language>.json`, keyed by the English
   line. A step lit, tapped, typed or dragged: its `part`, `tap`, `type`,
-  `drag` or `until`. A pause too long or too short: `stay`, or what the
+  `drag` or `until`; "Where the light goes" in `docs/tutorial-teaching.md`
+  says what a step lights. A pause too long or too short: `stay`, or what the
   step waits for. Keep each step on its `screen`, and keep a step that
   follows a `help` line saying what that line says.
 - **An English line you change is said anew in every language.** The
@@ -714,6 +720,11 @@ right on its own.
   such a line (`codeRefusal` in scripts/tutorial-review-fix.mjs), and the fix
   fails. A video that needs new setup (a fixture, seeded data) needs a
   person: say so in `noFix`.
+- **A fault of the light in several videos is one fault.** When the light
+  blinks, moves late, or lights the wrong place in videos whose scripts name
+  the right part, the cause is `film.ts`, which moves the light for all of
+  them. Do not work around it in one video: write `noFix` with `why`
+  `needsSetup`, and name the videos and the times you saw it.
 - **You cannot run anything.** The workflow typechecks the videos and runs
   their tests after you, and says in the pull request whether they passed.
   Read the video's file, `tutorial.ts` (what a step is) and a video that

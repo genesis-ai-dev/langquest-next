@@ -33,6 +33,6 @@ function sourceHash(): string {
 
 describe('LINES_VERSION', () => {
   it('is bumped, or its hash recorded again, whenever the code a line is read with changes', () => {
-    expect({ version: LINES_VERSION, hash: sourceHash() }).toEqual({ version: 2, hash: 'd9602e19ef60050a' });
+    expect({ version: LINES_VERSION, hash: sourceHash() }).toEqual({ version: 2, hash: 'dcc7e95ddc9f4591' });
   });
 });

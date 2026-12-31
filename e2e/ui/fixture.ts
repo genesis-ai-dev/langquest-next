@@ -171,16 +171,16 @@ async function makeAccount(key: AccountKey, run: string, name = NAMES[key]): Pro
 }
 
 /**
- * One English tutorial video, up on YouTube, as the intake and the publish job record it: My Work's
+ * One tutorial video in English, or in the language of a film, up on YouTube, as the intake and the publish job record it: My Work's
  * help mode then shows the play button and its list (LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md).
  * The same row each time, so a second world leaves it as it is.
  */
 export const FIXTURE_VIDEO = { tutorial: 'use-the-help', title: 'Use the help' } as const;
-async function tutorialVideo() {
+async function tutorialVideo(language: string) {
   const s = localServer();
   const admin = createClient(s.url, s.service, { auth: { persistSession: false, autoRefreshToken: false } });
   const sha256 = createHash('sha256').update(`ui-fixture:${FIXTURE_VIDEO.tutorial}`).digest('hex');
-  const at = { p_tutorial: FIXTURE_VIDEO.tutorial, p_language: 'en', p_sha256: sha256 };
+  const at = { p_tutorial: FIXTURE_VIDEO.tutorial, p_language: language, p_sha256: sha256 };
   await rpc(admin, 'ops_tutorial_made', { ...at, p_title: FIXTURE_VIDEO.title, p_description: 'A test video.', p_playlist: 'Everyone',
     p_position: 0, p_seconds: 60, p_bytes: 1000, p_choose: true });
   await rpc(admin, 'ops_tutorial_published', { ...at, p_youtube_id: 'uiFixture00', p_failed: null });
@@ -508,8 +508,9 @@ export interface WorldNames {
  * `keptByInvite`: KEPT joins by an ordinary invite, with an email and a
  * password, instead of through the `join` Edge Function (a filmed world,
  * where nobody looks after anyone, needs no Edge Functions running).
+ * `videoIn`: the app language whose people find a video in help mode (English otherwise): a film's own.
  */
-export async function buildWorld(opts: { welcomed?: boolean; names?: WorldNames; keptByInvite?: boolean; voices?: (what: string) => Uint8Array | undefined } = {}): Promise<UiWorld> {
+export async function buildWorld(opts: { welcomed?: boolean; names?: WorldNames; keptByInvite?: boolean; videoIn?: string; voices?: (what: string) => Uint8Array | undefined } = {}): Promise<UiWorld> {
   const started = Date.now();
   const welcomed = opts.welcomed ?? true;
   const s = localServer();
@@ -532,7 +533,7 @@ export async function buildWorld(opts: { welcomed?: boolean; names?: WorldNames;
     return { orgId, charlie };
   })();
 
-  const video = tutorialVideo();
+  const video = tutorialVideo(opts.videoIn ?? 'en');
 
   // ORG: All rights reserved, the seed roles and two of its own.
   const { orgId, org } = await createOrg(ADMIN, orgName, 'all-rights-reserved');

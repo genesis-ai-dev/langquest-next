@@ -24,6 +24,7 @@ import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
 import { C, space } from '../ui/theme';
 import { VoiceNote } from '../recording/voiceNote';
+import { noteIn } from '../recording/notePlace';
 import type { GlossaryEntry, StudyMedia, StudyMediaKind, StudyResource } from './guides';
 import { useStudyFileUri } from './useStudyFileUri';
 import { VideoPlayer } from './lazyVideoPlayer';
@@ -162,12 +163,15 @@ export function ContributeSheet(props: {
   where: string;
   /** What it is on, for its draft: "verse:15:20", a study step's part or moment. */
   draftAt: string;
+  /** Where an app from before kept that draft: opened once, then kept under `draftAt`. */
+  draftWasAt?: string;
   /** It answers a question: the button says Add your answer. */
   answer?: boolean;
   onClose: () => void;
   onSave: (c: { text: string; blobHash: string | null }) => Promise<boolean>;
 }) {
-  const draft = useDraft(draftKey('note', props.ctx.session.actorId, props.languageId, props.unitId, props.draftAt), EMPTY_NOTE, isNoteDraft);
+  const keyAt = (at: string) => draftKey('note', props.ctx.session.actorId, props.languageId, props.unitId, at);
+  const draft = useDraft(keyAt(props.draftAt), EMPTY_NOTE, isNoteDraft, undefined, props.draftWasAt === undefined ? undefined : keyAt(props.draftWasAt));
   const { text, hash } = draft.value;
   const [busy, setBusy] = useState(false);
   const add = async () => {
@@ -183,7 +187,7 @@ export function ContributeSheet(props: {
       footer={<PrimaryBtn help={t('help.stock.saveAnswer')} label={props.answer ? t('study.contribute.addAnswer') : t('common.addNote')} busy={busy} disabled={!text.trim() && !hash}
         onPress={() => void add()} />}>
       <View style={styles.where}><Text style={txt.smMuted}>{props.where}</Text></View>
-      <VoiceNote ctx={props.ctx} label={t('study.contribute.record')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
+      <VoiceNote ctx={props.ctx} label={t('study.contribute.record')} hash={hash} at={noteIn(draft)} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
       <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} help={t('study.contribute.typeHelp')} multiline />
     </Sheet>
   );

@@ -122,6 +122,7 @@
     },
     "cards": {
       "recordings": "ከ{{name}} ጋር የሚጋሩ ቀረጻዎች፦ {{n}}",
+      "files": "ከ{{name}} ጋር የሚጋሩ ፋይሎች",
       "recordingsHere": "ፈጣን ግንኙነት ያስፈልጋቸዋል። {{name}} አጠገብዎ ሳሉ «ቀረጻዎችን ያጋሩ»ን ይንኩ።",
       "recordingsThere": "ፈጣን ግንኙነት ያስፈልጋቸዋል። {{name}} በስልካቸው ላይ «ቀረጻዎችን ያጋሩ»ን እንዲነኩ ይጠይቋቸው።",
       "recordingsWifi": "ፈጣን ግንኙነት ያስፈልጋቸዋል። የሚገናኙበት አውታረ መረብ ባይኖርም በሁለቱም ስልኮች ላይ Wi-Fi መብራቱን ያረጋግጡ፣ ከዚያ በአንዱ ላይ «ቀረጻዎችን ያጋሩ»ን ይንኩ።",
@@ -542,15 +543,19 @@
     },
     "wait": {
       "near": "የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
+      "unsaid": "የ{{name}} ስልክ በአቅራቢያ ነው ግን ምን እንዳለው ገና አልተናገረም",
       "comingFrom": "ከ{{name}} ስልክ በመምጣት ላይ",
       "passageComing_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · ከ{{name}} ስልክ በመምጣት ላይ",
       "passageNear_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
+      "passageUnsaid_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · የ{{name}} ስልክ በአቅራቢያ ነው ግን ምን እንዳለው ገና አልተናገረም",
       "passageNobody_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · ፋይሎቹ ያሉትን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ",
       "passageComing_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · ከ{{name}} ስልክ በመምጣት ላይ",
       "passageNear_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
+      "passageUnsaid_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · የ{{name}} ስልክ በአቅራቢያ ነው ግን ምን እንዳለው ገና አልተናገረም",
       "passageNobody_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · ፋይሎቹ ያሉትን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ",
       "passageComingNone": "ከ{{name}} ስልክ በመምጣት ላይ",
       "passageNearNone": "የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
+      "passageUnsaidNone": "የ{{name}} ስልክ በአቅራቢያ ነው ግን ምን እንዳለው ገና አልተናገረም",
       "passageNobodyNone": "ፋይሎቹ ያሉትን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ"
     }
   },

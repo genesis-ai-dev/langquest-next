@@ -99,6 +99,18 @@ describe('a video on YouTube', () => {
     for (const line of description.split('\n').filter((l) => l.includes('langquest.org'))) expect(line).toMatch(/ https:\/\/next\.langquest\.org\S*$/);
   });
 
+  it('lists the parts of a video made in parts, each with its start, so YouTube makes chapters of them', () => {
+    const chapters = [{ t: 41.7, title: 'Part 1: Start' }, { t: 125.2, title: 'Part 2: Join' }];
+    const groups = youtubeText('Create your account', 'Here it is.', { language: 'en', tutorial: 'record-a-passage', chapters }).description.split('\n\n');
+    expect(groups[1]).toBe('0:00 Create your account\n0:41 Part 1: Start\n2:05 Part 2: Join');
+    // YouTube makes none of fewer than three; a part's step lights nothing, so its title shows beside the phone.
+    for (const t of Object.values(TUTORIALS)) {
+      const parts = t.steps.filter((s) => s.chapter);
+      if (parts.length) expect(parts.length, t.id).toBeGreaterThanOrEqual(2);
+      expect(parts.filter((s) => s.part), t.id).toEqual([]);
+    }
+  });
+
   it("takes the first sentence of the voice's first line, in every script", () => {
     expect(firstSentence("Here's how to record a passage. My Work shows what's next for you.")).toBe("Here's how to record a passage.");
     expect(firstSentence('这是录制段落的方法。“我的工作”显示接下来要做什么。')).toBe('这是录制段落的方法。');
@@ -153,7 +165,7 @@ describe('a video on YouTube', () => {
     expect(Object.keys(NAMED_VIDEOS).sort()).toEqual(Object.keys(PLAYLISTS).sort());
   });
 
-  it('never sends the viewer to "another video": a line that speaks of a video names it, says where its link is, and the script links it', () => {
+  it('never sends the viewer to "another video": a line that speaks of a video says what it shows and where its link is, and the script links it', () => {
     // Why: Caleb, 2026-11-19: "Our videos need to say more than just look at how to do this in another video [...] the video
     // should say, "This video is linked in the description below," and then the video creation pipeline should actually put
     // a link to that video in the description for that video."
@@ -169,8 +181,8 @@ describe('a video on YouTube', () => {
         }
         if (!step.videos) continue;
         expect(step.say, where).toMatch(/linked in the description below\.$/);
-        // One or two videos are named by their titles. More are counted, not listed: the description lists them.
-        if (step.videos.length <= 2) for (const id of step.videos) expect(step.say, where).toContain(`'${out[id]?.title}'`);
+        // It says what they show, never a title, which tells a new viewer nothing: the description has the titles (Caleb, 2026-12-30).
+        for (const id of step.videos) expect(step.say, where).not.toContain(`'${out[id]?.title}'`);
         for (const id of step.videos) {
           const named = out[id];
           // It is a video on YouTube, another one, made in every language this one is made in.
@@ -181,18 +193,9 @@ describe('a video on YouTube', () => {
         }
       }
     }
-    // In each language the line says the named video's title as that language's title has it (translate-lines.ts tells Gemini the titles).
-    for (const { code } of UI_LANGUAGES) {
-      const file = `e2e/tutorials/lines/${code}.json`;
-      if (code === 'en' || !existsSync(file)) continue;
-      const lines = JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>;
-      for (const step of Object.values(SCRIPTS).flatMap((t) => t.steps)) {
-        if (!step.videos || step.videos.length > 2 || !lines[step.say!]) continue;
-        for (const id of step.videos) if (lines[SCRIPTS[id]!.title]) expect(lines[step.say!], `${code}: "${step.say}"`).toContain(lines[SCRIPTS[id]!.title]);
-      }
-    }
     expect(videosNamed(TUTORIALS['the-path-of-a-passage']!)).toEqual(['record-a-passage', 'finish-and-ask-for-a-check', 'do-a-check', 'answer-feedback']);
-    expect(videosNamed(TUTORIALS['create-your-account-and-look-around']!)).toEqual(['start-an-organization', 'record-a-passage', 'do-a-check']);
+    expect(videosNamed(TUTORIALS['create-your-account-and-look-around']!)).toEqual(['add-a-language', 'invite-your-team', 'record-a-passage', 'do-a-check', 'find-your-way-around']);
+    expect(videosNamed(TUTORIALS['how-langquest-works']!)).toEqual(['create-your-account-and-look-around', 'start-an-organization', 'record-a-passage', 'do-a-check', 'the-path-of-a-passage']);
     expect(videosNamed(TUTORIALS['do-a-check']!)).toEqual([]);
   });
 

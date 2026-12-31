@@ -12,6 +12,11 @@ export interface BlobFiles {
   remove(key: string): Promise<void>;
 }
 
+/** The same listing a page at a time, for a walk over the whole bucket: 1.2 million names do not fit a job's memory well. */
+export interface PagedFiles {
+  pages(prefix?: string): AsyncGenerator<{ key: string; size: number }[]>;
+}
+
 /** `<org>/<stream>/<hash>.<ext>`, the key every stored file has. */
 export const blobKey = (orgId: string, streamId: string, hash: string, format: string) => `${orgId}/${streamId}/${hash}.${format}`;
 
@@ -30,7 +35,7 @@ const mayWorkAgain = (status: number) => status === 429 || status >= 500;
  * reconciler and imports, a person's access token to upload as them.
  * `apiUrl` is the Worker (`http://127.0.0.1:8787` locally, `npm run web:dev`).
  */
-export function workerBlobs(apiUrl: string, token: string, opts: { wait?: (ms: number) => Promise<void> } = {}): BlobFiles {
+export function workerBlobs(apiUrl: string, token: string, opts: { wait?: (ms: number) => Promise<void> } = {}): BlobFiles & PagedFiles {
   const wait = opts.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const base = apiUrl.replace(/\/$/, '');
   const auth = { authorization: `Bearer ${token}` };
@@ -64,17 +69,21 @@ export function workerBlobs(apiUrl: string, token: string, opts: { wait?: (ms: n
   const drop = async (res: Response) => {
     await res.body?.cancel();
   };
+  async function* pages(prefix = ''): AsyncGenerator<{ key: string; size: number }[]> {
+    let cursor: string | null = null;
+    do {
+      const query = new URLSearchParams({ prefix, ...(cursor ? { cursor } : {}) });
+      const page: { objects: { key: string; size: number }[]; cursor: string | null } = await ask(`list ${prefix}`, `${base}/api/blobs?${query}`, {}, async (res) =>
+        (await res.json()) as { objects: { key: string; size: number }[]; cursor: string | null });
+      yield page.objects;
+      cursor = page.cursor;
+    } while (cursor);
+  }
   return {
+    pages,
     async list(prefix) {
       const out: { key: string; size: number }[] = [];
-      let cursor: string | null = null;
-      do {
-        const query = new URLSearchParams({ prefix, ...(cursor ? { cursor } : {}) });
-        const page = await ask(`list ${prefix}`, `${base}/api/blobs?${query}`, {}, async (res) =>
-          (await res.json()) as { objects: { key: string; size: number }[]; cursor: string | null });
-        out.push(...page.objects);
-        cursor = page.cursor;
-      } while (cursor);
+      for await (const page of pages(prefix)) out.push(...page);
       return out;
     },
     async get(key) {

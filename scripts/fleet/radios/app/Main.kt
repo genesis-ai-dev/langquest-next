@@ -85,7 +85,7 @@ class Main : Activity() {
       "sendFile" -> links.get(s(0)).sendFile(s(1), File(filesDir, s(2)), File(filesDir, s(2)).length())
       "receiveFile" -> links.get(s(0)).receiveFile(s(1), File(filesDir, s(2)), n(3), n(4)).let { mapOf("size" to it.size, "sha256" to it.sha256) }
       "cancelFile" -> links.get(s(0)).cancelFile(s(1))
-      "closeLink" -> links.get(s(0)).close()
+      "closeLink" -> links.close(s(0))
       "stopAll" -> run { kit.stopAll(); links.closeAll() }
       // A file of so many bytes, the same on every phone; answers its hash.
       "makeFile" -> run {

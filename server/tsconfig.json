@@ -16,7 +16,11 @@
       "@langquest-next/sync": ["../packages/sync/src/index.ts"],
       "@langquest-next/sync/server": ["../packages/sync/src/server.ts"],
       "@langquest-next/sync/backup": ["../packages/sync/src/backup.ts"],
-      "@langquest-next/v2-import": ["../packages/v2-import/src/index.ts"]
+      "@langquest-next/v2-import": ["../packages/v2-import/src/index.ts"],
+      "@langquest-next/own-content/zip": ["../packages/own-content/src/zip.ts"],
+      "@langquest-next/own-content/numbering": ["../packages/own-content/src/numbering.ts"],
+      "@langquest-next/own-content/usfm": ["../packages/own-content/src/usfm/bible.ts"],
+      "@langquest-next/own-content": ["../packages/own-content/src/index.ts"]
     },
     "types": ["node"]
   },

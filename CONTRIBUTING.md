@@ -9,7 +9,8 @@ on top of this is `AGENTS.md`.
 
 Each package and app says in its README what it owns and what it may import:
 `packages/core` (what the data means, pure TypeScript), `packages/sync`
-(keeping it and moving it), `packages/v2-import`, `apps/mobile` (and its
+(keeping it and moving it), `packages/v2-import`, `packages/own-content`
+(an organization's own files into documents), `apps/mobile` (and its
 `AGENTS.md`), `apps/web`, `server`. Lint holds what may import what
 (`eslint.config.mjs`, decisions.md 104 and 105), and a rule's message says
 where the code belongs.

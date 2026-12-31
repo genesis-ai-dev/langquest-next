@@ -3,7 +3,7 @@ import { readOsNetworkAgain } from './osNetwork';
 import { onlineNow } from './reachModel';
 import { useOsNetwork } from './useOsNetwork';
 import { useServerReach } from './useServerReach';
-import { NO_WORK, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
+import { NO_WORK, type LanguageSpace, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
 import {
   CommandError, emptyLanguageState, languageLines, updatesFor as coreUpdatesFor, type BlobRef, type EventPayloads, type EventSpec, type EventType,
   type LanguageState, type LostFilesView, type PassageLines, type Update
@@ -18,6 +18,7 @@ import { appLanguagePlatform, appRecoveryEnv } from './appLanguage';
 import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
 import { stateCopier } from './publishedState';
+import { countTap } from '../storage/savesBeforeRestart';
 import { NO_LANGUAGE_STATUS, StatusStore, type LanguageStatusStore, type LanguageSyncStatus } from './syncStatusStore';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
@@ -93,6 +94,8 @@ export interface LanguageHandle {
     offlineCost: (unitIds: readonly string[]) => Promise<{ files: number; bytes: number; freeable: number; here: number } | null>;
     /** Each passage's audio files on this device, by hash (the session's `filesHere`); null before a session is open. */
     filesHere: (unitIds: readonly string[]) => Promise<ReadonlyMap<string, readonly string[]> | null>;
+    /** The room this language takes, and removing it by hand (offlineSpace/); null before a session is open. */
+    space: () => LanguageSpace | null;
     /** Recordings here the server has not confirmed: what a hand-over must still send (handOver.ts). */
     unsent: () => Promise<BlobRef[]>;
     /** The passages this person keeps offline by default (asked of them or worked in). */
@@ -284,14 +287,14 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
 
   const append = useCallback(
     async <T extends EventType>(type: T, payload: EventPayloads[T], parentEventId?: string) => {
-      await sessionRef.current?.append(type, payload, parentEventId);
+      await countTap(sessionRef.current?.append(type, payload, parentEventId));
     },
     []
   );
 
   const appendMany = useCallback(
     async <T extends EventType>(items: { type: T; payload: EventPayloads[T] }[]) => {
-      await sessionRef.current?.appendMany(items);
+      await countTap(sessionRef.current?.appendMany(items));
     },
     []
   );
@@ -302,7 +305,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     // Nothing to write into yet: say so, rather than skip it and let the screen
     // say it was saved (REC-035). ctx.act shows it as "Not saved: …".
     if (!session) throw new CommandError(t('translate.languageLoading'));
-    await session.run(specs);
+    await countTap(session.run(specs));
   }, []);
 
   const keepOffline = useCallback(async (unitIds: string | readonly string[], keep: boolean) => {
@@ -310,6 +313,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   }, []);
   const offlineCost = useCallback(async (unitIds: readonly string[]) => (await sessionRef.current?.offlineCost(unitIds)) ?? null, []);
   const filesHere = useCallback(async (unitIds: readonly string[]) => (await sessionRef.current?.filesHere(unitIds)) ?? null, []);
+
+  const space = useCallback(() => sessionRef.current?.space ?? null, []);
 
   // Stable, so the lost-files alert asks again only when what was lost changes.
   const lost = useCallback(async (hashes: readonly string[]): Promise<LostFilesView> =>
@@ -333,8 +338,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const { keptUnits, scope } = status;
   // One object until something it shows changes.
   const blobs = useMemo(
-    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, filesHere, rates, unsent, scope, lost }),
-    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, filesHere, rates, unsent, scope, lost]
+    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, filesHere, space, rates, unsent, scope, lost }),
+    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, filesHere, space, rates, unsent, scope, lost]
   );
   const triggerUpload = useCallback(() => sessionRef.current?.triggerUpload(), []);
   const restored = useCallback(async () => { await sessionRef.current?.restored(); }, []);

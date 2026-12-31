@@ -34,7 +34,7 @@ export function WhatShouldChange(props: { ctx: Ctx; r: Reviewing }) {
             <PlayChip ctx={ctx} clip={feedback} label={t('review.screen.yourFeedback')} tone="amber" />
             <AgainBtn label={t('review.screen.recordAgain')} onPress={() => change({ feedback: null })} />
           </View>
-        ) : <BigMic language={ctx.language} label={t('review.screen.tapAndSpeak')} onClip={(clip) => change({ saidForChange: true, feedback: clip })} />}
+        ) : <BigMic language={ctx.language} label={t('review.screen.tapAndSpeak')} at={r.noteAt('change')} onClip={(clip) => change({ saidForChange: true, feedback: clip })} />}
         {typeFeedback || comment ? (
           <Field help={t('help.stock.typeFeedback')} value={comment} onChangeText={(text) => change({ saidForChange: true, comment: text })} placeholder={logged ? t('review.screen.typeWhatPeopleUnderstood') : t('review.screen.typeWhatWorked')} multiline testID="feedback-text" />
         ) : <LinkBtn label={t('common.orTypeIt')} help={t('review.screen.orTypeHelp')} style={{ alignSelf: 'center' }} onPress={() => change({ typeFeedback: true })} />}

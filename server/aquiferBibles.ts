@@ -15,8 +15,9 @@
  * text). Pure: JSON in, documents out.
  */
 import { withDeps, type SourceBookDoc, type SourceDoc, type TimingDoc } from '@langquest-next/core';
-import { fits, lastVersesOf, SYSTEMS, type Difference, type LastVerses, type System } from './bibleNumberings';
 import { BOOKS, type AquiferArticle } from './fiaAquifer';
+
+export { isPartial, lastVersesOfDoc, NEAR_VERSES, numberingOf, NUMBERINGS, type Numbering } from './bibleNumberings';
 
 /** What Aquifer's catalog says of a Bible in one language. */
 export interface BibleEdition {
@@ -209,68 +210,6 @@ export function timingDoc(book: string, chapter: number, versification: string, 
 export function timingBook(file: string): string | null {
   const m = /^audio\/(\d{2})([1-4A-Z]{3})[^/]*\.timing\.json$/.exec(file);
   return m && BOOKS[Number(m[1]) - 1] === m[2] ? m[2]! : null;
-}
-
-/** The library's numberings, in the survey's order of preference (English first). */
-export const NUMBERINGS: readonly Numbering[] = SYSTEMS;
-export type Numbering = System;
-
-/** A versification document's last verses, as the survey reads them. */
-export const lastVersesOfDoc = (doc: { maxVerses: Record<string, (string | number)[]> }): LastVerses => lastVersesOf(doc.maxVerses);
-
-const lastOf = (c: SourceBookDoc['chapters'][number]) => (c.verses ?? []).reduce((m, [s, e]) => Math.max(m, s, e), 0);
-const countOf = (c: SourceBookDoc['chapters'][number]) => (c.verses ?? []).reduce((n, [s, e]) => n + e - s + 1, 0);
-
-/**
- * Whether a Bible holds only parts of its books: a book with fewer chapters
- * than English gives it, or a chapter missing more than a fifth of its
- * verses (Aquifer's reference and gateway texts are passages, not books).
- */
-export function isPartial(books: readonly SourceBookDoc[], english: LastVerses): boolean {
-  return books.some((b) => b.chapters.length < (english[b.book]?.length ?? 0) || b.chapters.some((c) => countOf(c) < 0.8 * lastOf(c)));
-}
-
-/** Where a Bible parts from English numbering as the KJV, ESV, NASB and NKJV do too (decision 198, `scripts/bible-survey.ts`). */
-const englishSplit = (d: Difference) => (d.at === '2CO 13' && d.saw === 13) || (d.at === 'REV 12' && d.saw === 17);
-
-/** How far a chapter's last verse may lie from a numbering's, for the Bible still to have that numbering. */
-export const NEAR_VERSES = 3;
-
-/**
- * The library numbering a Bible's text fits. A whole Bible is judged as
- * decision 198's survey judges one, but on all of its chapters: every
- * chapter's last verse and every book's chapter count, and one that parts
- * from English only where 2 Corinthians 13 or Revelation 12 ends is
- * English, as that decision says. Reading every chapter finds what reading
- * forty does not: a verse joined to the next chapter's first, or one more
- * at a chapter's end. So a Bible that parts from the numbering it fits best
- * only at the end of a chapter, by `NEAR_VERSES` or fewer, in two chapters
- * or one in a hundred of its chapters (whichever is more), has that
- * numbering too (decision 2026-12-03-open-bibles-come-from-aquifer). A Bible
- * of passages fits a numbering when none of its verses lies past the end of
- * its chapter there, English first. Null when it fits none.
- */
-export function numberingOf(books: readonly SourceBookDoc[], systems: Record<Numbering, LastVerses>): Numbering | null {
-  if (isPartial(books, systems.eng ?? {})) {
-    return NUMBERINGS.find((n) => books.every((b) => {
-      const chapters = systems[n][b.book];
-      return !!chapters && b.chapters.every((c) => c.chapter <= chapters.length && lastOf(c) <= (chapters[c.chapter - 1] ?? 0));
-    })) ?? null;
-  }
-  const lastVerse: Record<string, number> = {};
-  for (const b of books) for (const c of b.chapters) lastVerse[`${b.book} ${c.chapter}`] = lastOf(c);
-  // A numbering the library does not have (no books) fits nothing, rather than everything.
-  const all = fits(systems, { books: books.map((b) => ({ book: b.book, chapters: Math.max(...b.chapters.map((c) => c.chapter)) })), lastVerse, partial: false })
-    .filter((f) => Object.keys(systems[f.system] ?? {}).length > 0)
-    .map((f) => ({ system: f.system, differences: f.system === 'eng' ? f.differences.filter((d) => !englishSplit(d)) : f.differences }))
-    .sort((a, b) => a.differences.length - b.differences.length || NUMBERINGS.indexOf(a.system) - NUMBERINGS.indexOf(b.system));
-  const best = all[0];
-  if (!best) return null;
-  const chapters = Object.keys(lastVerse).length;
-  const near = best.differences.length <= Math.max(2, Math.floor(chapters / 100))
-    // A book with another count of chapters is another numbering, however few verses part.
-    && best.differences.every((d) => d.at.includes(' ') && Math.abs(d.saw - d.expected) <= NEAR_VERSES);
-  return near ? best.system : null;
 }
 
 /** What the folder's `metadata.json` says of the Bible: its title, short name and licence. */

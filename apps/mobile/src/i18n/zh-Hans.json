@@ -359,7 +359,8 @@
     "give_app": "发送应用",
     "key_word_fields": "关键词字段",
     "shared_key_words": "共享关键词",
-    "shared_key_word": "共享关键词"
+    "shared_key_word": "共享关键词",
+    "own_content": "导入我们自己的内容"
   },
   "native": {
     "microphone": "LangQuest 会录下你的声音，用来翻译经段。",
@@ -2803,7 +2804,7 @@
       "termsTitle": "使用条款",
       "updated": "更新于 {{date}}",
       "intro": "LangQuest 供翻译团队录制、审核和整理他们的工作。创建账号或登录，即表示你同意这些条款。你必须年满 18 岁。请使用你自己的账号，并对密码保密。",
-      "yourWork": "你录制和撰写的内容属于你所在机构的作品，按机构的许可协议分享。你所在机构的成员可以看到这些内容。",
+      "yourWork": "你录制和撰写的内容属于你所在机构的作品。你所在机构的成员可以看到这些内容。许可协议只涵盖你所在机构提交或发布的作品，不涵盖草稿、审核、反馈、语音备注或人名。",
       "licenses": "LangQuest 中的圣经和其他帮助资料各有自己的许可。你有责任遵守你所使用的每一项资料的许可。",
       "notAllowedTitle": "不允许的内容",
       "notAllowedLead": "不得录制、撰写或分享：",
@@ -3211,6 +3212,9 @@
     "remote": {
       "joinRequest": "有人申请加入",
       "contentReport": "有内容被举报了",
+      "contentRequest": "LangQuest 就你的内容作了答复",
+      "contentKey": "{{site}} 的密钥已到",
+      "contentNew": "{{site}} 有新内容",
       "request": "有人请你帮忙",
       "requestOn": "有人请你帮忙：{{passage}}",
       "review": "你的录音已被审核",
@@ -3520,6 +3524,13 @@
       "waitFor_other": "尝试次数太多。请 {{count, number}} 分钟后再试。"
     }
   },
+  "openMedia": {
+    "title": "Open Bible Media",
+    "description": "用图片、配图词条和讨论补充各语言中缺少的内容。只有你点按后才会播放录音。",
+    "help": "为本机构的所有团队开启或关闭 Open Bible Media。",
+    "study": "使用参考资料学习",
+    "studyHelp": "打开与这个经段相关的图片、词条和讨论。"
+  },
   "study": {
     "listSeparator": "、",
     "nothingWritten": "还没有写任何内容。",
@@ -3645,6 +3656,7 @@
       "opensPicture": "打开图片",
       "answer": "回答",
       "answerNote": "回答",
+      "noLongerHere": "指南中已不再有：“{{words}}”",
       "picture": "图片：{{title}}",
       "help": {
         "question": "一个问题",
@@ -4153,6 +4165,16 @@
       "linkOffline": "你处于离线状态。请连接互联网后再生成链接。",
       "linkNotUploaded": "这段录音还没有到达服务器。请等它上传完，然后重试。",
       "linkFailed": "无法生成链接。请重试。",
+      "openLinks": "开放的链接",
+      "openLinksHelp": "这段经文仍可播放录音的链接。",
+      "openLinksFailed": "无法获取开放的链接。请检查网络连接。",
+      "linkCloses": "{{date}}关闭",
+      "closeLink": "关闭链接",
+      "closeLinkAsk": "关闭这个链接？",
+      "closeLinkSub": "关闭后，任何人都不能再用这个链接收听或回答。",
+      "closingLink": "正在关闭链接…",
+      "linkClosed": "链接已关闭。",
+      "closeLinkFailed": "无法关闭链接。请检查网络连接后重试。",
       "writeMessage": "加上你自己的话",
       "linkDays_other": "{{count, number}} 天",
       "last": {
@@ -4463,9 +4485,9 @@
       }
     },
     "license": {
-      "subChoose": "谁可以使用你的团队录制和撰写的内容。以后可以放宽，但永远不能再收回。",
+      "subChoose": "谁可以使用你的团队提交或发布的作品。不包括草稿、审核和语音备注。以后可以把作品放宽，但永远不能再收回。",
       "subOpen": "放宽是永久的：任何复制你作品的人都会保留这些条件。",
-      "subView": "你的机构分享录音和文字所采用的条件。",
+      "subView": "你所在机构提交或发布的作品所用的许可协议。不包括草稿、审核和语音备注。",
       "use": "使用这个许可协议",
       "opening": "正在放宽……",
       "yesOpenTo": "是，放宽为：{{terms}}",
@@ -4546,7 +4568,8 @@
       "refused": "带警告的红色云：服务器拒绝了某些内容。点按查看是什么，以及该怎么做。",
       "tooOld": "琥珀色带向下箭头的云：这个应用版本太旧，无法下载团队的更改。点按即可更新。",
       "withWaiting": "{{standing}}数字表示有多少项等待上传。",
-      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待上传的内容。"
+      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待上传的内容。",
+      "lowStorage": "琥珀色标记：本设备的空间快用完了。点按可查看占用空间的内容。"
     },
     "stock": {
       "addBible": "让你为这种语言添加一本圣经。",
@@ -4668,6 +4691,36 @@
       "size": "本设备上有 {{size}}",
       "noFiles": "还没有文件",
       "shared": "多个经段共用的文件会计入每个经段的大小，在总数中只计一次。"
+    },
+    "space": {
+      "title": "本设备上占用的空间",
+      "help": "显示其中的内容，以及每一部分占用的空间。",
+      "rest": "不属于某一个经段的文件",
+      "spare": "已保存的经段都不使用的下载内容",
+      "other": "其他文件",
+      "notCounted": "不包括应用本身。",
+      "waiting_other": "{{count, number}} 个经段有尚未上传的工作",
+      "remove": "从本设备移除 {{name}}",
+      "removeHelp": "先显示会移除什么，并在移除前询问您。尚未上传的工作始终会保留。",
+      "askTitle": "要从本设备移除 {{name}} 吗？",
+      "askWhat_other": "将移除 {{size}}：{{count, number}} 个经段的录音和参考资料。",
+      "askMaterial": "将移除 {{size}} 的参考资料。",
+      "askNothing": "现在没有可以移除的内容。",
+      "askMore_other": "还有 {{count, number}} 个",
+      "askServer": "服务器保留全部内容。要再次离线播放，请重新下载。",
+      "askStay_other": "{{count, number}} 个经段会留在本设备上，因为其中有尚未上传的工作：{{names}}。",
+      "confirm": "移除 {{size}}",
+      "cancelHelp": "关闭此窗口。不会移除任何内容。",
+      "done": "已从本设备移除 {{size}}。",
+      "low": "存储空间快满了",
+      "free": "本设备剩余 {{size}}",
+      "lowHere": "下面的标记显示哪些内容占用的空间最多。",
+      "lowElsewhere": "LangQuest 的离线内容在这里只占用 {{size}}。要腾出更多空间，请移除照片、视频或其他应用。",
+      "largest": "占用空间最多",
+      "texts": "文字和历史记录",
+      "barLangquest": "LangQuest",
+      "barOther": "其他",
+      "barFree": "可用"
     },
     "web": {
       "title": "如果网络断开",
@@ -8447,6 +8500,16 @@
       "help": "打开开关，选择哪些内容随你做的经段一起下载，以便离线使用。",
       "sub": "请你做的经段和你做过的经段会自动下载，以便离线使用。它们会带上这里打开的内容，下一次下载的列表也从这里开始。在线时，全部内容仍然可以打开。",
       "note": "已经下载的书卷保留自己的列表。请在该书卷上更改。"
+    }
+  },
+  "ownContent": {
+    "row": {
+      "sub": "你已有的指南、备注、图片、录音和关键词",
+      "help": "打开一个页面，把你机构的文件变成应用里的指南、备注和关键词。需要使用电脑。"
+    },
+    "phone": {
+      "title": "请用电脑操作",
+      "body": "在电脑的浏览器中打开 LangQuest，然后打开“参考资料”，选择“导入我们自己的内容”。"
     }
   }
 }
