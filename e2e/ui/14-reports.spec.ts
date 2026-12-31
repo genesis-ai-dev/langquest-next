@@ -162,6 +162,24 @@ test('RPT-004 Each chip opens its section @wide', async ({ page, context }) => {
   await openAlpha(page);
 });
 
+// Thai dates are of the Buddhist calendar and Bengali ones in Bengali digits: the range's year came from the ISO day (LAN-670).
+for (const code of ['th', 'bn']) {
+  test(`RPT-004 In ${code} the field report's year is the year of its other dates @wide`, async ({ page }) => {
+    const words = catalog(code);
+    await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
+    await openAs(page, world(), 'COORD');
+    await tab(page, 'reports').click();
+    await chip(page, say(words, 'reports.sections.field')).click();
+    // Yesterday's year too, for a run over New Year's midnight.
+    const years = [0, 86_400_000].map((ago) => new Intl.DateTimeFormat(code, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+      .formatToParts(new Date(Date.now() - ago)).find((p) => p.type === 'year')!.value).join('|');
+    // "25 ธ.ค. – 31 ธ.ค., 2569 · ณ 31 ธ.ค. 2569, 14:05 UTC": the range's year, then the year of "as of".
+    await expect(text(page, new RegExp(` – .+, (${years}) · .*(${years}).*UTC`))).toBeVisible({ timeout: 60_000 });
+    await chip(page, say(words, 'reports.field.yearToDate')).click();
+    await expect(page.getByRole('heading', { name: new RegExp(`(${years})`) }).locator('visible=true').first()).toBeVisible();
+  });
+}
+
 const RPT006: [AccountKey, string[]][] = [['VIEW', ['Alpha', 'Bravo']], ['TRANS', ['Alpha']], ['LADMIN', ['Alpha']]];
 for (const [who, names] of RPT006) {
   test(`RPT-006 ${who} Each role sees the languages its role covers @wide`, async ({ browser }) => {

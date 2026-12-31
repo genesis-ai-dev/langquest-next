@@ -36,7 +36,7 @@ export const followProgressAsAViewer: Tutorial = {
     {
       screen: 'status_home',
       part: lumariCard,
-      say: 'Each language has a bar. The more checks a passage has passed, the darker its part of the bar. Green means done.'
+      say: 'Under each language, you see how many of its passages are recorded, how many have passed each check, and how many are done.'
     },
     {
       screen: 'status_home',

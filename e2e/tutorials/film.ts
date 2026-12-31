@@ -249,7 +249,9 @@ function light([els, glide, open, unseen]: [Node[] | null, number, number, boole
     // beside Share as a link and One person under them): the box is no longer one of theirs.
     const taken = found.length > 1 ? takeIn(c, found) : { c, grown: false };
     c = taken.c;
-    const round = [0, 1, 2, 3].map((i) => Math.min(...found.map((e) => corners(e)[i]!)));
+    // A lit part inside another one (a sheet's button, lit with its sheet) has no corner of the light.
+    const outer = found.filter((e) => !found.some((o) => o !== e && o.contains(e)));
+    const round = [0, 1, 2, 3].map((i) => Math.min(...outer.map((e) => corners(e)[i]!)));
     // A corner on a rounder box's corner (the first or last rows of a rounded list) is as round as that box's.
     for (let a = found[0]!.parentElement; a && a !== document.body; a = a.parentElement) {
       const o = of(a.getBoundingClientRect());

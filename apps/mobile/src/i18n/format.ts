@@ -74,6 +74,15 @@ export function formatMonthShort(month: string): string {
   return dateFormat({ month: 'short', timeZone: 'UTC' }).format(new Date(`${month.slice(0, 7)}-15T12:00:00Z`));
 }
 
+/**
+ * The year of a day ("2025-10-01") as the dates beside it say it: "2025", "2568" in Thai (its own calendar),
+ * "২০২৫" in Bengali. The number alone: Intl adds an era in Thai and 年 in Chinese, which the catalogs' words hold.
+ */
+export function formatYear(day: string): string {
+  const said = dateFormat({ year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day.slice(0, 10)}T12:00:00Z`));
+  return /\p{Nd}+/u.exec(said)?.[0] ?? said;
+}
+
 /** How long ago, as people say it: "Just now", "5 min ago", "3 h ago", then the day. */
 export function formatAgo(ms: number, now = Date.now()): string {
   const ago = now - ms;

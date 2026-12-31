@@ -107,6 +107,10 @@ Expected:
 - "Field report" has "Copy as text" on the web, "Share as text" on a
   tablet, and the periods "Weekly", "Monthly", "Year to date". On the web,
   copying says "Copied. Paste it into an email or a message."
+- With the app in Thai or Bengali, "Field report" writes one year: the year
+  of its range and of "Year to date"'s title is the year in "as of" (2569
+  for 2026 in Thai, ২০২৬ in Bengali). The copied text keeps ISO days
+  ("2026-12-25") and their year.
 
 ### RPT-005 The figures match the fixture
 Roles: COORD · Priority: P1 · Platforms: Wide · Run: Manual
