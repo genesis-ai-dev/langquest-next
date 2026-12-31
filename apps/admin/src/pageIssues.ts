@@ -243,6 +243,8 @@ function issueWay(r, prs, notes, fix) {
   const next = (way) => (asked ? { ...way, pill: 'Claude acts next', level: 'claude' } : way);
   const later = !!mergesLater(open, fix);
   if (open && (byClaude(open) || later || (open.autoMerge && !prStuck(open)))) return next({ tab: 'claude', pill: later ? 'Merges by itself' : 'Merges when checks pass', level: 'claude', at: 4, pr: open, claude: byClaude(open) });
+  // The daily check gave it back to Claude: it is no question until the new version is there (docs/agent-team.md).
+  if (open && open.rewriting) return { tab: 'you', pill: 'Claude writes it again', level: 'claude', at: 4, pr: open };
   if (open) return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: open });
   // Merged is what Linear says (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md): the fix merged and
   // waits on its deploy (Deploying, Verifying). A pull request merged so lately that the watch did not read Linear

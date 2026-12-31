@@ -41,6 +41,8 @@ export interface FixPr {
   checksAt?: string;
   /** An open pull request that merges by itself after this time, when no person stops it (MERGES_AFTER). */
   mergesAt?: string;
+  /** The daily check found a fault or a simpler way in it, and Claude writes it again now (beingRewritten). */
+  rewriting?: boolean;
 }
 
 interface Fixes { repo: string; since: string; prs: FixPr[] }
@@ -65,6 +67,17 @@ export function mergesAfter(body: string | null | undefined): string {
   return Number.isFinite(at) ? new Date(at).toISOString() : '';
 }
 
+/** The two lines of the daily check (scripts/waiting-fixes.mjs): what it found, and for which check the fix went back to Claude. */
+const CHECKED = /<!-- agent-team: checked (\S+) [0-9a-f]{7,40} (?:repair|simpler) -->/;
+const AGAIN = /<!-- agent-team: again \d+ (\S+) -->/;
+/** A try of Claude's that takes longer than this ended without a word: a person sees the question again. */
+const REWRITE_HOURS = 12;
+/** Whether Claude writes this waiting fix again now: given back for its last check, and no word yet of what came of it. */
+export function beingRewritten(body: string | null | undefined, now = Date.now()): boolean {
+  const text = String(body ?? ''), at = CHECKED.exec(text)?.[1];
+  return !!at && AGAIN.exec(text)?.[1] === at && !text.includes(' **Then:** ') && now - Date.parse(at) < REWRITE_HOURS * 3600_000;
+}
+
 /** The Linear issues a title and body name, each once. */
 export function namedIssues(...texts: (string | null | undefined)[]): string[] {
   return [...new Set(texts.flatMap((t) => String(t ?? '').match(ISSUE) ?? []))].slice(0, MAX_ISSUES);
@@ -82,7 +95,7 @@ export function fixPrs(pulls: Pull[], now = Date.now()): FixPr[] {
     if (!issues.length) return [];
     const mergesAt = merged ? '' : mergesAfter(p.body);
     return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}), ...(!merged && TEAM_BRANCH.test(p.head?.ref ?? '') ? { team: true } : {}),
-      ...(!merged && p.auto_merge ? { autoMerge: true } : {}), ...(mergesAt ? { mergesAt } : {}) }];
+      ...(!merged && p.auto_merge ? { autoMerge: true } : {}), ...(mergesAt ? { mergesAt } : {}), ...(!merged && beingRewritten(p.body, now) ? { rewriting: true } : {}) }];
   });
 }
 

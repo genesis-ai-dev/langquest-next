@@ -485,8 +485,10 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
     ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
   // Its reply in Talk with Claude, and the change beside the button there, have rules of their own (chatProblems).
   const chat = fix && fields.includes('answer') ? chatProblems(value.answer, value.offer) : [];
-  const words = [...cardTexts(value, fields).filter(({ where }) => !(fix && where === 'answer')).flatMap(({ where, text, max, face }) => [...cardWordProblems(text, { max }), ...(face ? firstSentenceProblems(text) : [])].map((p) => `${where}: ${p}`)), ...chat, ...decision, ...(fix ? [...causeProblems(value), ...chainProblems(value)] : [])];
-  if (!people) return words;
+  // The other problems it found, each filed as an issue of its own (scripts/user-issues-others.mjs), with the words of one.
+  const others = fix && Array.isArray(value.others) ? value.others.flatMap((o, i) => [...foundFixProblems(o), ...(String(o?.seen ?? '').trim() ? [] : ['seen: Missing. Say what you read or ran that shows the problem.'])].map((p) => `others[${i}].${p}`)) : [];
+  const words = [...cardTexts(value, fields).filter(({ where }) => !(fix && where === 'answer')).flatMap(({ where, text, max, face }) => [...cardWordProblems(text, { max }), ...(face ? firstSentenceProblems(text) : [])].map((p) => `${where}: ${p}`)), ...chat, ...decision, ...others, ...(fix ? [...causeProblems(value), ...chainProblems(value)] : [])];
+  if (!people) return [...new Set(words)];
   // The fix line of a change (fixWordsProblems): what changes for the people, never how the fix gets in.
   // And how Claude knows the fix works (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote the fix").
   const fixLine = fix && CHANGE_VERDICTS.includes(value.verdict) && value.card && typeof value.card === 'object'
@@ -495,7 +497,7 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
       ...(String(value.card.proven ?? '').trim() && String(value.card.notProven ?? '').trim() ? ['card.notProven: Write proven or notProven, not both. The card shows one of them.'] : [])] : [];
   // A research item's `why` is a people line; the issue manager's is the choice, which `card.problem` starts from the people for.
   const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ where, text }) => wordsOf(text).length > 2 && !(fix && where === 'why'));
-  return [...words, ...fixLine, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
+  return [...new Set([...words, ...fixLine, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))])];
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

@@ -25,6 +25,7 @@ export function numberIn(value) {
  */
 export const LIMITS = {
   fix: { max: [0, 10], tries: [1, 10], limit: [20, 300] },
+  day: { limit: [1, 168] },
   merge: { tries: [1, 10], limit: [1, 168] },
   gone: { max: [1, 10] },
   film: { max: [1, 8], days: [1, 60] },
@@ -59,9 +60,9 @@ export const RULES = {
   },
   tests: { good: ['yes'], tried: ['stop'], 'person-first': ['stop'] },
   may: {
-    paths: ['person'],
-    review: ['person', 'alone'], choice: ['person', 'alone'], claimed: ['person', 'alone'], 'ask-first': ['person', 'alone'], told: ['person', 'alone'],
-    film: ['alone', 'person'], 'fix-it': ['alone', 'person']
+    paths: ['person'], deep: ['day', 'person'],
+    looks: ['person', 'day', 'alone'], review: ['person', 'day', 'alone'], choice: ['person', 'day', 'alone'], 'real-phone': ['person', 'day', 'alone'], claimed: ['person', 'day', 'alone'], 'ask-first': ['person', 'day', 'alone'], told: ['person', 'day', 'alone'],
+    own: ['alone', 'day', 'person'], film: ['alone', 'day', 'person'], 'fix-it': ['alone', 'day', 'person']
   }
 };
 /** The rules nothing works without: they keep the teams' data safe, and keep Claude from trying for ever. */
@@ -103,11 +104,11 @@ export function rulesTo(flow, id, to) {
 export const LINES = {
   who: { claude: ['fix', 'start'] },
   tests: { yes: ['may', 'yes'], no: ['fix', 'yes'] },
-  may: { alone: ['merge', 'yes'] },
+  may: { alone: ['merge', 'day', 'yes'], day: ['day', 'yes'] },
   passed: { no: ['change', 'vperson'] }
 };
 /** Stages the code goes on without: the lines around them then go to a stage that LINES names. */
-const MAY_GO = ['may'];
+const MAY_GO = ['may', 'day'];
 /** Stages whose job, question and rules Claude reads in the flow itself before it works: new words there need no code. */
 export const TOLD = ['real', 'fix', 'gone', 'look', 'change'];
 const TOLD_KEYS = ['job', 'question'];
@@ -201,5 +202,5 @@ export function flowFaults(flow) {
 }
 const WORDS = {
   worked: 'A developer already works on it', told: 'An admin told Claude what to do', good: 'The tests pass, the cause has a proof, and the second Claude agrees',
-  tried: 'Claude tried as many times as the fix stage allows', paths: 'It changes data, sync, the server, sign-in, permissions, privacy, packages or the agents'
+  tried: 'Claude tried as many times as the fix stage allows', paths: 'It changes the database, sign-in, permissions, privacy, what a phone saved, packages or the agents'
 };

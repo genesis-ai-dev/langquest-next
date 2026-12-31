@@ -3,7 +3,7 @@ import { CARD_LOGIC } from '../src/pageCards';
 import { IL_LOGIC } from '../src/pageIssueLine';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { RESEARCH_LOGIC } from '../src/pageResearch';
-import { CONFLICT_READS, fixPrs, mergesAfter, withConflicts, type FixPr } from '../src/sources/fixes';
+import { beingRewritten, CONFLICT_READS, fixPrs, mergesAfter, withConflicts, type FixPr } from '../src/sources/fixes';
 
 // A repair that merges by itself after one day (docs/decisions/2026-12-31-one-list-with-all-the-questions.md): the line
 // in its pull request says when, and every page says the time and has the button that stops it, never "Waits on you".
@@ -43,6 +43,27 @@ describe('the line that says when a pull request merges', () => {
     expect(fixPrs([pull()] as never, now)[0]?.mergesAt).toBe('2027-01-01T05:00:00.000Z');
     expect(fixPrs([pull({ merged_at: '2026-12-31T10:00:00Z', state: 'closed' })] as never, now)[0]).not.toHaveProperty('mergesAt');
     expect(fixPrs([pull({ body: 'Fixes LAN-1' })] as never, now)[0]).not.toHaveProperty('mergesAt');
+  });
+});
+
+describe('a repair that Claude writes again after the daily check', () => {
+  const AT = '2026-12-31T10:41:00.000Z', now = Date.parse('2026-12-31T11:30:00Z');
+  const body = (finding: string, again = AT, said = 'It keeps an old name.') => `**It waits for a developer.** x\n\n**The daily check, 2026-12-31 (a fault):** ${said}\n\n<!-- agent-team: checked ${AT} ${'a'.repeat(40)} ${finding} -->\n\n<!-- agent-team: again 1 ${again} -->`;
+  it('is known from the two hidden lines, until Claude said what came of it', () => {
+    expect(beingRewritten(body('repair'), now)).toBe(true);
+    expect(beingRewritten(body('simpler'), now)).toBe(true);
+    expect(beingRewritten(body('correct'), now)).toBe(false);
+    expect(beingRewritten(body('repair', '2026-12-30T10:41:00.000Z'), now)).toBe(false);
+    expect(beingRewritten(body('repair', AT, 'It keeps an old name. **Then:** The new version did not pass.'), now)).toBe(false);
+    // A run that ended without a word: a person sees the question again.
+    expect(beingRewritten(body('repair'), now + 86_400_000)).toBe(false);
+    expect(fixPrs([pull({ body: `LAN-1 ${body('repair')}` })] as never, now)[0]?.rewriting).toBe(true);
+  });
+  it('is no question meanwhile, and the card says who acts', () => {
+    const open = pr({ mergesAt: undefined, rewriting: true, conflict: true }), waits = { decision: 'waits', reason: 'review', pr: 41 };
+    const way = logic.issueWay({ issue: 'LAN-1' }, [open], [], waits);
+    expect(way.pill).toBe('Claude writes it again');
+    expect(logic.issueNext({ issue: 'LAN-1', way, pr: open, fix: waits, notes: [] })).toMatchObject({ todo: expect.stringMatching(/^Nothing\. .*Claude writes it again now/), ask: null });
   });
 });
 

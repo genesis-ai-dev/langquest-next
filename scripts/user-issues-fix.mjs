@@ -6,9 +6,10 @@ import { createHash } from 'node:crypto';
 import { ask as askGate, LOGS_URL, parseArgs as readArgs, post as postGate } from './prod-read.mjs';
 import { EMAIL, ISSUE_PREFIX, LESSON_MAX, PLAN_TEXT } from './watch-model.mjs';
 import { FLOW, limit } from './flow.mjs';
-import { decisionLines, planNext, readsOf, REPAIR_MAX, TRIES, verdictOf } from './agent-team.mjs';
+import { decisionLines, planNext, readsOf, REPAIR_MAX, saidWhen, TRIES, verdictOf } from './agent-team.mjs';
 import { claudeTakes, cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW, whoFacts } from './user-issues-text.mjs';
 import { SYNC_STATUSES } from './user-issues-linear.mjs';
+import { othersOf } from './user-issues-others.mjs';
 
 /** The steps to the screen of a display fix, as the manager writes them beside fix.json (never part of the change). */
 export const PICTURE_SPEC = 'picture.spec.ts';
@@ -28,7 +29,7 @@ export const FIX_MAX = limit('fix', 'max');
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|flow(-code)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|chosen-steps|card-words|card-reader|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|flow(-code)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|issues-door|gh|tutorial-review(-[a-z]+)?|watch-model|chosen-steps|card-words|card-reader|prod-read|prod-read-relay|waiting-fixes|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-(change|seen)|repo-rules|claude-usage|claude-plan|nightly-report|film-still)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -212,6 +213,9 @@ export function linearChanges(raw) {
   return out.slice(0, LINEAR_CHANGES.max);
 }
 
+/** The picture of a simulated phone that the manager names: a path in the folder of a check, or null (phone-seen.mjs reads it). */
+const phonePath = (v) => (typeof v === 'string' && v.length < 400 && !/[\0-\x1f]/.test(v) ? v : null);
+
 /**
  * fix.json as Claude wrote it: what the change does and how it is tested, or why there is no
  * fix. It goes into a public pull request, so addresses are taken out.
@@ -223,11 +227,11 @@ export function checkFix(raw) {
   // The manager's verdict and reasoning (scripts/agent-team.mjs verdictOf), addresses out.
   const v = verdictOf(o);
   const next = v.next ? { ...v.next, do: redact(v.next.do), steps: redact(v.next.steps) } : null;
-  const team = { verdict: v.verdict, cause: redact(v.cause), proof: redact(v.proof), why: redact(v.why), twins: redact(v.twins), display: v.display, askFirst: v.askFirst, next };
+  const team = { verdict: v.verdict, cause: redact(v.cause), proof: redact(v.proof), why: redact(v.why), twins: redact(v.twins), display: v.display, looks: v.looks, askFirst: v.askFirst, next };
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), closeDraft: o.closeDraft === true, ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), closeDraft: o.closeDraft === true, others: othersOf(o.others), onPhone: v.onPhone, noPhone: redact(v.noPhone), phonePicture: phonePath(o.phonePicture), phoneBefore: phonePath(o.phoneBefore), ended: o.ended === true };
 }
 
 /**
@@ -337,7 +341,7 @@ const said = (r, what) => ({ passed: `${what} passed`, failed: `${what} **failed
  * the code and the team's reasoning, never what people wrote (they stay in Linear).
  */
 export function fixBody(issue, fix, checks, run, team = null) {
-  const merge = team?.decision?.merge === true;
+  const merge = team?.decision?.merge === true || team?.decision?.day === true;
   return [
     ...(team?.decision ? [...decisionLines(team.decision), ''] : []),
     `A ${merge ? 'fix' : 'draft fix'} for [${issue.identifier}](${issue.url}), written by Claude for the watch for user issues (docs/agent-team.md, decisions.md 202). What people reported is on the issue in Linear.`,
@@ -347,6 +351,8 @@ export function fixBody(issue, fix, checks, run, team = null) {
     ...(fix.proof ? ['', `**Proof:** ${fix.proof}`] : []),
     ...(fix.tests ? ['', `**Tests:** ${fix.tests}`] : []),
     ...(fix.twins ? ['', `**The same mistake in other places:** ${fix.twins}`] : []),
+    ...(team?.phone?.seen ? ['', `**On a simulated phone:** ${team.phone.seen.phones.join(' and ')} showed the fix${team.phone.seen.run ? ` ([run](${team.phone.seen.run}))` : ''}.`]
+      : fix.noPhone ? ['', `**No simulated phone can show it:** ${fix.noPhone}`] : []),
     '',
     `**In the workflow:** ${said(checks.typecheck, 'typecheck')}; ${said(checks.tests, 'tests')} ([run](${run})).`,
     ...(team?.vet ? ['', `**The reviewer** (a second Claude that read only this change): ${team.vet.why}`] : []),
@@ -356,10 +362,11 @@ export function fixBody(issue, fix, checks, run, team = null) {
 
 /** What the issue is told: the fix, its checks and what happens next; or why there is none. */
 export function fixComment(pr, checks, decision = null) {
-  const next = decision?.merge
-    ? 'It merges without a person when its checks pass (docs/agent-team.md). To stop it, make the pull request a draft.'
+  const alone = decision?.merge || decision?.day;
+  const next = decision?.day ? `It merges by itself after ${saidWhen(decision.at)}, when its checks pass and nobody stops it (docs/agent-team.md). To stop it, tap Stop it on the ops dashboard.`
+    : decision?.merge ? 'It merges without a person when its checks pass (docs/agent-team.md). To stop it, make the pull request a draft.'
     : `${decision?.why ? `It waits for a developer. ${decision.why} ` : ''}Review it, then mark it Ready for review on GitHub to run CI and merge it.`;
-  return [`**Claude wrote a ${decision?.merge ? 'fix' : 'draft fix'}:** [PR ${pr.number}](${pr.url}).`, '', `${said(checks.typecheck, 'Typecheck')}; ${said(checks.tests, 'tests')}.`, '', next].join('\n');
+  return [`**Claude wrote a ${alone ? 'fix' : 'draft fix'}:** [PR ${pr.number}](${pr.url}).`, '', `${said(checks.typecheck, 'Typecheck')}; ${said(checks.tests, 'tests')}.`, '', next].join('\n');
 }
 export function noFixComment(reason, run, next = null, now = Date.now()) {
   if (!next) return [`**Claude looked for a fix and wrote none.** ${reason}`, '', `The watch for user issues: ${run}`].join('\n');
@@ -395,8 +402,8 @@ export function refusedWhy(branch, status, message) {
   return `Claude wrote a fix, on the branch ${branch}. GitHub did not let the workflow open its pull request (${status}${message ? `: ${String(message).slice(0, 160)}` : ''}). Claude tries again in ${OPEN_AGAIN.inHours} hours.`;
 }
 
-export function updateComment(pr, checks, instructed = true) {
-  return [`**Claude changed the draft fix** ([PR ${pr.number}](${pr.url})) ${instructed ? 'after an instruction from the ops dashboard' : 'in a new try'}.`, '', `${said(checks.typecheck, 'Typecheck')}; ${said(checks.tests, 'tests')}.`, '', 'Review it, then mark it Ready for review on GitHub to run CI and merge it.'].join('\n');
+export function updateComment(pr, checks, instructed = true, daily = false) {
+  return [`**Claude changed the draft fix** ([PR ${pr.number}](${pr.url})) ${daily ? 'after the daily check of the fixes that wait' : instructed ? 'after an instruction from the ops dashboard' : 'in a new try'}.`, '', `${said(checks.typecheck, 'Typecheck')}; ${said(checks.tests, 'tests')}.`, '', 'Review it, then mark it Ready for review on GitHub to run CI and merge it.'].join('\n');
 }
 
 // ---- an admin's instructions (docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md) ----
@@ -662,14 +669,17 @@ export function repairsOf(raw) {
 
 /**
  * What the job `follow` wrote for an issue it hands back: the pull request, why it did not get into
- * main, and the failed jobs with the last lines of their logs. Null when there is none for the issue.
+ * main, and the failed jobs with the last lines of their logs; or what the daily check found in a fix that waits
+ * (`waits`). Null when there is none for the issue.
  */
 export function repairOf(raw, id) {
   if (!isObj(raw) || raw.issue !== id || !Number.isInteger(raw.pr) || raw.pr < 1) return null;
   const failures = (Array.isArray(raw.failures) ? raw.failures : []).filter(isObj).slice(0, 3).map((f) => ({
     job: cut(text(f.job), 200), steps: (Array.isArray(f.steps) ? f.steps : []).map((st) => cut(text(st), 200)).slice(0, 5), log: cut(text(f.log), 12_000)
   }));
-  return { pr: raw.pr, why: cut(text(raw.why), 600), failures };
+  // `waits`: the daily check found it in a fix that waits for a person (scripts/waiting-fixes.mjs).
+  const waits = ['repair', 'simpler'].includes(raw.waits) ? raw.waits : null;
+  return { pr: raw.pr, why: cut(text(raw.why), 600), failures, ...(waits ? { waits } : {}) };
 }
 
 /**

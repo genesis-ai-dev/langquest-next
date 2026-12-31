@@ -63,11 +63,11 @@ const DONE = ['completed', 'canceled', 'duplicate'];
 export const isOpen = (i: Pick<IssueFacts, 'type'>) => !DONE.includes(i.type);
 
 /** Where an issue waits now: the first rule that is true. */
-export function stageNow(i: IssueFacts, pr: Pick<FixPr, 'autoMerge'> | undefined): string {
+export function stageNow(i: IssueFacts, pr: Pick<FixPr, 'autoMerge' | 'mergesAt'> | undefined): string {
   if (!isOpen(i)) return i.type === 'completed' ? 'closed' : 'canceled';
   const film = sourceOf(i) === 'film';
   if (i.asked) return 'fix';
-  if (pr) return pr.autoMerge ? 'merge' : 'yes';
+  if (pr) return pr.autoMerge ? 'merge' : pr.mergesAt ? 'day' : 'yes';
   if (i.state === 'Deploying' || i.state === 'Verifying') return 'live';
   if (film) {
     const { decision, fix, waits } = i.film ?? {};

@@ -130,6 +130,7 @@ describe('agentOfJob', () => {
   it('names the agent of a job that came before the notes', () => {
     expect(agentOfJob('user-issues', 'fix (LAN-396)')).toBe('fix team');
     expect(agentOfJob('linear-sync', 'prove (2)')).toBe('merge proofs');
+    expect(agentOfJob('linear-sync', 'waiting-look (1)')).toBe('waiting fixes');
     expect(agentOfJob('card-questions', 'ask')).toBe('card answers');
   });
 });

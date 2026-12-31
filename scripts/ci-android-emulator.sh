@@ -4,6 +4,8 @@
 #
 #   bash scripts/ci-android-emulator.sh <log file> [<why file>]
 #   bash scripts/ci-android-emulator.sh --kvm     only give the runner KVM
+#   bash scripts/ci-android-emulator.sh --fill <MB>   fill the running phone's storage until this much is left,
+#                                                 as the phone of a translator who recorded a lot
 #
 # GitHub's Linux runners have KVM, which the emulator needs to run at a
 # usable speed; the runner's user is given the device first. The system
@@ -42,7 +44,16 @@ kvm() {
 }
 if [ "${1:-}" = --kvm ]; then kvm; exit 0; fi
 
-LOG="${1:?usage: ci-android-emulator.sh <log file> [<why file>] | --kvm}"
+if [ "${1:-}" = --fill ]; then
+  case "${2:-}" in ''|*[!0-9]*) echo "::error::--fill needs a number of MB"; exit 1 ;; esac
+  free() { adb shell df -k /data | awk 'NR == 2 { print int($4 / 1024) }'; }
+  fill=$(($(free) - $2))
+  if [ "$fill" -gt 0 ]; then adb shell "fallocate -l ${fill}M /data/local/tmp/fill || dd if=/dev/zero of=/data/local/tmp/fill bs=1048576 count=$fill"; fi
+  echo "The phone has $(free) MB of storage left"
+  exit 0
+fi
+
+LOG="${1:?usage: ci-android-emulator.sh <log file> [<why file>] | --kvm | --fill <MB>}"
 WHY="${2:-}"
 BOOTS="${ANDROID_BOOTS:-2}"
 API="${ANDROID_API:-35}"
@@ -82,8 +93,15 @@ CONFIG="$ANDROID_AVD_HOME/$AVD.avd/config.ini"
 # answering on a slow first boot, run 9, 2026-11-12), so it first waits for
 # it. Turned off before it ran, the phone had Wi-Fi off, no saved network and
 # no mobile data, and no step below gave it a network (run 60, 2026-11-17,
-# LAN-283). When the app has not done its work in 90 s, the script does the
-# same steps itself.
+# LAN-283).
+#
+# Android deletes the Wi-Fi networks an app saved some seconds after that app
+# is turned off. The network check below then passed on a Wi-Fi about to go,
+# and when mobile data did not come up after it, the flows ran offline (the
+# night of 2026-12-28, LAN-695). So the script waits until AndroidWifi is gone
+# (at most 60 s) and does the app's steps itself: the network it saves is the
+# shell's, and stays. It does the same when the app has not done its work in
+# 90 s.
 setup_app=com.google.android.googlesdksetup
 setting() { adb shell settings get "$1" "$2" 2> /dev/null | tr -d '\r' || true; }
 set_up() { [ "$(setting global device_provisioned)" = 1 ] && [ "$(setting global wifi_on)" = 1 ]; }
@@ -109,12 +127,15 @@ setup_phone() {
   done
   if set_up; then
     echo "The image's setup app has set up the phone."
-    adb shell pm disable-user --user 0 "$setup_app" > /dev/null 2>&1 || true
   else
     echo "::warning::The image's setup app did not set up the phone in 90 s: the script turns it off and does its steps"
-    adb shell pm disable-user --user 0 "$setup_app" > /dev/null 2>&1 || true
-    set_up_by_script
   fi
+  adb shell pm disable-user --user 0 "$setup_app" > /dev/null 2>&1 || true
+  for _ in $(seq 1 30); do
+    adb shell cmd wifi list-networks 2> /dev/null | tr -d '\r' | grep AndroidWifi > /dev/null || break
+    sleep 2
+  done
+  set_up_by_script
 }
 
 # A network that reaches the internet before the flows start. The image can
