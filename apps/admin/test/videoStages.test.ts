@@ -133,8 +133,8 @@ describe('the drawing\'s numbers', () => {
 
   it('says when each stage works next', () => {
     const at = (k: string) => { const t = logic.stNext(k, NOW); return t && new Date(t).toISOString(); };
-    expect(['film', 'look', 'change', 'tube', 'person', 'test'].map(at)).toEqual(['2026-12-23T20:10:00.000Z', '2026-12-23T10:00:00.000Z', '2026-12-22T22:50:00.000Z', '2026-12-23T08:00:00.000Z', null, null]);
-    expect(new Date(logic.stNext('change', Date.parse('2026-12-22T22:50:10Z'))!).toISOString()).toBe('2026-12-22T23:20:00.000Z');
+    expect(['film', 'look', 'change', 'tube', 'person', 'test'].map(at)).toEqual(['2026-12-23T20:10:00.000Z', '2026-12-23T10:00:00.000Z', '2026-12-22T22:45:00.000Z', '2026-12-23T08:00:00.000Z', null, null]);
+    expect(new Date(logic.stNext('change', Date.parse('2026-12-22T22:50:10Z'))!).toISOString()).toBe('2026-12-22T23:00:00.000Z');
   });
 
   it('takes the look\'s number from its line at each look, until the line is empty', () => {

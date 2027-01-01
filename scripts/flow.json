@@ -388,11 +388,11 @@
       "area": "videos",
       "x": 2142,
       "y": 600,
-      "name": "A person answers",
+      "name": "You answer",
       "line": "on the card of the video",
       "settings": {
         "who": "Any admin",
-        "at": "The Tutorial videos page",
+        "at": "The Overview, and the Tutorial videos page",
         "sees": "What is wrong, a picture, and the change that Claude suggests."
       },
       "exits": [
@@ -688,9 +688,7 @@
           "Read production, no personal data",
           "Search the web"
         ],
-        "mayChange": "The code, but never workflows, packages, secrets or its own rules",
-        "pauseMax": "10",
-        "pauseAt": "yes"
+        "mayChange": "The code, but never workflows, packages, secrets or its own rules"
       },
       "exits": [
         {
@@ -711,7 +709,7 @@
       ],
       "note": [
         "What waits here",
-        "While too many fixes wait for a yes, Claude starts only three things: what a person reported, what an admin asked, and issues with priority Urgent or High. Those can hurt the teams, so they also go before the faults that a film check found. At most 0 issues at each start means that Claude writes no fix."
+        "What an admin asked goes first. Then the most urgent issue goes first, by its priority: Urgent, High, Medium, Low. In each priority, what a person reported goes first. How many fixes wait for a yes does not hold an issue back. At most 0 issues at each start means that Claude writes no fix."
       ],
       "where": ".agents/skills/user-issues/SKILL.md"
     },
@@ -750,7 +748,7 @@
           "to": "yes",
           "any": [
             {
-              "text": "The tests pass, the cause has a proof, and the second Claude agrees",
+              "text": "The tests pass, the cause has a proof, the second Claude agrees, and a simulated phone showed a fix for phones",
               "is": "good"
             }
           ]
@@ -779,10 +777,10 @@
       "x": 1530,
       "y": 504,
       "name": "May it merge with no person?",
-      "line": "the rule that we agreed on Nov 19",
+      "line": "small repairs of our own tools do at once",
       "settings": {
         "by": "Code",
-        "question": "Is the fix safe enough to merge with no person?",
+        "question": "Has the fix only one correct answer, and is it safe to merge with no person?",
         "guard": "merge"
       },
       "exits": [
@@ -790,6 +788,11 @@
           "id": "alone",
           "label": "yes: it merges alone",
           "to": "merge"
+        },
+        {
+          "id": "day",
+          "label": "yes, after one day",
+          "to": "day"
         },
         {
           "id": "person",
@@ -802,17 +805,21 @@
           "to": "person",
           "any": [
             {
-              "text": "It changes data, sync, the server, sign-in, permissions, privacy, packages or the agents",
+              "text": "It changes the database, sign-in, permissions, privacy, what a phone saved, packages or the agents",
               "locked": true,
               "is": "paths"
             },
             {
-              "text": "Claude asks a person to read it: it is big, or it changes the look, the use or the meaning of words",
-              "is": "review"
+              "text": "It changes how a screen looks or works, or the words that people read",
+              "is": "looks"
             },
             {
               "text": "It needs a product choice",
               "is": "choice"
+            },
+            {
+              "text": "Only a real phone can show that it works",
+              "is": "real-phone"
             },
             {
               "text": "A developer claimed the issue",
@@ -829,8 +836,25 @@
           ]
         },
         {
+          "to": "day",
+          "any": [
+            {
+              "text": "It changes sync, the server, or how the app keeps the work",
+              "is": "deep"
+            },
+            {
+              "text": "It is big, or Claude sees a risk in it",
+              "is": "review"
+            }
+          ]
+        },
+        {
           "to": "alone",
           "any": [
+            {
+              "text": "It changes only our own tools: the dashboard, the tests, the scripts of the videos or the help documents",
+              "is": "own"
+            },
             {
               "text": "A film check found the fault, and it is a plain fault",
               "is": "film"
@@ -842,24 +866,53 @@
           ]
         }
       ],
-      "otherwise": "person",
+      "otherwise": "day",
       "note": [
         "What this rule does",
-        "Each fix waits for a person, because no other rule is true for most fixes. Two kinds merge alone: a plain fault that a film check found, and one for which an admin pressed Fix it."
+        "A fix with a choice in it waits for a person. A fix with only one correct answer merges after one day, and a person can stop it. A small fix of our own tools merges at once."
       ],
       "where": "scripts/agent-team.mjs, gate"
+    },
+    {
+      "id": "day",
+      "kind": "auto",
+      "area": "issues",
+      "x": 1836,
+      "y": 732,
+      "name": "It waits one day",
+      "line": "a person can stop it on its card",
+      "settings": {
+        "system": "GitHub",
+        "does": "The checks run, and Claude repairs what fails. The card says when the fix merges and has a button Stop it. If the daily look at the waiting fixes finds a fault, the fix does not merge.",
+        "when": "At once",
+        "limit": "24 hours",
+        "merges": false
+      },
+      "exits": [
+        {
+          "id": "ok",
+          "label": "nobody stopped it",
+          "to": "merge"
+        },
+        {
+          "id": "stop",
+          "label": "a person stopped it",
+          "to": "yes"
+        }
+      ],
+      "where": "scripts/agent-team.mjs, dayStep and follow"
     },
     {
       "id": "yes",
       "kind": "person",
       "area": "issues",
       "x": 2142,
-      "y": 810,
+      "y": 864,
       "name": "A person says yes to the fix",
       "line": "Merge button on the card",
       "settings": {
         "who": "Any admin, or the developer who claimed it",
-        "at": "The User issues page",
+        "at": "The Overview, and the Issues page",
         "sees": "What the fix changes for people, the proof, and pictures before and after."
       },
       "exits": [
@@ -881,7 +934,7 @@
       ],
       "note": [
         "What waits here",
-        "Each issue here has a fix. A person must look at the fix and merge it."
+        "Each issue here has a fix. A person must look at the fix and merge it. One time each day Claude reads each of these fixes again. When the app changed, Claude writes the fix again."
       ],
       "where": "apps/admin/src/pageFace.ts"
     },
@@ -1002,11 +1055,11 @@
       "area": "issues",
       "x": 1224,
       "y": 744,
-      "name": "A person answers Claude",
+      "name": "You answer Claude",
       "line": "on the card of the issue",
       "settings": {
         "who": "Any admin",
-        "at": "The User issues page",
+        "at": "The Overview, and the Issues page",
         "sees": "What Claude found, and the choice that Claude needs."
       },
       "exits": [
@@ -1063,7 +1116,7 @@
       "kind": "end",
       "area": "issues",
       "x": 2448,
-      "y": 786,
+      "y": 864,
       "name": "Canceled",
       "line": "the team does not fix it",
       "settings": {

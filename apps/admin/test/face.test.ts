@@ -3,7 +3,8 @@ import { cardWordProblems, FACE_LIMITS as WORD_LIMITS } from '../../../scripts/c
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
-import { withConflicts, type FixPr } from '../src/sources/fixes';
+import { WAY_WORDS } from '../src/wayWords';
+import { ruledData, WAY_JS } from './ruled';
 
 // The face of every card (docs/card-words.md "The face of a card"): Caleb Koster, 2026-12-16, on the LAN-295 card,
 // "I open the card and get assaulted with this wall of text". Five short lines, the rest under Details, closed.
@@ -11,7 +12,7 @@ import { withConflicts, type FixPr } from '../src/sources/fixes';
 type Row = Record<string, unknown>;
 type Face = Record<string, unknown>;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentencesOf, firstSaid, quoteOf, issueTodo, issueNext, todoHtml, issueSoFar, faceHtml, faceWordCount, talkParts };`)(esc) as {
+const logic = new Function('esc', `${WAY_JS} ${ISSUE_LOGIC}; return { FACE_LIMITS, sentencesOf, firstSaid, quoteOf, issueTodo, issueNext, todoHtml, issueSoFar, faceHtml, faceWordCount, talkParts };`)(esc) as {
   FACE_LIMITS: { line: number; soFar: number; face: number; title: number };
   sentencesOf: (t: string) => string[]; firstSaid: (t: string) => string; quoteOf: (t: string, n: number) => string;
   issueTodo: (o: Row) => string; issueNext: (o: Row) => { todo: string; ask: { label: string; text: string } | null; short?: string; ways?: { label: string; text: string }[] };
@@ -20,6 +21,7 @@ const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentenc
 };
 
 const draw = new Function(`
+  ${WAY_JS}
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = () => '', NOW = '', LAST_WEEK = '';
   const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';
@@ -93,7 +95,8 @@ describe('the face of a card', () => {
 
   it('never asks a person to merge a fix that nobody proved (Caleb Koster, 2026-12-16: "Do your job")', () => {
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: false })).toBe('Tap Prove the cause and the fix.');
-    expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: { ...FIX, plan: { next: 'Read the runs.' } }, notes: [], proven: false })).toBe('Nothing. Claude proves the cause and the fix first.');
+    // A plan beside a pull request is for after its merge: nothing runs now, so the card never says that Claude does it.
+    expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: { ...FIX, plan: { next: 'Read the runs.' } }, notes: [], proven: false })).toBe('Tap Prove the cause and the fix.');
     expect(logic.issueTodo({ way: { tab: 'you' }, pr: PR(), fix: FIX, notes: [], canMerge: true, proven: true })).toBe('Tap Merge pull request 1152, or read it first.');
   });
 
@@ -143,6 +146,13 @@ describe('the face of a card', () => {
 
   it('has a short action for the timeline only when a person acts', () => {
     expect(logic.issueNext({ way: { tab: 'nofix' }, notes: [] }).short).toBeUndefined();
+    // For each answer of the one rule: a person acts, or the line starts with who does. An issue that nobody took asks nobody.
+    for (const [why, s] of Object.entries(WAY_WORDS)) {
+      const n = ['read', 'stuck', 'merges', 'day', 'repairs', 'again', 'deploys', 'outage'].includes(why) ? 1152 : null;
+      const next = logic.issueNext({ way: { why, tab: s.tab, ...(why === 'over' ? { over: 1152 } : {}) }, pr: n ? PR({ conflict: why === 'stuck' }) : null, notes: [], issue: 'LAN-1', canMerge: true });
+      expect(!!next.short, why + ': ' + next.todo).toBe(s.tab === 'you');
+      expect(next.todo.startsWith('Nothing'), why + ': ' + next.todo).toBe(s.tab !== 'you' && why !== 'new');
+    }
     expect(logic.issueNext({ way: { tab: 'you' }, notes: [] }).short).toBe('tell Claude what to do');
     expect(logic.issueNext({ way: { tab: 'you', gone: true }, notes: [] }).short).toBe('close it or tell Claude');
   });
@@ -156,7 +166,9 @@ describe('the face of a card', () => {
       { way: { tab: 'you' }, pr: PR(), proven: false }, { way: { tab: 'you' }, pr: PR(), proven: false, fix: { plan: { next: 'Read.' } } },
       { way: { tab: 'nofix' }, fix: { plan: { next: 'Read.' } } }, { way: { tab: 'nofix' } }, { way: { tab: 'open' } },
       { way: { tab: 'you' }, fix: { reason: 'not_a_bug' }, issue: 'LAN-1' }, { way: { tab: 'you' } }, { way: { tab: 'you' }, notes: [{ state: 'working' }] },
-      { way: { tab: 'you' }, notes: [{ local: true, state: 'sending' }] }
+      { way: { tab: 'you' }, notes: [{ local: true, state: 'sending' }] },
+      ...Object.entries(WAY_WORDS).map(([why, s]) => ({ way: { why, tab: s.tab, ...(why === 'over' ? { over: 1152 } : {}) }, pr: PR(), issue: 'LAN-1' })),
+      ...Object.entries(WAY_WORDS).filter(([why]) => !['read', 'stuck', 'merges', 'day', 'repairs'].includes(why)).map(([why, s]) => ({ way: { why, tab: s.tab }, issue: 'LAN-1' }))
     ];
     for (const c of cases) {
       const t = logic.issueTodo(c);
@@ -195,7 +207,7 @@ describe('the face of a card', () => {
     draw.data({ notes: { 'LAN-295': NOTES }, steps: { 'LAN-295': STEPS }, records: [] });
     draw.fixes({ state: 'ok', data: { prs: [PR({ conflict: true })] } });
     draw.issueOpen.add('LAN-295');
-    const html = draw.userIssuesHtml({ issues: [LAN_295], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-295': NOTES }, fixes: { 'LAN-295': FIX } });
+    const html = draw.userIssuesHtml(ruledData({ issues: [LAN_295], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-295': NOTES }, fixes: { 'LAN-295': FIX } }, [PR({ conflict: true })]));
     const face = html.slice(html.indexOf('<dl class="three face">'), html.indexOf('</dl>', html.indexOf('<dl class="three face">')) + 5);
     expect(face.match(/<dt>[^<]+<\/dt>/g)).toEqual(['<dt>What you see</dt>', '<dt>Why</dt>', '<dt>Fix</dt>', '<dt>So far</dt>', '<dt>What to do</dt>']);
     expect(face).toContain('Pull request 1152 no longer fits the newest code.');
@@ -222,20 +234,5 @@ describe('the face of a card', () => {
     expect(parts.log).toBe(`<div class="talk">${live(1)}b<small>Claude's work on it shows at the top of this card.</small>c</div>`);
     expect(logic.faceHtml({ see: '', why: '', todo: '' })).toBe('');
     expect(logic.faceWordCount({ see: 'One two three.', why: ['Not proven yet. ', 'Four five.'] })).toBe(8);
-  });
-});
-
-describe('the state of an open pull request', () => {
-  it('marks each open pull request that conflicts with main, and reads no merged one', async () => {
-    const prs: FixPr[] = [
-      { number: 1, title: 't', url: 'u', state: 'open', mergedAt: null, issues: ['LAN-1'] },
-      { number: 2, title: 't', url: 'u', state: 'open', mergedAt: null, issues: ['LAN-2'] },
-      { number: 3, title: 't', url: 'u', state: 'merged', mergedAt: 'x', issues: ['LAN-3'] },
-      { number: 4, title: 't', url: 'u', state: 'open', mergedAt: null, issues: ['LAN-4'] }
-    ];
-    const read: number[] = [];
-    await withConflicts(prs, async (n) => { read.push(n); if (n === 4) throw new Error('down'); return { mergeable_state: n === 1 ? 'dirty' : 'blocked' }; });
-    expect(read.sort()).toEqual([1, 2, 4]);
-    expect(prs.map((p) => !!p.conflict)).toEqual([true, false, false, false]);
   });
 });

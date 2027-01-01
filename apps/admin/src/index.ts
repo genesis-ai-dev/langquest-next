@@ -25,6 +25,7 @@ import { agentRunsSection } from './sources/agentRuns';
 import { issueWaySection } from './sources/issueWay';
 import { ISSUE_FILE_PATH, issueDetail, issueFile, issueFileType, issueNumber, issuesSection } from './sources/issues';
 import { timingsSection } from './sources/timings';
+import { helpRecordingsSection } from './sources/helpRecordings';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
@@ -42,7 +43,7 @@ import { claudePlanLineSection, planLineDays } from './sources/claudePlanLine';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
-import { detail, detailAsk, glance, history, isRange, PART_IDS, RANGES } from './sources/history';
+import { detail, detailAsk, history, isRange, PART_IDS, RANGES } from './sources/history';
 
 /**
  * The ops dashboard (docs/admin.md, decisions.md 160): the page at
@@ -76,8 +77,11 @@ function memo(key: string, fresh: boolean, run: () => Promise<Section>, keep?: K
   return value;
 }
 
-/** The pull requests that name an issue: 3 pages of GitHub's list, which the page and the videos both want, read once. */
-const fixes = (env: Env, fresh: boolean, keep?: Keep) => memo('fixes', fresh, () => settle('fixes', () => fixesSection(env)), keep);
+/**
+ * The pull requests that fix an issue, from the database (sources/fixes.ts). Not kept, as the one rule's answers are
+ * not: a copy of a minute ago beside an answer of now would say two things of one issue (docs/dashboard-truth.md).
+ */
+const fixes = (env: Env) => settle('fixes', () => fixesSection(env));
 
 const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   code: (env) => codeSection(env),
@@ -93,13 +97,14 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   adoption: (env) => adoptionSection(env),
   pipeline: (env) => pipelineSection(env),
   container: (env) => containerSection(env),
-  videos: (env, keep) => videosSection(env, fetch, () => fixes(env, false, keep)),
+  videos: (env, keep) => videosSection(env, fetch, () => fixes(env)),
   nightly: (env) => nightlySection(env),
   claudeplan: (env) => claudePlanSection(env),
   roadmap: (env) => roadmapSection(env),
   agentruns: (env) => agentRunsSection(env),
   issues: (env) => issuesSection(env),
-  timings: (env) => timingsSection(env)
+  timings: (env) => timingsSection(env),
+  helprecordings: (env) => helpRecordingsSection(env)
 };
 
 /** The sections read as diag_reader together (db.ts withDiag), with what each says when that connection fails. */
@@ -168,13 +173,11 @@ const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
 /**
  * The small reads beside the page's parts, each at its own address; `start` gives them all in one call, which a load
  * of the page makes. The person is the one this Worker checked, never one the page names.
- * - glance: the start page's 14 days of each section's number (decisions.md 254).
  * - questions: read again each minute while a question waits.
  * - resolves: the lines the page hides until their problem comes back (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
  * - mine: the claims, and the replies on the cards this admin talked on.
  */
 const SMALL_READS: Partial<Record<string, (query: Query, profileId: string) => Promise<unknown>>> = {
-  glance,
   questions: (query) => query(QUESTIONS_SQL),
   resolves: (query) => query(RESOLVES_SQL),
   mine: (query, profileId) => query(MINE_SQL, [profileId])
@@ -401,7 +404,7 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     }
   }
   // Pull requests that say which lines they fix, for each line's state (sources/fixes.ts).
-  if (section === 'fixes') return json(await fixes(env, fresh, keep));
+  if (section === 'fixes') return json(await fixes(env));
   // What each pull request the page names is about, for the box over "PR 596" (sources/prs.ts, pageRefs.ts).
   if (section === 'prs') {
     const numbers = askedNumbers(url.searchParams.get('n'));
@@ -414,8 +417,9 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   if (section === 'issueline') return json(await memo('issueline', fresh, () => settle('issueline', () => issueLineSection(env)), keep));
   // The map of the videos and the issues (sources/stageMap.ts): where each one is, the last 72 hours, and the team's drafts.
   if (section === 'stagemap') {
-    return json(await memo('stagemap', fresh, () => settle('stagemap', () => stageMapSection(env, fixes(env, fresh, keep),
-      memo('videos', fresh, () => settle('videos', () => PROVIDERS['videos']!(env, keep)), keep)), 40_000), keep));
+    // The issues are read each time, with the rule's answers; the videos, which read files on GitHub, are kept a minute.
+    return json(await settle('stagemap', () => stageMapSection(env, fixes(env),
+      memo('videos', fresh, () => settle('videos', () => PROVIDERS['videos']!(env, keep)), keep)), 40_000));
   }
   // The way that one issue went over that map (sources/issueWay.ts): read when an admin chooses the issue there.
   if (section === 'issueway') {

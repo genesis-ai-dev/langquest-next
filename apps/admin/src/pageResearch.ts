@@ -55,28 +55,38 @@ const RESEARCH_KINDS = { vulnerability: 'Security hole', upgrade: 'New version',
 const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 const WEEK_DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
 /** The tabs of the page's list, in order. */
-const RESEARCH_TABS = [['you', 'Waits on you'], ['team', 'For the fix team'], ['fixed', 'Fixed'], ['watch', 'Watching'], ['reject', 'Rejected'], ['all', 'All']];
+const RESEARCH_TABS = [['you', 'Waits for you'], ['team', 'Claude'], ['fixed', 'Fixed'], ['watch', 'Watching'], ['reject', 'Rejected'], ['all', 'All']];
 
 /**
- * Where one item is: its tab, its pill and whether it waits for a developer. fix is the agent team's record of
- * its Linear issue (sources/ops.ts UserIssueFix), when the fix team wrote one; notes are the instructions sent
- * from its card. An item asked of a developer that has an instruction goes to the fix team with it.
+ * Where one item is: its tab and its pill, in the words of this page. The page decides nothing here: the server's one
+ * rule says where the item's issue is and who acts next (item.way, server/issueWay.ts), as on User issues and on the
+ * map, and wayWords.ts has the words. An item that the team rejected or watches has no issue to look at. notes: the
+ * instructions sent from its card, for one that the rule has not read yet.
  */
-function researchWay(item, fix, notes) {
-  if (item.decision === 'reject') return { tab: 'reject', pill: ['Rejected', ''] };
-  if (item.decision === 'watch') return { tab: 'watch', pill: ['Claude watches it', ''] };
-  const told = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working');
-  if (told) return { tab: 'team', pill: ['Claude acts next', 'claude'] };
-  if (fix && fix.decision === 'merge') return { tab: 'fixed', pill: ['Fixed by Claude', 'done'] };
-  if (fix && fix.pr) return { tab: 'you', pill: ['Fix waits on you', 'you'] };
-  if (item.action === 'ask') return { tab: 'you', pill: ['Your choice', 'you'] };
-  return { tab: 'team', pill: [item.handedAt ? 'The fix team has it' : 'Waits on the fix team', ''] };
+function researchWay(item, notes) {
+  if (item.decision === 'reject') return { why: '', tab: 'reject', pill: ['Rejected', ''] };
+  if (item.decision === 'watch') return { why: '', tab: 'watch', pill: ['Claude watches it', ''] };
+  const w = item.way || null;
+  if (w ? w.who === 'done' : item.stands === 'fixed' || item.stands === 'dropped') return researchAt(w ? w.why : item.stands === 'fixed' ? 'closed' : 'canceled');
+  // Not an issue yet: the team files it, and the fix team takes it from there.
+  if (!item.issue) return researchAt('queued');
+  if (!w) return { why: '', tab: 'team', pill: ['Open', ''] };
+  const way = researchAt(toldNow(notes) ? 'told' : w.why);
+  return { ...way, ...(w.why === 'over' ? { over: w.pr } : w.pr ? { pr: { number: w.pr } } : {}), ...(w.at ? { [w.why === 'day' ? 'later' : 'next']: new Date(w.at * 1000).toISOString() } : {}) };
 }
+/** The words for an answer of the rule. */
+const researchAt = (why) => ({ why, tab: WAY_WORDS[why].research[0], pill: [WAY_WORDS[why].research[1], WAY_WORDS[why].research[2]] });
 const onResearchTab = (way, tab) => tab === 'all' || way.tab === tab;
-/** How many items each tab holds, and the tab to open: the one chosen while it holds an item, else the first that does. */
-function researchTabs(ways, chosen) {
-  const count = {};
-  for (const t of RESEARCH_TABS) count[t[0]] = ways.filter((w) => onResearchTab(w, t[0])).length;
+/**
+ * How many items each tab holds, and the tab to open: the one chosen while it holds an item, else the first that does.
+ * unlisted: the closed items past the ones the page lists, by where they stand (diag.ops_research), so that each
+ * number is the number of them all.
+ */
+function researchTabs(ways, chosen, unlisted) {
+  const count = {}, u = unlisted || {}, n = (k) => Number(u[k]) || 0;
+  const more = { fixed: n('fixed'), watch: n('watch'), reject: n('reject') + n('dropped') };
+  more.all = more.fixed + more.watch + more.reject;
+  for (const t of RESEARCH_TABS) count[t[0]] = ways.filter((w) => onResearchTab(w, t[0])).length + (more[t[0]] || 0);
   const tab = chosen && count[chosen] ? chosen : (RESEARCH_TABS.find((t) => count[t[0]]) || ['all'])[0];
   return { count, tab };
 }
@@ -141,7 +151,7 @@ function researchMap(rep, team, waiting) {
     ['5 · Then', [
       node('This report', c ? num(c.found) + ' found' : 'each week'),
       node('Fix team', c ? num(c.toFix) + ' to fix and test' : 'fixes and tests'),
-      node('Your choice', num(waiting) + ' wait now', waiting ? 'you' : '')
+      node('You', num(waiting) + ' wait for you', waiting ? 'you' : '')
     ]]
   ];
   return '<div class="rmap" role="img" aria-label="How the research team works, from the facts to this report">' + cols.map(([t, nodes]) => '<div class="col"><span>' + esc(t) + '</span>' + nodes.join('') + '</div>').join('') + '</div>';
@@ -178,26 +188,24 @@ function researchFace(item, way, fix, notes) {
   const proof = fix && fix.pr ? fixProof(fix) : null;
   const says = researchSays(item);
   const fixLineSaid = fix && fix.pr
-    ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', outLink(PR_URL + fix.pr, 'Pull request ' + esc(fix.pr)) + (fix.decision === 'merge' ? ' merges by itself.' : '.') + (fix.card && fix.card.solution ? ' ' + esc(firstSaid(fix.card.solution)) : ''), proof && proof.state === 'proven' ? 'good' : '']
+    ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', outLink(PR_URL + fix.pr, 'Pull request ' + esc(fix.pr)) + (way.pr && way.tab === 'team' && way.why !== 'told' && way.why !== 'again' ? ' ' + esc(mergesAlone(way)) : '.') + (fix.card && fix.card.solution ? ' ' + esc(firstSaid(fix.card.solution)) : ''), proof && proof.state === 'proven' ? 'good' : '']
     : says ? esc(firstSaid(says)) + (item.deadline ? ' Deadline: ' + esc(item.deadline) + '.' : '') : '';
   const ud = userIssuesData() || {};
   const soFar = item.issue ? issueSoFar({ firstAt: item.firstAt, steps: ud.steps ? ud.steps[item.issue] : [], notes }) : item.firstAt ? 'Found ' + dayOf(item.firstAt) + '.' : '';
-  const n = fix && fix.pr;
-  const going = (notes || []).some((x) => x.state === 'waiting' || x.state === 'working' || (x.local && x.state === 'sending'));
-  // Prove the cause and the fix: a button sends those words to Claude (pageFace.ts askButton, Caleb Koster, 2026-12-22).
-  const ask = !going && n && way.tab === 'you' && !(proof && proof.state === 'proven') && !planGoing(fix) ? proveAsk(n) : null;
-  const todo = going ? 'Nothing. Claude works on your message now.'
-    : way.tab === 'reject' ? 'Nothing. The team rejected it.'
-    : way.tab === 'watch' ? 'Nothing now. The team looks again later.'
-    : way.tab === 'fixed' ? 'Nothing. Claude fixed it.'
-    : item.ask && item.issue && !(notes || []).length ? 'Choose a way, with the buttons below.'
-    : n && way.tab === 'you' && !(proof && proof.state === 'proven') ? (planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tap Prove the cause and the fix.')
-    : n && way.tab === 'you' ? (mergeButton(item.issue, fix, notes) ? 'Tap Merge pull request ' + n + ', or read it first.' : 'Read pull request ' + n + ', then merge it.')
-    : 'Nothing. The fix team takes it next.';
+  const n = way.pr ? way.pr.number : null;
+  // The same words and buttons as a user issue's card (pageFace.ts issueNext), but for what only a research item has:
+  // its decision, and the choices that the team wrote.
+  const next = way.tab === 'reject' ? { todo: item.stands === 'dropped' ? 'Nothing. ' + item.issue + ' closed with no fix.' : 'Nothing. The team rejected it.' }
+    : way.tab === 'watch' ? { todo: 'Nothing now. The team looks again later.' }
+    : way.tab === 'fixed' ? { todo: item.closedAt ? 'Nothing. ' + item.issue + ' is closed.' : 'Nothing. The fix is merged and goes live by itself.' }
+    : way.why === 'choice' && item.ask && !(notes || []).length ? { todo: 'Choose a way, with the buttons below.' }
+    : !item.issue || !way.why ? { todo: 'Nothing. The fix team takes it next.' }
+    : issueNext({ way: { ...way, tab: WAY_WORDS[way.why].tab }, issue: item.issue, fix, pr: n ? prOfWay(n, readPrs(), 'open') : null, notes, offer: offerOf(item.issue, notes),
+      canMerge: !!mergeButton(item.issue, fix, notes), proven: n && fix && fix.pr ? !!(proof && proof.state === 'proven') : undefined });
   // The team's why is a case from the people (docs/card-words.md "Start from the people"): its first sentence sets the
   // case, its last says what the person sees or loses. What the team found in the code is under Details.
   const said = sentencesOf(item.why);
-  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: todoHtml(item.issue, { todo, ask }),
+  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: todoHtml(item.issue, next),
     picture: issuePicture(item.issue, { fixed: !!(fix && fix.pr) }) };
 }
 function researchCard(item, way, tab, d) {
@@ -223,7 +231,7 @@ function researchCard(item, way, tab, d) {
       ['Deadline', item.deadline ? '<b>' + esc(item.deadline) + '</b>' : ''],
       ['Where', where.length ? '<div class="rlinks">' + where.join('') + '</div>' : ''],
       // What the fix changes for the people leads, then what the team decided (pageIssues.ts fixWords, fixLine).
-      ['Claude', fix ? fixWords(fix) + fixLine(fix, { tab: '' }) : ''],
+      ['Claude', fix ? fixWords(fix) + fixLine(fix, { ...way, tab: way.tab === 'fixed' ? 'merged' : '' }) : ''],
       // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
       ...(fix && fixProof(fix) ? [[fixProof(fix).label, fixProof(fix).html]] : []),
       // What the after-merge check found, for its issue or for the item itself (pageMergeChecks.ts).
@@ -231,10 +239,10 @@ function researchCard(item, way, tab, d) {
     ],
     pill: way.pill,
     // While the team's choice waits, the choice is the one action: no Merge beside it.
-    side: choicesHtml(item, notes) + (way.tab === 'you' && !choicesHtml(item, notes) ? mergeButton(item.issue, fix, notes) : '') +
-      (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button' + (way.tab === 'you' && mergeButton(item.issue, fix, notes) ? '' : ' dark')) : '') +
+    side: (way.tab === 'you' ? choicesHtml(item, notes) : '') + (way.tab === 'you' && way.pr && !choicesHtml(item, notes) ? mergeButton(item.issue, fix, notes) : '') +
+      (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button' + (way.tab === 'you' && way.pr && mergeButton(item.issue, fix, notes) ? '' : ' dark')) : '') +
       (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue), 'button') : ''),
-    talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: null }, d.notes, 'research') : '',
+    talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: item.closedAt || null }, d.notes, 'research') : '',
     record: item.issue ? issueRecord(item.issue, item.firstAt ? { at: item.firstAt, who: 'The research team', said: 'found it' } : null, way.pill) : ''
   });
 }
@@ -243,25 +251,29 @@ function researchHtml(raw) {
   const team = d.team || RESEARCH_TEAM;
   const titles = Object.fromEntries(team.map((b) => [b.id, b.title]));
   const items = researchOrder(d.items).map((i) => ({ ...i, beatTitle: titles[i.beat] || (i.like ? 'Same mistake in other places' : '') }));
-  const rows = items.map((item) => ({ item, way: researchWay(item, item.issue && d.fixes ? d.fixes[item.issue] : null, item.issue && d.notes ? d.notes[item.issue] : null) }));
-  const t = researchTabs(rows.map((x) => x.way), researchTab);
+  const rows = items.map((item) => ({ item, way: researchWay(item, item.issue && d.notes ? d.notes[item.issue] : null) }));
+  const t = researchTabs(rows.map((x) => x.way), researchTab, d.unlisted);
   const rep = researchReport(d.reports, researchDay);
-  const waiting = t.count.you;
-  const fixed30 = rows.filter((x) => x.way.tab === 'fixed' && Date.now() - Date.parse(x.item.at) < 30 * 864e5).length;
+  // One pull request can fix several items: it is one answer (pageIssues.ts decisions).
+  const waiting = decisions(rows.map((x) => x.way)), hidden = t.count.all - rows.length;
+  // Before migration 20261231200000_dashboard_numbers.sql the page counts what it lists.
+  const fixed30 = d.fixedMonth === undefined ? rows.filter((x) => x.way.tab === 'fixed' && Date.now() - Date.parse(x.item.at) < 30 * 864e5).length : Number(d.fixedMonth);
+  const recommended = d.recommended === undefined ? rows.filter((x) => x.item.decision === 'recommend').length : Number(d.recommended);
   const stats = '<div class="stats">' +
     stat(rep && rep.counts ? num(rep.counts.found) : '–', 'found', '', rep ? 'the day\'s report' : '') +
-    stat(num(rows.filter((x) => x.item.decision === 'recommend').length), 'recommended', '', '90 days') +
-    stat(num(waiting), 'wait on you', waiting ? 'warn' : '', NOW) +
-    stat(num(fixed30), 'fixed by Claude', '', '30 days') +
-    stat(num(t.count.reject), 'rejected', '', '90 days') + '</div>';
+    stat(num(recommended), 'recommended', '', '90 days') +
+    stat(num(waiting), 'wait for you', waiting ? 'warn' : '', NOW) +
+    stat(num(fixed30), 'fixed', '', '30 days') +
+    stat(num(t.count.reject), 'rejected or closed with no fix', '', '90 days') + '</div>';
   return researchHead(d.reports, rep) + stats + researchMap(rep, team, waiting) +
     '<h3 class="part">The week</h3>' + researchWeek(team) + researchBeats(rep) +
     '<h3 class="part">What the team found</h3>' +
     (rows.length ? '<div class="rlist"><div class="ln-top"><div class="itabs" role="group" aria-label="What the team found, by state">' +
       RESEARCH_TABS.map((x) => '<button type="button" data-rtab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
       // The timeline (pageLineResearch.ts) draws these items; a card opened over it comes from the card list, hidden under it.
-      lnSwitch('research') + '</div>' + researchLine(rows, d, t.tab) +
-      '<div class="icards"' + (lnOn('research') ? ' hidden' : '') + '>' + rows.map((x) => researchCard(x.item, x.way, t.tab, d)).join('') + '</div></div>' : '<p class="muted">Nothing found yet.</p>') +
+      lnSwitch('research') + '</div>' + decisionsSaid(rows.map((x) => ({ issue: x.item.issue, way: x.way }))) + researchLine(rows, d, t.tab) +
+      '<div class="icards"' + (lnOn('research') ? ' hidden' : '') + '>' + rows.map((x) => researchCard(x.item, x.way, t.tab, d)).join('') + '</div>' +
+      (hidden > 0 ? '<p class="muted">The numbers count every finding of 90 days. The list shows every open finding, and the newest closed ones. ' + num(hidden) + ' older closed findings are not in the list.</p>' : '') + '</div>' : '<p class="muted">Nothing found yet.</p>') +
     (rep && rep.minutes ? '<p class="rtime">The team took ' + num(Math.round(rep.minutes)) + ' minutes' + (rep.turns ? ' and ' + num(rep.turns) + ' turns' : '') + '. It stops at 50 minutes. It uses the agent team\'s own Claude account.</p>' : '');
 }
 document.addEventListener('click', (e) => {

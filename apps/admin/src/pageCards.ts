@@ -51,13 +51,20 @@ function cardHref(group, id) { return '#g/' + group + '/' + encodeURIComponent(i
 function viewOf(hash, sections) {
   const h = String(hash || '').replace(/^#/, '');
   if (h === 'all') return { name: 'all' };
-  // The Map, and the one page of the menu's folded group (pageShell.ts NAV fold).
+  // The map of where problems happen, and the table of the systems: the two views of Systems (pageHomes.ts).
   if (h === 'map') return { name: 'map' };
+  if (h === 'systems') return { name: 'fold', id: 'systems' };
+  // What Claude does now, and the map of the work under its tabs (pageNow.ts).
+  if (h === 'claude') return { name: 'claude' };
+  if (h === 'claude/map') return { name: 'stages', home: 'claude' };
+  // The emails to the contact address: a part of the section User reports with a tab of its own.
+  if (h === 'emails') return { name: 'group', id: 'userreports', part: 'contactemails' };
   // The map of the videos and the issues, which a person can change; #stages/<id> opens it at a stage or an area (pageStageMap.ts).
   const stage = /^stages(?:\/([\w-]+))?$/.exec(h);
   if (stage) return stage[1] ? { name: 'stages', at: stage[1] } : { name: 'stages' };
-  if (h === 'systems') return { name: 'fold', id: 'systems' };
   const g = /^g\/([a-z0-9_]+)(?:\/(.+))?$/.exec(h);
+  // Your questions are on the Overview, from many sections; #g/questions/<id> opens it at one question (pageQuestions.ts).
+  if (g && g[1] === 'questions') { let at = ''; try { at = decodeURIComponent(g[2] || ''); } catch {} return at ? { name: 'start', at } : { name: 'start' }; }
   if (g && sections.some((s) => s.id === g[1])) {
     let card = null;
     if (g[2]) { try { card = decodeURIComponent(g[2]); } catch { card = null; } }
@@ -71,26 +78,26 @@ const LINE_STEPS = [['Found', ''], ['Filed', 'the watch files it as an issue (ea
 /**
  * Where a line is (f from pageFixes.ts lineFix): the pill [words, level], the
  * step it waits at (0 when the steps do not apply) and the steps' words.
- * alone: its open fix merges without a person (Claude's rules, or auto-merge is on). asked: an
- * instruction to Claude waits for an answer, so Claude acts next.
+ * rule: where its one issue is and who acts next (pageIssues.ts issueWay), or null: a line whose fix is open, or whose
+ * issue has no fix yet, says what the issue's own card says.
  */
-function lineWay(f, alone, asked) {
+function lineWay(f, rule) {
   const steps = LINE_STEPS;
   const way = {
     none: { pill: ['Not an issue yet', ''], at: 2 },
-    issue: { pill: ['No fix yet', ''], at: 3 },
+    issue: { pill: rule && rule.why && rule.tab !== 'closed' ? [rule.pill, rule.level] : ['Claude acts next', 'claude'], at: 3 },
     part: { pill: [f.fixed + ' of ' + ((f.each && f.each.length) || 0) + ' issues have a fix', ''], at: 3 },
-    open: alone ? { pill: ['Merges when checks pass', 'claude'], at: 4 } : { pill: ['Waits on you', 'you'], at: 4 },
+    open: { pill: rule && rule.why && rule.tab !== 'closed' ? [rule.pill, rule.level] : ['Fix written', ''], at: 4 },
     merged: { pill: ['Fix merged', 'claude'], at: 5 },
     stuck: { pill: ['Still here after its fix', 'you'], at: 5, steps: steps.slice(0, 4).concat([['Gone', 'still here after its check']]) },
     // Linear closed its issue: the line waits for its check, as after a merge. Then still on the page: the problem shows again, and Claude looks again.
     closing: { pill: ['Issue closed', ''], at: 5 },
     back: { pill: ['Claude looks again', 'claude'], at: 3, steps: steps.slice(0, 2).concat([['Fix written', 'the problem shows again after its close']], steps.slice(3)) },
     noise: { pill: ['Claude found nothing to fix', ''], at: 0 },
-    person: { pill: ['Waits on you', 'you'], at: 0 }
+    person: { pill: ['You', 'you'], at: 0 }
   }[f.state] || { pill: ['', ''], at: 0 };
   const out = { pill: way.pill, at: way.at, steps: way.steps || steps };
-  return asked && f.issues && f.issues.length === 1 ? { ...out, pill: ['Claude acts next', 'claude'] } : out;
+  return rule && rule.why === 'told' && f.issues && f.issues.length === 1 ? { ...out, pill: [rule.pill, rule.level] } : out;
 }
 
 /**
@@ -132,7 +139,7 @@ function noWhere(text, titles) {
  * The word on a line's card for who acts, the same as the heading it is under on its page and on the Overview:
  * its level (Act now, Fix soon) when it needs a person, else You decide, On its way or Watching.
  */
-const BUCKET_SAID = { decide: 'You decide', way: 'On its way', watch: 'Watching' };
+const BUCKET_SAID = { decide: 'Waits for you', way: 'Next', watch: 'Watching' };
 function bucketTag(level, levelTitle, fixState) {
   return BUCKET_SAID[lineBucket(level, fixState)] || levelTitle;
 }
@@ -152,17 +159,18 @@ function lineCard(a, group, opts) {
   // "User issues open" counts Linear issues itself: its own cards are the issues on this page.
   const f = unread || a.key === 'user-issues-open' || a.key === 'user-issues-waiting' ? null : fixOf(a);
   const issue = f && f.issues.length === 1 ? f.issues[0] : null;
-  const row = issue && ud ? (ud.issues || []).find((x) => x.issue === issue) || null : null;
+  const row = issue && ud ? ruled((ud.issues || []).find((x) => x.issue === issue) || null) : null;
   const recorded = issue && ud && ud.fixes ? ud.fixes[issue] || null : null;
   // The problem shows again after Linear closed the issue: what Claude found before the close is not what is true now (the card's Steps keep it).
   const record = recorded && f && f.state === 'back' && row && row.closedAt && Date.parse(recorded.at) < Date.parse(row.closedAt) ? null : recorded;
   const notes = issue && ud && ud.notes ? ud.notes[issue] || [] : [];
   const pr = f && f.pr && f.pr.number ? f.pr : null;
   const shown = fixFor(record, pr);
-  const alone = (!!shown && record.decision === 'merge') || !!(pr && pr.autoMerge && !prStuck(pr));
-  const asked = notes.some((n) => n.state === 'waiting' || n.state === 'working');
-  const way = f ? lineWay(f, alone, asked)
-    : { pill: unread ? ['Could not read', ''] : ['Waits on you', 'you'], at: 0, steps: LINE_STEPS };
+  // Who acts on its issue is the one rule's answer (server/issueWay.ts), as on the issue's own card.
+  const rule = row ? issueWay(row, fixPrList(), notes, record) : issue ? issueWay({ issue, way: ruleOf(issue) }, fixPrList(), notes, record) : null;
+  const asked = !!rule && rule.why === 'told';
+  const way = f ? lineWay(f, rule)
+    : { pill: unread ? ['Could not read', ''] : ['You', 'you'], at: 0, steps: LINE_STEPS };
   const where = 'Found in ' + esc(PART_TITLE[a.part] || titleOf(group)) + (row && row.firstAt ? ' · first seen ' + when(row.firstAt) : '') + (row && row.people ? ' · ' + num(row.people) + (Number(row.people) === 1 ? ' person' : ' people') : '');
   const link = safeLink(a.link);
   const why = f && f.issues.length > 1 ? 'count' : !issue ? (unread ? 'unreadable' : f ? f.state : 'person') : '';
@@ -197,7 +205,7 @@ function lineCard(a, group, opts) {
     short: (() => {
       const n = issue && f ? nextSaid(f.state, !!(a.issues && a.issues.length), asked, issue) : '';
       const fixed = f && !why ? fixHtml(a) : f && why === 'count' ? fixHtml(a) : !f && t.next ? esc(t.next) : '';
-      const claude = shown ? fixLine(shown, { tab: f.state === 'merged' || f.state === 'stuck' ? 'merged' : '' }) : '';
+      const claude = shown ? fixLine(shown, { ...rule, tab: f.state === 'merged' || f.state === 'stuck' ? 'merged' : '' }) : '';
       const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
       return {
         lines: [
@@ -211,7 +219,7 @@ function lineCard(a, group, opts) {
           // With a fix of Claude's: what it changes for the people first (pageIssues.ts fixWords).
           // What the after-merge check found for the line's issue (pageMergeChecks.ts).
           ...(issue && mergeCheckLine(issue) ? [mergeCheckLine(issue)] : []),
-          ['Next', (record && !record.pr && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed && shown ? fixWords(shown) : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
+          ['Next', (rule && (rule.why === 'plan' || rule.why === 'writesAgain') && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed && shown ? fixWords(shown) : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
         ],
         bar: side,
         more: (way.at ? '<div class="iprog">' + stepsHtml(way.steps, way.at) + '</div>' : '') +
@@ -288,17 +296,17 @@ function focusCard() {
   // The summary draws on the next frame, and looks for the card again then.
   if (sumQueued) return;
   // The card is in the page's summary (pageSummary.ts), or in All the details (a build in Where each build and update is).
-  const box = $('card-' + v.id);
-  const find = () => box && [...$('sum').querySelectorAll('[data-card]'), ...box.querySelectorAll('[data-card]')].find((x) => x.dataset.card === wantCard);
+  const box = $('card-' + v.id), ids = pageIds(v.id);
+  const find = () => box && [...$('sum').querySelectorAll('[data-card]'), ...ids.flatMap((id) => [...$('card-' + id).querySelectorAll('[data-card]')])].find((x) => x.dataset.card === wantCard);
   let el = find();
   if (!el) {
-    const g = SECTIONS.find((s) => s.id === v.id);
+    const g = { parts: SECTIONS.filter((s) => ids.includes(s.id)).flatMap((s) => s.parts) };
     // Every part answered and the card is not there: the line went (its check found it fixed).
-    if (g && g.parts.every((p) => results[p]) && results.userissues) { say(resolvedCard(wantCard) ? 'That problem is resolved. It is in Resolved on the Overview.' : 'That problem is gone from this page. It is fixed.', ''); wantCard = null; }
+    if (g.parts.every((p) => results[p]) && results.userissues) { say(resolvedCard(wantCard) ? 'That problem is resolved. It is in Resolved on the Overview.' : 'That problem is gone from this page. It is fixed.', ''); wantCard = null; }
     return;
   }
   const id = wantCard;
-  // A tutorial video's cards are under its row's "waits on you" button (pageVideos.ts): open them.
+  // A tutorial video's cards are under its row's "waits for you" button (pageVideos.ts): open them.
   if (el.hidden && el.classList.contains('vcards')) {
     const b = document.querySelector('[aria-controls="' + el.id + '"]');
     if (b) { b.click(); el = find() || el; }
@@ -318,7 +326,11 @@ function focusCard() {
     return;
   }
   // A card behind "Show the numbers" (a build in Where each build and update is): open what holds it.
-  for (let d = el.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS' && !d.open) d.open = true;
+  for (let d = el.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') {
+    d.open = true;
+    // A report that the filter leaves out (pageReports.ts): show them all.
+    if (d.hidden && d.dataset.view) document.querySelector('[data-rptab="all"]').click();
+  }
   // A user issue's card starts folded to one line (pageIssues.ts foldCard): open it.
   if (el.classList.contains('fold')) foldSet(el, true);
   if (box.contains(el) && box.classList.contains('collapsed')) setOpen(v.id, true);

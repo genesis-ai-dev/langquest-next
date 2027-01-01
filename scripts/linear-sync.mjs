@@ -1,6 +1,8 @@
 // Moves Linear issues through Deploying, Live and Outage as a push to main
 // ships (decisions.md 53). Issues are the ones named in commit messages
-// (`LAN-12`). The state lives in the issue itself, as three kinds of comment,
+// (`LAN-12`), and those that a merged pull request says it fixes: its branch,
+// its title, or "Fixes LAN-12" in its text (server/pulls.ts linksOf, the rule
+// of the ops dashboard). "Part of LAN-12" moves nothing. The state lives in the issue itself, as three kinds of comment,
 // so no store is needed and the issue shows progress as it happens:
 //
 //   Deploying abc1234 · lanes: ios, android
@@ -30,10 +32,49 @@ const APP_NOT = ['apps/mobile/.eas/**', '**/*.md'];
 
 const TERMINAL = ['Canceled', 'Duplicate'];
 
-/** Issue IDs named in a commit message, upper-cased, in order, without repeats. */
+/** Issue IDs named in a commit message, upper-cased, in order, without repeats. "Part of LAN-12" leaves LAN-12 open. */
 export function issueIds(message, key = TEAM_KEY) {
-  const found = message.match(new RegExp(`\\b${key}-\\d+\\b`, 'gi')) ?? [];
+  const list = `${key}-\\d+\\b(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*,\\s*and\\s+|\\s*&\\s*)${key}-\\d+\\b)*`;
+  const rest = message.replace(new RegExp(`\\bpart of\\b:?\\s+${list}`, 'gi'), ' ');
+  const found = rest.match(new RegExp(`\\b${key}-\\d+\\b`, 'gi')) ?? [];
   return [...new Set(found.map((id) => id.toUpperCase()))];
+}
+
+/** The pull requests that a push merged, by the names GitHub gives such a commit. */
+export function mergedPulls(commits) {
+  const found = commits.map(({ message }) => /^Merge pull request #(\d+) from /.exec(message) ?? /^[^\n]*\(#(\d+)\)\s*(?:\n|$)/.exec(message));
+  return [...new Set(found.filter(Boolean).map((m) => Number(m[1])))];
+}
+
+/**
+ * The issues that those pull requests fix. An issue that only the text of a pull request names stayed open for days
+ * (LAN-537, LAN-746). One that cannot be read is a warning: the comparison of the night finds what did not move
+ * (docs/dashboard-truth.md).
+ */
+export async function fixedByPulls(numbers, read) {
+  const { linksOf } = await import('../server/pulls.ts');
+  const out = new Set();
+  for (const n of numbers) {
+    try {
+      const pull = await read(n);
+      if (isRevert(pull.title)) continue;
+      for (const l of linksOf(pull)) if (['branch', 'title', 'fixes'].includes(l.how)) out.add(`${TEAM_KEY}-${l.issue}`);
+    } catch (e) {
+      console.log(`::warning::Pull request ${n} was not read (${e.message}): an issue that only its text names does not move now.`);
+    }
+  }
+  return [...out];
+}
+
+/** One pull request of the public repository. The token only lifts GitHub's limit on calls. */
+async function readPull(n) {
+  const token = process.env.GITHUB_TOKEN;
+  const res = await fetch(`https://api.github.com/repos/genesis-ai-dev/langquest-next/pulls/${n}`, {
+    headers: { accept: 'application/vnd.github+json', 'user-agent': 'langquest-next-issues', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    signal: AbortSignal.timeout(20_000)
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
 }
 
 /** A revert names the issue it undoes; that work is no longer live. */
@@ -111,13 +152,13 @@ export async function move(api, issue, target, comment) {
   return `${issue.identifier} ${issue.state} → ${target}`;
 }
 
-/** The push landed. `commits` is [{ sha, message }]; `files` the paths it changed. */
-export async function deploying(api, commits, files) {
+/** The push landed. `commits` is [{ sha, message }]; `files` the paths it changed; `fixed` what its pull requests say they fix. */
+export async function deploying(api, commits, files, fixed = []) {
   const head = commits[commits.length - 1];
   const lanes = lanesFor(files);
   const out = [];
   const reverted = new Set();
-  const named = new Set();
+  const named = new Set(fixed);
   for (const { message } of commits) {
     for (const id of issueIds(message)) (isRevert(message) ? reverted : named).add(id);
   }
@@ -399,7 +440,7 @@ async function main() {
   let lines;
   if (command === 'deploying') {
     const { commits, files } = pushed(opt.from, opt.to ?? 'HEAD');
-    lines = await deploying(api, commits, files);
+    lines = await deploying(api, commits, files, await fixedByPulls(mergedPulls(commits), readPull));
   } else if (command === 'lane') {
     const { name, sha, status } = opt;
     if (!name || !sha || !['ok', 'failed'].includes(status)) {

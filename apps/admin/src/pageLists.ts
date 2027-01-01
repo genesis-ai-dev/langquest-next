@@ -64,11 +64,12 @@ function listRows(part, d) {
   if (part === 'userissues') {
     const items = (d.issues || []).map((r) => {
       const what = r.title || (r.keys || [])[0] || '';
-      return { s: r.verdict === 'fixed' ? 'off' : r.closedAt ? 'ok' : 'part', name: (r.issue ? r.issue + ': ' : '') + what, at: r.firstAt,
+      // One already fixed when seen has no issue: it counts as closed, as in the page's tabs and tiles.
+      return { s: r.back || (r.issue && !r.closedAt) ? 'part' : 'ok', name: (r.issue ? r.issue + ': ' : '') + what, at: r.firstAt,
         fields: fieldsOf([['Issue', r.issue], ['State', r.issue ? r.state || (r.closedAt ? 'closed' : 'open') : null], ['People', r.people], ['Found', r.firstAt],
-          ['Closed', r.closedAt], ['Fixed by', r.fixedBy ? 'PR ' + r.fixedBy : null], ['Keys', (r.keys || []).slice(0, 5).join(', ')]]),
+          ['Closed', r.closedAt || (r.issue ? null : 'Already fixed when seen')], ['Fixed by', r.fixedBy ? 'PR ' + r.fixedBy : null], ['Keys', (r.keys || []).slice(0, 5).join(', ')]]),
         link: r.issueUrl || (r.fixedBy ? PR_URL + r.fixedBy : null) };
-    }).sort(byState);
+    }).concat(Array.from({ length: unlistedIssues(d) }, () => ({ s: 'ok', name: 'An issue that is closed', at: null, fields: [['Detail', 'The page reads the open issues and the newest closed ones.']] }))).sort(byState);
     return items.length ? [{ label: 'Issues, 90 days', items }] : [];
   }
   if (part === 'feedback') {
@@ -204,13 +205,13 @@ export const LISTS_SCRIPT = String.raw`
 const LIST_SAID = {
   nightly: { one: 'suite', many: 'suites', fail: 'Broke', part: 'Tests failed', ok: 'Passed' },
   v2: { one: 'project', many: 'projects', fail: 'Failed', part: 'Stopped part way', run: 'Running', ok: 'Done' },
-  userissues: { one: 'issue', many: 'issues', part: 'Open', ok: 'Closed', off: 'Already fixed when seen' },
+  userissues: { one: 'issue', many: 'issues', part: 'Open', ok: 'Closed' },
   feedback: { one: 'item', many: 'items', part: 'Not seen', run: 'Seen', ok: 'Done' },
   tutorials: { one: 'channel', many: 'channels', fail: 'Failed on YouTube', part: 'Videos or comments wait', ok: 'Connected', none: 'Not connected' },
   videofeedback: { one: 'thing that came in', many: 'things that came in', fail: 'Claude could not', part: 'Waits for you', run: 'Claude works on it', ok: 'Accepted', off: 'No change', none: 'Not looked at yet' },
-  videos: { one: 'video', many: 'videos', fail: 'Waits for Claude\'s look', part: 'Waits on a person', run: 'Claude changes it or tests the change', tube: 'Waits for YouTube', ok: 'Up to date', off: 'Paused', none: 'Waits for the filming',
+  videos: { one: 'video', many: 'videos', fail: 'Claude looks next', part: 'Waits for you', run: 'Claude changes it or tests the change', tube: 'Waits for YouTube', ok: 'Up to date', off: 'Paused', none: 'Waits for the filming',
     how: 'Each square is one video in one language. A row is a language, and a column is the same video in each language. Tap a square to see what is wrong with that video and its cards.' },
-  pipeline: { one: 'stage', many: 'stages', pic: 'a dot for each stage, its build above', fail: 'Needs a person', part: 'Waiting', run: 'On its way', ok: 'What people get', none: 'No build' },
+  pipeline: { one: 'stage', many: 'stages', pic: 'a dot for each stage, its build above', fail: 'Waits for you', part: 'Waiting', run: 'On its way', ok: 'What people get', none: 'No build' },
   releases: { one: 'day', many: 'days', pic: 'errors and crashes each day, a tick on each day with a change', line: true },
   expiry: { one: 'key', many: 'keys', pic: 'a dot for each key on a line of days left', fail: 'Expired, or 7 days or less', part: '30 days or less', ok: 'More than 30 days', none: 'No date' },
   appstore: { one: 'version or build', many: 'versions and builds', fail: 'Rejected or not valid', part: 'Waits for Apple', run: 'In review or processing', ok: 'On the App Store, or valid', off: 'Replaced or expired', none: 'Not sent' },
@@ -327,7 +328,7 @@ function listSvg(part, at, r, wrap, mini) {
 /** A part's list as squares; on a card (mini), the rows that need a look lead, 4 at most. */
 function listBox(part, d, mini) {
   const said = LIST_SAID[part];
-  const rows = said ? listRows(part, d) : null;
+  const rows = said ? listRows(part, part === 'userissues' ? countedIssues() || d : d) : null;
   if (!rows || !rows.length) return '';
   const all = rows.flatMap((r) => r.items);
   // The head counts the list's items; a row of context (count: false) is left out.
@@ -372,15 +373,6 @@ function listPicture(part, d) {
   if (part === 'expo') return expoBox(d, false);
   return LIST_SAID[part] ? listBox(part, d, false) : '';
 }
-/** The picture on a part's card on the start page, or '' when it has none. */
-function listCardPic(part) {
-  const s = results[part];
-  if (part === 'storage') return r2Pic(true);
-  if (part === 'code') return s && s.state === 'ok' ? codeBox(s.data, true) : '';
-  if (part === 'expo') return s && s.state === 'ok' ? expoBox(s.data, true) : '';
-  return LIST_SAID[part] && s && s.state === 'ok' ? listBox(part, s.data, true) : '';
-}
-
 // A field's time as a time; the rest as written.
 const ISO_AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const fieldValue = (v) => typeof v === 'string' && ISO_AT.test(v)
@@ -393,7 +385,7 @@ const openLink = (link) => String(link || '').startsWith('https://') ? '<a class
 function openItem(svg, i) {
   const part = svg.dataset.part;
   const s = results[part];
-  const rows = s && s.state === 'ok' ? listRows(part, s.data) : null;
+  const rows = s && s.state === 'ok' ? listRows(part, part === 'userissues' ? countedIssues() : s.data) : null;
   const r = rows && rows[Number(svg.dataset.row)];
   if (!r) return;
   markBucket(svg, i);
@@ -448,11 +440,11 @@ document.addEventListener('keydown', (e) => {
  * The controls with which a person answers a queue: Grant or Deny, Accept, Reject or Edit, Send to
  * Claude, a video's cards, the Tutorial videos tabs (which open on what waits on the admin), a reply
  * copied or marked done, Try again, Add a note, Connect or Publish, Seen or Done, an issue tab, a research
- * tab or a choice the research team asks. A part that
+ * tab, a choice the research team asks, or a button of Your questions. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
 export const QUEUE_CONTROLS = ['data-decision', 'data-cr-do', 'data-au-set', 'data-au-same', 'data-cr-files', 'data-sg', 'data-keep', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer', 'data-faceask',
-  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-day-accept', 'data-day-tick', 'data-day-more', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
+  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-yq', 'data-yqdo', 'data-yqundo', 'data-yqstop', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close',
   // A report's or an email's mark, Turn into an issue, and the emails' tabs (pageReports.ts reportMarks, contactEmailsHtml).
   'data-rpmark', 'data-rpissue', 'data-cmtab'];
 /**
@@ -466,8 +458,12 @@ export const FOLDED_CONTROLS = ['data-cr-id', 'data-shots', 'data-close-shots', 
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
-  // The Overview's own row and its user issues row (pageOverview.ts): read the parts again, ask Claude to try again. A long table's rest (page.ts table).
-  'data-reread', 'data-again-issues', 'data-more-rows', 'data-ptab',
+  // The Overview's own row (pageOverview.ts): read the parts again. A long table's rest (page.ts table).
+  'data-reread', 'data-more-rows', 'data-ptab',
+  // The Overview's first box (pageWaits.ts): the kind of answer, the row in view, all of them, and the way back on a phone.
+  'data-wt', 'data-wtkind', 'data-wtall', 'data-wtback',
+  // The filters of the Issues page (pageIssueTable.ts) and the phone's copies of the top line's buttons (pageShell.ts).
+  'data-itwho', 'data-itfound', 'data-press',
   // The range and Close of the Claude plan window in the top line (pagePlanLine.ts): outside every part.
   'data-pldays', 'data-plclose',
   // The grid of the page Emails to the team (pageTeamEmails.ts): Remove, a checkmark, a history and its window's close.

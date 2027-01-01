@@ -170,6 +170,13 @@ do $$ declare v jsonb := diag.ops_tutorials(); begin
   v := diag.ops_tutorial_films();
   assert jsonb_array_length(v) = 4, 'four films: %', v;
   assert (select count(*) from jsonb_array_elements(v) f where f->>'language' = 'en' and f->>'youtubeId' = 'dQw4w9WgXcQ') = 1, 'the English film up: %', v;
+  -- The upload order, which the line "Chosen videos are not on YouTube" reads beside the summary (apps/admin/src/sources/ops.ts tutorialAlerts):
+  -- each film of it is one that waits in the summary, by the same three names, with its place.
+  v := diag.ops_tutorial_queue();
+  assert jsonb_array_length(v) > 0 and not exists (
+    select 1 from jsonb_array_elements(v) q where not q ? 'place' or not exists (
+      select 1 from jsonb_array_elements(diag.ops_tutorials()->'waiting') w
+      where w->>'tutorial' = q->>'tutorial' and w->>'language' = q->>'language' and w->>'sha256' = q->>'sha256')), format('the order names films that wait: %s', v);
   begin
     perform public.ops_youtube_refresh('UC8Ry8oFIPWzDygngMwvkBLQ');
     raise exception 'diag_reader read a refresh token';

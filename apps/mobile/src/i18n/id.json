@@ -70,6 +70,13 @@
     "phoneLanguageSub": "Sekarang {{language}}",
     "draftNote": "Terjemahan draf dibuat oleh mesin dan masih diperiksa. Beberapa kata mungkin salah.",
     "restarting": "Mengganti bahasa…",
+    "oldAudio": {
+      "ask": "Hapus audio bantuan yang lama dari perangkat ini?",
+      "note": "Bantuan memakai audio ini hanya saat aplikasi dalam bahasa ini. Jika Anda memilih bahasa ini lagi, audionya diunduh lagi.",
+      "remove": "Menghapus audio bantuan yang lama, lalu mengganti bahasa.",
+      "keep": "Biarkan",
+      "keepHelp": "Membiarkan audio bantuan yang lama, dan mengganti bahasa."
+    },
     "help": "Pilih bahasa yang dipakai LangQuest untuk berbicara dengan Anda.",
     "draftBadge": "Draf",
     "draftSub": "{{language}} · terjemahan draf",
@@ -3207,7 +3214,8 @@
       "recorded": "{{name}} merekam {{passage}}",
       "recordedBody": "Sudah tercatat di riwayat — minta pemeriksaan kalau Anda sudah siap.",
       "didReview": "{{name}} sudah melakukan {{kind}} yang Anda minta",
-      "didReviewBody": "{{passage}} ({{language}}) — sudah tercatat di riwayat."
+      "didReviewBody": "{{passage}} ({{language}}) — sudah tercatat di riwayat.",
+      "replied": "{{name}} membalas catatan Anda"
     },
     "remote": {
       "joinRequest": "Seseorang meminta akses",
@@ -3224,7 +3232,9 @@
       "kept": "Masukan Anda sudah dijawab",
       "keptOn": "Masukan Anda sudah dijawab: {{passage}}",
       "requestDone": "Yang Anda minta sudah selesai",
-      "requestDoneOn": "Yang Anda minta sudah selesai: {{passage}}"
+      "requestDoneOn": "Yang Anda minta sudah selesai: {{passage}}",
+      "reply": "Catatan Anda dibalas",
+      "replyOn": "Catatan Anda dibalas: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Tidak diterima",
@@ -4001,7 +4011,7 @@
       "sayInstead": "Ucapkan saja",
       "sayInsteadSub": "Catatan suara pada perikop ini. Tim Anda mendengarnya di sini.",
       "someoneElse": "Orang lain sebaiknya mengerjakan ini",
-      "someoneElseRecord": "Minta bantuan seseorang di tim, atau orang luar lewat WhatsApp atau SMS",
+      "someoneElseRecord": "Minta bantuan seseorang di tim",
       "someoneElseCheck": "{{kind}}: minta bantuan seseorang, sebuah kelompok, atau orang luar lewat WhatsApp atau SMS",
       "alreadyDid": "Kami sudah melakukan ini",
       "alreadyDidSub": "Sebutkan kapan dan bagaimana {{check}} dilakukan",
@@ -4168,7 +4178,7 @@
       "openLinks": "Tautan terbuka",
       "openLinksHelp": "Tautan ke perikop ini yang masih memutar rekaman.",
       "openLinksFailed": "Tidak dapat mengambil tautan terbuka. Periksa sambungan internet.",
-      "linkCloses": "Ditutup {{date}}",
+      "linkCloses": "Akan ditutup {{date}}",
       "closeLink": "Tutup tautan",
       "closeLinkAsk": "Tutup tautan ini?",
       "closeLinkSub": "Setelah itu, tidak ada yang dapat mendengarkan atau menjawab dengan tautan ini.",

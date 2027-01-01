@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
+import { WAY_JS } from './ruled';
 
 type Row = Record<string, unknown>;
 type Send = { key: string; text: string; at: number; state: 'sending' | 'sent' | 'refused'; error?: string };
@@ -42,6 +43,7 @@ const page = new Function(`
   ${SEND_SCRIPT}
   ${MERGE_CHECK_LOGIC}
   ${MERGE_CHECK_SCRIPT}
+  ${WAY_JS}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   return { SENDS, GONE, adminCard, userIssuesHtml, goneCard, recordHtml, set: (v, u) => { VIDEOS = v; udata = u; } };
@@ -55,9 +57,9 @@ const at = (iso: string) => Date.parse(iso);
 
 describe('when the job that reads a message starts', () => {
   it('is the next of its minutes each hour, in the next hour after the last', () => {
-    expect(new Date(logic.nextRun(at('2026-11-21T21:05:30Z'), logic.FIX_RUN_MINUTES)).toISOString()).toBe('2026-11-21T21:20:00.000Z');
-    expect(new Date(logic.nextRun(at('2026-11-21T21:20:00Z'), logic.FIX_RUN_MINUTES)).toISOString()).toBe('2026-11-21T21:50:00.000Z');
-    expect(new Date(logic.nextRun(at('2026-11-21T23:55:00Z'), logic.FIX_RUN_MINUTES)).toISOString()).toBe('2026-11-22T00:20:00.000Z');
+    expect(new Date(logic.nextRun(at('2026-11-21T21:05:30Z'), logic.FIX_RUN_MINUTES)).toISOString()).toBe('2026-11-21T21:15:00.000Z');
+    expect(new Date(logic.nextRun(at('2026-11-21T21:15:00Z'), logic.FIX_RUN_MINUTES)).toISOString()).toBe('2026-11-21T21:30:00.000Z');
+    expect(new Date(logic.nextRun(at('2026-11-21T23:55:00Z'), logic.FIX_RUN_MINUTES)).toISOString()).toBe('2026-11-22T00:00:00.000Z');
     expect(new Date(logic.nextRun(at('2026-11-21T21:46:00Z'), logic.WATCH_MINUTES)).toISOString()).toBe('2026-11-21T22:00:00.000Z');
   });
 });

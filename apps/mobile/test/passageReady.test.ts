@@ -1,78 +1,170 @@
+import { emptyLanguageState, type LanguageState } from '@langquest-next/core';
 import type { Ctx } from '../src/shell/ctx';
+import type { OpenLanguageInput } from '../src/sync/openLanguage';
+import { drawn } from './fakeReact';
 
 /**
- * Whether a passage's screen may draw, asked again at each draw as the stack's host asks (src/shell/stackHosts.tsx).
- * React is a stand-in that keeps the hook's state from one draw to the next, since the app's own tests render no components.
+ * Whether a passage's screen may draw (src/shell/usePassageReady.ts), with the language it reads as the shell opens it
+ * (src/sync/useLanguage.ts, src/shell/usePassagesInMemory.ts) and only the language's session faked. Two languages on one
+ * template have the same passage ids, so the passages here have the same id in both (LAN-657).
  */
-const react = vi.hoisted(() => ({ slots: [] as unknown[], at: 0 }));
-vi.mock('react', () => ({
-  useState: (init: unknown) => {
-    const k = react.at++;
-    if (!(k in react.slots)) react.slots[k] = init;
-    return [react.slots[k], (v: unknown) => { react.slots[k] = v; }];
+const phone = vi.hoisted(() => ({ online: true, sessions: {} as Record<string, { say: (next: object) => void; asked: string[][] }> }));
+
+vi.mock('react', async () => (await import('./fakeReact')).fakeReact);
+vi.mock('../src/sync/osNetwork', () => ({ readOsNetworkAgain: () => undefined }));
+vi.mock('../src/sync/useOsNetwork', () => ({ useOsNetwork: () => ({}) }));
+vi.mock('../src/sync/networkWake', () => ({ saysOffline: () => !phone.online }));
+vi.mock('../src/sync/useServerReach', () => ({ useServerReach: () => ({ quiet: false, heard }) }));
+vi.mock('../src/server/blobTransport', () => ({ streamUrl: async () => '', wholeFileUri: async () => '' }));
+vi.mock('../src/sync/recoverRecordings', () => ({ recoverRecordings: async () => undefined }));
+vi.mock('../src/sync/appLanguage', () => ({ appLanguagePlatform: async () => ({}), appRecoveryEnv: () => ({}) }));
+vi.mock('../src/sync/firstContactGate', () => ({ onGateOpen: () => () => undefined }));
+vi.mock('../src/sync/wake', () => ({ onWake: () => () => undefined }));
+vi.mock('../src/storage/savesBeforeRestart', () => ({ countTap: async (p: unknown) => p }));
+vi.mock('../src/i18n', () => ({ t: (key: string) => key }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined, reportError: () => 'E-0' }));
+vi.mock('../src/sync/openLanguage', () => ({
+  keepOpening: (open: () => Promise<unknown>) => open(),
+  openLanguage: async (input: OpenLanguageInput) => {
+    const now = { units: [] as string[], loaded: false, filled: false };
+    const asked: string[][] = [];
+    let revision = 0;
+    const session = {
+      state: emptyLanguageState(),
+      status: {} as object,
+      isLoaded: () => now.loaded,
+      isFilled: () => now.filled,
+      loadUnits: async (units: string[]) => { asked.push(units); }
+    };
+    const say = (next: object) => {
+      Object.assign(now, next);
+      session.state = listing(now.units);
+      session.status = { revision: ++revision, online: null, fill: null };
+      input.onChange(session as never);
+    };
+    phone.sessions[input.languageId] = { say, asked };
+    input.onOpen(session as never, {} as never);
+    say({});
+    return { session, close: () => undefined };
   }
 }));
 
+const heard = () => undefined;
+const { useLanguage } = await import('../src/sync/useLanguage');
+const { usePassagesInMemory } = await import('../src/shell/usePassagesInMemory');
 const { usePassageReady } = await import('../src/shell/usePassageReady');
 
-interface Now { open: string; units: string[] | null; loaded?: boolean; filled?: boolean; online?: boolean | null }
+const PASSAGE = 'template/LUK.1.1-4';
 
-/** One draw of the screen of `route`, with the app as `now` says. */
-function draw(now: Now, route: Record<string, string> | undefined = { unitId: 'luke-1', languageId: 'alpha' }) {
-  react.at = 0;
-  const language = {
-    languageId: now.open,
-    state: now.units && { units: Object.fromEntries(now.units.map((u) => [u, {}])) },
-    online: now.online ?? null,
-    isLoaded: () => now.loaded ?? false,
-    isFilled: () => now.filled ?? false
+function listing(units: readonly string[]): LanguageState {
+  const state = emptyLanguageState();
+  for (const unitId of units) {
+    state.units[unitId] = { value: { unitId, kind: 'passage', label: 'Luke 1:1–4', parentUnitId: null, order: 'b0042' } } as unknown as LanguageState['units'][string];
+  }
+  return state;
+}
+
+const settle = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+
+/** The shell: the language the top screen names is open, and each screen on the stack draws with it. */
+function app() {
+  type Route = Record<string, string>;
+  const stack: { route: Route | undefined; says: (ctx: Ctx) => string }[] = [];
+  let says: string[] = [];
+  const shell = drawn((top: Route | undefined) => {
+    const language = useLanguage('org', top?.['languageId'] ?? 'bravo', 'me');
+    usePassagesInMemory(language, top?.['unitId']);
+    says = stack.map((screen) => screen.says({ language } as unknown as Ctx));
+  }, undefined);
+  return {
+    push: async (route: Route | undefined) => {
+      let screen: ReturnType<typeof drawn<Ctx, string>> | null = null;
+      stack.push({ route, says: (ctx) => {
+        if (screen) screen.props(ctx); else screen = drawn((c: Ctx) => usePassageReady(c, route), ctx);
+        return screen.result();
+      } });
+      shell.props(route);
+      await settle();
+    },
+    pop: async () => { stack.pop(); shell.props(stack.at(-1)?.route); await settle(); },
+    connected: (online: boolean) => { phone.online = online; shell.props(stack.at(-1)?.route); },
+    /** What the screen at the top of the stack does now. */
+    top: () => says.at(-1),
+    close: shell.close
   };
-  return usePassageReady({ language } as unknown as Ctx, route);
 }
 
-beforeEach(() => { react.slots = []; });
+let shown: ReturnType<typeof app>;
+beforeEach(async () => {
+  phone.online = true;
+  phone.sessions = {};
+  shown = app();
+  await settle();
+});
+afterEach(() => shown.close());
 
-/** The draws before the other language's passages are listed: Bravo still open, Alpha named with Bravo's state, nothing yet, Alpha empty. */
-function openAlphaFromBravo() {
-  draw({ open: 'bravo', units: ['mark-1'], loaded: true, filled: true });
-  draw({ open: 'alpha', units: ['mark-1'] });
-  draw({ open: 'alpha', units: null });
-  draw({ open: 'alpha', units: [] });
-}
+const inAlpha = { unitId: PASSAGE, languageId: 'alpha' };
+const inBravo = { unitId: PASSAGE, languageId: 'bravo' };
+const language = (id: string) => phone.sessions[id]!;
 
 describe('a passage of another language than the open one', () => {
-  it('says it is not here when the connection drops before its rows came', () => {
-    openAlphaFromBravo();
-    expect(draw({ open: 'alpha', units: ['luke-1'], online: false })).toBe('notHere');
-  });
+  for (const [when, here] of [
+    ['which lists no passage of this id', { units: [] }],
+    ['which has the passage of this id in memory', { units: [PASSAGE], loaded: true, filled: true }]
+  ] as const) {
+    describe(`opened from a language ${when}`, () => {
+      beforeEach(async () => {
+        language('bravo').say(here);
+        await shown.push(inAlpha);
+      });
 
-  it('waits for its rows with a connection, then draws', () => {
-    openAlphaFromBravo();
-    expect(draw({ open: 'alpha', units: ['luke-1'], online: true })).toBe('waiting');
-    expect(draw({ open: 'alpha', units: ['luke-1'], online: true, filled: true })).toBe('waiting');
-    expect(draw({ open: 'alpha', units: ['luke-1'], online: true, filled: true, loaded: true })).toBe('ready');
-  });
+      it('says it is not here when the connection drops before its rows came', () => {
+        shown.connected(false);
+        language('alpha').say({ units: [PASSAGE] });
+        expect(shown.top()).toBe('notHere');
+      });
 
-  it('lets the screen say so when that language never opens or does not have the passage', () => {
-    openAlphaFromBravo();
-    expect(draw({ open: 'bravo', units: ['mark-1'], loaded: true, filled: true })).toBe('ready');
-    expect(draw({ open: 'alpha', units: ['luke-2'], online: true })).toBe('ready');
-  });
+      it('waits for its rows with a connection, then draws', () => {
+        language('alpha').say({ units: [PASSAGE] });
+        expect(shown.top()).toBe('waiting');
+        language('alpha').say({ filled: true });
+        expect(shown.top()).toBe('waiting');
+        language('alpha').say({ loaded: true });
+        expect(shown.top()).toBe('ready');
+      });
+
+      it('lets the screen say so when that language does not have the passage', () => {
+        language('alpha').say({ units: ['template/LUK.1.5-25'] });
+        expect(shown.top()).toBe('ready');
+      });
+
+      it('asks for the passage once the language lists it, so its rows come before the rest', () => {
+        const { asked, say } = language('alpha');
+        const before = asked.length;
+        say({ units: [PASSAGE] });
+        expect(asked.length).toBe(before + 1);
+        expect(asked.at(-1)).toContain(PASSAGE);
+        // Each later change of the language asks for nothing more.
+        say({ filled: true });
+        expect(asked.length).toBe(before + 1);
+      });
+    });
+  }
 });
 
-it('waits when the app starts on a passage, before its language has opened', () => {
-  draw({ open: 'alpha', units: null });
-  expect(draw({ open: 'alpha', units: ['luke-1'], online: false })).toBe('notHere');
+it('keeps a screen once its passage was shown, though memory lets go of the passage or another language opens over it', async () => {
+  language('bravo').say({ units: [PASSAGE], loaded: true, filled: true });
+  await shown.push(inBravo);
+  expect(shown.top()).toBe('ready');
+  language('bravo').say({ loaded: false });
+  expect(shown.top()).toBe('ready');
+  await shown.push(inAlpha);
+  await shown.pop();
+  language('bravo').say({ units: [PASSAGE], filled: true });
+  expect(shown.top()).toBe('ready');
 });
 
-it('keeps a screen once its passage was shown, though memory lets go of the passage or another language opens over it', () => {
-  expect(draw({ open: 'alpha', units: ['luke-1'], loaded: true, filled: true })).toBe('ready');
-  expect(draw({ open: 'alpha', units: ['luke-1'], filled: true })).toBe('ready');
-  draw({ open: 'bravo', units: ['mark-1'] });
-  expect(draw({ open: 'alpha', units: ['luke-1'], filled: true })).toBe('ready');
-});
-
-it('draws a screen that is about no passage at once', () => {
-  expect(draw({ open: 'alpha', units: null }, undefined)).toBe('ready');
-  expect(draw({ open: 'alpha', units: null }, { languageId: 'bravo' })).toBe('ready');
+it('draws a screen that is about no passage at once', async () => {
+  await shown.push({ languageId: 'alpha' });
+  expect(shown.top()).toBe('ready');
 });

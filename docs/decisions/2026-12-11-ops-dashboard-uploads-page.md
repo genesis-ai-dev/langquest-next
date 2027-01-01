@@ -1,6 +1,6 @@
 # The ops dashboard's Uploads page counts recordings by the day they arrived, from small tables the database keeps up every 10 minutes by sequence number
 
-Date: 2026-12-11 · By: Caleb Koster · Status: accepted
+Date: 2026-12-11 · By: Caleb Koster · Status: partly superseded by 2026-12-31-nine-pages-and-one-name-for-who-acts-next
 
 Reason: Caleb asked that Global Viewers see what goes on across every
 organization and language, and unexpected drops in uploads, as the old
@@ -42,3 +42,7 @@ Amended (2026-12-16, Caleb Koster): the drop lines are no longer raised. A
 grid of small line charts, one for each language and sorted by Most down or
 Most up, shows the same languages first, and the LangQuest Next app and v2
 have a chart each (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md).
+
+Amended (2026-12-31, Caleb Koster): the page is the tab Recordings of the page People. What it counts
+did not change
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

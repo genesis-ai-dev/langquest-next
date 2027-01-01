@@ -161,48 +161,9 @@ export async function history(query: Query, part: string, range: Range): Promise
   }
 }
 
-// ---- the start page and the detail panel (migration 20261117143000_ops_detail.sql) ------------
-
-/**
- * The one number each section's line on the start page draws over 14 days
- * (pageOps.ts GROUPS). A section with none here (releases, stores, videos,
- * the database's health) shows its state only, until its own picture comes.
- */
-export const GLANCE: Readonly<Record<string, { part: string; metric: string }>> = {
-  userissues: { part: 'userissues', metric: 'looked_at_first' },
-  safety: { part: 'safety', metric: 'refused' },
-  phones: { part: 'clients', metric: 'errors' },
-  jobs: { part: 'jobs', metric: 'runs' },
-  traffic: { part: 'worker', metric: 'requests' },
-  storage: { part: 'capacity', metric: 'db_bytes' },
-  people: { part: 'people', metric: 'active_accounts' },
-  support: { part: 'support', metric: 'feedback' },
-  access: { part: 'integrations', metric: 'webhook_deliveries' }
-};
-
-interface Glance {
-  step: 'day';
-  buckets: string[];
-  counted: boolean[];
-  series: { part: string; metric: string; agg: 'sum' | 'max'; values: (number | null)[] }[];
-}
-
-const array = (xs: readonly string[]): string => `{${xs.map((x) => `"${x}"`).join(',')}}`;
-const GLANCE_PAIRS = Object.values(GLANCE);
-const GLANCE_SQL = `select diag.ops_glance($1::text[], $2::text[]) as v`;
-const GLANCE_PARAMS = [array(GLANCE_PAIRS.map((g) => g.part)), array(GLANCE_PAIRS.map((g) => g.metric))];
+// ---- the detail panel (migration 20261117143000_ops_detail.sql) ------------
 
 const MISSING = 'The database lacks the ops dashboard\'s detail functions: apply migration 20261117143000_ops_detail.sql.';
-
-/** The start page's 14 days of each section's number, in one call. */
-export async function glance(query: Query): Promise<Glance> {
-  try {
-    return await query<Glance>(GLANCE_SQL, GLANCE_PARAMS);
-  } catch (e) {
-    if (isMissing(e)) throw new Error(MISSING);
-    throw e;
-  }
-}
 
 interface DetailAsk { part: string; metric: string; key: string; from: string; to: string; page: number }
 

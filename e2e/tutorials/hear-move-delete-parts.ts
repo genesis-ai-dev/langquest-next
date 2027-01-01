@@ -66,7 +66,8 @@ export const hearMoveDeleteParts: Tutorial = {
     },
     {
       screen: 'workspace',
-      part: (page) => button(page, 'Record Part 4 again'),
+      // The whole row is lit. Its bars come first: the finger starts on them (tapAt, drag).
+      part: (page) => [button(page, 'Record Part 4 again'), ...partRow(page, 4)],
       say: 'To delete a part, slide it aside to show its bin.',
       help: 'recording.recorder.slideToDeleteHelp',
       tapAt: (b) => ({ x: b.x + b.width - 16, y: b.y + b.height / 2 }),

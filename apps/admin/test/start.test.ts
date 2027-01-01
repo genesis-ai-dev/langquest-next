@@ -6,11 +6,14 @@ import { page } from '../src/page';
 import { GROUPS } from '../src/pageOps';
 import { REPORT_MARKS_SCRIPT } from '../src/pageReports';
 import { START_LOGIC, START_SCRIPT } from '../src/pageStart';
+import { WAY_WORDS } from '../src/wayWords';
+import type { IssueWay } from '../../../server/issueWay';
+import { WAY_JS } from './ruled';
 import { SUMMARY_SCRIPT } from '../src/pageSummary';
-import { detailAsk, GLANCE, METRICS, PART_IDS } from '../src/sources/history';
+import { detailAsk, METRICS, PART_IDS } from '../src/sources/history';
 
 /** The start page's pure helpers, as the page runs them (pageStart.ts START_LOGIC). */
-const logic = new Function(`${START_LOGIC}; return { splitAlert, startPlan, storeWaits, claudeWork, claudeQueue, claudeLine, whyInOrder, nextRunAt, CLAUDE_GROUP, rangeTotal, bucketEnd, runSquares, chartSeries, totalOf, longTime };`)() as {
+const logic = new Function(`${WAY_JS} ${START_LOGIC}; return { splitAlert, startPlan, storeWaits, claudeWork, claudeQueue, claudeLine, whyInOrder, nextRunAt, rangeTotal, bucketEnd, runSquares, chartSeries, totalOf, longTime };`)() as {
   totalOf: (agg: string, range: string, step: string, at: number, n: number) => string;
   longTime: (ms: number) => string;
   chartSeries: (all: Hst['series'], wanted?: string) => { total: Hst['series'][number] | null; keys: Hst['series']; shown: Hst['series'][number] | null };
@@ -19,12 +22,11 @@ const logic = new Function(`${START_LOGIC}; return { splitAlert, startPlan, stor
     cards: { level: string; group: string; part: string; text: string; more: string[] }[]; ok: { group: string; off: string[] }[]; waiting: string[];
   };
   storeWaits: (p: unknown) => { lane: string; title: string }[];
-  claudeWork: (u: unknown, now?: number) => { issue: string; state: string; pr: number | null; why: string | null; linear: string | null; startedAt: string | null; firstAt?: string }[];
+  claudeWork: (u: unknown) => { issue: string; state: string; pr: number | null; why: string | null; linear: string | null; startedAt: string | null; nextAt: string | null; firstAt?: string }[];
   claudeQueue: (w: { issue: string; state: string; firstAt?: string }[]) => { issue: string }[];
   claudeLine: (u: unknown, w: { issue: string; state: string; firstAt?: string }[]) => { issue: string; place: number; of: number; whyFirst: string | null }[];
   whyInOrder: (o: unknown) => string;
   nextRunAt: (now: number) => number;
-  CLAUDE_GROUP: Record<string, string>;
   rangeTotal: (agg: string, values: (number | null)[]) => number | null;
   bucketEnd: (buckets: string[], i: number, step: string) => string;
   runSquares: (hst: Hst, sq: { runs: string; failed?: string; partial?: string }) => { key: string; cells: string[]; failed: number; partial: number }[];
@@ -51,8 +53,7 @@ describe('the Overview, what needs you first', () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     // The parts lead (their lines, pictures and numbers), and the charts over the range come after them.
     expect(html).toContain(`'<div class="body" id="body-' + s.id + '"></div><div class="hist" id="hist-' + s.id + '" hidden></div></section>'`);
-    // The menu has a line for each section (pageShell.ts); the page of all of them keeps its address, with no line.
-    expect(html).toContain("navLine('#g/' + id, id, titleOf(id)");
+    // Each section is on a page of the menu (shell.test.ts); the page of all of them keeps its address, with no line.
     expect(html).toContain("if (h === 'all') return { name: 'all' };");
   });
 
@@ -98,42 +99,24 @@ describe('the Overview, what needs you first', () => {
     expect(logic.claudeWork({ issues }).map((i) => i.issue)).toEqual(['LAN-1']);
   });
 
-  it('says Claude works on an issue only while a run works on it, and where Claude stopped or never started', () => {
-    const now = Date.parse('2026-11-21T22:00:00Z');
-    const open = (issue: string, more: Record<string, unknown> = {}) => ({ issue, verdict: 'filed', closedAt: null, fixedAt: null, ...more });
-    const issues = [open('LAN-1'), open('LAN-2'), open('LAN-3'), open('LAN-4'), open('LAN-5'), open('LAN-6'), open('LAN-7'), open('LAN-8', { state: 'In Progress' }), open('LAN-9')];
+  // Which facts make an issue one of these: server/issueWay.test.ts. Here: each row has that answer, and what goes with it.
+  it('says where each open issue is in the word of the one rule, with its pull request, its reason and its time', () => {
+    const open = (issue: string, way?: Partial<IssueWay>, more: Record<string, unknown> = {}) => ({ issue, verdict: 'filed', closedAt: null, fixedAt: null, ...(way ? { way: { stage: 'fix', who: 'claude', ...way } } : {}), ...more });
+    const issues = [open('LAN-1', { why: 'told' }), open('LAN-2', { why: 'read', who: 'person', pr: 590 }), open('LAN-3', { why: 'plan', at: Date.parse('2026-11-21T23:00:00Z') / 1000 }), open('LAN-4', { why: 'choice', who: 'person' }),
+      open('LAN-5', { why: 'day', who: 'itself', pr: 600, at: Date.parse('2026-11-22T10:00:00Z') / 1000 }), open('LAN-6', { why: 'working' }), open('LAN-8', { why: 'developer', who: 'person' }, { state: 'In Progress' }), open('LAN-9')];
     const notes = { 'LAN-1': [{ state: 'answered' }, { state: 'working' }], 'LAN-4': [{ state: 'waiting' }] };
-    const fixes = {
-      'LAN-2': { decision: 'waits', pr: 590, why: 'A developer reads it.', at: '2026-11-21T10:00:00Z' },
-      'LAN-3': { decision: 'none', pr: null, why: 'The cause is not proven.', at: '2026-11-21T10:00:00Z' },
-      'LAN-5': { decision: 'merge', pr: 600, why: null, at: '2026-11-21T10:00:00Z' },
-      // An instruction started a new try after the record: Claude works on it again.
-      'LAN-9': { decision: 'none', pr: null, why: null, at: '2026-11-21T10:00:00Z' }
-    };
-    // LAN-6 was handed over 30 minutes ago, LAN-7 five hours ago, and neither has a record yet.
-    const tries = { 'LAN-6': '2026-11-21T21:30:00Z', 'LAN-7': '2026-11-21T17:00:00Z', 'LAN-9': '2026-11-21T21:45:00Z' };
-    expect(logic.claudeWork({ issues, notes, fixes, tries }, now).map((i) => [i.issue, i.state, i.pr])).toEqual([
-      ['LAN-1', 'working', null], ['LAN-2', 'review', 590], ['LAN-3', 'stopped', null], ['LAN-4', 'queued', null], ['LAN-5', 'merging', 600],
-      ['LAN-6', 'working', null], ['LAN-7', 'noanswer', null], ['LAN-8', 'person', null], ['LAN-9', 'working', null]]);
-    expect(logic.claudeWork({ issues: [open('LAN-5')] })[0]!.state).toBe('queued');
-    // Linear's state stays on the row, and Claude's reason comes with it.
-    const three = logic.claudeWork({ issues, fixes }, now);
-    expect(three.find((i) => i.issue === 'LAN-8')?.linear).toBe('In Progress');
-    expect(three.find((i) => i.issue === 'LAN-3')?.why).toBe('The cause is not proven.');
-    // With a plan to prove the cause, Claude goes on: it is on its way, and its row says what Claude does next.
-    const plan = { next: 'Run a probe of the sync.', steps: null, nextAt: '2026-11-21T23:00:00Z', tries: 1, at: '2026-11-21T10:00:00Z' };
-    const proving = logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan } } }, now)[0];
-    expect(proving).toMatchObject({ state: 'proving', why: 'Next: Run a probe of the sync.', nextAt: '2026-11-21T23:00:00Z' });
-    // After its third try the plan stops (docs/decisions/2026-12-17-prove-once-before-the-merge.md): a developer decides.
-    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan: { ...plan, tries: 2 } } } }, now)[0]?.state).toBe('proving');
-    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan: { ...plan, tries: 3 } } } }, now)[0]?.state).toBe('stopped');
-    // A record with no plan (Claude found no bug, or needs a choice) waits for a developer, with Claude's reason.
-    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes }, now)[0]?.state).toBe('stopped');
-  });
-
-  it('puts only what moves without you under On its way, and the rest under This week, you decide', () => {
-    expect(Object.entries(logic.CLAUDE_GROUP).filter(([, g]) => g === 'way').map(([s]) => s).sort()).toEqual(['merging', 'person', 'proving', 'queued', 'working']);
-    expect(Object.entries(logic.CLAUDE_GROUP).filter(([, g]) => g === 'decide').map(([s]) => s).sort()).toEqual(['noanswer', 'review', 'stopped']);
+    const fixes = { 'LAN-3': { decision: 'none', pr: null, why: 'The cause is not proven.', plan: { next: 'Run a probe of the sync.', tries: 1 } }, 'LAN-4': { decision: 'none', pr: null, why: 'Which one stays?' } };
+    const got = logic.claudeWork({ issues, notes, fixes, tries: { 'LAN-6': '2026-11-21T21:30:00Z' } });
+    // LAN-1: a run works on the message now. LAN-4: a message sent a moment ago, which the rule has not read. LAN-9: the rule could not be read, so nothing is said.
+    expect(got.map((i) => [i.issue, i.state, i.pr])).toEqual([['LAN-1', 'working', null], ['LAN-2', 'read', 590], ['LAN-3', 'plan', null], ['LAN-4', 'told', null], ['LAN-5', 'day', 600], ['LAN-6', 'working', null], ['LAN-8', 'developer', null], ['LAN-9', '', null]]);
+    const row = (issue: string) => got.find((i) => i.issue === issue)!;
+    expect(row('LAN-3')).toMatchObject({ why: 'Next: Run a probe of the sync.', nextAt: '2026-11-21T23:00:00.000Z' });
+    expect(row('LAN-4').why).toBe('Which one stays?');
+    expect(row('LAN-5').nextAt).toBe('2026-11-22T10:00:00.000Z');
+    expect(row('LAN-6').startedAt).toBe('2026-11-21T21:30:00.000Z');
+    expect(row('LAN-8').linear).toBe('In Progress');
+    // The Overview has a sentence for each.
+    for (const i of got) if (i.state) expect(WAY_WORDS[i.state as keyof typeof WAY_WORDS].said, i.state).toMatch(/\.$/);
   });
 
   it('lists the issues Claude never tried in the order the runs take them, and knows when the next run starts', () => {
@@ -146,7 +129,7 @@ describe('the Overview, what needs you first', () => {
 
   it('lists the issues in the order the runs take them, the most important first, and says why', () => {
     const w = [{ issue: 'LAN-9', state: 'queued', firstAt: '2026-11-20T00:00:00Z' }, { issue: 'LAN-3', state: 'queued', firstAt: '2026-11-18T00:00:00Z' },
-      { issue: 'LAN-4', state: 'working', firstAt: '2026-11-01T00:00:00Z' }, { issue: 'LAN-5', state: 'proving', firstAt: '2026-11-01T00:00:00Z' }];
+      { issue: 'LAN-4', state: 'working', firstAt: '2026-11-01T00:00:00Z' }, { issue: 'LAN-5', state: 'plan', firstAt: '2026-11-01T00:00:00Z' }];
     const order = [
       { issue: 'LAN-9', from: 'untried', priority: 2, people: 12, kinds: 3, places: 0, times: 40 },
       { issue: 'LAN-4', from: 'untried', priority: 1, people: 1, kinds: 1, places: 0, times: 1 },
@@ -237,14 +220,6 @@ describe('the Overview, what needs you first', () => {
     }
   });
 
-  it('draws a number for each section it names, from a part that section has', () => {
-    for (const [group, g] of Object.entries(GLANCE)) {
-      const section = GROUPS.find((s) => s.id === group);
-      expect(section, group).toBeTruthy();
-      expect((section!.parts as readonly string[]).includes(g.part), `${group} has ${g.part}`).toBe(true);
-      expect(METRICS[g.part]?.[g.metric], `${g.part}.${g.metric}`).toBeTruthy();
-    }
-  });
 });
 
 describe('a tapped bucket', () => {
@@ -275,7 +250,7 @@ describe('a tapped bucket', () => {
   });
 });
 
-describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
+describe('GET /ops/api/resolves and /ops/api/<part>/detail', () => {
   const env = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'anon', DIAG: { connectionString: 'postgresql://x@127.0.0.1:1/p' } };
   const signedIn = (async (url: RequestInfo | URL) => String(url).endsWith('get_user_state')
     ? Response.json({ globalViewer: 'on' }) : Response.json({ id: 'p1' })) as typeof fetch;
@@ -297,7 +272,7 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
   it('says when the database cannot answer, without its address', async () => {
     forgetSignIns();
     vi.stubGlobal('fetch', signedIn);
-    for (const path of ['/ops/api/glance', `/ops/api/clients/detail?metric=errors&${day}`]) {
+    for (const path of ['/ops/api/resolves', `/ops/api/clients/detail?metric=errors&${day}`]) {
       const r = await get(path);
       expect(r.status, path).toBe(502);
       expect(JSON.stringify(await r.json())).not.toContain('postgresql://');
@@ -308,7 +283,7 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
   it('asks for a sign-in first, like every other call', async () => {
     forgetSignIns();
     vi.stubGlobal('fetch', (async () => new Response('{}', { status: 401 })) as typeof fetch);
-    expect((await get('/ops/api/glance', 'stale')).status).toBe(401);
+    expect((await get('/ops/api/resolves', 'stale')).status).toBe(401);
     expect((await get(`/ops/api/clients/detail?metric=errors&${day}`, 'stale')).status).toBe(401);
     vi.unstubAllGlobals();
   });
@@ -323,18 +298,18 @@ describe('GET /ops/api/start: the small reads in one call', () => {
       return text.includes('ops_line_resolves') ? null : { from: text };
     }) as never;
     const d = await smallReads(query, 'person-1');
-    expect(Object.keys(d).sort()).toEqual(['glance', 'mine', 'questions', 'resolves']);
+    expect(Object.keys(d).sort()).toEqual(['mine', 'questions', 'resolves']);
     expect(d.resolves).toBeNull();
     expect(asked.find(([text]) => text.includes('ops_mine'))?.[1]).toEqual(['person-1']);
   });
 });
 
 describe('a long page shows one list at a time (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md)', () => {
-  it('puts the parts of User reports and Tutorial videos behind tabs on their own page, and every part on All sections', async () => {
-    expect(GROUPS.filter((g) => 'tabs' in g && g.tabs).map((g) => g.id)).toEqual(['userreports', 'tutorials']);
+  it('puts the parts of Tutorial videos behind tabs on their own page, and every part on All sections', async () => {
+    expect(GROUPS.filter((g) => 'tabs' in g && g.tabs).map((g) => g.id)).toEqual(['tutorials']);
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     expect(html).toContain("const tabbed = (g) => Boolean(g.tabs) && view().name === 'group';");
-    expect(html).toContain("tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join('')");
+    expect(html).toContain("tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container' && p !== lead && !(lead && p === 'contactemails')).map((p) => partHtml(g, p)).join('')");
     // A link to a card opens the first part, where the page's list is.
     expect(START_SCRIPT).toContain("if (v.name === 'group' && v.card) delete partTab[v.id];");
   });

@@ -205,3 +205,25 @@ shows no play button.
   that language's list; the Worker serves them at `/api/help-audio`.
 - Phones keep every recorded line of their language once online, so help
   speaks offline too.
+- Each Sunday `.github/workflows/help-recordings.yml` records the lines that
+  have no recording yet, in every app language, with Gemini's voice Sulafat
+  (`scripts/help-recordings.ts`,
+  `docs/decisions/2026-12-31-help-words-are-recorded-each-week.md`), so a
+  changed text has its voice again within a week. Run workflow starts it by
+  hand. A new app language gets all its lines in the next run.
+  - `scripts/help-keys.ts` says which catalog keys help can say: it follows
+    each `t('…')` that reaches `useHelpSpot`, `useHelpInfo` or `tell`, and
+    adds the keys whose own name says help.
+  - Each sound is checked by its length and loudness, and said again when it
+    is silent, cut or far too long. At most 6,000 lines in one run.
+  - It reaches the store through the Worker's `/api/help-recordings`
+    (`apps/web/worker/helpRecordings.ts`), by GitHub's OIDC token.
+  - `npx tsx scripts/help-recordings.ts --dry-run` says how many lines each
+    language misses, and changes nothing.
+  - The ops dashboard's page Help recordings shows each run
+    (`docs/admin.md`).
+- A change of the app's language on a phone that holds another language's
+  help audio (1 MB or more) asks first: remove it, or keep it
+  (`helpAudioNotIn` and `removeHelpAudio`, `src/helpMode/helpAudio.ts`). A
+  change of the phone's own language asks nothing, since the app is not open;
+  the next change in the app offers what is left.

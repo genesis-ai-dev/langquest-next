@@ -56,7 +56,7 @@ describe('pull requests in the warnings', () => {
 });
 
 describe('the advice of the looks before', () => {
-  const first = 'An admin merges or closes these 18 fixes, the oldest first. Claude starts other issues again when 10 or fewer wait.';
+  const first = 'An admin merges or closes these 18 fixes, the oldest first. The app gets them sooner.';
   const again = first.replace('18', '21');
   const looks = [
     { at: '2026-12-24T12:00:00Z', warnings: [w('issue:LAN-1'), w('stage:yes', { see: '18 wait.', do: first })] },

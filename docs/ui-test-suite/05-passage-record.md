@@ -684,9 +684,9 @@ Steps:
 Expected:
 - The header is "Something else?", with the sub "Luke 13:1-9 · Record" and
   ✕.
-- "Someone else should do this" ("Ask a person on the team, or someone
-  outside by WhatsApp or text") shows for TRANS, TREV, COORD, ADMIN, LADMIN
-  and KEPT. Not for REV or VIEW.
+- "Someone else should do this" ("Ask a person on the team") shows for
+  TRANS, TREV, COORD, ADMIN, LADMIN and KEPT. Not for REV or VIEW. It names
+  nobody outside: a link for someone without the app is only for a check.
 - No "We already did this", "Set the … aside" or "Record a new version"
   (nothing is recorded yet).
 - Tiles: "Add a note" (everyone but VIEW) and "What helps here" (everyone).

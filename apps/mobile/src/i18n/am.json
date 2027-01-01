@@ -72,6 +72,13 @@
     "phoneLanguageSub": "አሁን {{language}}",
     "draftNote": "ረቂቅ ትርጉሞቹ በማሽን የተሠሩ ሲሆኑ ገና በመፈተሽ ላይ ናቸው። አንዳንድ ቃላት ስህተት ሊሆኑ ይችላሉ።",
     "restarting": "ቋንቋውን በመቀየር ላይ…",
+    "oldAudio": {
+      "ask": "የቀድሞው የእገዛ ድምፅ ከዚህ መሣሪያ ይወገድ?",
+      "note": "እገዛው ይህን ድምፅ የሚጠቀመው መተግበሪያው በዚህ ቋንቋ ሲሆን ብቻ ነው። ይህን ቋንቋ እንደገና ከመረጡ ድምፁ እንደገና ይወርዳል።",
+      "remove": "የቀድሞውን የእገዛ ድምፅ ያስወግዳል፣ ከዚያ ቋንቋውን ይቀይራል።",
+      "keep": "ያቆዩት",
+      "keepHelp": "የቀድሞውን የእገዛ ድምፅ ያቆያል፣ ቋንቋውንም ይቀይራል።"
+    },
     "help": "LangQuest የሚያናግርዎትን ቋንቋ ይምረጡ።",
     "draftBadge": "ረቂቅ",
     "draftSub": "{{language}} · ረቂቅ ትርጉም",
@@ -3309,7 +3316,8 @@
       "recorded": "{{name}} {{passage}}ን ቀርጸዋል",
       "recordedBody": "በመዝገቡ ላይ ነው — ዝግጁ ሲሆኑ ግምገማ ይጠይቁ።",
       "didReview": "{{name}} የጠየቁትን {{kind}} አከናውነዋል",
-      "didReviewBody": "{{passage}} ({{language}}) — በመዝገቡ ላይ ነው።"
+      "didReviewBody": "{{passage}} ({{language}}) — በመዝገቡ ላይ ነው።",
+      "replied": "{{name}} ለማስታወሻዎ ምላሽ ሰጥተዋል"
     },
     "remote": {
       "joinRequest": "አንድ ሰው የመግቢያ ፈቃድ ጠይቋል",
@@ -3326,7 +3334,9 @@
       "kept": "አስተያየትዎ ተመልሷል",
       "keptOn": "አስተያየትዎ ተመልሷል፦ {{passage}}",
       "requestDone": "የጠየቁት ተከናውኗል",
-      "requestDoneOn": "የጠየቁት ተከናውኗል፦ {{passage}}"
+      "requestDoneOn": "የጠየቁት ተከናውኗል፦ {{passage}}",
+      "reply": "ለማስታወሻዎ ምላሽ ተሰጥቷል",
+      "replyOn": "ለማስታወሻዎ ምላሽ ተሰጥቷል፦ {{passage}}"
     },
     "outbox": {
       "notAccepted": "ተቀባይነት አላገኘም",
@@ -4125,7 +4135,7 @@
       "sayInstead": "በምትኩ ይናገሩት",
       "sayInsteadSub": "በዚህ ክፍል ላይ የድምፅ ማስታወሻ። ቡድንዎ እዚህ ይሰማዋል።",
       "someoneElse": "ይህን ሌላ ሰው ቢሠራው ይሻላል",
-      "someoneElseRecord": "በቡድኑ ውስጥ ያለን ሰው፣ ወይም ከውጭ ያለን ሰው በWhatsApp ወይም በጽሑፍ መልእክት ይጠይቁ",
+      "someoneElseRecord": "በቡድኑ ውስጥ ያለን ሰው ይጠይቁ",
       "someoneElseCheck": "{{kind}}፦ ሰውን፣ ቡድንን ወይም ከውጭ ያለን ሰው በWhatsApp ወይም በጽሑፍ መልእክት ይጠይቁ",
       "alreadyDid": "ይህን አስቀድመን ሠርተናል",
       "alreadyDidSub": "{{check}} መቼና እንዴት እንደተከናወነ ይናገሩ",

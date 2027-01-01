@@ -74,6 +74,13 @@
     "phoneLanguageSub": "Agora: {{language}}",
     "draftNote": "As traduções provisórias foram feitas por máquina e ainda estão sendo revisadas. Algumas palavras podem estar erradas.",
     "restarting": "Mudando o idioma…",
+    "oldAudio": {
+      "ask": "Remover deste aparelho o áudio antigo da ajuda?",
+      "note": "A ajuda usa este áudio só quando o aplicativo está neste idioma. Se você escolher este idioma de novo, o áudio é baixado de novo.",
+      "remove": "Remove o áudio antigo da ajuda e depois muda o idioma.",
+      "keep": "Manter",
+      "keepHelp": "Mantém o áudio antigo da ajuda e muda o idioma."
+    },
     "help": "Escolha o idioma em que o LangQuest fala com você.",
     "draftBadge": "Provisória",
     "draftSub": "{{language}} · tradução provisória",
@@ -1088,9 +1095,9 @@
       "doneHelp": "Conclui a configuração de {{language}}. Você pode convidar os tradutores dela pela página dela depois."
     },
     "offers": {
-      "guides": "os guias de estudo de {{name}}",
+      "guides": "Guias de estudo de {{name}}",
       "theBible": "a {{name}}",
-      "guidesIn": "os guias de estudo de {{name}} em {{language}}",
+      "guidesIn": "Guias de estudo de {{name}} em {{language}}",
       "wordsIn": "{{name}} em {{language}}"
     },
     "languages": {
@@ -1349,7 +1356,7 @@
       "linkCopied": "Link do convite copiado. Cole em uma mensagem.",
       "couldNotShare": "Não foi possível compartilhar. Mostre o código em vez disso.",
       "shareLink": "Compartilhar como link",
-      "whatWillTheyDo": "O que eles vão fazer?",
+      "whatWillTheyDo": "O que a pessoa vai fazer?",
       "otherRoles": "Outras funções · {{total}}",
       "newRole": "Outra coisa: criar uma nova função",
       "whichLanguage": "Em qual idioma?",
@@ -3411,7 +3418,8 @@
       "recorded": "{{name}} gravou {{passage}}",
       "recordedBody": "Está na ficha. Peça uma revisão quando estiver pronto.",
       "didReview": "{{name}} fez a {{kind}} que você pediu",
-      "didReviewBody": "{{passage}} ({{language}}): está na ficha."
+      "didReviewBody": "{{passage}} ({{language}}): está na ficha.",
+      "replied": "{{name}} respondeu à sua nota"
     },
     "remote": {
       "joinRequest": "Uma pessoa pediu acesso",
@@ -3428,7 +3436,9 @@
       "kept": "Os seus comentários foram respondidos",
       "keptOn": "Os seus comentários foram respondidos: {{passage}}",
       "requestDone": "O que você pediu está feito",
-      "requestDoneOn": "O que você pediu está feito: {{passage}}"
+      "requestDoneOn": "O que você pediu está feito: {{passage}}",
+      "reply": "A sua nota foi respondida",
+      "replyOn": "A sua nota foi respondida: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Não aceito",
@@ -4249,7 +4259,7 @@
       "sayInstead": "Falar em vez disso",
       "sayInsteadSub": "Uma nota de voz nesta passagem. A sua equipe ouve aqui.",
       "someoneElse": "Outra pessoa deveria fazer isto",
-      "someoneElseRecord": "Peça a uma pessoa da equipe, ou a alguém de fora por WhatsApp ou SMS",
+      "someoneElseRecord": "Peça a uma pessoa da equipe",
       "someoneElseCheck": "{{kind}}: peça a uma pessoa, a um grupo, ou a alguém de fora por WhatsApp ou SMS",
       "alreadyDid": "Já fizemos isto",
       "alreadyDidSub": "Diga quando e como a {{check}} aconteceu",

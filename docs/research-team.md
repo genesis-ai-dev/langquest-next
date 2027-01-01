@@ -137,7 +137,7 @@ The page shows, top to bottom:
 4. the week: the topics of each day that has some, then the ones that only a
    person starts;
 5. what each topic team looked at, and its result;
-6. a card for each item, in tabs: Waits on you, For the fix team, Fixed,
+6. a card for each item, in tabs: Waits for you, For the fix team, Fixed,
    Watching, Rejected, All. A card with a choice has one button for each
    choice. A tap sends that choice to Claude as an instruction on its
    Linear issue (`user-issue-note`, as the box on a user issue does), and
@@ -156,7 +156,11 @@ wait for a developer, and the team wrote no report in 8 days.
 - `ops.research_reports`: each run's report, 90 days.
 - `ops_research_done()` takes both from the Worker; `ops_research_context()`
   gives the leads what the team knows; `diag.ops_research()` gives the page
-  the items of 90 days and the reports of 14.
+  every item of 90 days whose issue is open, the newest 150 of all, the count
+  of the closed ones past those (`unlisted`), and the reports of 14. Each item
+  has its issue's state (`state`, `closedAt`) and where it stands (`stands`):
+  a closed issue is Fixed or Rejected, never a question
+  (`docs/decisions/2026-12-31-the-dashboard-checks-its-own-numbers.md`).
 
 Migration `20261121030000_research_team_reports.sql` made them.
 

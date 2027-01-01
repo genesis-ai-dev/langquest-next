@@ -150,6 +150,14 @@ that looks like words a person wrote, a name or an email, and Claude sees "Team
 C" and not the team's name. The issue says how staff find the team on the ops
 dashboard.
 
+Nobody follows an organization that is a test. That is one that one of us
+started, one where most of the work is ours, and one whose own name says so: the
+words test, demo, sample or sandbox, in English, French, Spanish or Portuguese
+(`TEST_NAME` in `scripts/app-agents/team-followers-read.mjs`). The database
+compares the name and answers yes or no, so the name does not reach Claude or
+the job. A name with "training" or "development" stays: real teams have these.
+The page Agent sessions says how many were left out.
+
 While the team's Claude plan is full no group starts. Each session leaves its
 tokens as the other agents do ([agent-team.md](./agent-team.md), "The tokens
 each agent uses").

@@ -1,6 +1,6 @@
 # The ops dashboard has a menu of sections on the left and opens on an Overview of rows, numbers and a map
 
-Date: 2026-11-18 · By: Caleb Koster · Status: partly superseded by 2026-11-24-overview-map-of-where-problems-happen
+Date: 2026-11-18 · By: Caleb Koster · Status: partly superseded by 2026-12-31-nine-pages-and-one-name-for-who-acts-next
 
 Reason: Caleb asked that the ops dashboard take the layout of the owner
 console in his prayer-robin repository (`web/admin` there), because that page
@@ -107,3 +107,8 @@ Next". Caleb asked for a menu that collapses and expands. The strip keeps
 each page's number or dot, so the state of every page stays on every page,
 and the page's name shows beside a drawing under the pointer. The browser
 remembers the choice. A phone keeps its row at the top.
+
+Amended (2026-12-31, Caleb Koster): the menu has nine lines, and the Overview opens on what
+waits for a person, with its answer beside the list
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`). `docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md` already
+replaced its map.

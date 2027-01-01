@@ -27,3 +27,9 @@ Left out: exports, uploaded backups and the files of content requests, which we 
 and tutorial films, which can be made again.
 
 Reverse if: the copy costs more than $20 a month, or R2 gets versions or copies in another account.
+
+Amended (2026-12-31, Caleb Koster): the copy is no longer only for a person to restore from. The nightly
+check brings a file that R2 lost back from it by itself, with the same key
+(`docs/decisions/2026-12-31-a-lost-recording-comes-back-from-the-second-copy-first.md`). So a person who
+deletes a file for good deletes it at Backblaze first and then in R2: the other way round, the check
+would bring it back.

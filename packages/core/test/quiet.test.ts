@@ -4,7 +4,7 @@ import { buildIndexes } from '../src/indexes';
 import { unitTitle } from '../src/unitPlace';
 import { updatesFor } from '../src/inboxUpdates';
 import { languageProgress } from '../src/passageLines';
-import { eventsThatCannotChangeInbox, eventsThatCannotChangeReport, onlyEventsThatLeaveTheReport } from '../src/quiet';
+import { answersANote, eventsThatCannotChangeInbox, eventsThatCannotChangeReport, onlyEventsThatLeaveTheReport } from '../src/quiet';
 import { reportInputs } from '../src/reports';
 import { foldLanguage } from '../src/reducer';
 import { emptyLanguageState, type LanguageState } from '../src/state';
@@ -25,8 +25,10 @@ describe('eventsThatCannotChangeInbox (decisions.md 68)', () => {
   const language = [...buildFixture(), ...buildStep11Fixture(), ...buildRecordFixture()];
   const people = [...new Set(language.flatMap((e) => [e.actorId, ...(JSON.stringify(e.payload).match(/"(?:profileId|by)":"([^"]+)"/g) ?? [])
     .map((m) => m.replace(/.*:"|"$/g, ''))]))];
-  const quiet = language.filter((e) => eventsThatCannotChangeInbox.has(e.type));
-  const loud = language.filter((e) => !eventsThatCannotChangeInbox.has(e.type));
+  // A reply to a note is news for whoever wrote that note, though its type is quiet (LAN-727).
+  const leaves = (e: AnyEvent) => eventsThatCannotChangeInbox.has(e.type) && !answersANote(e);
+  const quiet = language.filter(leaves);
+  const loud = language.filter((e) => !leaves(e));
 
   it('the fixtures hold every quiet type, and the set never holds a redaction', () => {
     const seen = new Set(language.map((e) => e.type));

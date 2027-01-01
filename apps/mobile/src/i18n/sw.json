@@ -72,6 +72,13 @@
     "phoneLanguageSub": "Sasa ni {{language}}",
     "draftNote": "Tafsiri za rasimu zimefanywa na mashine na bado zinakaguliwa. Baadhi ya maneno huenda si sahihi.",
     "restarting": "Inabadilisha lugha…",
+    "oldAudio": {
+      "ask": "Uondoe sauti ya zamani ya msaada kwenye kifaa hiki?",
+      "note": "Msaada hutumia sauti hii tu wakati programu iko katika lugha hii. Ukichagua lugha hii tena, sauti itapakuliwa tena.",
+      "remove": "Huondoa sauti ya zamani ya msaada, kisha hubadilisha lugha.",
+      "keep": "Iache",
+      "keepHelp": "Huacha sauti ya zamani ya msaada, na hubadilisha lugha."
+    },
     "help": "Chagua lugha ambayo LangQuest itazungumza nawe.",
     "draftBadge": "Rasimu",
     "draftSub": "{{language}} · tafsiri ya rasimu",
@@ -3309,7 +3316,8 @@
       "recorded": "{{name}} amerekodi {{passage}}",
       "recordedBody": "Kiko kwenye kumbukumbu — omba ukaguzi ukiwa tayari.",
       "didReview": "{{name}} amefanya kama ulivyoomba: {{kind}}",
-      "didReviewBody": "{{passage}} ({{language}}) — iko kwenye kumbukumbu."
+      "didReviewBody": "{{passage}} ({{language}}) — iko kwenye kumbukumbu.",
+      "replied": "{{name}} amejibu dokezo lako"
     },
     "remote": {
       "joinRequest": "Mtu ameomba ruhusa ya kuingia",
@@ -3326,7 +3334,9 @@
       "kept": "Maoni yako yamejibiwa",
       "keptOn": "Maoni yako yamejibiwa: {{passage}}",
       "requestDone": "Ulichoomba kimefanyika",
-      "requestDoneOn": "Ulichoomba kimefanyika: {{passage}}"
+      "requestDoneOn": "Ulichoomba kimefanyika: {{passage}}",
+      "reply": "Dokezo lako limejibiwa",
+      "replyOn": "Dokezo lako limejibiwa: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Haikukubaliwa",
@@ -4125,7 +4135,7 @@
       "sayInstead": "Sema badala yake",
       "sayInsteadSub": "Ujumbe wa sauti kwenye kifungu hiki. Timu yako inausikia hapa.",
       "someoneElse": "Mtu mwingine afanye hili",
-      "someoneElseRecord": "Mwombe mtu kwenye timu, au mtu wa nje kwa WhatsApp au ujumbe mfupi",
+      "someoneElseRecord": "Mwombe mtu kwenye timu",
       "someoneElseCheck": "{{kind}}: mwombe mtu, kikundi, au mtu wa nje kwa WhatsApp au ujumbe mfupi",
       "alreadyDid": "Tayari tumefanya hili",
       "alreadyDidSub": "Sema lini na jinsi gani kulifanyika {{check}}",

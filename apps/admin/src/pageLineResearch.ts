@@ -23,20 +23,15 @@ export const RSL_CSS = String.raw`
 /** Pure: an item's bar. Uses pageIssueLine.ts ilAfter for what an issue's step means. Tested in apps/admin/test/line.test.ts. */
 export const RSL_LOGIC = String.raw`
 /** The words of each state, the words of each end, and the order of the legend. */
-const RSL_STATES = { team: 'Waits on the fix team', you: 'Waits on you', claude: 'Claude acts next', proves: 'Claude proves the cause', merging: 'Merges when checks pass', watch: 'Claude watches it' };
+const RSL_STATES = { team: 'Claude takes it at its turn', you: 'You', claude: 'Claude acts next', proves: 'Claude proves the cause', merging: 'Check runs, then it merges', watch: 'Claude watches it' };
 const RSL_ENDS = { fixed: 'Fixed', reject: 'Rejected' };
 /** What an issue line state (pageIssueLine.ts ilAfter) is on this page. */
 const RSL_FROM_IL = { nofix: 'team', claude: 'claude', proves: 'proves', you: 'you', merging: 'merging', merged: 'fixed', closed: 'fixed', canceled: 'reject' };
-/** The state the card's pill says now (pageResearch.ts researchWay), with the state the steps give. */
+/** The state the card's pill says now (pageResearch.ts researchWay), or the state the steps give when the pill says nothing of it. */
 function rslWayState(way, cur) {
   if (!way) return cur;
-  if (way.tab === 'fixed') return 'fixed';
-  if (way.tab === 'reject') return 'reject';
-  if (way.tab === 'watch') return 'watch';
-  if (way.tab === 'you') return 'you';
-  if (way.pill && way.pill[0] === 'Claude acts next') return 'claude';
-  if (way.pill && way.pill[0] === 'The fix team has it') return cur === 'proves' || cur === 'merging' ? cur : 'claude';
-  return 'team';
+  if (['fixed', 'reject', 'watch', 'you'].includes(way.tab)) return way.tab;
+  return way.why === 'queued' ? 'team' : (way.why && RSL_FROM_IL[WAY_WORDS[way.why].bar]) || cur;
 }
 /**
  * One item's bar (pageLine.ts lnParts): item from the Research page's answer; steps, its Linear issue's steps;
@@ -51,7 +46,7 @@ function rslLife(item, steps, fix, notes, way, now) {
   else {
     m.push({ t: found, st: item.action === 'ask' ? 'you' : 'team' });
     let cur = 'nofix';
-    const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t)).sort((a, b) => a.t - b.t);
+    const list = ilOver((steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t)).sort((a, b) => a.t - b.t));
     list.forEach((s, i) => {
       const next = list[i + 1];
       cur = ilAfter(cur, s, next && next.t - s.t < 600000 ? next : null);
@@ -66,8 +61,8 @@ function rslLife(item, steps, fix, notes, way, now) {
   }
   m.sort((a, b) => a.t - b.t);
   const said = rslWayState(way, m.length ? m[m.length - 1].st : 'team');
-  // Fixed by Claude with no end among the moments: it ended with the last one.
-  if (said === 'fixed' || said === 'reject') { if (!m.some((x) => x.st === said)) m.push({ t: m[m.length - 1].t, st: said }); }
+  // Ended with no end among the moments: it ended when its issue closed, else with the last one.
+  if (said === 'fixed' || said === 'reject') { if (!m.some((x) => x.st === said)) m.push({ t: Math.max(m[m.length - 1].t, Date.parse(item.closedAt || '') || 0), st: said }); }
   else m.push({ t: Math.max(now, m[m.length - 1].t), st: said });
   return lnParts(m, ['fixed', 'reject'], now);
 }

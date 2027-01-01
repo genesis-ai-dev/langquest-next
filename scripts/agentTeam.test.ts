@@ -22,7 +22,9 @@ const verdict = (over: Record<string, unknown> = {}) => verdictOf({
 const CHANGES = [{ file: 'apps/mobile/src/recording/recorder.ts', lines: 6 }, { file: 'apps/mobile/test/recorder.test.ts', lines: 20 }];
 const PASSED = { typecheck: 'passed', tests: 'passed' };
 const AGREES = { ok: true, why: 'The change does what it says.' };
-const all = (over: Record<string, unknown> = {}) => ({ mode: 'on', verdict: verdict(), changes: CHANGES, checks: PASSED, vet: AGREES, ...over });
+/** What a simulated phone showed of a fix for phones, as these changes to the recorder are (phoneFirst.test.ts). */
+const ON_PHONE = { seen: { id: 1, phones: ['Android emulator'], run: null }, picture: true, before: true, why: null };
+const all = (over: Record<string, unknown> = {}) => ({ mode: 'on', verdict: verdict(), changes: CHANGES, checks: PASSED, vet: AGREES, phone: ON_PHONE, ...over });
 
 /** The approved flow with another end for a good fix: `mode` on, it merges alone when no rule sends it to a person; `films` off, a film fault too waits. */
 function flowWith({ mode = 'ask', films }: { mode?: unknown; films?: unknown }): Flow {
@@ -90,7 +92,7 @@ describe('the manager', () => {
   it('gives a verdict the script checks: an odd one waits for a developer', () => {
     expect(VERDICTS).toEqual([...model.FIX_VERDICTS]);
     expect(verdictOf({ verdict: 'merge it now' }).verdict).toBe('review');
-    expect(verdictOf(null)).toEqual({ verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null });
+    expect(verdictOf(null)).toEqual({ verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, looks: false, onPhone: false, noPhone: '', askFirst: false, next: null });
     expect(verdictOf({ display: 'yes' }).display).toBe(false);
     expect(verdictOf({ verdict: 'fix', cause: ' a\nb ', twins: 'x'.repeat(5000) })).toMatchObject({ cause: 'a b', twins: expect.stringMatching(/^x{999}…$/) });
     expect(causeProven(verdict())).toBe(true);
@@ -283,7 +285,7 @@ describe('the gate', () => {
     expect(gate(all(film))).toMatchObject({ merge: true, reason: null, why: expect.stringContaining('found this fault in a tutorial film') });
     for (const films of ['ask', undefined, true]) expect(gate(all({ ...film, films }))).toMatchObject({ merge: false, reason: 'mode' });
     // The reviewer reads it either way, so it is ready for the developer.
-    expect(reviewNeeded({ ...film, films: 'ask', verdict: verdict(), changes: CHANGES, checks: PASSED })).toBe(true);
+    expect(reviewNeeded({ ...film, films: 'ask', verdict: verdict(), changes: CHANGES, checks: PASSED, phone: ON_PHONE })).toBe(true);
     // A choice, an unproven cause, a path, the reviewer, a claim: each part of the rule holds it as before.
     expect(gate(all({ ...film, verdict: verdict({ verdict: 'decision', why: 'Two places fit the button.' }) })).reason).toBe('decision');
     expect(gate(all({ ...film, verdict: verdict({ askFirst: true }) })).reason).toBe('review');
@@ -375,10 +377,15 @@ describe('the gate', () => {
     for (const p of ['apps/mobile/src/screens/record.tsx', 'apps/admin/src/pageIssues.ts', 'packages/core/src/passage.ts', 'apps/mobile/test/recorder.test.ts', 'packages/core/test/passage.test.ts']) {
       expect(pathRefusal(p), p).toBeNull();
     }
-    for (const p of ['supabase/migrations/20261119000001_x.sql', 'packages/sync/src/push.ts', 'apps/web/worker/index.ts', 'server/userIssues.ts', 'apps/mobile/app.json',
+    // What sends, keeps and serves the teams' work may, and in a flow with no day to wait it holds the fix as a path that may not.
+    for (const p of ['packages/sync/src/push.ts', 'apps/mobile/src/sync/session.ts', 'server/reconcileJob.ts']) {
+      expect(pathRefusal(p), p).toBeNull();
+      expect(gate(all({ changes: [...CHANGES, { file: p, lines: 3 }] })), p).toMatchObject({ merge: false, reason: 'paths' });
+    }
+    for (const p of ['supabase/migrations/20261119000001_x.sql', 'apps/web/worker/index.ts', 'server/userIssues.ts', 'apps/mobile/app.json',
       'apps/mobile/modules/nearby-link/ios/Link.swift', 'docs/decisions/README.md', 'scripts/diag.ts', 'e2e/ui/record.spec.ts', 'apps/mobile/src/server/v2.ts',
       'apps/mobile/src/diagnostics/send.ts', 'packages/core/src/events.ts', 'packages/core/src/reducer.ts', 'packages/core/src/validate.ts', 'apps/admin/src/auth.ts',
-      'apps/mobile/src/recording/recorder.test.ts', 'apps/mobile/src/sync/session.ts', 'apps/mobile/src/auth/signIn.ts', 'apps/mobile/src/roles/model.ts',
+      'apps/mobile/src/recording/recorder.test.ts', 'apps/mobile/src/auth/signIn.ts', 'apps/mobile/src/roles/model.ts',
       'apps/mobile/src/disguise/model.ts', 'packages/core/src/nearbySigning.ts', 'packages/core/src/snapshot.ts', 'apps/admin/src/db.ts']) {
       expect(pathRefusal(p), p).not.toBeNull();
     }
@@ -408,13 +415,13 @@ describe('the gate', () => {
     expect(pathRefusal('apps/mobile/webBudget.json', changed(patch(was, now(4602400, 5985500))))).toBeNull();
     expect(pathRefusal('apps/mobile/webBudget.json', changed(patch(was, now(9602400, 5985500))))).toContain('more than 1000 bytes');
     // A plain film fault with its UI test, its line in the list and a small raise merges once the reviewer agrees.
-    const film = { verdict: verdict(), checks: PASSED, go: true, byClaude: true, changes: [...CHANGES, { file: 'e2e/ui/06-recording.spec.ts', lines: 9 }, { file: 'docs/ui-test-suite/06-recording.md', lines: 1 }, { file: 'apps/mobile/webBudget.json', lines: 4, smallRaise: true }] };
+    const film = { verdict: verdict(), checks: PASSED, phone: ON_PHONE, go: true, byClaude: true, changes: [...CHANGES, { file: 'e2e/ui/06-recording.spec.ts', lines: 9 }, { file: 'docs/ui-test-suite/06-recording.md', lines: 1 }, { file: 'apps/mobile/webBudget.json', lines: 4, smallRaise: true }] };
     expect(reviewNeeded(film)).toBe(true);
     expect(gate(all(film)).merge).toBe(true);
   });
 
   it('asks the reviewer only for a change that would merge with its word', () => {
-    expect(reviewNeeded({ verdict: verdict(), changes: CHANGES, checks: PASSED })).toBe(true);
+    expect(reviewNeeded({ verdict: verdict(), changes: CHANGES, checks: PASSED, phone: ON_PHONE })).toBe(true);
     expect(reviewNeeded({ verdict: verdict({ verdict: 'review' }), changes: CHANGES, checks: PASSED })).toBe(false);
     expect(reviewNeeded({ verdict: verdict(), changes: [], checks: PASSED })).toBe(false);
     expect(reviewNeeded({ verdict: verdict(), changes: CHANGES, checks: PASSED, instructed: true, approved: true })).toBe(false);
@@ -462,6 +469,9 @@ describe('a pull request of the team', () => {
     expect(pr()).toBeNull();
     expect(pr({ runs: [run(null)] })).toBeNull();
     expect(pr({ runs: [] })).toBeNull();
+    // A second run of the checks goes on for the same commit: the first one's failure is only its cancel (PR 1737).
+    expect(pr({ runs: [run('failure')], checking: true })).toBeNull();
+    expect(pr({ runs: [run('failure')], checking: true, mergeable: 'dirty' })).toMatchObject({ act: 'fix' });
     // Checks failed: first a rerun (a flaky test); failed again after a rerun: the manager changes the code.
     expect(pr({ runs: [run('failure')] })).toEqual({ act: 'rerun', why: 'Its checks failed (gate: failure).', count: 1 });
     expect(pr({ runs: [run('failure')], tries: { count: 1, last: 'rerun', at: '2026-11-20T11:00:00Z' } })).toEqual({ act: 'fix', why: 'Its checks failed (gate: failure).', count: 2 });

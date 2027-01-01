@@ -247,7 +247,30 @@ function liveIssues(ud) {
 /** Every line's watch key as its part sent it, with the lines an admin resolved (pageResolve.ts RAW). */
 const keysSent = () => new Set(PARTS.flatMap((p) => ((RAW[p] && RAW[p].alerts) || []).map(watchKeyOf)));
 const partAnswered = (part) => Boolean(results[part]) && results[part].state === 'ok';
-const liveOf = (ud) => withGoneIssues(withLiveLines(ud, pageLines(), KINDS, fixPrList(), Date.now()), goneIssues(ud, keysSent(), partAnswered, KINDS));
+const liveOf = (ud) => {
+  const live = withGoneIssues(withLiveLines(ud, pageLines(), KINDS, fixPrList(), Date.now()), goneIssues(ud, keysSent(), partAnswered, KINDS));
+  return live && live.issues ? { ...live, issues: live.issues.map(ruled) } : live;
+};
+/** The one rule's answer for an issue (server/issueWay.ts): one read for every page, or null for a closed issue and before it is read. */
+function ruleOf(issue) { const ud = userIssuesData(); return (issue && ud && ud.ways && ud.ways[issue]) || null; }
+/** An issue's row, or a research item, with that answer (pageIssues.ts issueWay and pageResearch.ts researchWay put it in words). */
+const ruled = (r) => { const way = r ? ruleOf(r.issue) : null; return way ? { ...r, way } : r; };
+/** The Research part's answer with the rule's answer for each item: each place that counts the items reads this. */
+function researchNow(d) {
+  const r = d || okData(results, 'research');
+  return r && r.items ? { ...r, items: r.items.map(ruled) } : r;
+}
+/**
+ * The same answer for each place that counts the issues (the menu, the Overview, the tabs, the picture), read once while
+ * the page draws: the page's own list has it, and a place that read the raw part said one closed issue more (2026-12-31).
+ */
+let liveKept = null, liveKeptOf = null;
+function countedIssues() {
+  const ud = userIssuesData();
+  if (!ud) return null;
+  if (!liveKept || liveKeptOf !== ud) { liveKept = liveOf(ud); liveKeptOf = ud; setTimeout(() => { liveKept = null; }, 0); }
+  return liveKept;
+}
 const backIds = (ud) => ((ud && ud.issues) || []).filter((r) => r.back || r.gone).map((r) => r.issue + (r.gone ? ':gone' : '')).join(' ');
 /** Whether a line that came in changed which closed issues show again, or which open ones are gone (show() then draws User issues again). */
 const backChanged = () => !!userIssuesData() && backIds(liveOf(userIssuesData())) !== backDrawn;

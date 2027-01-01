@@ -1,7 +1,7 @@
 # Questions an admin asks Claude from any card or page of the ops dashboard
-# (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md). Every 5
-# minutes it asks the app's Worker for the questions that wait. When there are
-# some, Claude answers them with the card-questions skill
+# (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md). The app's
+# Worker starts it when one waits, and it asks for the questions that wait. When
+# there are some, Claude answers them with the card-questions skill
 # (.agents/skills/card-questions/SKILL.md): it reads the code, checks facts in
 # production and the logs through the read gate as agent_reader
 # (docs/production-reads.md), and writes the answers. When an answer needs
@@ -42,7 +42,9 @@ name: card-questions
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    # The app's Worker starts this when a question waits (apps/web/worker/agentStarts.ts). This clock is for the day
+    # that the Worker does not.
+    - cron: '38 * * * *'
   workflow_dispatch:
 
 permissions:

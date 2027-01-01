@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
+import { SCRIPT_PARTS } from '../src/pageParts';
 import { REPORT_LOGIC } from '../src/pageReports';
 
 /** The User reports page (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md). */
 type Row = Record<string, unknown>;
-const logic = new Function(`${REPORT_LOGIC}; return { reportTab, reportOrder, reportTabs, reportTitle, reportsOpen, emailTab, emailTabs };`)() as {
+const logic = new Function(`${REPORT_LOGIC}; return { reportTab, reportOrder, reportView, REPORT_VIEWS, osName, reportTitle, reportsOpen, emailTab, emailTabs };`)() as {
   emailTab: (e: Row) => string;
   emailTabs: (emails: Row[], chosen: string | null) => { count: Record<string, number>; tab: string };
   reportTab: (r: Row) => string;
   reportOrder: (reports: Row[]) => Row[];
-  reportTabs: (reports: Row[], chosen: string | null) => { count: Record<string, number>; tab: string };
+  reportView: (r: Row) => string;
+  REPORT_VIEWS: [string, string][];
+  osName: (os: string) => string;
   reportTitle: (r: Row) => string;
   reportsOpen: (reports: Row[]) => number;
 };
@@ -67,15 +70,15 @@ describe('a report on the User reports page', () => {
     expect(order).toEqual(['urgent', 'none-early', 'none-late', 'low', 'new', 'fixed', 'idea']);
   });
 
-  it('counts each tab and opens the first that holds a report', () => {
-    const reports = [report({ issue: 'LAN-1' }), report({}), report({ kind: 'idea' }), report({ verdict: 'noise' })];
-    const t = logic.reportTabs(reports, null);
-    expect(t.count).toEqual({ all: 4, open: 1, waiting: 1, idea: 1, closed: 0, noise: 1, archived: 0 });
-    expect(t.tab).toBe('open');
-    expect(logic.reportTabs(reports, 'idea').tab).toBe('idea');
-    expect(logic.reportTabs(reports, 'closed').tab).toBe('open');
-    expect(logic.reportTabs([report({ kind: 'idea' })], null).tab).toBe('idea');
+  it('is in one of three filters: open (also one that Claude has not read), an idea, or done', () => {
+    const reports = [report({ issue: 'LAN-1' }), report({}), report({ kind: 'idea' }), report({ verdict: 'noise' }), report({ mark: 'archived' }), report({ verdict: 'fixed' })];
+    expect(reports.map(logic.reportView)).toEqual(['open', 'open', 'idea', 'done', 'done', 'done']);
+    expect(logic.REPORT_VIEWS.map((v) => v[1])).toEqual(['Open', 'Ideas', 'Done', 'All']);
     expect(logic.reportsOpen(reports)).toBe(2);
+  });
+
+  it('says the phone that sent it in a word', () => {
+    expect(['ios 18.2', 'iPadOS 17', 'android 14', 'web', ''].map(logic.osName)).toEqual(['iPhone', 'iPhone', 'Android', 'Web', '']);
   });
 
   it('takes its title from the Linear issue, else from what the person said', () => {
@@ -86,10 +89,14 @@ describe('a report on the User reports page', () => {
     expect(logic.reportTitle(report({ says: '', voiceMs: 4000 }))).toBe('A voice note');
   });
 
-  it('is a page in the menu, before User issues', async () => {
+  it('is a section of its own, before the issues that the watch files', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     expect(html).toContain('function userReportsHtml(d)');
     expect(html).toContain('"id":"userreports","title":"User reports"');
-    expect(html.indexOf("'userreports', 'userissues'") >= 0 || html.indexOf('"userreports","userissues"') >= 0).toBe(true);
+    expect(html.indexOf('"id":"userreports"')).toBeLessThan(html.indexOf('"id":"userissues"'));
+  });
+
+  it('gives its row no attribute that a button of another page acts on: data-keep closes a video\'s problem', () => {
+    for (const script of SCRIPT_PARTS) expect(script).not.toMatch(/<details[^>]*data-keep=/);
   });
 });

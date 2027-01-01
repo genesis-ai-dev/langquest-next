@@ -303,7 +303,9 @@ Later, in this order:
 12. Only then may `next.` redirect (301) to `app.`. A redirect drops a bearer
     token's POST, and work a browser has not uploaded stays in the `next.`
     origin (decision 58), so first check that browsers there have drained
-    (`npm run diag`).
+    (`npm run diag`). The ops dashboard's and the timing samples' pages
+    already redirect (302, `apps/web/worker/ops.ts`): they hold no such work,
+    and their API does not redirect.
 
 ## Renaming the app's Worker
 

@@ -15,7 +15,8 @@
 export const SUMMARY_CSS = String.raw`
 .top .tt { flex: 1; min-width: 200px; }
 .top .tt h1 { flex: none; min-width: 0; }
-p.verdict { display: flex; align-items: flex-start; gap: 9px; margin: 8px 0 0; font-size: 16px; line-height: 1.4; color: var(--ink2); font-weight: 500; max-width: 760px; }
+p.verdict { flex: 1 1 100%; display: flex; align-items: flex-start; gap: 9px; margin: 2px 0 0; font-size: 16px; line-height: 1.4; color: var(--ink2); font-weight: 500; }
+p.verdict:empty { display: none; }
 p.verdict:empty { display: none; }
 .vmark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--grey); }
 .vmark svg { width: 13px; height: 13px; stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -57,16 +58,12 @@ h3.hpart { margin: 14px 0 2px; font-size: 12px; font-weight: 600; letter-spacing
 .quiet:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .chip { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; background: var(--soft); color: var(--ink2); }
 .chip.ok { background: var(--greenbg); color: var(--green); } .chip.watch { background: var(--amberbg); color: var(--amber); } .chip.need { background: var(--redbg); color: var(--red); } .chip.way { background: var(--soft); color: var(--primary); }
-.frows { display: grid; gap: 10px; max-width: 980px; }
-a.frow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); text-decoration: none; }
-a.frow:hover, a.frow:focus-visible { background: var(--soft); }
-a.frow .ft { display: grid; gap: 2px; min-width: 0; } a.frow .ft small { color: var(--muted); font-size: 13px; }
-a.frow .go { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: var(--ink2); } a.frow .go svg.i { width: 16px; height: 16px; }
-a.frow .vmark { flex: none; }
+.verdict .vmark { width: 10px; height: 10px; margin-top: 8px; } .verdict .vmark svg { display: none; } .verdict .vmark.watch { background: var(--yellow); } .verdict .vmark.claude { background: var(--primary); } .verdict .vmark.wait { width: 14px; height: 14px; margin-top: 5px; }
 .sblock.own .failed { margin: 0 0 8px; }
 details.nfold { margin-top: 10px; } details.nfold > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; color: var(--ink2); font-size: 13.5px; font-weight: 500; }
 details.nfold > .quiet { margin-top: 2px; }
-@media (max-width: 900px) { a.frow { grid-template-columns: auto minmax(0, 1fr) auto; } a.frow .go { display: none; } }
+h2.half { font-size: 17px; margin: 10px 0 14px; }
+.view-joined .card .head .gt { display: inline !important; } .view-joined .card .head .dt::before { content: ' · '; }
 .sempty { margin: 0; color: var(--muted); }
 button.chip { min-height: 28px; border: 0; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .chart.hit { box-shadow: 0 0 0 3px var(--primary); transition: box-shadow .3s; }
@@ -187,18 +184,18 @@ function lineBucket(level, fixState) {
 function verdictOf(c) {
   const n = (k, one, many) => c[k] + ' ' + (c[k] === 1 ? one : many);
   const out = [];
-  if (c.need) out.push(n('need', 'problem needs you.', 'problems need you.'));
-  if (c.decide) out.push(n('decide', 'choice waits for you.', 'choices wait for you.'));
-  if (c.way) out.push(n('way', 'fix is merged and waits for its check.', 'fixes are merged and wait for their check.'));
+  if (c.need) out.push(n('need', 'problem is urgent.', 'problems are urgent.'));
+  if (c.decide) out.push(n('decide', 'thing waits for you.', 'things wait for you.'));
+  if (c.way) out.push(n('way', 'fix is live and a check runs now.', 'fixes are live and a check runs now.'));
   if (c.watch) out.push(n('watch', 'thing to watch.', 'things to watch.'));
   if (c.unread) out.push(n('unread', 'part could not be read.', 'parts could not be read.'));
   // A part the dashboard could not read is its own fault, not a thing for the reader to do.
-  if (c.unread && out.length === 1 && !c.loading) return { tone: 'watch', text: 'Nothing needs you. ' + out[0] };
+  if (c.unread && out.length === 1 && !c.loading) return { tone: 'watch', text: 'Nothing waits for you. ' + out[0] };
   if (!out.length) {
     if (c.loading) return { tone: 'wait', text: 'Checking…' };
     if (c.off && c.off === c.parts) return { tone: 'wait', text: 'Not connected.' };
     // Only what the checks found: no line is not proof that all works.
-    out.push('Nothing needs you.' + (c.off ? ' ' + n('off', 'part is not connected.', 'parts are not connected.') : ''));
+    out.push('Nothing waits for you.' + (c.off ? ' ' + n('off', 'part is not connected.', 'parts are not connected.') : ''));
     return { tone: 'ok', text: out.join(' ') };
   }
   if (c.loading) out.push(n('loading', 'part still loads.', 'parts still load.'));
@@ -360,17 +357,17 @@ function pageActs(g) {
 /** The sentence under a page's title: the page's own words, if any, then what waits (verdictOf). */
 function pageVerdict(g, c) {
   const verdict = verdictOf(c);
-  const own = PAGE_SAY[g.id] ? PAGE_SAY[g.id](g) : null;
-  const tone = (PAGE_TONE[g.id] && PAGE_TONE[g.id](g)) || verdict.tone;
+  const said = PAGE_SAY[g.id] ? PAGE_SAY[g.id](g, c) : null;
+  // A page that says the whole sentence itself.
+  if (said && said.text) return said;
+  const own = said;
+  const tone = (PAGE_TONE[g.id] && PAGE_TONE[g.id](g, c)) || verdict.tone;
   return own ? { tone, text: own + (verdict.tone === 'ok' && !c.off ? '' : ' ' + verdict.text) } : verdict;
 }
 
-/** A page's lines of one kind as cards, each folded to its line until a tap opens it (pageCards.ts lineCard, pageIssues.ts foldCard). */
-const lineList = (ls, g) => '<div class="icards lcards">' + ls.map((l) => lineCard(l.a, g.id)).join('') + '</div>';
-
 /** A page's blocks of its own (PRs that follow add them: the Releases page's stages, a job list): id to a function of the section, '' for none. */
 const PAGE_BLOCKS = {};
-/** A page's own sentence, said before the counts (Releases: where each build is); null to say only the counts. */
+/** A page's own sentence, said before the counts (Releases: where each build is), or { tone, text }, the whole sentence; null to say only the counts. */
 const PAGE_SAY = {};
 /** A page's own tone for its sentence ('need', 'watch'), when the counts of its lines do not tell it; null to keep theirs. */
 const PAGE_TONE = {};
@@ -404,6 +401,18 @@ function healthRows(rows) {
 
 const block = (title, count, cls, body) => '<section class="sblock"><div class="sh"><h2>' + esc(title) + '</h2>' + (count ? '<span class="cnt ' + cls + '">' + num(count) + '</span>' : '') + '<span class="sp"></span></div>' + body + '</section>';
 
+/** The sections one page shows together: App health is what phones report, then whether the work arrives (pageHomes.ts). */
+const HEALTH_IDS = HOMES.find((h) => h.id === 'health').ids;
+const pageIds = (id) => (HEALTH_IDS.includes(id) ? HEALTH_IDS : [id]);
+/** The heading over a second section of a page. */
+const HALF_TITLE = { safety: 'Does the work arrive safely?' };
+/**
+ * A part that its own page shows as its list, above All the details, and not in them (User reports: pageReports.ts).
+ * v.part: a part with a tab of its own, which the page then shows alone.
+ */
+const PAGE_LEAD = { userreports: 'userreports', issues: 'issues' };
+const leadPart = (v) => (v.name !== 'group' ? null : v.part || PAGE_LEAD[v.id] || null);
+
 let sumQueued = false;
 /** Draws the summary of the section the page shows, once a frame at most. */
 function drawSummary() {
@@ -418,84 +427,67 @@ function drawSummaryNow() {
   const v = view();
   const el = $('sum');
   if (!el) return;
-  drawFold();
+  if (v.name === 'fold') drawSystems();
+  if (v.name === 'claude') drawNow();
   if (v.name !== 'group') { if (v.name === 'all' || v.name === 'map' || v.name === 'stages') sayVerdict(null); redraw(el, ''); return; }
-  const g = SECTIONS.find((s) => s.id === v.id);
-  if (!g || !g.parts.length) { sayVerdict(null); redraw(el, ''); return; }
-  const c = pageActs(g);
-  const lines = c.lines;
-  sayVerdict(pageVerdict(g, c));
-  const parts = [];
+  const gs = pageIds(v.id).map((id) => SECTIONS.find((s) => s.id === id)).filter((g) => g && g.parts.length);
+  if (!gs.length) { sayVerdict(null); redraw(el, ''); return; }
+  const acts = gs.map(pageActs), all = acts[0], parts = [];
+  for (const c of acts.slice(1)) { for (const k of ['need', 'decide', 'way', 'watch', 'unread', 'loading', 'off', 'parts', 'sent']) all[k] += c[k]; all.lines = all.lines.concat(c.lines); }
+  const at = (l) => gs.find((g) => g.parts.includes(l.a.part)) || gs[0], cards = (ls) => '<div class="icards lcards">' + ls.map((l) => lineCard(l.a, at(l).id)).join('') + '</div>';
   // What the dashboard itself could not read: its own fault, with the way to read it again, before the page's problems.
-  const unread = lines.filter((l) => l.a.key === 'unreadable');
+  const unread = all.lines.filter((l) => l.a.key === 'unreadable');
   if (unread.length) parts.push('<section class="sblock own">' + unread.map((l) => failed(l.a.text, retryPart(l.a.part))).join('') + '</section>');
-  // Tiles: the page's first numbers, each with its usual range.
-  const nums = partsWithNumbers(g.id);
-  for (const p of nums) sumHistory(p);
-  const tileKeys = (PAGE_TILES[g.id] || []).filter(([p, m]) => METRIC[p] && METRIC[p][m]);
-  const tiles = tileKeys.map(([p, m]) => healthTile(healthRow(p, m))).join('');
-  if (tiles) parts.push('<div class="stiles">' + tiles + '</div>');
-  else if (tileKeys.length) parts.push('<div class="stiles">' + tileKeys.map(([p, m]) => sumHist[p] && sumHist[p].error ? '<div class="stile"><span class="lb">' + esc(METRIC[p][m].label) + '</span><span class="v none">Could not read</span></div>' : skel('tiles')).join('') + '</div>');
-  // The problems that need a person, then the choices, what is on its way and what to watch: each a card folded to its line.
-  const need = lines.filter((l) => l.bucket === 'need');
-  if (need.length) parts.push(block('Needs you', need.length, 'need', lineList(need, g)));
-  // Until a part answers, its cards' place shimmers, so the page is never empty while it loads (pageLoading.ts).
-  else if (c.loading) parts.push(skel('cards'));
-  const decide = lines.filter((l) => l.bucket === 'decide');
-  if (decide.length) parts.push(block('You decide', decide.length, 'watch', lineList(decide, g)));
-  if (PAGE_BLOCKS[g.id]) { const own = PAGE_BLOCKS[g.id](g); if (own) parts.push(own); }
-  const way = lines.filter((l) => l.bucket === 'way');
-  if (way.length) parts.push(block('On its way', way.length, 'way', lineList(way, g)));
-  const watch = lines.filter((l) => l.bucket === 'watch' && l.a.key !== 'unreadable');
-  if (watch.length) parts.push(block('Watching', watch.length, 'watch', lineList(watch, g)));
-  // The numbers of the last 14 days: a row for each one out of its usual range; the rest fold into one line.
-  const shownTiles = new Set(tileKeys.map(([p, m]) => p + '.' + m));
-  const rows = [], usual = [], quiet = [];
-  let waiting = false;
-  for (const p of nums) {
-    if (!sumHist[p]) { waiting = true; continue; }
-    for (const m of Object.keys(METRIC[p])) {
-      if (shownTiles.has(p + '.' + m)) continue;
-      const r = healthRow(p, m);
-      if (!r) continue;
-      if (r.quiet) quiet.push(r); else if (offUsual(r.h)) rows.push(r); else usual.push(r);
-    }
-  }
-  const errs = nums.filter((p) => sumHist[p] && sumHist[p].error);
-  if (rows.length || usual.length || quiet.length || waiting || errs.length) {
-    const chip = (r, mark) => '<button type="button" class="chip ok" data-chart="' + esc(r.part + '.' + r.metric) + '">' + mark + esc(r.label) + (mark ? '' : ' · ' + esc(r.value)) + '</button>';
-    parts.push(block(rows.length ? 'Out of their usual range' : 'The numbers, last 14 days', rows.length, 'watch',
-      (rows.length ? healthRows(rows) : waiting ? '' : '<p class="sempty">Every number is in its usual range.</p>') +
-      (usual.length ? '<details class="nfold"><summary>' + esc(countOf(usual.length, 'number', 'numbers')) + ' in ' + (usual.length === 1 ? 'its' : 'their') + ' usual range</summary><div class="quiet">' + usual.map((r) => chip(r, '')).join('') + '</div></details>' : '') +
-      (quiet.length ? '<details class="nfold"><summary>' + esc(countOf(quiet.length, 'number', 'numbers')) + ' checked, all at zero</summary><div class="quiet">' + quiet.map((r) => chip(r, '✓ ')).join('') + '</div></details>' : '') +
-      (waiting ? skel('lines') : '') +
-      errs.map((p) => failed('Could not read ' + (PART_TITLE[p] || p) + ': ' + sumHist[p].error, 'data-retry-hist="' + esc(p) + '"')).join('')));
-  }
+  const off = drawNumbers(gs), lead = leadPart(v);
+  if (off.tiles[0]) parts.push(off.tiles[0]);
+  // The urgent problems, then what waits for a person, the page's own blocks, what comes next and what to watch: each line a card folded to its line.
+  const bucket = (name, ...of) => { const ls = all.lines.filter((l) => of.includes(l.bucket) && l.a.key !== 'unreadable'); return ls.length ? block(name, ls.length, { need: 'need', decide: 'watch', way: 'way', watch: 'watch' }[of[0]], cards(ls)) : ''; };
+  parts.push(v.part ? '' : bucket('Urgent problems', 'need') || (all.loading ? skel('cards') : ''), v.part ? '' : bucket('Waits for you', 'decide'));
+  if (lead) parts.push('<section class="sblock">' + partHtml(gs[0], lead, true) + '</section>');
+  const own = (g) => (PAGE_BLOCKS[g.id] && !v.part ? PAGE_BLOCKS[g.id](g) || '' : '');
+  // One list of numbers out of their usual range for the whole page, then the page's blocks.
+  if (gs.length > 1) parts.push(off.rows, own(gs[0]));
+  else parts.push(own(gs[0]));
+  for (const [i, g] of gs.entries()) if (i) parts.push('<h2 class="half">' + esc(HALF_TITLE[g.id] || g.title) + '</h2>', off.tiles[i], own(g));
+  if (!v.part) parts.push(bucket('Next', 'way'), bucket('Watching', 'watch'));
+  if (gs.length === 1 && !v.part) parts.push(off.rows);
+  sayVerdict(pageVerdict(gs[0], Object.assign(all, { off14: off.count })));
   if (redraw(el, parts.join(''))) { annotate(el); wirePictures(); }
   focusCard();
 }
 
 /**
- * A folded group's page (pageShell.ts NAV fold, #systems): one row for each of its pages, with the page's
- * sentence under its name and the rows that wait on a person, so one screen says which system needs a look.
+ * The numbers of the last 14 days: the tiles of each section, and one list with a row for each number out of its usual
+ * range; the rest fold into one line. count: how many are out of it, null until every part answered.
  */
-function drawFold() {
-  const el = $('fold'), v = view();
-  if (!el || v.name !== 'fold') return;
-  const grp = NAV.find((n) => n.fold === v.id);
-  if (!grp) { redraw(el, ''); return; }
-  let need = 0, decide = 0, loading = 0;
-  const rows = grp.ids.map((id) => {
-    const g = SECTIONS.find((s) => s.id === id);
-    const c = pageActs(g), said = pageVerdict(g, c);
-    need += c.need; decide += c.decide; loading += c.loading ? 1 : 0;
-    const n = c.need + c.decide;
-    return '<a class="frow ' + esc(said.tone) + '" href="#g/' + esc(id) + '">' + verdictMark(said.tone) + '<span class="ft"><b>' + esc(g.title) + '</b><small>' + esc(said.text) + '</small></span>' +
-      (n ? '<span class="cnt ' + (c.need ? 'need' : 'watch') + '">' + num(n) + '</span>' : '<span></span>') + '<span class="go">Open ' + svgIcon('go') + '</span></a>';
+function drawNumbers(gs) {
+  const shown = new Set(), rows = [], usual = [], quiet = [], errs = [];
+  let waiting = false;
+  const tiles = gs.map((g) => {
+    for (const p of partsWithNumbers(g.id)) sumHistory(p);
+    const keys = (PAGE_TILES[g.id] || []).filter(([p, m]) => METRIC[p] && METRIC[p][m]);
+    for (const [p, m] of keys) shown.add(p + '.' + m);
+    const html = keys.map(([p, m]) => healthTile(healthRow(p, m))).join('');
+    return html ? '<div class="stiles">' + html + '</div>'
+      : keys.length ? '<div class="stiles">' + keys.map(([p, m]) => sumHist[p] && sumHist[p].error ? '<div class="stile"><span class="lb">' + esc(METRIC[p][m].label) + '</span><span class="v none">Could not read</span></div>' : skel('tiles')).join('') + '</div>' : '';
   });
-  sayVerdict(need + decide ? { tone: need ? 'need' : 'watch', text: [need ? countOf(need, 'problem needs', 'problems need') + ' you.' : '', decide ? countOf(decide, 'choice waits', 'choices wait') + ' for you.' : ''].filter(Boolean).join(' ') }
-    : loading ? { tone: 'wait', text: 'Checking…' } : { tone: 'ok', text: 'Nothing needs you.' });
-  redraw(el, '<div class="frows">' + rows.join('') + '</div>');
+  for (const p of gs.flatMap((g) => partsWithNumbers(g.id))) {
+    if (!sumHist[p]) { waiting = true; continue; }
+    if (sumHist[p].error) errs.push(p);
+    for (const m of Object.keys(METRIC[p])) {
+      if (shown.has(p + '.' + m)) continue;
+      const r = healthRow(p, m);
+      if (r) (r.quiet ? quiet : offUsual(r.h) ? rows : usual).push(r);
+    }
+  }
+  if (!rows.length && !usual.length && !quiet.length && !waiting && !errs.length) return { tiles, rows: '', count: null };
+  const chip = (r, mark) => '<button type="button" class="chip ok" data-chart="' + esc(r.part + '.' + r.metric) + '">' + mark + esc(r.label) + (mark ? '' : ' · ' + esc(r.value)) + '</button>';
+  return { tiles, count: waiting ? null : rows.length, rows: block(rows.length ? 'Out of their usual range' : 'The numbers, last 14 days', rows.length, 'watch',
+    (rows.length ? healthRows(rows) : waiting ? '' : '<p class="sempty">Every number is in its usual range.</p>') +
+    (usual.length ? '<details class="nfold"><summary>' + esc(countOf(usual.length, 'number', 'numbers')) + ' in ' + (usual.length === 1 ? 'its' : 'their') + ' usual range</summary><div class="quiet">' + usual.map((r) => chip(r, '')).join('') + '</div></details>' : '') +
+    (quiet.length ? '<details class="nfold"><summary>' + esc(countOf(quiet.length, 'number', 'numbers')) + ' checked, all at zero</summary><div class="quiet">' + quiet.map((r) => chip(r, '✓ ')).join('') + '</div></details>' : '') +
+    (waiting ? skel('lines') : '') +
+    errs.map((p) => failed('Could not read ' + (PART_TITLE[p] || p) + ': ' + sumHist[p].error, 'data-retry-hist="' + esc(p) + '"')).join('')) };
 }
 
 /** Opens All the details at one number's chart: the range buttons, every key and each bucket's records. */
@@ -503,8 +495,10 @@ function openChart(key) {
   const [part, metric] = key.split('.');
   const v = view();
   if (v.name !== 'group') return;
-  setOpen(v.id, true);
-  saveDetails(v.id, true);
+  // The section of the number: App health shows two (pageIds).
+  const id = pageIds(v.id).find((x) => partsWithNumbers(x).includes(part)) || v.id;
+  setOpen(id, true);
+  saveDetails(id, true);
   const go = () => {
     const chart = document.querySelector('#charts-' + part + ' .chart[data-metric="' + metric + '"]') || $('charts-' + part);
     if (!chart) return false;
@@ -526,6 +520,6 @@ const DETAILS_KEY = 'lq-ops-details';
 function savedDetails() { try { return JSON.parse(localStorage.getItem(DETAILS_KEY) || '{}') || {}; } catch { return {}; } }
 function saveDetails(id, open) { try { const s = savedDetails(); s[id] = open; localStorage.setItem(DETAILS_KEY, JSON.stringify(s)); } catch {} }
 /** Pages whose lists are where a person works (an issue's card, a queue's buttons, a video's state): their details stay open until a page of their own replaces them. */
-const DETAILS_LEAD = new Set(['userreports', 'userissues', 'research', 'support', 'tutorials', 'nightly']);
+const DETAILS_LEAD = new Set(['userissues', 'research', 'support', 'tutorials', 'nightly']);
 function detailsOpen(id) { const s = savedDetails()[id]; return typeof s === 'boolean' ? s : !hasSummary(id) || DETAILS_LEAD.has(id); }
 `;

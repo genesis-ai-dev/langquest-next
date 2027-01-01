@@ -14,7 +14,8 @@ const UPDATE_TITLES: Record<Update['kind'], string> = {
   review: 'Your recording was reviewed',
   revision: 'Your feedback was answered with a new recording',
   kept: 'Your feedback was answered',
-  request_done: 'What you asked for is done'
+  request_done: 'What you asked for is done',
+  reply: 'Someone replied to your note'
 };
 
 /**

@@ -464,7 +464,7 @@ Object.assign(RENDER, {
       stat(num(d.unfiled), 'not issues yet', d.unfiled ? 'warn' : '', NOW) +
       stat(d.last ? when(d.last.at) : 'never', 'last look', '', d.last ? num(d.last.looked) + ' looked at, ' + num(d.last.suggested) + ' suggested' : '') + '</div>';
     if (d.last) h += '<p class="muted">' + out(d.last.runUrl, 'The last look\'s run on GitHub') + ', up to ' + out('https://github.com/genesis-ai-dev/langquest-next/commit/' + d.last.sha, '<code>' + esc(d.last.sha.slice(0, 8)) + '</code>') + '.</p>';
-    h += '<p class="muted">Suggestions waiting for a yes or no are under Waits on you, above.</p>';
+    h += '<p class="muted">Suggestions waiting for a yes or no are under Waits for you, above.</p>';
     h += '<h3>What came in</h3>' + table([
       { h: 'When', v: (i) => when(i.at) },
       { h: 'Kind', v: (i) => where(i) },
@@ -490,7 +490,7 @@ Object.assign(RENDER, {
   // The addresses that get emails to the team, and which kinds each gets (pageTeamEmails.ts).
   forwarding(d) { return teamEmailsHtml(d); },
   // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
-  research(d) { return researchHtml(d); },
+  research(d) { return researchHtml(researchNow(d)); },
   // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and issues; the detail is in each issue.
   nightly(d) {
     const issue = (i) => /^LAN-[0-9]{1,9}$/.test(String(i.id || '')) ? '<a href="#g/issues/' + esc(i.id) + '">' + esc(i.id) + '</a>' : esc(i.id);
@@ -507,6 +507,8 @@ Object.assign(RENDER, {
   },
   // Each session of the agents that use the app (pageAgentSessions.ts, docs/app-agents.md).
   agentruns(d) { return agentSessionsHtml(d); },
+  // The weekly job that records help mode's new words (pageHelpRecordings.ts, docs/localization.md).
+  helprecordings(d) { return helpRecordingsHtml(d); },
   // The Frontier Claude plan this week (sources/claudePlan.ts): the same words as the Overview's monitor (pageOverview.ts planOf), with the run they came from.
   claudeplan(d) {
     const p = planOf({ claudeplan: { state: 'ok', alerts: [], data: d } }, Date.now());

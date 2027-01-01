@@ -1,5 +1,5 @@
 import { nearbyGroupOf, wantedFilesOf, type HoldChoice, type WantedFacts } from '../src/nearbyHoldings';
-import { audioFormatsFor, defaultOfflineScope, deriveDownloadWork, deriveUploadWork, evictableOf, filePlanOf, isStored, lostFilesOf, lostFilesView, offlineCountsOf, offlineSummary, referencedBlobs, type UnitOffline } from '../src/blobs';
+import { audioFormatsFor, defaultOfflineScope, deriveDownloadWork, deriveUploadWork, evictableOf, filePlanOf, filesInUse, isStored, lostFilesOf, lostFilesView, offlineCountsOf, offlineSummary, referencedBlobs, type UnitOffline } from '../src/blobs';
 import { unitsAskedOf } from '../src/passageLines';
 import type { AnyEvent, EventPayloads, EventType } from '../src/events';
 import { applyLanguageEvent, foldLanguage } from '../src/reducer';
@@ -48,6 +48,27 @@ describe('blob work lists are derived, never queued (PLAN.md section 14)', () =>
 
   it('confirmation is set once and survives any order', () => {
     expect(state.blobs['c1']?.size).toBe(12345);
+  });
+});
+
+describe('the files the record still uses', () => {
+  it('leaves out a part once every version that played it was taken out of the record, and keeps the rest', () => {
+    // Why: a moderator's removal redacts the version and not its RecordingAdded, so the part stays among the files the
+    // log names. The nightly check must not bring such a file back once it was deleted for good (docs/blobs.md).
+    let n = 0;
+    const ev = (type: EventType, payload: unknown): AnyEvent => ({ id: `u${(n += 1)}`, type, orgId: 'org1', streamId: 'L1', actorId: 't1', deviceId: 'dA', hlc: `00180000000000${n}:000000:dA`, payload }) as AnyEvent;
+    const first = ev('v1.TakeComposed', { takeId: 'v1', unitId: 'luke1', cardHashes: ['p1', 'p2'], parentTakeId: null });
+    const log = [
+      ev('v1.RecordingAdded', { recordingId: 'rec', unitId: 'luke1', kind: 'target', cards: [{ hash: 'p1', durationMs: 1 }, { hash: 'p2', durationMs: 1 }] }),
+      first,
+      ev('v1.TakeComposed', { takeId: 'v2', unitId: 'luke1', cardHashes: ['p1'], parentTakeId: 'v1' }),
+      ev('v1.TakeArchived', { takeId: 'v2' }),
+      ev('v1.NoteAdded', { noteId: 'n1', unitId: 'luke1', anchor: { kind: 'passage' }, blobHash: 'said' })
+    ];
+    expect([...filesInUse(fold(log))].sort()).toEqual(['p1', 'p2', 'said']);
+    const after = fold([...log, ev('v1.Redacted', { eventId: first.id, reason: 'reported' })]);
+    expect([...filesInUse(after)].sort()).toEqual(['p1', 'said']);
+    expect(referencedBlobs(after).has('p2')).toBe(true);
   });
 });
 

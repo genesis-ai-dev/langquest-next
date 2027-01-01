@@ -27,8 +27,8 @@ function closeFixes(live: Live): Idea | null {
   const waits = issueCount(live, 'yes');
   return {
     title: 'Close the fixes that nobody needs',
-    why: `${waits} issues have a fix that waits for a yes. ${n} more ${n === 1 ? 'fix is' : 'fixes are'} open for issues that are already Live, and Claude starts almost no new fix while more than 10 wait.`,
-    effect: 'The line gets shorter with no work for a person, so Claude can start new fixes sooner.',
+    why: `${waits} issues have a fix that waits for a yes. ${n} more ${n === 1 ? 'fix is' : 'fixes are'} open for issues that are already Live.`,
+    effect: 'The line gets shorter with no work for a person.',
     steps: [
       {
         op: 'add_stage', id: 'still', kind: 'check', name: 'Is the issue still open?', line: 'code looks every hour', before: 'yes',

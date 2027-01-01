@@ -26,8 +26,9 @@ import type { GithubRun, OidcRule } from './githubOidc';
  *
  * Only a run of one of ISSUE_WORKFLOWS from main gets in, with the OpenID Connect token GitHub gives the job
  * (githubOidc.ts), as at the other doors of GitHub Actions. GitHub holds no key to production. The store deploys on
- * EAS, which have no GitHub token, report with the deploy key instead (`Authorization: Deploy <ISSUES_DEPLOY_KEY>`),
- * and may only read issues, comment and change one (`node scripts/linear-sync.mjs` with its EAS command).
+ * EAS, which have no GitHub token, report with the deploy key instead (`Authorization: Deploy <ISSUES_DEPLOY_KEY>`).
+ * That key does only what the report needs (scripts/linear-sync.mjs, deployReport below): it reads the state
+ * and the release lines of the issues in Deploying, adds a report to one, and moves one to Live or Outage.
  */
 export const ISSUES_PATH = '/api/issues';
 export const ISSUES_AUDIENCE = 'https://next.langquest.org/api/issues';
@@ -101,14 +102,51 @@ export function opCall(body: unknown, by: string): { name: string; args: Record<
   }
 }
 
-/** The ops the store deploys may call with the deploy key. */
+/** The ops the store deploys may call with the deploy key, each narrowed by deployReport. */
 const DEPLOY_OPS = ['get', 'list', 'comment', 'update'];
+/** The issues the deploy key reaches: those that wait for a release, whatever filter the call sends. */
+const WAITING = 'Deploying';
+const WAITING_LIST = { states: [WAITING], comments: true, limit: 50 };
+/**
+ * The two lines scripts/linear-sync.mjs keeps in an issue's comments, by their shape: what the issue waits for
+ * ("Deploying <commit> · ...: ios, android") and how a store's release went ("... ios ok · <commit>").
+ * REPORT is the one comment the deploy key may write; of a comment it reads, only what RELEASE_LINES finds goes out.
+ */
+const REPORT = /^[A-Z][a-z]{3} (ios|android) (ok|failed) · [0-9a-f]{7}( · in [0-9a-f]{7})?$/;
+const RELEASE_LINES = /^(?:Deploying [0-9a-f]{7} · [a-z]+: \w+(?:, \w+)*$|[A-Z][a-z]{3} \w+ (?:ok|failed) · [0-9a-f]{7}\b)/gm;
+
 /** Whether two keys are the same, in a time that does not say how much of them is. */
 function sameKey(a: string, b: string): boolean {
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
   let diff = x.length ^ y.length;
   for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i % (x.length || 1)] ?? 0) ^ (y[i % (y.length || 1)] ?? 0);
   return diff === 0 && x.length > 0;
+}
+
+interface IssueRow { issue: string; state: string; comments?: { body?: string | null }[] }
+
+/** An issue as the deploy key sees it: no title, text, person or words, only its state and its release lines. */
+const releaseOf = (i: IssueRow) => ({
+  issue: i.issue, state: i.state, comments: (i.comments ?? []).flatMap((c) => c.body?.match(RELEASE_LINES) ?? []).map((body) => ({ body }))
+});
+
+/**
+ * The deploy key's call: only what a release's report needs, since an outside service holds the key (docs/issues-plan.md).
+ * An issue that waits no more is no error, as two stores that finish together both report and the second finds it Live:
+ * its `get` answers null, and a `comment` or `update` of it changes nothing.
+ */
+async function deployReport({ name, args }: { name: string; args: Record<string, unknown> }, deps: IssuesDeps): Promise<Response> {
+  if (name === 'ops_claude_issues') return json(200, { result: ((await deps.rpc(name, args)) as IssueRow[]).map(releaseOf) });
+  if (name === 'ops_issue_comment_add' && !REPORT.test(String(args['p_body']))) return json(403, { error: 'The deploy key may only say how a release went, as scripts/linear-sync.mjs words it.' });
+  if (name === 'ops_claude_issue_update') {
+    const change = args['p'] as Record<string, unknown>;
+    if (Object.keys(change).join() !== 'state' || (change['state'] !== 'Live' && change['state'] !== 'Outage')) return json(403, { error: 'The deploy key may only move an issue to Live or Outage.' });
+  }
+  const issue = (await deps.rpc('ops_claude_issue', { p_issue: args['p_issue'] })) as IssueRow | null;
+  const waits = issue?.state === WAITING;
+  if (name === 'ops_claude_issue') return json(200, { result: waits ? releaseOf(issue) : null });
+  if (waits) await deps.rpc(name, args);
+  return json(200, { result: { changed: waits } });
 }
 
 export async function handleIssues(request: Request, deps: IssuesDeps): Promise<Response> {
@@ -132,9 +170,10 @@ export async function handleIssues(request: Request, deps: IssuesDeps): Promise<
     return json(400, { error: 'not JSON' });
   }
   if (deploy && !DEPLOY_OPS.includes(String((body as { op?: unknown } | null)?.op))) return json(403, { error: `The deploy key may only ${DEPLOY_OPS.join(', ')}.` });
-  const call = opCall(body, deploy ? 'Deploys' : ISSUE_WORKFLOWS[file]!);
+  const call = deploy ? opCall({ ...(body as object), as: undefined, filter: WAITING_LIST }, 'Deploys') : opCall(body, ISSUE_WORKFLOWS[file]!);
   if ('refuse' in call) return json(400, { error: call.refuse });
   try {
+    if (deploy) return await deployReport(call, deps);
     return json(200, { result: (await deps.rpc(call.name, call.args)) ?? null });
   } catch (e) {
     if (e instanceof IssuesRefused) return json(400, { error: e.message });

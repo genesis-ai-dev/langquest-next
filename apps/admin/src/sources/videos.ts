@@ -13,6 +13,8 @@ import { youtubeUse, type YouTubeRun, type YouTubeUse } from './youtubeUse';
 import { videoStages, type ReviewRun, type ReviewRuns, type StageRead, type VideoStages } from './videoStages';
 import { fixesSection, type FixPr } from './fixes';
 import { githubApi, type GitHubEnv } from './githubApi';
+import { waysOf, type IssueFacts, type Ways, type Why } from '../../../../server/issueWay';
+import { WAY_WORDS } from '../wayWords';
 import { tutorialsOf, type CardRecord, type Feedback, type Tutorials } from './ops';
 import { fixNoteParts, plainEnough, sentencesOf, WHY_STOPPED, type WhyStopped } from '../../../../scripts/card-words.mjs';
 import { FLOW_LIMITS } from '../../../../server/flow';
@@ -114,6 +116,8 @@ export interface VideosInput {
   nightly: string[] | null;
   /** The pull requests that name a Linear issue (sources/fixes.ts): where a fix in the app is on GitHub. */
   prs?: FixPr[] | null;
+  /** The one rule's answer for each open issue (server/issueWay.ts), for a fix in the app. */
+  ways?: Ways | null;
   /** How much each stage does at a time and Claude's looks (diag.ops_tutorial_stages), and the newest look an admin started, for the queues. */
   stages?: StageRead | null;
   review?: ReviewRuns | null;
@@ -396,9 +400,17 @@ const claudeMakes = (s: FixedSuggestion) => FIXABLE.has(s.kind) || (s.kind === '
  * the film: `filing` (to Linear first), `queued` and `writing` (the agent team), `checks` (it merges by itself when its
  * checks pass), `yours` (it waits on the admin: they asked to see it first, or the rule needs a developer, or the
  * flow's last try failed), `none` (the team made no change), `merged`, `filming` (sent to be filmed again) and `filmed`.
+ * What the film adds is here; between the filing and the merge the issue's one rule says it (`way`, server/issueWay.ts),
+ * so this card and the issue's own never say two things.
  */
 type AppStage = 'filing' | 'queued' | 'writing' | 'checks' | 'yours' | 'none' | 'merged' | 'filming' | 'filmed';
-function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[] | null | undefined): { stage: AppStage; pr: number | null; at: string | null } | null {
+/** The stage of a fix in the app for each answer of the one rule about its issue. */
+const APP_AT: Record<Why, AppStage> = {
+  closed: 'none', canceled: 'none', told: 'writing', working: 'writing', again: 'writing', plan: 'writing', writesAgain: 'writing', queued: 'queued', 'video-change': 'queued',
+  repairs: 'checks', merges: 'checks', day: 'checks', deploys: 'merged', read: 'yours', stuck: 'yours',
+  outage: 'none', choice: 'none', noBug: 'none', stopped: 'none', noAnswer: 'none', over: 'none', video: 'none', developer: 'none', new: 'none'
+};
+function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[] | null | undefined, ways?: Ways | null): { stage: AppStage; pr: number | null; at: string | null; way?: Why } | null {
   const app = s.app;
   if (!app) return null;
   const fix = app.fix;
@@ -411,8 +423,14 @@ function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[]
     ?? named.find((p) => p.state === 'merged' && !!p.mergedAt && p.mergedAt > (fix?.at ?? app.askedAt));
   if (merged) return { stage: 'merged', pr: merged.number, at: merged.mergedAt };
   if (!s.issue) return { stage: 'filing', pr: null, at: app.askedAt };
-  const newest = app.notes[0];
-  // An instruction that waits for an answer: the team has it now, or at its next run. "merge it" on a fix that waits merges it.
+  const newest = app.notes[0], way = ways?.[s.issue];
+  // A closed issue with no merge asks nobody: a person closed it.
+  if (ways && !way) return null;
+  if (way && way.why !== 'told') {
+    const stage = APP_AT[way.why];
+    return { stage, pr: stage === 'none' ? null : way.pr ?? pr, at: (stage === 'writing' ? newest?.takenAt : null) ?? fix?.at ?? newest?.at ?? app.askedAt, way: way.why };
+  }
+  // A person's message waits, or the rule could not be read. An instruction that waits for an answer: the team has it now, or at its next run. "merge it" on a fix that waits merges it.
   if (newest && !newest.answeredAt) {
     const merging = !!fix?.pr && /^\s*(merge it|approved?)\b/i.test(newest.text);
     return { stage: merging ? 'checks' : newest.takenAt ? 'writing' : 'queued', pr, at: newest.takenAt ?? newest.at };
@@ -425,18 +443,22 @@ function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[]
 const APP_DONE_HOURS = 24;
 /** What happens next at each stage of a fix in the app, and what happens if the admin does nothing. */
 export const APP_NEXT: Record<AppStage, string> = {
-  filing: 'Claude files it as an issue, then its agent team changes the app. When that fails, the comments job files it at midnight Pacific. Nothing waits on you.',
-  queued: 'Claude\'s agent team starts within 15 minutes (the team runs every 15 minutes). The team changes the app, not the video. Nothing waits on you.',
-  writing: 'Claude\'s agent team writes the fix now. Then a second Claude reads the change and the checks run. Nothing waits on you.',
-  checks: `The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to ${FLOW_LIMITS.tries} times. Then Claude asks you here. Nothing waits on you.`,
+  filing: 'Claude files it as an issue, then its agent team changes the app. When that fails, the comments job files it at midnight Pacific. Nothing waits for you.',
+  queued: 'Claude\'s agent team changes the app, not the video, when its turn comes. What people sent goes first. Nothing waits for you.',
+  writing: 'Claude\'s agent team writes the fix now. Then a second Claude reads the change and the checks run. Nothing waits for you.',
+  checks: `The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to ${FLOW_LIMITS.tries} times. Then Claude asks you here. Nothing waits for you.`,
   yours: 'Merge it, or tell Claude what to change. Nothing happens until you answer.',
   none: 'Read Claude\'s answer. Tell Claude what to do instead, or leave the issue for a person. Nothing happens until you answer.',
-  merged: 'The fix is in main. Claude\'s next fix run, within 30 minutes, films the video again. Nothing waits on you.',
-  filming: 'The film run films the video again now. The new film goes to YouTube by itself. Nothing waits on you.',
+  merged: 'The fix is in main. Claude\'s next fix run films the video again. Nothing waits for you.',
+  filming: 'The film run films the video again now. The new film goes to YouTube by itself. Nothing waits for you.',
   filmed: 'Done: the new film is in. This card goes away a day after the film.'
 };
+/** The same for a fix that merges by itself after a time (sources/fixes.ts mergesAt), which a person can stop. */
+export const APP_LATER = 'The fix merges by itself at the time that the Overview shows. To keep it, tap Stop it there. Nothing waits for you.';
 /** Why a fix in the app waits on the admin, from the agent team's record (its reason, as the gate says it). */
-function appWhy(app: AppFix, stage: AppStage): string | null {
+function appWhy(app: AppFix, stage: AppStage, way?: Why): string | null {
+  // Nothing that Claude wrote says these: the rule's own words do.
+  if (way && ['over', 'noAnswer', 'outage', 'developer', 'new', 'stuck'].includes(way)) return WAY_WORDS[way].said;
   if (stage === 'none') return app.notes.find((n) => n.answer)?.answer ?? app.fix?.why ?? 'Claude\'s agent team made no change.';
   if (stage !== 'yours') return null;
   const f = app.fix;
@@ -756,26 +778,26 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       next: claudeActs(s) ? 'Nothing: the video was filmed again, so Claude answers this at its next look. You can still answer now.' : (s.waits ? `Why Claude asks you: ${s.waits.why} ` : '') + (FIXABLE.has(s.kind) && s.tutorial ? 'Accept, and Claude changes the video. The test film of the change becomes the new film. Nothing happens until you answer.'
         : appFixable ? 'Fix it: Claude changes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again. Tick "Ask me before it merges" to see the change first. Only file an issue: a person fixes it later. Nothing happens until you answer.'
         : s.kind === 'code' ? 'Accept, and it becomes an app issue. Nothing happens until you answer.' : 'Accept or reject it. Nothing happens until you answer.') });
-    const app = appStage(s, input.prs);
+    const app = appStage(s, input.prs, input.ways);
     // A fix in the app: one card from Fix it to the new film, which Claude's steps move along by themselves.
     if (app && s.tutorial && (app.stage !== 'filmed' || !app.at || now - Date.parse(app.at) < APP_DONE_HOURS * 3600_000)) {
       const fixed = s.app!.fix;
-      const why = appWhy(s.app!, app.stage);
+      const why = appWhy(s.app!, app.stage, app.way);
       const link = app.pr ? pr(app.pr) : s.issueUrl ?? undefined;
       admin.push({ kind: 'appFix', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.app!.askedAt, who: app.stage === 'yours' || app.stage === 'none' ? 'you' : 'claude',
         ...where, ...pictures, ...(link ? { link } : {}),
         app: { issue: s.issue, stage: app.stage, pr: app.pr, summary: fixed?.summary ?? null, answer: s.app!.notes.find((n) => n.answer)?.answer ?? null, why,
           before: !!fixed?.before, after: !!fixed?.beforeAfter, askFirst: !!s.app!.askFirst, ...(s.app!.byClaude ? { byClaude: true } : {}) },
-        next: (why && app.stage === 'yours' ? `${why} ` : '') + APP_NEXT[app.stage] });
+        next: (why && app.stage === 'yours' ? `${why} ` : '') + (app.stage === 'checks' && input.prs?.some((p) => p.number === app.pr && p.mergesAt) ? APP_LATER : APP_NEXT[app.stage]) });
     }
     const fix = s.fix;
     // A change that failed and a pull request of its own fixed later: it says so, for a day, and waits on nobody.
     const fixedBy = fix?.state === 'failed' && !s.app ? s.fixedBy ?? null : null;
     if (fixedBy && s.tutorial && now - Date.parse(fixedBy.at) < APP_DONE_HOURS * 3600_000) admin.push({ kind: 'fixed', sid: s.id, title: `${on}Fixed by PR ${fixedBy.pr}, filmed again`,
       detail: `${s.kind === 'instruction' ? s.detail : s.title}\nFor the fix: pull request ${fixedBy.pr} ${fixedBy.file ? `changed ${fixedBy.file}, the file Claude named as the cause` : 'names this change'}.`, at: fixedBy.at, who: 'done', ...where, ...pictures, link: pr(fixedBy.pr),
-      next: `Pull request ${fixedBy.pr} fixed the problem in the app. The filming made the video again, and the check found no problem. Nothing waits on you. This card goes away after a day.` });
+      next: `Pull request ${fixedBy.pr} fixed the problem in the app. The filming made the video again, and the check found no problem. Nothing waits for you. This card goes away after a day.` });
     const yes = s.kind === 'instruction' ? `Your instruction: ${s.detail}` : s.clear ? `${s.title}. Claude found it clear and accepted it itself.` : `${s.title}. You accepted it.`;
-    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must show that the problem is gone, and the checks must pass. After the merge, that film is the new film of the video. If one fails, Claude closes the change and tries again, up to ${VIDEO_TRIES} times. Then Claude asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
+    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must show that the problem is gone, and the checks must pass. After the merge, that film is the new film of the video. If one fails, Claude closes the change and tries again, up to ${VIDEO_TRIES} times. Then Claude asks you under Waits for you.`, at: fix.at, link: pr(fix.pr) });
     const retrying = triedAgain(s);
     if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${VIDEO_TRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
     if (fix?.state === 'failed' && !s.app && !fixedBy && !retrying) {
@@ -790,7 +812,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         next: s.waits?.why ?? stopped.youCan, ...where, ...(s.tutorial ? { instruct: `Claude could not make the change "${s.title}" (${stopped.label}: ${fix.note ?? 'no reason given'}).`.slice(0, 2000), ...(s.waits ? {} : { retry: `Try this change again: ${s.title}. ${s.detail}`.slice(0, 2000) }) } : {}) });
     }
     if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, Claude films the change as a test. The pull request merges itself when that film and its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
-    if (s.decision === 'accepted' && !fix && s.tutorial && claudeMakes(s)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
+    if (s.decision === 'accepted' && !fix && s.tutorial && claudeMakes(s)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
     if (fix && s.tutorial) changes.push({ asked: (s.kind === 'instruction' ? null : s.decidedAt) ?? s.madeAt, at: fix.at, tutorial: s.tutorial, language: s.language ?? 'en', video: title(s.tutorial), change: s.kind === 'instruction' ? s.detail : s.title,
       by: s.kind === 'instruction' ? 'instruction' : s.clear ? 'claude' : 'admin', state: fix.state, pr: fixedBy?.pr ?? fix.pr, link: fixedBy ? pr(fixedBy.pr) : fix.pr ? pr(fix.pr) : fix.run, note: fix.state === 'failed' ? stoppedSaid(stoppedOf(fix.note)) : fix.note,
       pictures: s.pictures ?? [], after: s.after ?? [], ...(fixedBy ? { fixedBy } : {}) });
@@ -833,8 +855,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         else if (mendedNow(sg, language)) { if (stopped || here) add({ key: 'tonight', text: 'Mended by another change, films tonight', level: 'info' }); }
         else if (!way && here && claudeActs(sg)) add({ key: 'look', text: 'Filmed again, Claude answers next', level: 'info' });
         else if (!way && !sg.decision && here) add({ key: 'approve', text: 'Suggestion to answer', level: 'warn' });
-        const ap = appStage(sg, input.prs);
-        if (ap?.stage === 'yours') add({ key: 'approve', text: 'App fix waits on you', level: 'warn', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
+        const ap = appStage(sg, input.prs, input.ways);
+        if (ap?.stage === 'yours') add({ key: 'approve', text: 'App fix waits for you', level: 'warn', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (ap?.stage === 'none') add({ key: 'approve', text: 'No app fix: read Claude\'s answer', level: 'warn' });
         if (ap?.stage === 'writing' || ap?.stage === 'queued' || ap?.stage === 'filing') add({ key: 'fixing', text: 'Claude fixes the app', level: 'info' });
         if (ap?.stage === 'checks') add({ key: 'merge', text: 'App fix waits on its checks', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
@@ -992,7 +1014,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     next: 'Their videos on YouTube stay as they are. To film one, choose it under Language and press Turn on filming.' });
 
   // ---- the rest of the worker queue ----
-  if (feedback?.waiting) worker.push({ when: 'next', kind: 'comments', title: `10:00 UTC: Claude reads ${feedback.waiting} new ${feedback.waiting === 1 ? 'comment, change or note' : 'comments, changes and notes'}`, detail: 'Claude fixes a video itself when the fix is clear. Anything else becomes a suggestion under Waits on you, for you to accept or reject.' });
+  if (feedback?.waiting) worker.push({ when: 'next', kind: 'comments', title: `10:00 UTC: Claude reads ${feedback.waiting} new ${feedback.waiting === 1 ? 'comment, change or note' : 'comments, changes and notes'}`, detail: 'Claude fixes a video itself when the fix is clear. Anything else becomes a suggestion under Waits for you, for you to accept or reject.' });
   if (filming?.run && !filmingNow) worker.unshift({ when: 'next', kind: 'filming', title: `20:10 UTC: film the videos that changed (${(nightly ?? ['en']).join(', ')})`, detail: `Each video is tried; one films again only when its script or screen words changed. New films then go up on YouTube. Last run (${filming.run.number}): ${filming.run.conclusion ?? filming.run.status}.`, link: filming.run.url });
 
   for (const a of admin) if (a.tutorial) a.video = title(a.tutorial);
@@ -1106,13 +1128,13 @@ async function reviewRunsOf(gh: ReturnType<typeof githubApi>): Promise<ReviewRun
   return reviewRuns((await gh<{ workflow_runs: ReviewRunRow[] }>('/actions/workflows/tutorial-review.yml/runs?branch=main&per_page=20', 'GitHub look runs')).workflow_runs);
 }
 
-/** `fixes` is the page's own read of the pull requests (index.ts), so one load asks GitHub for them once. */
-export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetch, fixes: () => Promise<Section> = () => fixesSection(env, fetcher)): Promise<Section> {
+/** `fixes` is the page's own read of the pull requests (index.ts), so one load reads them once. */
+export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetch, fixes: () => Promise<Section> = () => fixesSection(env)): Promise<Section> {
   const gh = githubApi(env, fetcher);
   const db = (async () => {
     try {
       return await withDiag(diagConnection(env), async (query) => {
-        const [films, feedback, tutorials, records, switches, runs, stages, queue] = await Promise.all([
+        const [films, feedback, tutorials, records, switches, runs, stages, queue, facts] = await Promise.all([
           maybe<FilmRow[]>(query, 'select diag.ops_tutorial_films() as v'),
           maybe<VideosInput['feedback']>(query, 'select diag.ops_tutorial_feedback() as v'),
           maybe<Parameters<typeof tutorialsOf>[0]>(query, 'select diag.ops_tutorials() as v'),
@@ -1120,12 +1142,13 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
           maybe<FilmingSwitch[]>(query, 'select diag.ops_tutorial_filming() as v'),
           maybe<YouTubeRun[]>(query, 'select diag.ops_youtube_runs() as v'),
           maybe<StageRead>(query, 'select diag.ops_tutorial_stages() as v'),
-          maybe<QueueRow[]>(query, 'select diag.ops_tutorial_queue() as v')
+          maybe<QueueRow[]>(query, 'select diag.ops_tutorial_queue() as v'),
+          maybe<IssueFacts[]>(query, 'select diag.ops_issue_facts() as v')
         ]);
-        return { films, feedback, tutorials, records, switches, runs, stages, queue };
+        return { films, feedback, tutorials, records, switches, runs, stages, queue, ways: facts && waysOf(facts) };
       });
     } catch {
-      return { films: null, feedback: null, tutorials: null, records: null, switches: null, runs: null, stages: null, queue: null };
+      return { films: null, feedback: null, tutorials: null, records: null, switches: null, runs: null, stages: null, queue: null, ways: null };
     }
   })();
   const workflow = gh<{ content: string }>('/contents/.github/workflows/tutorials.yml?ref=main', 'GitHub tutorials.yml')
@@ -1141,6 +1164,6 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
   for (const [l, f] of files) if (f) status[l] = f;
   // The dashboard's switches choose the languages; tutorials.yml's list only where the database has no switches yet.
   const chosen = Array.isArray(d.switches) ? d.switches.filter((x) => x.nightly).map((x) => x.language) : nightly;
-  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named, runs: d.runs, stages: d.stages, queue: d.queue, review });
+  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named, ways: d.ways, runs: d.runs, stages: d.stages, queue: d.queue, review });
   return ok(d.records ? { ...board, records: d.records } : board);
 }

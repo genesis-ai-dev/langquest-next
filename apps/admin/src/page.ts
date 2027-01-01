@@ -1,7 +1,7 @@
 /**
  * The page: one HTML document, no build step, like the app Worker's
  * /connect (apps/web/worker/agent/connectPage.ts). It signs in with
- * Supabase from the browser, keeps the session in its open tabs only
+ * Supabase from the browser, keeps the session in that browser for 7 days
  * (server/dashboardSession.ts), and loads each section from /ops/api/* on its own, so a slow
  * or unconfigured source never holds up the rest. Everything it shows comes
  * from the API as data and is escaped before it reaches the page.
@@ -10,7 +10,7 @@ import { GROUP_HELP, HELP, HELP_PREFIXES, SECTION_HELP } from './pageHelp';
 import { GROUPS, OPS_IDS, OPS_SECTIONS, OWN_CALL_IDS, PART_TITLES, SLOW_IDS, SLOW_MS } from './pageOps';
 import { QUEUE_SOURCE } from './pageLists';
 import { START_HTML } from './pageStart';
-import { ICONS, SHELL_HTML } from './pageShell';
+import { SHELL_HTML, TOP_HTML } from './pageShell';
 import { OVERVIEW_HTML } from './pageOverview';
 import { HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { MINE_HTML } from './pageMine';
@@ -41,17 +41,9 @@ ${CSS_PARTS.join('\n')}
 <div class="shell">
 ${SHELL_HTML}
 <div class="mainw">
-<header class="top">
-  <div class="tt"><h1 id="view-title">LangQuest operations</h1><p class="verdict" id="view-say" role="status"></p></div>
-  <form class="look" id="start-look" role="search"><label for="start-q" hidden>Look up</label>
-    <input id="start-q" type="search" placeholder="Look up E-7K2Q01, an install id, an email or a name" required><button type="submit">Look up</button></form>
-  <span class="tools"><button id="expand-all" type="button" hidden>Expand all</button><button id="collapse-all" type="button" hidden>Collapse all</button></span>
-  ${ASK_HTML}
+${TOP_HTML(`${ASK_HTML}
   ${MINE_HTML}
-  ${PLAN_HTML}
-  <button id="refresh" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS.refresh}</svg>Refresh <small id="checked"></small></button>
-  <button id="signout" type="button" hidden>Sign out</button>
-</header>
+  ${PLAN_HTML}`)}
 <main>
   <div id="out" role="status" aria-live="polite"></div>
   <div id="claude-limit" role="status" hidden></div>
@@ -76,6 +68,7 @@ ${START_HTML}
       <ul id="attention-list"></ul>
     </section>
     <section class="card wide" id="org" hidden></section>
+    <div id="nowv" hidden></div>
     <div id="fold" hidden></div>
     <div id="stagesv" hidden></div>
     <div id="mapv" hidden>
@@ -159,7 +152,7 @@ async function auth(grant, body) {
   return s;
 }
 
-// ---- one sign-in for the open tabs, renewed once at a time (server/dashboardSession.ts) ----
+// ---- one sign-in for all the tabs, renewed once at a time (server/dashboardSession.ts) ----
 ${SESSION_LOGIC}
 /** Another tab's sign-in arrived while this one asked for it. */
 function signedInElsewhere() { if (!$('signin').hidden || !$('mfa').hidden) { $('password').value = ''; start(); } }
@@ -186,18 +179,18 @@ async function api(path) {
 }
 
 function showSignIn(message) {
-  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true; $('ask-top').hidden = true; $('ask-panel').hidden = true; $('plan').hidden = true;
+  $('board').hidden = true; $('refresh').hidden = true; $('acct').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true; $('ask-top').hidden = true; $('ask-panel').hidden = true; $('plan').hidden = true;
   $('signin').hidden = false; say(message || '', message ? 'red' : '');
 }
 
 function askCode(message) {
-  $('board').hidden = true; $('signin').hidden = true; $('refresh').hidden = true; $('signout').hidden = false;
+  $('board').hidden = true; $('signin').hidden = true; $('refresh').hidden = true; $('acct').hidden = false;
   $('mfa').hidden = false; $('code').value = ''; say(message || '', message ? 'red' : '');
   $('code').focus();
 }
 
 function denied(body) {
-  $('board').hidden = true; $('signin').hidden = true; $('mfa').hidden = true; $('refresh').hidden = true; $('signout').hidden = !session();
+  $('board').hidden = true; $('signin').hidden = true; $('mfa').hidden = true; $('refresh').hidden = true; $('acct').hidden = !session();
   say(body.error || 'This account cannot open this page.', 'red');
   // Someone the app signed in, who is not a Global Viewer here, may sign in with the account that is.
   if (!session()) $('signin').hidden = false;
@@ -433,8 +426,6 @@ function show(id, s) {
   if (id === 'userissues') redrawLineCards();
   // A line that came in shows a closed issue's problem again, or no more: User issues says so too (pageFixes.ts liveIssues).
   else if (backChanged()) drawBody(groupOf('userissues'));
-  // The open issues' states in Linear, at most each 2 minutes (pageMine.ts syncIssueStates).
-  if (id === 'userissues' && s && s.state === 'ok') syncIssueStates();
   // A report's card shows its issue's step from the User issues part's answer (pageReports.ts).
   if (id === 'userissues' && results.userreports) drawBody(groupOf('userreports'));
   drawSummary();
@@ -475,7 +466,9 @@ document.addEventListener('click', (e) => {
 /** A section's card from its parts' answers, drawn over the old one in place. */
 function drawBody(g) {
   // The container's answer lives in the Jobs table, not as a part of its own.
-  const html = tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join('');
+  // The part its own page shows as its list is above All the details, and not in them (pageSummary.ts PAGE_LEAD).
+  const lead = leadPart(view());
+  const html = tabbed(g) ? partTabs(g) + partHtml(g, partShown(g), true) : g.parts.filter((p) => p !== 'container' && p !== lead && !(lead && p === 'contactemails')).map((p) => partHtml(g, p)).join('');
   if (redraw($('body-' + g.id), html)) {
     wirePictures();
     if (g.parts.includes('tutorials')) layoutTimelines();
@@ -649,7 +642,6 @@ const stands = (id) => SLOW.includes(id) && !!results[id] && results[id].state !
 /** The small reads beside the parts, in one call (index.ts SMALL_READS). Without one the page keeps what it shows there. */
 async function loadSmall() {
   const d = await api('/ops/api/start').catch(() => ({}));
-  if (d.glance) glanceData = d.glance;
   takeResolves(d.resolves);
   // Draws the Overview, with the pictures and the resolves too.
   takeQuestions(d.questions);
@@ -694,7 +686,7 @@ async function start() {
   // server checks the sign-in. Every call checks it again, so the reads start now too: a refused
   // sign-in hides the page and asks for it (api), and nothing waits for one answer before the rest.
   $('signin').hidden = true; $('mfa').hidden = true; say('');
-  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('mine').hidden = false; $('ask-top').hidden = false; $('plan').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
+  $('board').hidden = false; $('refresh').hidden = false; $('acct').hidden = false; $('mine').hidden = false; $('ask-top').hidden = false; $('plan').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
   if (!$('grid').children.length) layout();
   route();
   const me = api('/ops/api/me').catch(() => null);

@@ -1,13 +1,11 @@
 /**
- * The page "Videos and issues map" (docs/stage-map.md,
+ * The map of the videos and the issues, a tab of Issues and of Claude's work (docs/stage-map.md,
  * docs/decisions/2026-12-23-the-stage-map-is-a-page-the-team-can-change.md): the stages that each tutorial video and
  * each issue goes through, which a person can change as a draft. The map itself is a program of its own
  * (apps/admin/map), one script that this part asks for when a person first opens the page. Here is only what the
  * script gets from the dashboard: the numbers, the team's drafts, and the way to Claude. Plain JavaScript inside
  * page.ts's script.
  */
-
-export const STAGES_TITLE = 'Videos and issues map';
 
 /** The map takes the window: the page does not scroll, and the top line is one row. */
 export const SM_CSS = String.raw`
@@ -23,8 +21,7 @@ body.view-stages #board { flex: 1; min-height: 0; margin: 0; }
 /* The map has its own chat with Claude, which can change it. */
 body.view-stages #ask-top { display: none; }
 @media (max-width: 900px) {
-  body.view-stages .shell { grid-template-rows: auto minmax(0, 1fr); }
-  body.view-stages .top { padding: 6px 12px; } body.view-stages .top h1 { display: none; } body.view-stages .top form.look, body.view-stages #plan, body.view-stages #signout { display: none; }
+  body.view-stages .top { padding: 6px 12px; }
 }
 `;
 

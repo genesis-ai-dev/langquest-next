@@ -117,6 +117,7 @@
  "Next, the languages of the Bibles and study guides your team will hear. The ones you need are already chosen.": "Siguiente, los idiomas de las Biblias y guías de estudio que tu equipo escuchará. Los que necesitas ya están elegidos.",
  "And again, to keep what is suggested.": "Y de nuevo, para mantener lo que se sugiere.",
  "Then, how recordings get checked. Standard Bible Flow is a good start.": "Luego, cómo se revisan las grabaciones. El Flujo bíblico estándar es un buen comienzo.",
+ "Next, how recordings get checked. A review flow is optional, and you decide. If you want one, Standard Bible Flow is a good start.": "Después, cómo se revisan las grabaciones. Un flujo de revisión es opcional, y tú decides. Si quieres uno, el Flujo bíblico estándar es un buen comienzo.",
  "These are Selani's checks, in order. You can change them now, or later.": "Estas son las revisiones de Selani, en orden. Puedes cambiarlas ahora o después.",
  "Tap Add Selani.": "Toca Agregar Selani.",
  "Selani is added. Last, invite its people, now or later.": "Se ha agregado Selani. Por último, invita a su gente, ahora o después.",
@@ -209,6 +210,7 @@
  "Here's what to do when someone reports something that doesn't belong. Reports come to Updates.": "Esto es lo que debes hacer cuando alguien reporta algo que no corresponde. Los Informes llegan a Novedades.",
  "Open the report.": "Abre el informe.",
  "Open the passage to look at it. If it is fine, keep it. If it breaks the terms of use, remove it from the record.": "Toca Abrir el pasaje para verlo. Si está bien, consérvalo. Si incumple los términos de uso, quítalo del registro.",
+ "If there is no problem, tap Keep it.": "Si no hay problema, toca Dejarlo.",
  "It leaves the record for everyone in the organization, so it asks first.": "Se quita del registro para todos en la organización, así que pregunta primero.",
  "Tap Remove for everyone. Phones stop showing it when they next sync. Anything can also be removed from the flag beside it.": "Toca Quitar para todos. Los teléfonos dejan de mostrarlo la próxima vez que se sincronizan. Cualquier cosa también se puede quitar desde la bandera que tiene al lado.",
  "Set up the review checks": "Configurar las revisiones",
@@ -611,5 +613,6 @@
  "Version 1 is still here, in Versions and history.": "La Versión 1 sigue aquí, en Versiones e historial.",
  "When you notice something, tap Note. Your note is kept on the part playing, at that moment, so Grace knows what to fix.": "Cuando notes algo, toca Nota. Tu nota se guarda en la parte que se está reproduciendo en ese momento, para que Grace sepa qué corregir.",
  "You can also hold a part, a key word or a study step, to add a note on that one thing.": "También puedes mantener presionada una parte, una palabra clave o un paso de estudio, para agregar una nota sobre eso.",
- "Your notes wait in Feedback, at the bottom. Nobody hears them until you send your answer.": "Tus notas esperan en Comentarios, en la parte de abajo. Nadie las escucha hasta que envíes tu respuesta."
+ "Your notes wait in Feedback, at the bottom. Nobody hears them until you send your answer.": "Tus notas esperan en Comentarios, en la parte de abajo. Nadie las escucha hasta que envíes tu respuesta.",
+ "To send it, tap Ask Grace. Grace sees it on My Work.": "Para enviarlo, toca Pedírselo a Grace. Grace lo ve en Mi trabajo."
 }

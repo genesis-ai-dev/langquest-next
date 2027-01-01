@@ -238,6 +238,20 @@ test('REV-005 Needs changes, said and typed @p0', async ({ page, browser }) => {
   await expect(text(trans.page, 'Notes from Peer check')).toBeVisible();
   await expect(text(trans.page, 'Part 1 · 0:00')).toBeVisible();
   await expect(text(trans.page, 'Slow down here')).toBeVisible();
+  // TRANS replies to that note; REV, whose note it is, hears of it from the bell and the Inbox (LAN-727).
+  await button(trans.page, 'Reply').click();
+  await expect(text(trans.page, 'Reply to Rita')).toBeVisible();
+  await field(trans.page, 'Or type it').fill('It is said slowly here on purpose');
+  await button(trans.page, 'Add a note').click();
+  await expect(text(trans.page, 'It is said slowly here on purpose')).toBeVisible();
+  await expectSent(trans.page, world());
+  await toTabs(page);
+  await tab(page, 'work').click();
+  await button(page, /^Updates/).click();
+  await expect(text(page, 'Tom replied to your note')).toBeVisible({ timeout: 30_000 });
+  await text(page, 'Tom replied to your note').click();
+  await expect(button(page, 'Versions and history')).toBeVisible();
+  expect(await screenText(page)).toContain(label('P-Q1'));
   // Where it is fixed, Part 1 carries the note, and it opens there.
   await button(trans.page, 'Record a fix').click();
   await button(trans.page, '1 note on Part 1').click();

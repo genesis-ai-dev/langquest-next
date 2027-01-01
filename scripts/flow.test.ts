@@ -45,7 +45,7 @@ describe('the flow on main', () => {
     for (const [id, exits] of Object.entries(LINES)) for (const [exit, to] of Object.entries(exits)) if (has(id)) expect(to, `${id}/${exit}`).toContain(goesTo(map, id, exit));
     for (const [id, keys] of Object.entries(LIMITS)) for (const key of Object.keys(keys)) expect(limitOf(map, id, key)).toBeGreaterThanOrEqual(0);
     expect(TOLD.every(has)).toBe(true);
-    expect(FLOW_LIMITS).toEqual({ tries: limitOf(map, 'fix', 'tries'), issues: limitOf(map, 'fix', 'max'), waiting: limitOf(map, 'fix', 'pauseMax'), checks: limitOf(map, 'gone', 'max'), changes: videoTries(map) });
+    expect(FLOW_LIMITS).toEqual({ tries: limitOf(map, 'fix', 'tries'), issues: limitOf(map, 'fix', 'max'), checks: limitOf(map, 'gone', 'max'), changes: videoTries(map) });
     expect(SETTING_DEFAULTS).toEqual({ lookFilms: limitOf(map, 'look', 'max'), filmLanguages: limitOf(map, 'film', 'max'), fixChanges: limitOf(map, 'change', 'max') });
     // The table of what an admin set takes no number out of these (migration *_tutorial_stage_settings.sql).
     for (const [key, id] of Object.entries(SETTING_STAGE)) expect(LIMITS[id]!['max']).toEqual(SETTING_LIMITS[key as SettingKey]);
@@ -53,7 +53,7 @@ describe('the flow on main', () => {
 
   it('keeps each number of the process in one place: no script or page writes it again', () => {
     for (const f of ['scripts/agent-team.mjs', 'scripts/user-issues-fix.mjs', 'scripts/merge-checks.mjs', 'scripts/tutorial-review.mjs', 'scripts/tutorial-review-fix.mjs', 'scripts/watch-model.mjs', 'server/tutorialStages.ts', 'server/userIssues.ts', 'apps/admin/src/pageIssues.ts', 'apps/admin/src/pageStart.ts']) {
-      expect(read(f), f).not.toMatch(/const (TRIES|PLAN_TRIES|MERGE_TRIES|OPEN_HOURS|FIX_MAX|FIX_PULLS_MAX|FIX_ROOM|FIX_TRIES) = \d/);
+      expect(read(f), f).not.toMatch(/const (TRIES|PLAN_TRIES|MERGE_TRIES|OPEN_HOURS|FIX_MAX|FIX_ROOM|FIX_TRIES) = \d/);
     }
   });
 
@@ -100,7 +100,7 @@ describe('what a check decides', () => {
 describe('what a change of the flow needs', () => {
   it('needs no code for what the code reads: limits, lines, known rules, words for Claude, places', () => {
     expect(needs((stage) => {
-      Object.assign(stage('fix').settings, { max: '5 issues', tries: '2', limit: '2 hours or 120 minutes'.replace('2 hours or ', ''), pauseMax: '20', job: 'Prove the cause first.' });
+      Object.assign(stage('fix').settings, { max: '5 issues', tries: '2', limit: '2 hours or 120 minutes'.replace('2 hours or ', ''), job: 'Prove the cause first.' });
       stage('merge').settings.limit = '48 hours';
       stage('tests').exits.find((e) => e.id === 'no')!.to = 'yes';
       stage('may').otherwise = 'alone';
@@ -110,6 +110,11 @@ describe('what a change of the flow needs', () => {
       Object.assign(stage('youtube'), { name: 'Up', x: 5, line: 'x', note: ['a', 'b'] });
     })).toEqual([]);
     expect(needs((stage, m) => { stage('tests').exits.find((e) => e.id === 'yes')!.to = 'yes'; m.stages = m.stages.filter((s) => s.id !== 'may'); })).toEqual([]);
+  });
+
+  it('leaves out a setting that no code reads any more, which a draft from before still names', () => {
+    expect(needs((stage) => { Object.assign(stage('fix').settings, { pauseMax: '10', pauseAt: 'yes' }); })).toEqual([]);
+    expect(withRules(map, change((stage) => { stage('fix').settings.pauseMax = '10'; })).stages.find((s) => s.id === 'fix')!.settings).toEqual(map.stages.find((s) => s.id === 'fix')!.settings);
   });
 
   it('needs none for the videos either: how many, how often, how long, what Claude reads, and who has a change that failed', () => {

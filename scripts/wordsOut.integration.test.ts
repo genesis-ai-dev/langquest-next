@@ -140,6 +140,8 @@ describe.skipIf(!answers && !REQUIRED)('what a person writes, as Claude may read
       await sql.unsafe(migration('_words_people_write.sql'));
     }
     for (const { word } of await sql`select word from masked.known_words`) known.words.add(word as string);
+    // The words of apps and phones that it keeps in any case ("beta", "wifi"): a made-up name can be one.
+    for (const { word } of await sql`select word from masked.word_lists where kind = 'term'`) known.words.add(word as string);
     for (const { word } of await sql`select word from masked.word_lists where kind = 'book'`) for (const part of (word as string).split(' ')) known.books.add(part);
   });
   afterAll(async () => {

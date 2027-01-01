@@ -131,7 +131,8 @@ function stepSaid(s, issue) {
     // A fix whose cause Claude proved: the step says so, and whether it proved the fix, and how (Caleb Koster,
     // 2026-12-15, on LAN-378: the steps said "started a try" and then only "wrote the fix"). Proved only with the
     // manager's proof of the cause (causeSaid), never from a cause alone (LAN-322).
-    const said = fixStepSaid(d), proved = d.cause && d.causeProof && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
+    const rule = typeof ruleOf === 'function' ? ruleOf(issue) : null, later = rule && rule.why === 'day' && rule.at && rule.pr === Number(s.pr) ? new Date(rule.at * 1000).toISOString() : '';
+    const said = later ? 'wrote the fix. It keeps the rules, and it ' + mergesSaid(later) : fixStepSaid(d), proved = d.cause && d.causeProof && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
     return { ...x, said: proved, sub: [causeSaid(d), fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
   }
   // Linear set done with an open pull request linked: GitHub says it is open, so the step says what happened (LAN-300, 2026-12-17).

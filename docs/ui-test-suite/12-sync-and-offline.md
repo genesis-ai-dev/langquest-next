@@ -973,11 +973,12 @@ Roles: COORD · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions:
 - TRANS has recorded P-SUBMITTED in Alpha and asked COORD to check it.
-- COORD has Bravo open, on a device that has never opened Alpha.
+- Bravo has the same passage, with nothing recorded. COORD has it open, on a
+  device that has never opened Alpha.
 
 Steps:
-1. Open the Inbox from the bell and tap the row about P-SUBMITTED ("In
-   Alpha").
+1. Go back, open the Inbox from the bell and tap the row about P-SUBMITTED
+   ("In Alpha").
 2. Lose the connection before Alpha has finished downloading.
 3. Connect again.
 

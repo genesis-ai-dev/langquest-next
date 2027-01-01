@@ -335,7 +335,7 @@ const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
 // before the issues left Linear (docs/issues-plan.md).
 const ISSUE_URL = /^https:\/\/(app\.langquest\.org\/ops-dashboard#g\/issues\/LAN-[1-9][0-9]{0,8}|linear\.app\/[A-Za-z0-9/_.-]{1,300})$/;
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
-export const LOOKED_MAX = { looked: 200, grew: 200, states: 100, notes: 60, fixes: 20, research: 70, handed: 10, tried: 10, diagrams: 20, plans: 20, priorities: 100 } as const;
+export const LOOKED_MAX = { looked: 200, grew: 200, notes: 60, fixes: 20, research: 70, handed: 10, tried: 10, diagrams: 20, plans: 20 } as const;
 
 // ---- what the agent team did with an issue (docs/agent-team.md, scripts/agent-team.mjs) -----------
 
@@ -505,7 +505,6 @@ export interface ResearchReport {
 export interface ResearchContext { issues: unknown[]; items: unknown[] }
 
 /** A Linear state's name (Backlog, In Progress, Live). */
-const STATE = /^[A-Za-z][A-Za-z0-9 ._()-]{0,59}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
 
 export interface Looked {
@@ -526,8 +525,6 @@ export interface Looked {
     fixedBy: number | null; fixedAt: string | null;
   }[];
   grew: { key: string; people: number; count: number }[];
-  /** Issues whose state in Linear changed since the watch last read it: closed (with the pull request that fixed it, when named) or open again. */
-  states: { issue: string; state: string; closed: boolean; closedAt: string | null; fixedBy: number | null; fixedAt: string | null; title: string | null }[];
   /**
    * An admin's instructions this run has: `taken` when the run starts on one, then what it did (`result`),
    * Claude's answer (never an address) and the draft fix's pull request.
@@ -547,8 +544,6 @@ export interface Looked {
   diagrams: { issue: string; steps: DiagramStep[] }[];
   /** What the manager does next on each issue whose cause it did not prove yet, or `next: null` to remove the plan. */
   plans: PlanRecord[];
-  /** Each open issue's priority in Linear (0 none, 1 Urgent, 2 High, 3 Medium, 4 Low), for the order the fix team takes them. */
-  priorities: { issue: string; priority: number }[];
 }
 
 export class LookedError extends Error {
@@ -812,23 +807,6 @@ export function parseLooked(input: unknown): Looked {
     if (!isObj(g)) throw new LookedError(`${where}: an object`);
     return { key: key(g, where), people: count(g, 'people', where), count: count(g, 'count', where) };
   });
-  const issues = new Set<string>();
-  const states = list(input, 'states', LOOKED_MAX.states).map((s, n) => {
-    const where = `states[${n}]`;
-    if (!isObj(s)) throw new LookedError(`${where}: an object`);
-    const issue = s['issue'];
-    if (typeof issue !== 'string' || !ISSUE.test(issue) || issues.has(issue)) throw new LookedError(`${where}.issue: a Linear issue (LAN-12), once`);
-    issues.add(issue);
-    const state = s['state'];
-    if (typeof state !== 'string' || !STATE.test(state)) throw new LookedError(`${where}.state: a Linear state's name`);
-    if (typeof s['closed'] !== 'boolean') throw new LookedError(`${where}.closed: true or false`);
-    const closed = s['closed'];
-    const closedAt = time(s, 'closedAt', where);
-    const fixedBy = pr(s, 'fixedBy', where);
-    const fixedAt = time(s, 'fixedAt', where);
-    if (!closed && (closedAt !== null || fixedBy !== null || fixedAt !== null)) throw new LookedError(`${where}: an open issue has no closedAt or fix`);
-    return { issue, state, closed, closedAt, fixedBy, fixedAt, title: titleOf(s, where) };
-  });
   const noted = new Set<string>();
   const notes = list(input, 'notes', LOOKED_MAX.notes).map((x, n): Looked['notes'][number] => {
     const where = `notes[${n}]`;
@@ -976,18 +954,7 @@ export function parseLooked(input: unknown): Looked {
     }
     return { issue, next, steps: said('steps'), inHours: hours, probe: said('probe'), reads };
   });
-  const ranked = new Set<string>();
-  const priorities = list(input, 'priorities', LOOKED_MAX.priorities).map((x, n) => {
-    const where = `priorities[${n}]`;
-    if (!isObj(x)) throw new LookedError(`${where}: an object`);
-    const issue = x['issue'];
-    if (typeof issue !== 'string' || !ISSUE.test(issue) || ranked.has(issue)) throw new LookedError(`${where}.issue: a Linear issue (LAN-12), once`);
-    ranked.add(issue);
-    const priority = x['priority'];
-    if (!Number.isInteger(priority) || (priority as number) < 0 || (priority as number) > 4) throw new LookedError(`${where}.priority: 0 to 4, as Linear numbers it`);
-    return { issue, priority: priority as number };
-  });
-  return { sha: input['sha'], runUrl: input['runUrl'], looked, grew, states, notes, fixes, research, report, handed, tried, diagrams, plans, priorities };
+  return { sha: input['sha'], runUrl: input['runUrl'], looked, grew, notes, fixes, research, report, handed, tried, diagrams, plans };
 }
 
 // ---- the logs of the moment (POST /api/user-issues?logs=1) ---------------------------------------

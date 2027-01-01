@@ -117,8 +117,10 @@
  "Next, the languages of the Bibles and study guides your team will hear. The ones you need are already chosen.": "Berikutnya, bahasa Alkitab dan panduan studi yang akan didengar tim Anda. Yang Anda perlukan sudah dipilih.",
  "And again, to keep what is suggested.": "Dan lagi, untuk menggunakan apa yang disarankan.",
  "Then, how recordings get checked. Standard Bible Flow is a good start.": "Lalu, bagaimana rekaman diperiksa. Alur Alkitab Standar adalah awal yang bagus.",
+ "Next, how recordings get checked. A review flow is optional, and you decide. If you want one, Standard Bible Flow is a good start.": "Berikutnya, bagaimana rekaman diperiksa. Alur pemeriksaan bersifat opsional, dan Anda yang memutuskan. Jika Anda ingin memakainya, Alur Alkitab Standar adalah awal yang bagus.",
  "These are Selani's checks, in order. You can change them now, or later.": "Ini adalah pemeriksaan Selani, secara berurutan. Anda bisa mengubahnya sekarang, atau nanti.",
  "Tap Add Selani.": "Ketuk Tambahkan Selani.",
+ "To add the language, tap Add Selani.": "Untuk menambahkan bahasa, ketuk Tambahkan Selani.",
  "Selani is added. Last, invite its people, now or later.": "Selani sudah ditambahkan. Terakhir, undang orang-orangnya, sekarang atau nanti.",
  "Get a language ready": "Menyiapkan bahasa",
  "Here's how to get a new language ready for its translators. My Work asks four questions, one at a time.": "Begini cara menyiapkan bahasa baru untuk para penerjemahnya. Pekerjaan Saya mengajukan empat pertanyaan, satu per satu.",
@@ -209,6 +211,7 @@
  "Here's what to do when someone reports something that doesn't belong. Reports come to Updates.": "Begini yang harus dilakukan kalau ada yang melaporkan sesuatu yang tidak semestinya. Laporan masuk ke Kabar.",
  "Open the report.": "Buka laporan.",
  "Open the passage to look at it. If it is fine, keep it. If it breaks the terms of use, remove it from the record.": "Buka perikop untuk melihatnya. Kalau baik-baik saja, biarkan. Kalau melanggar ketentuan penggunaan, hapus dari riwayat.",
+ "If there is no problem, tap Keep it.": "Kalau tidak ada masalah, ketuk Biarkan.",
  "It leaves the record for everyone in the organization, so it asks first.": "Ini akan hilang dari riwayat untuk semua orang di organisasi, jadi aplikasi akan bertanya dulu.",
  "Tap Remove for everyone. Phones stop showing it when they next sync. Anything can also be removed from the flag beside it.": "Ketuk Hapus untuk semua orang. Ponsel berhenti menampilkannya saat sinkronisasi berikutnya. Apa pun juga bisa dihapus dari bendera di sebelahnya.",
  "Set up the review checks": "Menyiapkan pemeriksaan",
@@ -360,6 +363,7 @@
  "Tap play to hear what Ruth said.": "Ketuk putar untuk mendengar apa yang dikatakan Rut.",
  "You can also hear the version Ruth heard.": "Anda juga bisa mendengar versi yang didengar Rut.",
  "If you think it's right as it is, tap Keep it, and say why. Ruth and the team will hear your reason.": "Kalau Anda merasa itu sudah benar apa adanya, ketuk Biarkan, dan sebutkan alasannya. Rut dan tim akan mendengar alasan Anda.",
+ "You decide what to do. If you think your recording is right as it is, tap Keep it, and say why. Ruth and the team will hear your reason.": "Anda yang memutuskan apa yang akan dilakukan. Kalau menurut Anda rekaman Anda sudah benar apa adanya, ketuk Biarkan, sebutkan alasannya. Rut dan tim akan mendengar alasan Anda.",
  "To fix it, tap Record a fix.": "Untuk memperbaikinya, ketuk Rekam perbaikan.",
  "Your new version starts with the parts you already have. Drag the divider up to see them.": "Versi baru Anda dimulai dengan bagian yang sudah Anda miliki. Tarik pembatas ke atas untuk melihatnya.",
  "Verse eighteen is in Part 2. Tap it to say it again.": "Ayat delapan belas ada di Bagian 2. Ketuk untuk mengucapkannya lagi.",
@@ -565,5 +569,6 @@
  "That is the path of a passage in Lumari. In your language, your team chooses the checks. Four videos show each part, step by step. These videos are linked in the description below.": "Itulah jalur perikop di Lumari. Dalam bahasa Anda, tim Anda memilih pemeriksaannya. Empat video menunjukkan setiap bagian, langkah demi langkah. Tautan video-video ini ada di deskripsi di bawah.",
  "If you lead the work, and your organization is not in LangQuest yet, start a new one. The video 'Start an organization' shows how. That video is linked in the description below.": "Jika Anda memimpin pekerjaan ini, dan organisasi Anda belum ada di LangQuest, mulailah yang baru. Video \"Memulai organisasi\" menunjukkan caranya. Tautan video itu ada di deskripsi di bawah.",
  "Now you are ready. The video 'Record a passage' shows how to translate. The video 'Do a check' shows how to check. Both videos are linked in the description below.": "Sekarang Anda sudah siap. Video \"Merekam perikop\" menunjukkan cara menerjemahkan. Video \"Melakukan pemeriksaan\" menunjukkan cara memeriksa. Tautan keduanya ada di deskripsi di bawah.",
- "When every part is recorded, tap Done to finish this version and send it to its next check. The video 'Finish and ask for a check' shows how. That video is linked in the description below.": "Kalau setiap bagian sudah direkam, ketuk Selesai untuk menyelesaikan versi ini dan mengirimkannya ke pemeriksaan selanjutnya. Video 'Menyelesaikan dan meminta pemeriksaan' menunjukkan caranya. Video itu ditautkan di deskripsi di bawah."
+ "When every part is recorded, tap Done to finish this version and send it to its next check. The video 'Finish and ask for a check' shows how. That video is linked in the description below.": "Kalau setiap bagian sudah direkam, ketuk Selesai untuk menyelesaikan versi ini dan mengirimkannya ke pemeriksaan selanjutnya. Video 'Menyelesaikan dan meminta pemeriksaan' menunjukkan caranya. Video itu ditautkan di deskripsi di bawah.",
+ "Or tap By name, to make a code with a name on it, for one person or a group.": "Atau ketuk Dengan nama, untuk membuat kode yang memuat nama, bagi satu orang atau kelompok."
 }

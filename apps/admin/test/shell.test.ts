@@ -1,41 +1,71 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { GROUPS } from '../src/pageOps';
-import { ICONS, MENU_SCRIPT, NAV, SHELL_LOGIC } from '../src/pageShell';
+import { CARD_LOGIC } from '../src/pageCards';
+import { HOMES, HOMES_LOGIC } from '../src/pageHomes';
+import { ICONS, MENU_SCRIPT, SHELL_LOGIC } from '../src/pageShell';
 
 type NavState = Record<string, { count: number; dot: string }>;
-const logic = new Function(`${SHELL_LOGIC}; return { navState, navFold };`)() as {
-  navState: (sections: typeof GROUPS, results: Record<string, unknown>, levels: string[], acts?: (a: { level: string; key?: string }, part: string) => boolean) => NavState;
-  navFold: (ids: readonly string[], st: NavState, levels: string[]) => { count: number; dot: string };
+const logic = new Function(`${SHELL_LOGIC}; return { navState };`)() as {
+  navState: (sections: typeof GROUPS, results: Record<string, unknown>, levels: string[]) => NavState;
 };
+type View = { name: string; id?: string };
+const homes = new Function('HOMES', 'titleOf', `${CARD_LOGIC}; ${HOMES_LOGIC}; return { homeOf, homeBroken, homeTitle, hrefOfView, viewOf };`)(HOMES, (id: string) => GROUPS.find((g) => g.id === id)?.title ?? id) as {
+  viewOf: (hash: string, sections: typeof GROUPS) => View;
+  homeOf: (v: View, all: typeof HOMES, titleOf: (id: string) => string) => { home: { id: string } | null; tab: { title: string } | null; title: string; said: string; back: { id: string } | null };
+  homeBroken: (h: { ids: readonly string[] }, st: NavState) => boolean;
+  homeTitle: (id: string) => string;
+  hrefOfView: (v: View) => string;
+};
+const at = (hash: string) => { const h = homes.homeOf(homes.viewOf(hash, GROUPS), HOMES, (id) => GROUPS.find((g) => g.id === id)?.title ?? id); return [h.home?.id ?? null, h.tab?.title ?? null, h.title, h.back?.id ?? null]; };
 const LEVELS = ['urgent', 'problem', 'watch'];
 const okSection = { state: 'ok', alerts: [] };
 const all = (state: unknown): Record<string, unknown> => Object.fromEntries(GROUPS.flatMap((g) => [...g.parts]).map((p) => [p, state]));
 
 describe('the menu', () => {
-  it('has every section but Look up exactly once, each with its drawing', () => {
-    const ids = NAV.flatMap((g) => [...g.ids]);
+  // docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md
+  it('has nine pages, and every section but Look up is on exactly one of them', () => {
+    expect(HOMES.map((h) => [h.group, h.title])).toEqual([['', 'Overview'], ['The product', 'People'], ['The product', 'App health'], ['The product', 'Releases'], ['The product', 'Tutorial videos'],
+      ['Care', 'Messages'], ['Care', 'Issues'], ['Care', 'Claude\'s work'], ['Care', 'Systems']]);
+    const ids = HOMES.flatMap((h) => [...h.ids]);
     expect([...ids].sort()).toEqual(GROUPS.filter((g) => g.parts.length).map((g) => g.id).sort());
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of [...ids, 'overview', 'systems', 'map', 'all']) expect(ICONS[id], id).toBeTruthy();
-  });
-
-  it('is short: a line for each page of the product and of care, one line for the systems, and the Map', async () => {
-    expect(NAV.map((g) => g.title)).toEqual(['The product', 'Care', 'Systems']);
-    // The pages behind the scenes are one menu line that opens a page with a row for each (docs/decisions/2026-12-21-ops-dashboard-says-each-thing-once.md).
-    expect(NAV.filter((g) => g.fold).map((g) => [g.fold, [...g.ids]])).toEqual([['systems', ['jobs', 'database', 'traffic', 'storage', 'access', 'timings']]]);
-    // Issues, where the team's issues are kept since they left Linear (docs/decisions/2026-12-21-issues-move-from-linear-into-the-database.md), made it 13.
-    // Emails to the team, where each address chooses its emails (docs/decisions/2026-12-29-each-address-chooses-which-emails-it-gets.md), made it 14.
-    // Agent sessions, the record of the agents that use the app (docs/decisions/2026-12-31-agents-use-the-app-as-people-do.md), made it 15.
-    expect(NAV.filter((g) => !g.fold).flatMap((g) => [...g.ids]).length).toBe(15);
+    for (const id of [...HOMES.map((h) => h.icon), 'jobs', 'access', 'storage', 'traffic', 'database', 'timings']) expect(ICONS[id], id).toBeTruthy();
     // What the stores say is on Releases, so no page of its own.
     expect(GROUPS.some((g) => (g.id as string) === 'stores')).toBe(false);
     expect([...GROUPS.find((g) => g.id === 'releases')!.parts]).toEqual(expect.arrayContaining(['googleplay', 'appstore']));
-    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
-    expect(html).toContain("navLine('#map', 'map', 'Map', v.name === 'map')");
-    // No line for every section on one page, and no small line of the last 7 days.
-    expect(html).not.toContain('All sections\', v.name');
-    expect(html).not.toContain('navSpark');
+  });
+
+  it('opens each address that opened before, on its page of the menu', () => {
+    expect(at('')).toEqual(['overview', null, 'Overview', null]);
+    expect(at('#g/questions')).toEqual(['overview', null, 'Overview', null]);
+    expect(at('#g/people')).toEqual(['people', 'Who uses it', 'People', null]);
+    expect(at('#g/uploads')).toEqual(['people', 'Recordings', 'People', null]);
+    expect(at('#g/userreports')).toEqual(['messages', 'App reports', 'Messages', null]);
+    expect(at('#g/teamemails')).toEqual(['messages', 'Who gets an email', 'Messages', null]);
+    expect(at('#g/userissues/LAN-9')).toEqual(['issues', 'Timeline', 'Issues', null]);
+    expect(at('#g/issues/LAN-9')).toEqual(['issues', 'List', 'Issues', null]);
+    expect(at('#stages')).toEqual(['issues', 'Map', 'Issues', null]);
+    expect(at('#claude/map')).toEqual(['claude', 'Map of the work', 'Claude\'s work', null]);
+    expect(at('#g/research')).toEqual(['claude', 'Research reports', 'Claude\'s work', null]);
+    expect(at('#map')).toEqual(['systems', 'Map of where problems happen', 'Systems', null]);
+    expect(at('#systems')).toEqual(['systems', 'All systems', 'Systems', null]);
+    // Both sections of App health are the one page; a section that no tab names keeps its title, with the way back.
+    expect(at('#g/phones')).toEqual(['health', null, 'App health', null]);
+    expect(at('#g/safety')).toEqual(['health', null, 'App health', null]);
+    expect(at('#g/nightly')).toEqual(['releases', null, 'Nightly tests', 'releases']);
+    expect(at('#g/jobs')).toEqual(['systems', null, 'Server jobs', 'systems']);
+    expect(at('#g/lookup')).toEqual([null, null, 'Look up', null]);
+    for (const g of GROUPS.filter((x) => x.parts.length)) expect(at('#g/' + g.id)[0], g.id).toBeTruthy();
+  });
+
+  it('links each tab to an address that opens that tab', () => {
+    for (const h of HOMES) for (const t of [...(h.tabs ?? []), ...(h.more ? [h.more] : [])]) expect(homes.hrefOfView(homes.viewOf(t.href, GROUPS)), t.title).toBe(t.href);
+  });
+
+  it('has a red dot on a page with a line at Act now or Fix soon, never for a line to watch or one that loads', () => {
+    const st = (dot: string): NavState => ({ jobs: { count: 1, dot }, access: { count: 0, dot: 'ok' } });
+    expect(['urgent', 'problem', 'watch', 'wait', 'off', 'ok'].map((dot) => homes.homeBroken({ ids: ['jobs', 'access'] }, st(dot)))).toEqual([true, true, false, false, false, false]);
   });
 
   it('is on the page with the top line, and loads nothing from another host', async () => {
@@ -99,17 +129,6 @@ describe('the menu', () => {
     const st = logic.navState(GROUPS, results, LEVELS);
     expect(st.userissues).toEqual({ count: 0, dot: 'watch' });
     expect(st.nightly).toEqual({ count: 1, dot: 'problem' });
-    // The page says which lines wait on a person (pageSummary.ts lineBucket: a choice at Watch is one too).
-    const acts = (a: { level: string; key?: string }) => a.level !== 'watch' || a.key === 'nightly-failed';
-    expect(logic.navState(GROUPS, results, LEVELS, acts).nightly).toEqual({ count: 2, dot: 'problem' });
-  });
-
-  it('gives the folded Systems line the rows of all its pages and their most urgent dot', () => {
-    const st: NavState = { jobs: { count: 2, dot: 'problem' }, database: { count: 0, dot: 'ok' }, storage: { count: 1, dot: 'watch' }, access: { count: 0, dot: 'wait' } };
-    expect(logic.navFold(['jobs', 'database', 'storage', 'access'], st, LEVELS)).toEqual({ count: 3, dot: 'problem' });
-    expect(logic.navFold(['database', 'access'], st, LEVELS)).toEqual({ count: 0, dot: 'wait' });
-    expect(logic.navFold(['database'], st, LEVELS)).toEqual({ count: 0, dot: 'ok' });
-    expect(logic.navFold(['x'], { x: { count: 0, dot: 'off' } }, LEVELS)).toEqual({ count: 0, dot: 'off' });
   });
 
   it('says a section still loads or is not connected, never OK before every part answered', () => {

@@ -68,7 +68,7 @@ Read docs/stage-map.md ("The flow runs the agents"), docs/agent-team.md, and doc
 Red only when the draft would do harm or cannot be built as it is: work goes round for ever or is lost, a change could merge with no test, people's data is in danger, two parts of the draft say different things, or one difference can mean two things and you must not guess. A choice that you do not like is no reason. A difference from a decision in docs/decisions is no reason either: the developer decides. Name that decision in the list, so the developer knows.
 
 2. With a green light, make the draft work.
-Under "Code that is necessary" is what no code does yet. Write that code, with its tests and docs. Add it to the tables of scripts/flow-code.mjs (LIMITS, RULES, LINES, TOLD, MAY_GO), and to stageNow and stageAfter (apps/admin/src/sources/stageMap.ts) when a stage is new or gone. A rule with new words that means the same as a rule in RULES gets that rule's "is" in scripts/flow.json: change nothing else in that file. When no code is necessary, change no file. Never remove a check that stops a merge with no test, and never change a test only to make it pass. You cannot change files in .github/workflows here: when the draft needs that, give a red light and say that Claude Code must build it.
+Under "Code that is necessary" is what no code does yet. Write that code, with its tests and docs. Add it to the tables of scripts/flow-code.mjs (LIMITS, RULES, LINES, TOLD, MAY_GO), and to issueWay (server/issueWay.ts) and stageAfter (apps/admin/src/sources/stageMap.ts) when a stage is new or gone. A rule with new words that means the same as a rule in RULES gets that rule's "is" in scripts/flow.json: change nothing else in that file. When no code is necessary, change no file. Never remove a check that stops a merge with no test, and never change a test only to make it pass. You cannot change files in .github/workflows here: when the draft needs that, give a red light and say that Claude Code must build it.
 You can run: npx vitest run <files>, npm run typecheck, npm run build:map, git diff, git show, git log, git grep.
 
 3. Say what happens to each issue under "Open issues", which are at the stages that change. Choose what is best for the work:
@@ -117,7 +117,7 @@ export function pullOf({ question, answer, needs, id }) {
       '## What people see', '', ...question.what.map((w) => `- ${open(w)}`), '',
       '## Claude\'s check', '', open(answer.why), '', ...answer.list.map((l) => `- ${open(l)}`), '',
       '## Code', '', answer.code ? open(answer.code) : 'None: the code reads these differences from `scripts/flow.json`.', ...(needs.length ? ['', ...needs.map((n) => `- ${open(n)}`)] : []), '',
-      'A developer pressed Apply on the ops dashboard\'s "Videos and issues map". This pull request merges only after a developer approves it there (docs/stage-map.md, "Make a draft the real process"). What happens to the open issues is on the map.', '',
+      'A developer pressed Apply on the ops dashboard\'s map of the videos and the issues. This pull request merges only after a developer approves it there (docs/stage-map.md, "Make a draft the real process"). What happens to the open issues is on the map.', '',
       `Launch ${id}`, '', '🤖 Generated with [Claude Code](https://claude.com/claude-code)'
     ].join('\n')
   };

@@ -74,6 +74,13 @@
     "phoneLanguageSub": "Ahora: {{language}}",
     "draftNote": "Las traducciones en borrador se hicieron a máquina y todavía se están revisando. Algunas palabras pueden estar mal.",
     "restarting": "Cambiando el idioma…",
+    "oldAudio": {
+      "ask": "¿Quitar de este dispositivo el audio anterior de la ayuda?",
+      "note": "La ayuda usa este audio solo cuando la app está en este idioma. Si eliges este idioma otra vez, el audio se descarga de nuevo.",
+      "remove": "Quita el audio anterior de la ayuda y luego cambia el idioma.",
+      "keep": "Conservarlo",
+      "keepHelp": "Conserva el audio anterior de la ayuda y cambia el idioma."
+    },
     "help": "Elige el idioma en que LangQuest te habla.",
     "draftBadge": "Borrador",
     "draftSub": "{{language}} · traducción en borrador",
@@ -3411,7 +3418,8 @@
       "recorded": "{{name}} grabó {{passage}}",
       "recordedBody": "Está en el registro. Pide una revisión cuando estés listo.",
       "didReview": "{{name}} hizo la {{kind}} que pediste",
-      "didReviewBody": "{{passage}} ({{language}}): está en el registro."
+      "didReviewBody": "{{passage}} ({{language}}): está en el registro.",
+      "replied": "{{name}} respondió a tu nota"
     },
     "remote": {
       "joinRequest": "Una persona pidió acceso",
@@ -3428,7 +3436,9 @@
       "kept": "Respondieron tus comentarios",
       "keptOn": "Respondieron tus comentarios: {{passage}}",
       "requestDone": "Lo que pediste está hecho",
-      "requestDoneOn": "Lo que pediste está hecho: {{passage}}"
+      "requestDoneOn": "Lo que pediste está hecho: {{passage}}",
+      "reply": "Respondieron a tu nota",
+      "replyOn": "Respondieron a tu nota: {{passage}}"
     },
     "outbox": {
       "notAccepted": "No se aceptó",
@@ -4249,7 +4259,7 @@
       "sayInstead": "Mejor dilo",
       "sayInsteadSub": "Una nota de voz en este pasaje. Tu equipo la escucha aquí.",
       "someoneElse": "Otra persona debería hacer esto",
-      "someoneElseRecord": "Pídeselo a alguien del equipo, o a alguien de fuera por WhatsApp o mensaje de texto",
+      "someoneElseRecord": "Pídeselo a alguien del equipo",
       "someoneElseCheck": "{{kind}}: pídesela a una persona, a un grupo o a alguien de fuera por WhatsApp o mensaje de texto",
       "alreadyDid": "Ya lo hicimos",
       "alreadyDidSub": "Di cuándo y cómo se hizo la {{check}}",

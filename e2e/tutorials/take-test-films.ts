@@ -20,6 +20,7 @@ import { filmName, heldFilmName, heldStillName, manifestName, readManifest, tuto
 import { CHANNELS, type ChannelLanguage } from '../../server/youtube';
 import { TUTORIALS } from './all';
 import { FRAME } from './playlists';
+import { gh, ghDid } from './release-files.mjs';
 import { linesName, readLines, sayIn, scriptNow, withKept } from './said';
 import { screenCode, stepScreens } from './screens';
 import { madeName, unusable, withTestFilm, type Made, type Release, type Status } from './test-films';
@@ -37,7 +38,6 @@ if (!languages.length) {
 }
 
 const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-const gh = (...a: string[]) => execFileSync('gh', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 const has = (commit: string, inside: string) => spawnSync('git', ['merge-base', '--is-ancestor', commit, inside], { stdio: 'ignore' }).status === 0;
 const temp = (name: string) => mkdtempSync(path.join(tmpdir(), `${name}-`));
 const json = <T>(file: string): T | null => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as T : null);
@@ -52,7 +52,7 @@ const merges = git('log', '--first-parent', '--merges', '--reverse', `--since=${
 });
 /** The run that made a fix's test film: the newest that ended, of the very commit that was merged. */
 function testRun(branch: string, head: string): number | null {
-  const runs = JSON.parse(gh('api', `repos/${REPO}/actions/workflows/tutorials.yml/runs?branch=${encodeURIComponent(branch)}&event=workflow_dispatch&per_page=20`)) as { workflow_runs: { id: number; head_sha: string; status: string; created_at: string }[] };
+  const runs = JSON.parse(gh(['api', `repos/${REPO}/actions/workflows/tutorials.yml/runs?branch=${encodeURIComponent(branch)}&event=workflow_dispatch&per_page=20`])) as { workflow_runs: { id: number; head_sha: string; status: string; created_at: string }[] };
   return runs.workflow_runs.filter((r) => r.head_sha === head && r.status === 'completed').sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.id ?? null;
 }
 const fixes = merges.flatMap((m) => {
@@ -68,7 +68,7 @@ let broken = 0;
 function takeIn(language: ChannelLanguage) {
   const tag = tutorialsTag(language);
   const from = temp('release');
-  for (const name of [manifestName(language), `status-${language}.json`, linesName(language)]) spawnSync('gh', ['release', 'download', tag, '-R', REPO, '-p', name, '-D', from], { stdio: 'ignore' });
+  for (const name of [manifestName(language), `status-${language}.json`, linesName(language)]) ghDid(['release', 'download', tag, '-R', REPO, '-p', name, '-D', from]);
   const manifest = json<unknown>(path.join(from, manifestName(language)));
   const status = json<Status>(path.join(from, `status-${language}.json`));
   if (!manifest || !status) return console.log(`${language}: its release has no films yet; the filming makes them`);
@@ -81,7 +81,7 @@ function takeIn(language: ChannelLanguage) {
     if (status.commit && has(fix.sha, status.commit)) continue;
     if (release.status.videos.some((v) => v.testFilm?.run === fix.run)) continue;
     const dir = temp('film');
-    if (spawnSync('gh', ['run', 'download', String(fix.run), '-R', REPO, '-n', `new-film-${language}`, '-D', dir], { stdio: 'ignore' }).status !== 0) continue;
+    if (!ghDid(['run', 'download', String(fix.run), '-R', REPO, '-n', `new-film-${language}`, '-D', dir])) continue;
     const made = json<Made>(path.join(dir, madeName(language)));
     const tested = json<Status>(path.join(dir, `status-${language}.json`));
     // A new line of the fix, as its test film says it: from now on the video says it that way.

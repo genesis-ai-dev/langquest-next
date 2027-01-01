@@ -161,7 +161,7 @@ function keepCard(el) {
   const c = el.closest('.icard, [data-card]'), f = c && c.querySelector('[data-fold]');
   return c ? c.dataset.card || (f ? f.dataset.fold : '') : '';
 }
-const keepDetails = (el) => keepNamed([...el.querySelectorAll('details')], (d) => { const s = d.querySelector('summary'); return keepName(keepCard(d), s ? s.textContent : ''); });
+const keepDetails = (el) => keepNamed([...el.querySelectorAll('details')], (d) => { const s = d.querySelector('summary'); return d.dataset.hold || keepName(keepCard(d), s ? s.textContent : ''); });
 const keepBoxes = (el) => keepNamed([...el.querySelectorAll('div, ol, ul, pre')], (x) => keepCard(x) + '|' + x.tagName + '|' + x.className);
 /** What the person opened in a box, and how far they scrolled its parts sideways and down. */
 function keepOf(el) {

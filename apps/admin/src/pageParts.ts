@@ -15,8 +15,14 @@ import { METERS_CSS, METERS_LOGIC, METERS_SCRIPT } from './pageMeters';
 import { HOVER_CSS, HOVER_LOGIC, HOVER_SCRIPT } from './pageHover';
 import { REF_CSS, REF_LOGIC, REF_SCRIPT } from './pageRefs';
 import { START_CSS, START_LOGIC, START_SCRIPT } from './pageStart';
-import { ICONS, MENU_SCRIPT, NAV, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
-import { DAY_CSS, DAY_LOGIC, DAY_SCRIPT } from './pageDay';
+import { WAITS_CSS, WAITS_LOGIC, WAITS_SCRIPT } from './pageWaits';
+import { IT_CSS, IT_LOGIC, IT_SCRIPT } from './pageIssueTable';
+import { NOW_CSS, NOW_LOGIC, NOW_SCRIPT } from './pageNow';
+import { SYSTEMS_CSS, SYSTEMS_LOGIC, SYSTEMS_SCRIPT } from './pageSystems';
+import { WAY_CSS, WAY_LOGIC, WAY_WORDS, WHO } from './wayWords';
+import { HOMES, HOMES_CSS, HOMES_LOGIC, HOMES_SCRIPT } from './pageHomes';
+import { ICONS, MENU_SCRIPT, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
+import { QUESTIONS_CSS, QUESTIONS_LOGIC, QUESTIONS_SCRIPT } from './pageQuestions';
 import { OVERVIEW_CSS, OVERVIEW_LOGIC, OVERVIEW_SCRIPT } from './pageOverview';
 import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
 import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
@@ -28,6 +34,7 @@ import { TEAM_EMAILS_CSS, TEAM_EMAILS_LOGIC, TEAM_EMAILS_SCRIPT } from './pageTe
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { AGENT_SESSIONS_CSS, AGENT_SESSIONS_LOGIC, AGENT_SESSIONS_SCRIPT } from './pageAgentSessions';
+import { HELP_RECORDINGS_CSS, HELP_RECORDINGS_LOGIC } from './pageHelpRecordings';
 import { IX_CSS, IX_LOGIC, IX_SCRIPT } from './pageIssueList';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
@@ -59,15 +66,15 @@ import { YT_CSS, YT_LOGIC, YT_SCRIPT } from './pageYouTubeUse';
 import { SV_CSS, SV_SCRIPT } from './pageStageVideos';
 import { VS_CSS, VS_LOGIC, VS_SCRIPT } from './pageVideoStages';
 import { WORK_CSS } from './pageWork';
-import { SM_CSS, SM_LOGIC, SM_SCRIPT, STAGES_TITLE } from './pageStageMap';
+import { SM_CSS, SM_LOGIC, SM_SCRIPT } from './pageStageMap';
 import { STAGE_MAP_VERSION } from './generated/stageMapPage';
 import { KINDS } from './alertKinds';
-import { GLANCE, METRICS } from './sources/history';
+import { METRICS } from './sources/history';
 
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, DAY_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, PICTURE_CSS, MERGE_CHECK_CSS, REPORT_CSS, TEAM_EMAILS_CSS, RESEARCH_CSS, ROADMAP_CSS, AGENT_SESSIONS_CSS, IX_CSS,
+  SHELL_CSS, HOMES_CSS, WAY_CSS, START_CSS, OVERVIEW_CSS, QUESTIONS_CSS, WAITS_CSS, IT_CSS, SYSTEMS_CSS, NOW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, PICTURE_CSS, MERGE_CHECK_CSS, REPORT_CSS, TEAM_EMAILS_CSS, RESEARCH_CSS, ROADMAP_CSS, AGENT_SESSIONS_CSS, HELP_RECORDINGS_CSS, IX_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, GROWTH_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, SCORE_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, WORK_CSS, LIVE_CSS, TRACK_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS, VS_CSS, LIMIT_CSS, PLAN_CSS, SM_CSS
@@ -93,13 +100,14 @@ export const SCRIPT_PARTS: readonly string[] = [
   VIDEO_LOGIC, SCORE_SCRIPT, VIDEO_SCRIPT,
   '',
   heading('the start page, each section\'s numbers over a range, and the detail panel (pageStart.ts)'),
-  constant('METRIC', METRICS, true), constant('GLANCE', GLANCE),
-  START_LOGIC, START_SCRIPT,
+  constant('METRIC', METRICS, true),
+  // The words for each answer of the one rule (server/issueWay.ts), before every page that reads them.
+  constant('WAY_WORDS', WAY_WORDS, true), constant('WHO', WHO), WAY_LOGIC, START_LOGIC, START_SCRIPT,
   heading('the menu and the top line (pageShell.ts), and the Overview (pageOverview.ts)'),
-  constant('NAV', NAV), constant('SHAPES', ICONS, true), constant('STAGES_TITLE', STAGES_TITLE),
-  SHELL_LOGIC, SHELL_SCRIPT, OVERVIEW_LOGIC, OVERVIEW_SCRIPT,
-  heading('your list for today, at the top of the Overview (pageDay.ts)'),
-  DAY_LOGIC, DAY_SCRIPT,
+  constant('HOMES', HOMES), constant('SHAPES', ICONS, true),
+  HOMES_LOGIC, HOMES_SCRIPT, SHELL_LOGIC, SHELL_SCRIPT, OVERVIEW_LOGIC, OVERVIEW_SCRIPT,
+  heading('your questions: one list of what waits for a person\'s answer (pageQuestions.ts)'),
+  QUESTIONS_LOGIC, QUESTIONS_SCRIPT, WAITS_LOGIC, WAITS_SCRIPT, IT_LOGIC, SYSTEMS_LOGIC, NOW_LOGIC,
   heading('the map of the videos and the issues, which a person can change (pageStageMap.ts, apps/admin/map)'),
   constant('STAGE_MAP_VERSION', STAGE_MAP_VERSION), constant('WORK_CSS', WORK_CSS), constant('SV_CSS', SV_CSS), SV_SCRIPT, SM_LOGIC, SM_SCRIPT,
   heading('each line\'s Linear issue and fix, and the lines resolved (pageFixes.ts)'),
@@ -132,6 +140,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   IX_LOGIC, IX_SCRIPT,
   heading('the page Agent sessions: each session of the agents that use the app (pageAgentSessions.ts)'),
   AGENT_SESSIONS_LOGIC, AGENT_SESSIONS_SCRIPT,
+  heading('the page Help recordings: the weekly job that records help mode\'s new words (pageHelpRecordings.ts)'),
+  HELP_RECORDINGS_LOGIC,
   heading('each line as a card on its section\'s page, and the way from the Overview to it (pageCards.ts)'),
   CARD_LOGIC, CARD_SCRIPT,
   heading('Ask Claude on every card and page (pageAsk.ts)'),
@@ -145,6 +155,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   SUMMARY_LOGIC, SUMMARY_SCRIPT,
   heading('the blocks of their own some pages show in their summary (pageBlocks.ts)'),
   BLOCKS_LOGIC, BLOCKS_SCRIPT,
+  heading('the pages made from more than one section: the list of the issues, the systems and Claude\'s work (pageIssueTable.ts, pageSystems.ts, pageNow.ts)'),
+  IT_SCRIPT, SYSTEMS_SCRIPT, NOW_SCRIPT,
   LISTS_LOGIC, CODE_LOGIC, EXPO_LOGIC, METERS_LOGIC,
   LISTS_SCRIPT, CODE_SCRIPT, EXPO_SCRIPT, METERS_SCRIPT,
   heading('the Uploads page: recordings and files from every organization and language (pageUploads.ts)'),

@@ -57,13 +57,27 @@ function quoteOf(text, n) {
   const w = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   return w.length <= n ? w.join(' ') : w.slice(0, n).join(' ').replace(/[,.;:]$/, '') + '…';
 }
+/** The time when a fix merges by itself (pageIssues.ts issueWay later), in the viewer's clock: ['tomorrow', '9:00 PM'], or null when it is over and the next run of the watch merges it. */
+function mergesDay(iso, now) {
+  const t = now || Date.now(), d = new Date(iso), next = new Date(t);
+  next.setDate(next.getDate() + 1);
+  if (!(d.getTime() > t)) return null;
+  const day = d.toDateString() === new Date(t).toDateString() ? 'today' : d.toDateString() === next.toDateString() ? 'tomorrow' : dayOf(iso);
+  return [day, d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })];
+}
+/** The same inside a sentence: "merges tomorrow at 9:00 PM". */
+function mergesSaid(iso, now) {
+  const w = mergesDay(iso, now);
+  return 'merges ' + (w ? (/^to/.test(w[0]) ? '' : 'on ') + w[0] + ' at ' + w[1] : 'at the next run of the watch');
+}
+/** The button that keeps such a pull request until a person says yes. */
+const STOP_ASK = { label: 'Stop it', text: 'Stop it. Wait for my yes.' };
 /** A day in the viewer's clock, as "Dec 15". */
 const dayOf = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
 
 /**
- * What to do, for a user issue's card: one action for the reader, or "Nothing" and who acts. From what is true now:
- * the issue's way (pageIssues.ts issueWay), its pull request (with its draft and conflict state, sources/fixes.ts),
- * the team's record and the messages to Claude. Never a guess: LAN-295's card said "The draft fix merges when its
+ * What to do, for a user issue's card: one action for the reader, or "Nothing" and who acts. Who acts is the one rule's
+ * (way.why, server/issueWay.ts); its pull request, the team's record and the messages to Claude say what the action is. Never a guess: LAN-295's card said "The draft fix merges when its
  * checks pass" while pull request 1152 was a draft with a conflict, and nothing would merge it.
  *
  * When the action is a message with known words to Claude, ask holds them: { label, text }. The card shows a button
@@ -97,38 +111,53 @@ function issueNext(o) {
   if (again) return said('Nothing. Claude tries again ' + again.sub + '.');
   const waits = dots.find((d) => d.key === 'claude' && d.state === 'wait' && d.words === 'Waits for Claude');
   if (waits) return said('Nothing. Claude reads your message ' + waits.sub + '.');
-  if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return said('Nothing. Claude works on your message now.');
+  if (toldNow(o.notes)) return said('Nothing. Claude works on your message now.');
   if (way.tab === 'closed') return said('Nothing. ' + issue + ' is closed.');
   if (way.back) return said('Nothing. Claude looks at it again at the next run of the watch.');
+  if (way.why === 'again') return said('Nothing. The daily check found something in this repair, and Claude writes it again now. Then the new one comes back.');
   // A change Claude offered in its last answer and waits to make (pageIssues.ts offerOf), unless a proven fix is ready to merge
   // (LAN-551, 2026-12-27: the card asked to write a fix again that Claude had offered to close as not needed).
   if (way.tab === 'you' && o.offer && !(n && o.canMerge && o.proven !== false)) return said('Claude offers this: ' + firstSaid(o.offer) + ' Tap Make this change.', { label: 'Make this change', text: ('Make this change: ' + o.offer).slice(0, 2000) });
   // An admin does not edit code, and Claude writes the fix again on today's code (docs/card-words.md: never ask a
   // person to do a step Claude can do). LAN-562: the line said "Fix the conflict", a step only a developer can do.
-  if (n && pr.state === 'open' && pr.conflict) return said('Pull request ' + n + ' no longer fits the newest code. Tap Write the fix again.',
+  if (way.over) { const next = overNext(way.over, o.issue); return said(next.todo, next.ask); }
+  if (way.why === 'repairs') return said('Nothing. Pull request ' + n + ' cannot merge now. Claude repairs it at the next run of the watch.');
+  if (way.tab === 'you' && n && pr.conflict) return said('Pull request ' + n + ' no longer fits the newest code. Tap Write the fix again.',
     { label: 'Write the fix again', text: 'Write the fix again on the newest code. Pull request ' + n + ' no longer fits it.' });
+  // It merges by itself after a time: nobody has to act, so there is no short, and the button is there for who wants to.
+  if (way.why === 'day' && n) return { todo: 'Nothing. Pull request ' + n + ' ' + (way.later ? mergesSaid(way.later, o.now) : 'merges by itself') + '. Tap Stop it to keep it.', ask: STOP_ASK, later: true };
   if (way.tab === 'claude' && n) return said('Nothing. Pull request ' + n + ' merges by itself when its checks pass.');
   if (way.tab === 'merged') return said('Nothing. The fix is merged and goes live by itself.');
+  // The merge is done, and nothing goes on by itself: Claude can find why only when a person asks.
+  if (way.why === 'outage') return said('The fix merged and did not go live. Tap Repair it.', { label: 'Repair it', text: 'The last fix did not go live: its deploy failed. Find why, and repair it.' });
   if (way.tab === 'you' && n) {
     if (fix && fix.reason === 'checks') return said('Read the failed check of pull request ' + n + ', or tap Fix the checks.', fixChecks('check'));
     // Caleb Koster, 2026-12-16: "The cause and the solution always need to be proven". An unproven fix never asks a
     // person to merge it: Claude proves it first (a plan going), or the card asks Claude to.
-    if (o.proven === false) return planGoing(fix) ? said('Nothing. Claude proves the cause and the fix first.') : said('Tap Prove the cause and the fix.', proveAsk(n));
+    if (o.proven === false) return said('Tap Prove the cause and the fix.', proveAsk(n));
     if (o.canMerge) return said('Tap Merge pull request ' + n + ', or read it first.', null, 'merge pull request ' + n);
     return said('Read pull request ' + n + ', then merge it.', null, 'read pull request ' + n);
   }
-  if (way.tab === 'nofix' && writesAgain(fix)) return said('Nothing. Claude writes the fix again when its turn comes.');
-  if (way.tab === 'nofix' && planGoing(fix)) return said('Nothing. Claude proves the cause first, then writes the fix.');
+  if (way.why === 'told') return said('Nothing. Claude works on your message now.');
+  if (way.why === 'working') return said('Nothing. Claude works on it now.');
+  if (way.why === 'writesAgain') return said('Nothing. Claude writes the fix again when its turn comes.');
+  if (way.why === 'plan') return said('Nothing. Claude proves the cause first, then writes the fix.');
+  if (way.why === 'video') return said('Answer on its card, on Tutorial videos.', null, 'answer on Tutorial videos');
+  if (way.why === 'noAnswer') return said('Claude started and gave no answer. Tap Try again.', { label: 'Try again', text: 'Try again: your last run ended with no answer. Find the cause, prove it, and write the fix.' });
   // Claude's question comes before its tries: LAN-330 (2026-12-27) had both, and only the person's choice moves it.
   const ways = fix && fix.reason === 'decision' ? waysOf(fix.why) : [];
   if (way.tab === 'you' && ways.length) return { todo: 'Choose a way, or write your own answer in the box below.' + ways.map((w, i) => '\n' + (i + 1) + '. ' + w).join(''), ask: null, short: 'choose a way',
     ways: ways.map((w, i) => ({ label: 'Way ' + (i + 1), text: ('Do way ' + (i + 1) + ': ' + w).slice(0, 2000) })) };
   if (way.tab === 'you' && fix && fix.reason === 'decision') return said('Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.'), null, 'choose a way');
+  if (way.why === 'choice') return said('Choose a way, in the box below.', null, 'choose a way');
   const quiet = way.gone ? 'The problem does not show now. Close ' + issue + ', or tell' : 'Tell';
-  if (planStopped(fix)) return said('Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. ' + quiet + ' Claude what to try next, in the box below.', null, way.gone ? 'close it or tell Claude' : 'tell Claude what to try');
+  if (way.tab === 'you' && planStopped(fix)) return said('Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. ' + quiet + ' Claude what to try next, in the box below.', null, way.gone ? 'close it or tell Claude' : 'tell Claude what to try');
+  if (way.why === 'developer') return said('Nothing. A developer works on it.');
+  // No agent takes it by itself, so the button is there for who wants to start it. Nobody has to: no short.
+  if (way.why === 'new') return { todo: 'No agent takes ' + issue + ' by itself. To start it, tap Start Claude.', ask: { label: 'Start Claude', text: 'Work on this issue: find the cause, prove it, and write the fix.' } };
   if (way.tab === 'nofix' && way.gone) return said('Nothing. The problem does not show now. Claude looks for its cause when its turn comes.');
-  if (way.tab === 'nofix') return said('Nothing. Claude looks at it at the next run of the watch.');
-  if (way.tab === 'open') return said('Nothing yet. The page reads the pull requests.');
+  if (way.tab === 'nofix') return said('Nothing. Claude takes it when its turn comes.');
+  if (way.tab === 'open') return said('Nothing yet. The page could not read who acts next.');
   if (fix && fix.reason === 'not_a_bug') return said('Close ' + issue + ' if you agree that it is not a bug. If not, tell Claude why.', null, 'close it if you agree');
   return said(quiet + ' Claude what to do next, in the box below.', null, way.gone ? 'close it or tell Claude' : 'tell Claude what to do');
 }

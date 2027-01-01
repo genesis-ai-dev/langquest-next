@@ -7,7 +7,7 @@
  * bytes, ago, api, short, results, SECTIONS, PART_TITLE, LEVEL, LEVELS,
  * setOpen, annotate), like pageOps.ts. Everything shown is escaped.
  *
- * Three views, by the address's hash: '' the Overview, '#g/<section>' one
+ * Three views, by the address's hash: '' the Overview, '#g/questions/<id>' the Overview at one question, '#g/<section>' one
  * section with its pictures and every table it had, '#all' every section on
  * one page as before. Nothing the page showed before goes away: a section's
  * own page and All hold every table.
@@ -137,56 +137,24 @@ function storeWaits(pipeline) {
 }
 
 /**
- * Problems the watch filed in Linear that are still open, each with what is
- * verified about it ('state'), so a row says only what is true
- * (docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md):
- *   working   a run handed it to the fix jobs less than CLAUDE_HOURS ago and
- *             no record came back since, or a run works on an admin's
- *             instruction on it (a note in state working)
- *   merging   the agent team's pull request merges without a person
- *   review    the team's draft pull request waits for a developer to read it
- *   proving   the cause is not proven yet, and Claude carries out its plan to prove it (docs/agent-team.md
- *             "When the cause is not proven yet"); its why is what Claude does next
- *   stopped   the team looked and changed nothing; a developer decides
- *   noanswer  a run handed it over more than CLAUDE_HOURS ago and no record came back
- *   person    a developer has it In Progress or In Review in Linear: Claude leaves it
- *   queued    Claude never tried it: a later run takes it, the oldest first
- *             (ops_user_issue_untried, scripts/user-issues-fix.mjs untriedToTake)
+ * The problems the watch filed that are still open, for the Overview: each with where it is, as the server's one rule
+ * says (state is the rule's own word, i.way.why of server/issueWay.ts; wayWords.ts has its sentence and says if it is
+ * on its way or for a person to decide), so a row says only what is true
+ * (docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md). A message that a run works on now is 'working',
+ * and one sent a moment ago is 'told', before the rule has read it. why: what Claude does next, or what it wrote;
+ * nextAt: when it goes on by itself.
  */
-const CLAUDE_HOURS = 2;
-function claudeWork(userissues, now) {
+function claudeWork(userissues) {
   const notes = (userissues && userissues.notes) || {}, fixes = (userissues && userissues.fixes) || {}, tries = (userissues && userissues.tries) || {};
-  const at = now || Date.now(), seen = new Set();
-  return ((userissues && userissues.issues) || []).filter((i) => i.verdict === 'filed' && !i.closedAt && !i.fixedAt && !(i.issue && seen.has(i.issue)) && (seen.add(i.issue), true)).map((i) => {
-    const fix = i.issue ? fixes[i.issue] || null : null;
-    const tried = i.issue && tries[i.issue] ? Date.parse(tries[i.issue]) : NaN;
-    // Handed over after the newest record (or with none): its answer has not come back yet.
-    const after = Number.isFinite(tried) && !(fix && Date.parse(fix.at) >= tried);
-    const working = (i.issue && notes[i.issue] || []).some((n) => n.state === 'working') || (after && at - tried < CLAUDE_HOURS * 3600e3);
-    const state = working ? 'working'
-      : after && !fix ? 'noanswer'
-      : fix && fix.pr ? (fix.decision === 'merge' ? 'merging' : 'review')
-      // A plan at its last try stopped (pageIssues.ts planStopped): it waits for a new fact or a person, so a developer decides.
-      : fix && fix.plan && fix.plan.next && !((Number(fix.plan.tries) || 1) >= 3) ? 'proving'
-      : fix ? 'stopped'
-      : /^In (Progress|Review)$/.test(i.state || '') ? 'person'
-      : 'queued';
-    return { ...i, linear: i.state || null, state, pr: fix && fix.pr ? fix.pr : null, why: state === 'proving' ? 'Next: ' + fix.plan.next : fix && fix.why ? fix.why : null, startedAt: Number.isFinite(tried) ? new Date(tried).toISOString() : null, nextAt: state === 'proving' ? fix.plan.nextAt || null : null };
+  const seen = new Set();
+  return ((userissues && userissues.issues) || []).filter((i) => i.verdict === 'filed' && i.issue && !(i.way ? i.way.who === 'done' : i.closedAt) && !i.fixedAt && !seen.has(i.issue) && (seen.add(i.issue), true)).map((i) => {
+    const fix = fixes[i.issue] || null, way = i.way || null, tried = Date.parse(tries[i.issue] || '');
+    const has = (state) => (notes[i.issue] || []).some((n) => !n.claude && n.state === state);
+    const state = has('working') ? 'working' : has('waiting') ? 'told' : way ? way.why : '';
+    return { ...i, linear: i.state || null, state, pr: (way && way.pr) || null, why: state === 'plan' && fix && fix.plan ? 'Next: ' + fix.plan.next : fix && fix.why ? fix.why : null,
+      startedAt: Number.isFinite(tried) ? new Date(tried).toISOString() : null, nextAt: way && way.at ? new Date(way.at * 1000).toISOString() : null };
   });
 }
-/** Where each of claudeWork's states goes on the Overview: on its way, or a choice for a developer. */
-const CLAUDE_GROUP = { proving: 'way', working: 'way', merging: 'way', person: 'way', queued: 'way', review: 'decide', stopped: 'decide', noanswer: 'decide' };
-/** What an Overview row says about one of claudeWork's issues. */
-const CLAUDE_WORK = {
-  working: 'Claude works on it now.',
-  merging: 'Claude wrote a fix. It merges when its checks pass.',
-  review: 'Claude wrote a fix. It waits for you to read it.',
-  proving: 'Claude proves the cause first, then writes the fix.',
-  stopped: 'Claude tried and stopped.',
-  noanswer: 'Claude started and gave no answer.',
-  person: 'A developer works on it.',
-  queued: 'Claude has not tried it yet.'
-};
 /** The issues Claude never tried, in the order the runs take them: the oldest first. */
 function claudeQueue(work) {
   return work.filter((i) => i.state === 'queued').sort((a, b) => String(a.firstAt || '').localeCompare(String(b.firstAt || '')) || String(a.issue).localeCompare(String(b.issue)));
@@ -201,7 +169,8 @@ function whyInOrder(o) {
 }
 /**
  * The issues that wait for Claude, in the order the runs take them (docs/agent-team.md "Which issue Claude
- * takes first", ops_user_issue_order): Linear's priority, then people, kinds, places, times and the oldest.
+ * takes first", mostUrgentFirst in scripts/user-issues-fix.mjs): the priority, then the place
+ * ops_user_issue_order gave it (what a person sent goes first among issues of the same priority).
  * Each has its place, how many wait, and why (whyFirst). Before the order's migration is there, the issues
  * never tried, the oldest first, with no why.
  */
@@ -209,12 +178,14 @@ function claudeLine(userissues, work) {
   const order = userissues && Array.isArray(userissues.order) ? userissues.order : null;
   if (!order) return claudeQueue(work).map((i, n, all) => ({ ...i, place: n + 1, of: all.length, whyFirst: null }));
   const byIssue = new Map(work.map((w) => [w.issue, w]));
-  return order.filter((o) => o && o.issue && (!byIssue.has(o.issue) || ['queued', 'proving'].includes(byIssue.get(o.issue).state)))
+  const urgency = (o) => [1, 2, 4].includes(o.priority) ? o.priority : 3;
+  return order.filter((o) => o && o.issue && (!byIssue.has(o.issue) || ['queued', 'plan', 'writesAgain'].includes(byIssue.get(o.issue).state)))
+    .sort((a, b) => urgency(a) - urgency(b))
     .map((o, n, all) => ({ ...(byIssue.get(o.issue) || { issue: o.issue }), from: o.from, place: n + 1, of: all.length, whyFirst: whyInOrder(o) }));
 }
 /** At most this many issues get a fix in one run (scripts/user-issues-fix.mjs FIX_MAX). */
 const FIX_ROOM = ${FLOW_LIMITS.issues};
-/** When the watch's schedule next starts it: every 15 minutes (.github/workflows/user-issues.yml). GitHub often starts it some minutes late. */
+/** When the watch starts at the latest for what waits: at the quarter of an hour (apps/web/worker/agentStarts.ts). */
 function nextRunAt(now) { return Math.floor(now / 900e3) * 900e3 + 900e3; }
 
 /** A series' values as one number for the whole range: a count adds up, a level is its latest value. */
@@ -294,13 +265,12 @@ function bucketEnd(buckets, i, step) {
 export const START_SCRIPT = String.raw`
 const RANGE_NAMES = { '24h': '24 h', '14d': '14 days', '90d': '90 days', '1y': '1 year', all: 'All' };
 const RANGE_KEY = 'lq-ops-range';
-let glanceData = null;
 const histories = {};
 function savedRange() { try { const r = localStorage.getItem(RANGE_KEY); return r && RANGE_NAMES[r] ? r : '14d'; } catch { return '14d'; } }
 let range = savedRange();
 
 // ---- the views -----------------------------------------------------------------------------
-/** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#systems' the Systems pages as rows, '#map' the Map, '#stages' the map of the videos and the issues (pageStageMap.ts); '#all', every section, has no menu line now. */
+/** '' the Overview, '#g/questions/<id>' the Overview at one question, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#claude' what Claude does now (pageNow.ts), '#systems' the systems as a table, '#map' the Map, '#stages' the map of the videos and the issues (pageStageMap.ts); '#all', every section, has no menu line. */
 function view() { return viewOf(location.hash, SECTIONS); }
 function route() {
   // A new page shows its lists in their own order, from its top (pageHold.ts).
@@ -312,7 +282,9 @@ function route() {
   $('grid').hidden = !sections;
   $('fold').hidden = v.name !== 'fold';
   $('mapv').hidden = v.name !== 'map';
+  $('nowv').hidden = v.name !== 'claude';
   stagesRoute(v);
+  waitsRoute(v);
   $('sum').hidden = v.name !== 'group';
   if ($('ask-panel') && !$('ask-panel').hidden) closeAskTop();
   $('expand-all').hidden = v.name !== 'all'; $('collapse-all').hidden = v.name !== 'all';
@@ -322,10 +294,11 @@ function route() {
   for (const s of SECTIONS) {
     const card = $('card-' + s.id);
     if (!card) continue;
-    card.hidden = v.name === 'group' && s.id !== v.id;
+    const here = v.name === 'group' && pageIds(v.id).includes(s.id);
+    card.hidden = v.name === 'group' && (!here || Boolean(v.part) || (leadPart(v) && s.parts.length === 1));
     const hist = $('hist-' + s.id);
     if (hist) hist.hidden = v.name !== 'group';
-    if (v.name === 'group' && s.id === v.id) setOpen(s.id, detailsOpen(s.id));
+    if (here) setOpen(s.id, detailsOpen(s.id));
     else if (v.name === 'all') applyOpen(s.id);
     // A section's lines' cards lead its own page's summary, and its parts on All sections (pageSummary.ts).
     if (s.parts.length) drawBody(s);
@@ -334,7 +307,7 @@ function route() {
   if (v.name === 'start' || v.name === 'map') renderStart();
   if (v.name !== 'group') window.scrollTo(0, 0);
   // The page's 14 days of numbers are asked for now, ahead of the parts' answers, not a frame later (drawSummary).
-  if (v.name === 'group') { for (const p of partsWithNumbers(v.id)) sumHistory(p); renderHist(v.id); window.scrollTo(0, 0); wantCard = v.card || null; if (!wantCard) markedCard = null; focusCard(); }
+  if (v.name === 'group') { for (const id of pageIds(v.id)) { for (const p of partsWithNumbers(id)) sumHistory(p); renderHist(id); } window.scrollTo(0, 0); wantCard = v.card || null; if (!wantCard) markedCard = null; focusCard(); }
   else markedCard = null;
   if (v.name !== 'group') closeDetail();
   // The line of merges on top of the Releases page (pageReleaseLineDraw.ts).
@@ -345,41 +318,6 @@ window.addEventListener('hashchange', route);
 // ---- the start page -------------------------------------------------------------------------
 const titleOf = (id) => (SECTIONS.find((s) => s.id === id) || {}).title || id;
 const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';
-
-/** A small picture of a section's number over the last 14 days: bars for a count, a line for a level. say has each day and the number's name and format, for the pointer (pageHover.ts). */
-function miniSvg(values, agg, w, h, say) {
-  const v = (values || []).map((x) => x === null || x === undefined ? null : Number(x));
-  const max = Math.max(0, ...v.filter((x) => x !== null));
-  if (!v.length) return '';
-  const n = v.length, bw = w / n;
-  const hv = say ? hvAttr(0, bw, say.heads, [['', say.name, v.map(say.fmt)]], 0, h) : '';
-  if (agg === 'max') {
-    const pts = v.map((x, i) => x === null ? null : [(i + 0.5) * bw, h - 2 - (max ? (x / max) * (h - 6) : 0)]).filter(Boolean);
-    if (!pts.length) return '';
-    const line = pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-    return '<svg class="mini" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-hidden="true"' + hv + '><polygon class="ar" points="' + pts[0][0].toFixed(1) + ',' + h + ' ' + line + ' ' + pts[pts.length - 1][0].toFixed(1) + ',' + h + '"/><polyline class="ln" points="' + line + '"/></svg>';
-  }
-  return '<svg class="mini" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-hidden="true"' + hv + '><line class="base" x1="0" x2="' + w + '" y1="' + (h - 0.5) + '" y2="' + (h - 0.5) + '"/>' +
-    v.map((x, i) => {
-      const bh = x === null ? 0 : max ? Math.max(2, (x / max) * (h - 2)) : 2;
-      return '<rect class="b' + (x === null ? ' n' : x === 0 ? ' z' : '') + '" x="' + (i * bw + 1).toFixed(1) + '" y="' + (h - bh).toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + bh.toFixed(1) + '"/>';
-    }).join('') + '</svg>';
-}
-
-/** A section's 14-day picture and what it says, from /ops/api/glance. */
-function glanceOf(groupId) {
-  const want = GLANCE[groupId];
-  if (!want || !glanceData) return null;
-  const s = (glanceData.series || []).find((x) => x.part === want.part && x.metric === want.metric);
-  if (!s) return null;
-  const m = (METRIC[s.part] || {})[s.metric] || { label: s.metric };
-  const total = rangeTotal(s.agg, s.values);
-  const fmt = (x) => x === null ? '–' : m.unit === 'bytes' ? bytes(x) : m.unit === 'ms' ? ms(x) : num(x);
-  const said = s.agg === 'max' ? m.label + ': ' + fmt(total) + ' today' : m.label + ': ' + fmt(total) + ' in 14 days';
-  return { s, said, say: { heads: (glanceData.buckets || []).map((b) => bucketLabel(b, 'day') + ' UTC'), name: m.label, fmt } };
-}
-
-const whereOf = (c) => titleOf(c.group) + (c.part && PART_TITLE[c.part] && c.part !== c.group ? ' · ' + PART_TITLE[c.part] : '');
 
 // ---- a section's numbers over a range -------------------------------------------------------
 const partsWithNumbers = (groupId) => (SECTIONS.find((s) => s.id === groupId) || { parts: [] }).parts.filter((p) => METRIC[p]);
@@ -407,8 +345,7 @@ function renderHist(groupId) {
 function refreshCharts() {
   for (const k of Object.keys(histories)) delete histories[k];
   const v = view();
-  if (v.name === 'group') for (const p of partsWithNumbers(v.id)) if ($('charts-' + p)) loadHistory(p, range).then((hst) => drawPart(p, hst), () => {});
-  for (const p of Object.keys(dayPics)) if (dayPics[p]) loadHistory(p, '24h').then((h) => { dayPics[p] = h; renderStart(); }, () => {});
+  if (v.name === 'group') for (const p of pageIds(v.id).flatMap(partsWithNumbers)) if ($('charts-' + p)) loadHistory(p, range).then((hst) => drawPart(p, hst), () => {});
   // The summaries' 14 days (pageSummary.ts): each old answer stays until its new one comes.
   for (const p of sumAsked) sumHistory(p, true);
 }
@@ -484,18 +421,6 @@ function squaresBox(part, hst, r, max, alert, only) {
     '<div class="sqrow"><span></span><div class="ax"><span>' + esc(bucketLabel(hst.buckets[0], hst.step)) + '</span><span>' + esc(bucketLabel(hst.buckets[hst.buckets.length - 1], hst.step)) + ' UTC</span></div></div></div>' +
     (rows.length > shown.length ? '<p class="muted">' + num(rows.length - shown.length) + ' more ' + esc(sq.many) + ' in ' + esc(PART_TITLE[part] || part) + '.</p>' : '') +
     '<div class="sqleg">' + states.map((c) => '<span><i class="' + c + '"></i>' + esc(sqSaid(c)) + '</span>').join('') + '</div></div>';
-}
-
-/** The last 24 hours of a part's runs as squares, for its card on the start page; '' when they cannot be read. */
-const dayPics = {};
-function squarePic(part, alert) {
-  const hst = dayPics[part];
-  if (hst === undefined) {
-    dayPics[part] = null;
-    loadHistory(part, '24h').then((h) => { dayPics[part] = h; renderStart(); }, () => { dayPics[part] = false; renderStart(); });
-  }
-  if (hst === null || hst === undefined) return skel('chart');
-  return hst ? squaresBox(part, hst, '24h', 6, alert) : '';
 }
 
 function drawPart(part, hst) {

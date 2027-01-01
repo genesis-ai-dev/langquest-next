@@ -74,7 +74,7 @@ describe('the research report', () => {
 });
 
 describe('what the Worker takes from the research', () => {
-  const base = { sha: 'a'.repeat(40), runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/12', looked: [], grew: [], states: [] };
+  const base = { sha: 'a'.repeat(40), runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/12', looked: [], grew: [] };
   const sent = (over: Record<string, unknown> = {}) => ({ ...item(), steps: null, issue: 'LAN-50', issueUrl: 'https://linear.app/frontierrandd/issue/LAN-50/x', ...over });
 
   it('takes a checked item and the issues handed to the fix team', () => {

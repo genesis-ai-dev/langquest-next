@@ -6,10 +6,12 @@ import {
   allCommits,
   askedChanges,
   deploying,
+  fixedByPulls,
   isRevert,
   issueIds,
   lanesFor,
   mayMove,
+  mergedPulls,
   progress,
   reportLane,
   makeAsked,
@@ -54,6 +56,11 @@ describe('issue ids in commit messages', () => {
 
   it('ignores another team, so the older app’s LQ ids never move this board', () => {
     expect(issueIds('LQ-49 and LAN-7, also XLAN-9')).toEqual(['LAN-7']);
+  });
+
+  it('leaves an issue open that the work is only a part of', () => {
+    expect(issueIds('Send less at once\n\nPart of LAN-12 and LAN-13. Fixes LAN-14.')).toEqual(['LAN-14']);
+    expect(issueIds('Part of LAN-12, LAN-13, and LAN-15\nLAN-16')).toEqual(['LAN-16']);
   });
 
   it('knows a revert, which must not read as shipped work', () => {
@@ -212,6 +219,42 @@ describe('a push, lane by lane', () => {
     await expect(
       deploying(api, [{ sha: SHA, message: 'Typo (LAN-999)' }], ['apps/mobile/src/a.ts'])
     ).resolves.toEqual(['LAN-999 not found']);
+  });
+});
+
+describe('what a merged pull request says it fixes', () => {
+  const commits = [
+    { sha: 'a', message: 'Keep what was read' },
+    { sha: 'b', message: 'Merge pull request #1784 from genesis-ai-dev/claude/one\n\nA title' },
+    { sha: 'c', message: 'Another way to merge (#1785)\n\nIts text' },
+    { sha: 'd', message: 'Speaks of (#12) in its title and goes on' }
+  ];
+
+  it('finds the pull requests of a push', () => {
+    expect(mergedPulls(commits)).toEqual([1784, 1785]);
+  });
+
+  it('moves an issue that only the text of its pull request names (LAN-537, LAN-746)', async () => {
+    const pulls: Record<number, { title: string; body: string | null; head: { ref: string } }> = {
+      1: { title: 'Steps 1 and 4', body: 'Fixes LAN-746: nothing was kept.\n\nPart of LAN-7. As LAN-8 did.', head: { ref: 'claude/x' } },
+      2: { title: 'A pencil', body: null, head: { ref: 'user-issue/lan-9' } },
+      3: { title: 'Revert "A pencil (LAN-9)"', body: 'Reverts #2', head: { ref: 'revert-2-user-issue/lan-10' } }
+    };
+    const fixed = await fixedByPulls([1, 2, 3], async (n: number) => pulls[n]);
+    expect(fixed).toEqual(['LAN-746', 'LAN-9']);
+    const api = fakeLinear([issue('LAN-746', 'Backlog'), issue('LAN-9')]);
+    await deploying(api, [{ sha: SHA, message: 'Merge pull request #1 from genesis-ai-dev/claude/x' }], ['apps/admin/src/a.ts'], fixed);
+    expect(api.moves).toEqual(['LAN-746:Live', 'LAN-9:Live']);
+  });
+
+  it('goes on without one that GitHub does not give', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await expect(fixedByPulls([1, 2], async (n: number) => {
+      if (n === 1) throw new Error('HTTP 502');
+      return { title: 'LAN-4', body: null, head: { ref: 'x' } };
+    })).resolves.toEqual(['LAN-4']);
+    expect(log.mock.calls.join()).toContain('Pull request 1 was not read (HTTP 502)');
+    log.mockRestore();
   });
 });
 

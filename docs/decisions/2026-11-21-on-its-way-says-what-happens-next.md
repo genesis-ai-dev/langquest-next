@@ -42,3 +42,12 @@ Reverse if: the old issues use too much of the Frontier Claude plan, or most
 tries of old issues end in no fix (then hand them over only on an admin's
 instruction); or a person must see every open issue in one list (then show
 them on User issues, not under On its way).
+
+Amended (2026-12-31, Caleb Koster): the page's own rule for who acts next (`claudeWork`'s states and
+`CLAUDE_GROUP`) is gone. The one rule says it (`server/issueWay.ts`,
+`docs/decisions/2026-12-31-one-list-and-one-rule-for-the-dashboard.md`), so an issue waits on a person here
+exactly when each other page says so.
+
+Amended (2026-12-31, Caleb Koster): On its way is now Next, beside Urgent problems. It still
+shows only what moves without a person, in time order
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

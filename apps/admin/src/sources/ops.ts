@@ -4,6 +4,7 @@ import { isMissing, type Query } from '../db';
 import { failed, many, ok, off, type Alert, type Section } from '../section';
 import { isEmailKind, type EmailKind } from '../../../../server/teamEmails';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
+import { answersOf, orderAgainstRule, waysOf, type IssueFacts, type Ways, type Why } from '../../../../server/issueWay';
 import type { Growth } from './growth';
 import type { FeedbackInput, Suggestion } from '../../../../server/tutorialFeedback';
 import { shapeProblems, type CardPicture } from '../../../../scripts/card-picture.mjs';
@@ -437,6 +438,8 @@ interface Push {
   /** Waiting for a recipient with no push token: never pushed, only in their Inbox (migration 20261023160000). Absent before it. */
   inboxOnly?: number;
   errors24h: { code: string; n: number }[]; tokens: number; membersWithoutToken: number;
+  /** When notifications last went, last arrived on a phone and last failed, and how many failed since. Absent before migration 20261231200000_dashboard_numbers.sql. */
+  sends?: { lastSentAt: string | null; lastArrivedAt: string | null; lastFailedAt: string | null; failedSince: number };
   runs: Record<string, number>;
 }
 interface Integrations {
@@ -685,6 +688,9 @@ interface TutorialsRow {
   published: { language: string; videos: number; latestAt: string }[];
 }
 
+/** One film of the upload order (diag.ops_tutorial_queue); `place` is null when it uses no upload, as a viewer sees no difference. */
+export interface UploadPlace { tutorial: string; language: string; sha256: string; place: number | null }
+
 /** Every channel in CHANNELS's order with what the database knows of each. */
 export function tutorialsOf(row: TutorialsRow): Tutorials {
   const languages = Object.keys(CHANNELS) as ChannelLanguage[];
@@ -703,14 +709,25 @@ export function tutorialsOf(row: TutorialsRow): Tutorials {
 
 /** Codes that mean a channel must be connected again before its videos can go up. */
 const RECONNECT = /^youtube_(invalid_grant|not_connected|unauthorized|forbidden)/;
+/** YouTube's limit for the day ended the upload: the film waits its turn, and nothing is wrong with it. */
+const DAY_ENDED = /^youtube_(quotaExceeded|dailyLimitExceeded|uploadLimitExceeded)/;
 /**
- * A chosen video still not up after this long, on a channel that put none up
- * in that time, is stuck. YouTube lets a channel put up only so many a day, so
- * a long queue that moves is not.
+ * A chosen video still not up after this long is stuck when its channel put
+ * none up in that time and it should have had its turn: the job put nothing up
+ * on any channel, its own upload failed, or YouTube has no film of it, which
+ * goes first.
  */
 const PUBLISH_DUE_HOURS = 30;
+/**
+ * A new version of a video that is up waits its turn by its score, which goes
+ * by the channel's views, so a channel with few views is passed over for days
+ * (docs/decisions/2026-12-28-the-upload-order-is-a-score.md). It is stuck once
+ * its channel has put none up for this long: that decision's "Reverse if" is a
+ * channel with no upload for weeks.
+ */
+const QUIET_CHANNEL_DAYS = 14;
 
-export function tutorialAlerts(t: Tutorials, now = Date.now()): Alert[] {
+export function tutorialAlerts(t: Tutorials, order: UploadPlace[], now = Date.now()): Alert[] {
   const out: Alert[] = [];
   const ready = t.waiting.filter((w) => !w.chosenAt).length;
   if (ready) out.push({ level: 'watch', key: 'videos-ready', ...many(ready), text: `${plural(ready, 'tutorial video')} ready to publish (Tutorial videos).` });
@@ -720,15 +737,22 @@ export function tutorialAlerts(t: Tutorials, now = Date.now()): Alert[] {
   ])];
   if (reconnect.length) out.push({ level: 'problem', key: 'youtube-refused', ...many(reconnect.length), text: `YouTube refused the ${reconnect.join(', ')} ${reconnect.length === 1 ? 'channel' : 'channels'}: connect again (Tutorial videos).` });
   const due = PUBLISH_DUE_HOURS * 3_600_000;
-  const moving = new Set(t.channels.filter((c) => c.latestAt && now - Date.parse(c.latestAt) <= due).map((c) => c.language as string));
-  const stuck = t.waiting.filter((w) => w.chosenAt && !(w.failed && RECONNECT.test(w.failed)) && now - Date.parse(w.chosenAt) > due && !moving.has(w.language)).length;
+  const latest = new Map<string, number>(t.channels.map((c) => [c.language, c.latestAt ? Date.parse(c.latestAt) : 0]));
+  const uploading = [...latest.values()].some((at) => now - at <= due);
+  const film = (v: Omit<UploadPlace, 'place'>) => `${v.tutorial}/${v.language}/${v.sha256}`;
+  const noUpload = new Set(order.filter((o) => o.place === null).map(film));
+  const stuck = t.waiting.filter((w) => {
+    if (!w.chosenAt || now - Date.parse(w.chosenAt) <= due || (w.failed && RECONNECT.test(w.failed)) || noUpload.has(film(w))) return false;
+    const waitsItsTurn = uploading && w.replaces !== null && (!w.failed || DAY_ENDED.test(w.failed));
+    return now - (latest.get(w.language) ?? 0) > (waitsItsTurn ? QUIET_CHANNEL_DAYS * 24 * 3_600_000 : due);
+  }).length;
   const held = t.channels.reduce((n, c) => n + (c.held ?? 0), 0);
   if (held) out.push({ level: 'watch', key: 'comments-held', ...many(held), text: `${plural(held, 'comment')} held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).` });
   if (stuck) out.push({ level: 'problem', key: 'videos-stuck', ...many(stuck), text: `${plural(stuck, 'tutorial video')} chosen more than ${PUBLISH_DUE_HOURS} hours ago ${stuck === 1 ? 'is' : 'are'} still not on YouTube (Tutorial videos).` });
   return out;
 }
 
-const TUTORIALS_MIGRATION = 'Needs migration 20261028090000_tutorial_videos.sql on this database.';
+const TUTORIALS_MIGRATION = 'Needs migrations 20261028090000_tutorial_videos.sql and 20261228193000_tutorial_upload_score.sql on this database.';
 
 // ---- feedback on the tutorial videos (decisions.md 186) ------------------------------------------
 
@@ -897,6 +921,11 @@ interface ResearchItem {
   issue: string | null; issueUrl: string | null; handedAt: string | null; firstAt: string; at: string; runUrl: string | null;
   beat?: string | null; kind?: string | null; severity?: 'critical' | 'high' | 'medium' | 'low' | 'info' | null; links?: string[];
   package?: string | null; from?: string | null; to?: string | null; deadline?: string | null;
+  /**
+   * Its issue's state now, when it closed, and where the item stands with it. Absent before migration
+   * 20261231200000_dashboard_numbers.sql.
+   */
+  state?: string | null; closedAt?: string | null; stands?: 'open' | 'fixed' | 'dropped' | 'watch' | 'reject';
   /** A choice the team asks of a developer: why, and 2 to 4 choices, the team's pick first. */
   ask?: { why: string; choices: { label: string; then: string | null }[] } | null;
 }
@@ -914,28 +943,33 @@ interface ResearchReport {
 
 /** diag.ops_research(), with each item's fix record and instructions: the Research page. */
 export interface Research {
+  /** Every open item, and the newest 150 of the 90 days. */
   items: ResearchItem[]; lastAt: string | null;
+  /** The closed items of the 90 days that the list leaves out, by where they stand; absent before migration 20261231200000_dashboard_numbers.sql, as the three counts below. */
+  unlisted?: Partial<Record<'fixed' | 'dropped' | 'watch' | 'reject', number>>;
+  open?: number; recommended?: number; fixedMonth?: number;
   /** The reports of the last 14 days, the newest first. Absent before migration 20261121030000_research_team_reports.sql. */
   reports?: ResearchReport[];
   notes?: Record<string, UserIssueNote[]>;
   fixes?: Record<string, UserIssueFix>;
 }
 
-/** A recommended item with nobody's answer yet: a choice the team asked, or a fix that waits for a developer. */
-export function researchWaiting(r: Research): ResearchItem[] {
-  return r.items.filter((i) => {
-    if (i.decision !== 'recommend' || !i.issue) return false;
-    const fix = r.fixes?.[i.issue];
-    const told = (r.notes?.[i.issue] ?? []).some((n) => n.state === 'waiting' || n.state === 'working');
-    return !told && !(fix && fix.decision === 'merge') && (i.action === 'ask' || !!fix?.pr);
-  });
+/**
+ * The recommended items that wait on a person's answer, as the page shows them (pageResearch.ts researchWay): both read
+ * the one rule's answer for the item's issue (server/issueWay.ts).
+ */
+export function researchWaiting(r: Research, ways: Ways): ResearchItem[] {
+  return r.items.filter((i) => i.decision === 'recommend' && !!i.issue && answersOf([ways[i.issue]].filter((w) => w !== undefined)) > 0);
 }
 
-export function researchAlerts(r: Research): Alert[] {
+/** What goes on by itself to its merge, or is merged: it waits for nobody's fix. */
+const GOES: ReadonlySet<Why> = new Set(['merges', 'day', 'repairs', 'deploys']);
+export function researchAlerts(r: Research, ways: Ways = {}): Alert[] {
   const out: Alert[] = [];
-  const holes = r.items.filter((i) => i.decision === 'recommend' && i.kind === 'vulnerability' && (i.severity === 'critical' || i.severity === 'high') && !(i.issue && r.fixes?.[i.issue]?.decision === 'merge'));
+  const holes = r.items.filter((i) => i.decision === 'recommend' && i.kind === 'vulnerability' && (i.severity === 'critical' || i.severity === 'high') && i.stands !== 'fixed' && i.stands !== 'dropped' && !GOES.has(ways[i.issue ?? '']?.why ?? 'new'));
   if (holes.length) out.push({ level: 'problem', key: 'research-security-hole', ...many(holes.length), text: `${plural(holes.length, 'serious security hole')} in the packages ${holes.length === 1 ? 'waits' : 'wait'} for a fix (Research).` });
-  const waiting = researchWaiting(r).length;
+  // One pull request can fix several items: it is one answer.
+  const waiting = answersOf(researchWaiting(r, ways).map((i) => ways[i.issue!]!));
   if (waiting) out.push({ level: 'watch', key: 'research-waits', ...many(waiting), text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });
   const newest = r.reports?.[0];
   // The run is each Sunday at 13:23 UTC: 8 days with no new report means it stopped. Before its first report there
@@ -1005,6 +1039,58 @@ export interface UserIssues {
   /** Kinds the newest watch left past its 20 a run, for later runs. Absent before migration 20261121031500_user_issue_watch_gaps.sql. */
   waiting?: number;
   last: { at: string; outcome: string; n: Record<string, number> | null } | null;
+  /**
+   * Where each open issue is and who acts next, by its id: the one rule (server/issueWay.ts) over diag.ops_issue_facts().
+   * Every page reads this one answer. Absent before migration 20261231213000_one_issue_list.sql.
+   */
+  ways?: Ways;
+  /** diag.ops_number_faults(): facts of the dashboard that do not agree with each other. Absent before migration 20261231200000_dashboard_numbers.sql. */
+  faults?: NumberFault[];
+  /** What the comparison with GitHub found last night (diag.ops_github_differences). */
+  github?: { comparedAt: string | null; items: GithubDifference[] };
+}
+
+/** One rule of the dashboard's numbers that does not hold, how many issues break it, and at most 10 of them. */
+export interface NumberFault { rule: string; n: number; issues: string[] }
+/** Each rule in words, after its issues: what the dashboard says wrong. */
+const FAULT_SAID: Record<string, string> = {
+  'user-issue-state': 'User issues shows another state than Issues',
+  'research-open-missing': 'Research does not list the open finding',
+  'research-closed-open': 'Research lists the closed finding as open',
+  'fix-merges-late': 'the page says for more than 3 days that the fix merges by itself',
+  'order-against-rule': 'an agent takes it next, and the page says that Claude does not have it'
+};
+const MERGES_LATE_MS = 3 * 86_400_000;
+/**
+ * What the dashboard says wrong now: the rules the database checks, and one the page's own data shows, a fix that
+ * "merges by itself" for days. The watch reads this line every 15 minutes and files it for the fix team
+ * (docs/decisions/2026-12-31-the-dashboard-checks-its-own-numbers.md).
+ */
+export function numberFaults(u: Pick<UserIssues, 'fixes' | 'faults' | 'ways'>, now = Date.now()): NumberFault[] {
+  const late = Object.entries(u.ways ?? {}).filter(([issue, w]) => {
+    const f = w.why === 'merges' || w.why === 'repairs' ? u.fixes?.[issue] : undefined;
+    return !!f && f.pr === w.pr && now - Date.parse(f.at) > MERGES_LATE_MS;
+  }).map(([issue]) => issue);
+  return [...(u.faults ?? []), ...(late.length ? [{ rule: 'fix-merges-late', n: late.length, issues: late.slice(0, 10) }] : [])];
+}
+
+/** One thing that the dashboard said and GitHub does not (docs/dashboard-truth.md "The comparison with GitHub each night"). */
+export interface GithubDifference { what: string; pull?: number; issue?: string; ours: string; theirs: string }
+/** The most differences with a line, and so an issue, of their own: one cause can make many. */
+const DIFFERENCES_MAX = 5;
+const DIFFERENCE_SAID: Record<string, (d: GithubDifference) => string> = {
+  'pull-missing': (d) => `The dashboard did not have PR ${d.pull}, which is ${d.theirs} on GitHub. The comparison last night added it.`,
+  'pull-state': (d) => `The dashboard said that PR ${d.pull} is ${d.ours}, and GitHub says ${d.theirs}. The comparison last night corrected it.`,
+  'pull-draft': (d) => `The dashboard said that PR ${d.pull} is ${d.ours}, and GitHub says ${d.theirs}. The comparison last night corrected it.`,
+  'pull-issues': (d) => `The dashboard said that PR ${d.pull} is for ${d.ours}, and GitHub says ${d.theirs}. The comparison last night corrected it.`,
+  'merged-not-moved': (d) => `${d.issue} is still ${d.ours} on the dashboard, but its fix, PR ${d.pull}, ${d.theirs}.`,
+  'moved-not-merged': (d) => `${d.issue} is ${d.ours} on the dashboard, but none of its pull requests merged (${d.theirs}).`,
+  'closed-with-fix': (d) => `PR ${d.pull} is open on GitHub, but its issues are closed (${d.ours}).`
+};
+/** A line for each difference, so that the watch files an issue for each. */
+function githubAlerts(items: readonly GithubDifference[]): Alert[] {
+  return items.slice(0, DIFFERENCES_MAX).map((d, i) => ({ level: 'watch', key: 'github-difference', subject: d.what.startsWith('pull-') || !d.issue ? `PR ${d.pull}` : d.issue,
+    text: (DIFFERENCE_SAID[d.what]?.(d) ?? `The dashboard says ${d.ours}, and GitHub says ${d.theirs}.`) + (i === DIFFERENCES_MAX - 1 && items.length > DIFFERENCES_MAX ? ` ${items.length - DIFFERENCES_MAX} more differences were found with it.` : '') }));
 }
 
 export function userIssuesOf(row: UserIssues): UserIssues {
@@ -1015,6 +1101,9 @@ export function userIssueAlerts(u: UserIssues): Alert[] {
   const out: Alert[] = [];
   if (u.open) out.push({ level: 'watch', key: 'user-issues-open', ...many(u.open), text: `${plural(u.open, 'user issue')} open (User issues).` });
   if (num(u.waiting) > 0) out.push({ level: 'watch', key: 'user-issues-waiting', ...many(num(u.waiting)), text: `${plural(num(u.waiting), 'problem')} the watch found ${num(u.waiting) === 1 ? 'waits' : 'wait'} for a later run: it looks at 20 each run (User issues).` });
+  const faults = numberFaults(u);
+  if (faults.length) out.push({ level: 'watch', key: 'dashboard-numbers', ...many(faults.reduce((n, f) => n + num(f.n), 0)), text: `The dashboard shows wrong facts. ${faults.map((f) => `${f.issues.join(', ')}${num(f.n) > f.issues.length ? ` and ${num(f.n) - f.issues.length} more` : ''}: ${FAULT_SAID[f.rule] ?? f.rule}.`).join(' ')}` });
+  out.push(...githubAlerts(u.github?.items ?? []));
   if (u.last && u.last.outcome !== 'ok') out.push({ level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' });
   return out;
 }
@@ -1148,7 +1237,7 @@ export interface OpsSections {
 
 /** What the User issues part is made of, each read on its own. */
 async function userIssueReads(query: Query) {
-  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures] = await Promise.all([
+  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures, faults, facts, github] = await Promise.all([
     part<UserIssues>(query, `select diag.ops_user_issues() as v`),
     part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
     part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
@@ -1162,15 +1251,26 @@ async function userIssueReads(query: Query) {
     // What the after-merge check found for each item of the dashboard (pageMergeChecks.ts). Before its migration, nothing.
     part<Record<string, MergeCheck[]>>(query, `select diag.ops_merge_checks() as v`),
     // The picture on each issue's card (pageCardPicture.ts). Before its migration, or when it fails, the cards show without one.
-    part<unknown>(query, `select diag.ops_issue_pictures() as v`)
+    part<unknown>(query, `select diag.ops_issue_pictures() as v`),
+    part<NumberFault[]>(query, `select diag.ops_number_faults() as v`),
+    part<IssueFacts[]>(query, `select diag.ops_issue_facts() as v`),
+    part<UserIssues['github']>(query, `select diag.ops_github_differences() as v`)
   ]);
-  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures };
+  const ways = facts.ok && Array.isArray(facts.value) ? waysOf(facts.value) : undefined;
+  const against = ways && facts.ok ? orderAgainstRule(facts.value, ways) : [];
+  if (faults.ok && Array.isArray(faults.value) && against.length) faults.value = [...faults.value, { rule: 'order-against-rule', n: against.length, issues: against.slice(0, 10) }];
+  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures, faults, github, ways };
 }
 
-function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures }: Awaited<ReturnType<typeof userIssueReads>>): Section {
+/** The records about the issues as they are now, with their plans: the same on User issues and on Research. */
+function fixesNow({ fixes, plans, steps }: Pick<Awaited<ReturnType<typeof userIssueReads>>, 'fixes' | 'plans' | 'steps'>): Record<string, UserIssueFix> {
+  return fixes.ok ? currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) : {};
+}
+
+function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks, pictures, faults, github, ways }: Awaited<ReturnType<typeof userIssueReads>>): Section {
   return build([userissues], USER_ISSUES_MIGRATION, () => {
     // Before its migration the cards show without the box, and without the agent team's record.
-    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}), ...(pictures.ok ? { pictures: picturesOf(pictures.value) } : {}) };
+    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: fixesNow({ fixes, plans, steps }) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}), ...(pictures.ok ? { pictures: picturesOf(pictures.value) } : {}), ...(faults.ok && Array.isArray(faults.value) ? { faults: faults.value } : {}), ...(github.ok && github.value ? { github: github.value } : {}), ...(ways ? { ways } : {}) };
     if (u.fixes) u.issues = withCards(u.issues, u.fixes);
     return ok(u, userIssueAlerts(u));
   });
@@ -1183,7 +1283,7 @@ export const userIssuesSection = async (query: Query): Promise<Section> => userI
 export async function opsSections(query: Query): Promise<OpsSections> {
   const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, assistant, floors, uploads, growth] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, contactemails, forwarding, nearby, languageRequests, contentRequests, assistant, floors, uploads, growth, uploadOrder] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1219,7 +1319,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<AssistantUse>(query, `select diag.ops_content_assistant() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
     part<Uploads>(query, `select diag.ops_uploads() as v`),
-    part<Growth>(query, `select diag.ops_growth() as v`)
+    part<Growth>(query, `select diag.ops_growth() as v`),
+    part<UploadPlace[]>(query, `select diag.ops_tutorial_queue() as v`)
   ]);
 
   const issues = await issueReads;
@@ -1282,9 +1383,10 @@ export async function opsSections(query: Query): Promise<OpsSections> {
       };
       return ok(s, securityAlerts(s));
     }),
-    tutorials: build([tutorials], TUTORIALS_MIGRATION, () => {
+    // Without the upload order the section says so: a count that cannot leave out the films with no upload would be a false warning.
+    tutorials: build([tutorials, uploadOrder], TUTORIALS_MIGRATION, () => {
       const t = tutorialsOf(val(tutorials));
-      return ok(t, tutorialAlerts(t));
+      return ok(t, tutorialAlerts(t, val(uploadOrder)));
     }),
     videofeedback: build([videofeedback], FEEDBACK_MIGRATION, () => {
       const f = feedbackOf(val(videofeedback));
@@ -1307,8 +1409,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
       return ok(v, forwardingAlerts(v));
     }),
     research: build([research], RESEARCH_MIGRATION, () => {
-      const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: issues.fixes.value } : {}) };
-      return ok(r, researchAlerts(r));
+      const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: fixesNow(issues) } : {}) };
+      return ok(r, researchAlerts(r, issues.ways));
     })
   };
 }

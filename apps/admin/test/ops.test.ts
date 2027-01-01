@@ -235,6 +235,13 @@ describe('storage, capacity and releases', () => {
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'partial', n: { missing: 2 } } }), NOW)[0]).toMatchObject({ level: 'urgent', text: expect.stringContaining('2 recordings') });
   });
 
+  it('says how many of the recordings R2 lacks Backblaze gave no answer about, and nothing of the ones it brought back', () => {
+    const night = (n: Record<string, number>) => storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'partial', n } }), NOW).map((a) => a.text);
+    expect(night({ missing: 5, restored: 2, marked: 1, not_asked: 4 })).toEqual([expect.stringContaining('Backblaze gave no answer about 4 of them')]);
+    expect(night({ missing: 5, restored: 2, marked: 5, not_asked: 0 })).toEqual([expect.not.stringContaining('Backblaze')]);
+    expect(night({ missing: 0, restored: 2, marked: 0, not_asked: 0 })).toEqual([]);
+  });
+
   it('raises a line when it cannot read the backups, which could be missing or old', () => {
     const failed = { pitr: null, latest: null, count: 0, error: 'Supabase backups: HTTP 403. The token needs read access to database backups.' };
     expect(storageAlerts(storage({ backups: failed }), NOW))
@@ -391,7 +398,7 @@ describe('reading as diag_reader', () => {
     const { userissues } = await opsSections(answers);
     expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
     expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
-    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks|ops_issue_pictures/.test(text))).toBe(true);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks|ops_issue_pictures|ops_number_faults|ops_issue_facts|ops_github_differences/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {
@@ -529,7 +536,7 @@ describe('tutorial videos (decisions.md 180)', () => {
       waiting: [], published: []
     });
     expect(t.channels.find((c) => c.language === 'es')).toMatchObject({ branded: true, held: 2 });
-    expect(tutorialAlerts(t, NOW)).toEqual([
+    expect(tutorialAlerts(t, [], NOW)).toEqual([
       { level: 'problem', key: 'youtube-refused', text: 'YouTube refused the fr channel: connect again (Tutorial videos).' },
       { level: 'watch', key: 'comments-held', count: 3, text: '3 comments held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).' }
     ]);
@@ -537,20 +544,64 @@ describe('tutorial videos (decisions.md 180)', () => {
 
   it('asks for a Publish, a Connect again, or a look, each when it is due', () => {
     const t = (w: Tutorials['waiting']): Tutorials => ({ channels: [], waiting: w });
-    expect(tutorialAlerts(t([]), NOW)).toEqual([]);
-    expect(tutorialAlerts(t([waiting(), waiting({ language: 'fr' })]), NOW)).toEqual([{ level: 'watch', key: 'videos-ready', count: 2, text: '2 tutorial videos ready to publish (Tutorial videos).' }]);
-    expect(tutorialAlerts(t([waiting({ chosenAt: hoursAgo(2), failed: 'youtube_invalid_grant' })]), NOW)).toEqual([
+    expect(tutorialAlerts(t([]), [], NOW)).toEqual([]);
+    expect(tutorialAlerts(t([waiting(), waiting({ language: 'fr' })]), [], NOW)).toEqual([{ level: 'watch', key: 'videos-ready', count: 2, text: '2 tutorial videos ready to publish (Tutorial videos).' }]);
+    expect(tutorialAlerts(t([waiting({ chosenAt: hoursAgo(2), failed: 'youtube_invalid_grant' })]), [], NOW)).toEqual([
       { level: 'problem', key: 'youtube-refused', text: 'YouTube refused the es channel: connect again (Tutorial videos).' }
     ]);
     // A day's limit is no problem until the video has waited past a day and more.
-    expect(tutorialAlerts(t([waiting({ chosenAt: hoursAgo(10), failed: 'youtube_uploadLimitExceeded' })]), NOW)).toEqual([]);
-    expect(tutorialAlerts(t([waiting({ chosenAt: hoursAgo(31), failed: 'youtube_uploadLimitExceeded' })]), NOW)).toEqual([
+    expect(tutorialAlerts(t([waiting({ chosenAt: hoursAgo(10), failed: 'youtube_uploadLimitExceeded' })]), [], NOW)).toEqual([]);
+    expect(tutorialAlerts(t([waiting({ chosenAt: hoursAgo(31), failed: 'youtube_uploadLimitExceeded' })]), [], NOW)).toEqual([
       { level: 'problem', key: 'videos-stuck', text: '1 tutorial video chosen more than 30 hours ago is still not on YouTube (Tutorial videos).' }
     ]);
     // A long queue on a channel that put videos up today is waiting its turn, not stuck.
     const es = { language: 'es', channelId: CHANNELS.es, title: null, connectedAt: hoursAgo(50), section: 'made', branded: true, brandFailed: null, held: 0, videos: 10 } as const;
-    expect(tutorialAlerts({ channels: [{ ...es, latestAt: hoursAgo(5) }], waiting: [waiting({ chosenAt: hoursAgo(31) })] }, NOW)).toEqual([]);
-    expect(tutorialAlerts({ channels: [{ ...es, latestAt: hoursAgo(31) }], waiting: [waiting({ chosenAt: hoursAgo(31) })] }, NOW)).toHaveLength(1);
+    expect(tutorialAlerts({ channels: [{ ...es, latestAt: hoursAgo(5) }], waiting: [waiting({ chosenAt: hoursAgo(31) })] }, [], NOW)).toEqual([]);
+    expect(tutorialAlerts({ channels: [{ ...es, latestAt: hoursAgo(31) }], waiting: [waiting({ chosenAt: hoursAgo(31) })] }, [], NOW)).toHaveLength(1);
+  });
+
+  describe('while the upload order passes over a channel with few views (LAN-300)', () => {
+    /** The dashboard's own section, from what its two statements answer: Burmese got today's uploads, Portuguese none for `quietH` hours. */
+    const stuck = async (film: Partial<Tutorials['waiting'][number]> = {}, { quietH = 72, runH = 5, place = 200 as number | null } = {}) => {
+      const pt = waiting({ language: 'pt', chosenAt: agoNow(60), replaces: 'dQw4w9WgXcQ', ...film });
+      const s = await opsSections(fakeQuery([
+        ['ops_tutorials()', {
+          channels: [], waiting: [pt],
+          published: [{ language: 'my', videos: 50, latestAt: agoNow(runH) }, { language: 'pt', videos: 50, latestAt: agoNow(quietH) }]
+        }],
+        ['ops_tutorial_queue()', [{ tutorial: pt.tutorial, language: pt.language, sha256: pt.sha256, place }]]
+      ]));
+      expect(s.tutorials.state).toBe('ok');
+      return (s.tutorials.alerts ?? []).filter((a) => a.key === 'videos-stuck').length;
+    };
+    const agoNow = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+
+    it('gives no warning for a new version that waits its turn', async () => {
+      expect(await stuck()).toBe(0);
+      // The video at which YouTube's day ended has its turn on a later day too.
+      expect(await stuck({ failed: 'youtube_quotaExceeded' })).toBe(0);
+    });
+
+    it('still warns when the job puts nothing up, when a video failed, and when YouTube has no film of it', async () => {
+      expect(await stuck({}, { runH: 31 })).toBe(1);
+      expect(await stuck({ failed: 'youtube_backendError' })).toBe(1);
+      expect(await stuck({ replaces: null })).toBe(1);
+    });
+
+    it('warns once a channel has had no upload for two weeks', async () => {
+      expect(await stuck({}, { quietH: 13 * 24 })).toBe(0);
+      expect(await stuck({}, { quietH: 15 * 24 })).toBe(1);
+    });
+
+    it('never counts a film that gets no upload, as a viewer sees no difference', async () => {
+      expect(await stuck({}, { quietH: 15 * 24, runH: 31, place: null })).toBe(0);
+    });
+
+    it('says that the upload order could not be read, not a false count', async () => {
+      const rest = fakeQuery([['ops_tutorials()', { channels: [], waiting: [], published: [] }]]);
+      const query = ((text: string) => (text.includes('ops_tutorial_queue()') ? Promise.reject(new Error('canceling statement due to statement timeout')) : rest(text))) as Query;
+      expect((await opsSections(query)).tutorials.state).toBe('error');
+    });
   });
 });
 

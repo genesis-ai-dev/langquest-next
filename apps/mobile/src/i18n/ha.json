@@ -72,6 +72,13 @@
     "phoneLanguageSub": "Yanzu {{language}}",
     "draftNote": "Na'ura ce ta yi fassarorin farko, kuma ana kan duba su. Wasu kalmomi na iya zama ba daidai ba.",
     "restarting": "Ana canja harshe…",
+    "oldAudio": {
+      "ask": "A cire tsohon sautin taimako daga wannan na'ura?",
+      "note": "Taimako yana amfani da wannan sauti ne kawai idan manhajar tana cikin wannan harshe. Idan kuka sake zaɓar wannan harshe, za a sake sauke sautin.",
+      "remove": "Yana cire tsohon sautin taimako, sannan ya canja harshe.",
+      "keep": "Bar shi",
+      "keepHelp": "Yana barin tsohon sautin taimako, kuma ya canja harshe."
+    },
     "help": "Zaɓi harshen da LangQuest zai yi muku magana da shi.",
     "draftBadge": "Fassarar farko",
     "draftSub": "{{language}} · fassarar farko",
@@ -1064,9 +1071,9 @@
       "doneHelp": "Yana kammala shirya {{language}}. Kuna iya gayyato masu fassararsa daga shafinsa daga baya."
     },
     "offers": {
-      "guides": "jagororin nazari na {{name}}",
+      "guides": "Jagororin nazari na {{name}}",
       "theBible": "{{name}}",
-      "guidesIn": "jagororin nazari na {{name}} cikin {{language}}",
+      "guidesIn": "Jagororin nazari na {{name}} cikin {{language}}",
       "wordsIn": "{{name}} cikin {{language}}"
     },
     "languages": {
@@ -3309,7 +3316,8 @@
       "recorded": "{{name}}: an naɗa {{passage}}",
       "recordedBody": "Yana cikin tarihin — ku nemi bita idan kun shirya.",
       "didReview": "{{name}}: an yi {{kind}} da kuka nema",
-      "didReviewBody": "{{passage}} ({{language}}) — yana cikin tarihin."
+      "didReviewBody": "{{passage}} ({{language}}) — yana cikin tarihin.",
+      "replied": "{{name}}: an amsa bayaninku"
     },
     "remote": {
       "joinRequest": "Wani mutum ya nemi izinin shiga",
@@ -3326,7 +3334,9 @@
       "kept": "An amsa sharhinku",
       "keptOn": "An amsa sharhinku: {{passage}}",
       "requestDone": "An yi abin da kuka nema",
-      "requestDoneOn": "An yi abin da kuka nema: {{passage}}"
+      "requestDoneOn": "An yi abin da kuka nema: {{passage}}",
+      "reply": "An amsa bayaninku",
+      "replyOn": "An amsa bayaninku: {{passage}}"
     },
     "outbox": {
       "notAccepted": "Ba a karɓa ba",
@@ -4125,7 +4135,7 @@
       "sayInstead": "Ku faɗe shi maimakon haka",
       "sayInsteadSub": "Saƙon murya a kan wannan nassi. Tawagarku za ta ji shi a nan.",
       "someoneElse": "Wani ya kamata ya yi wannan",
-      "someoneElseRecord": "Ku roƙi wani a tawagar, ko wani a waje ta WhatsApp ko saƙon waya",
+      "someoneElseRecord": "Ku roƙi wani a tawagar",
       "someoneElseCheck": "{{kind}}: ku roƙi mutum, rukuni, ko wani a waje ta WhatsApp ko saƙon waya",
       "alreadyDid": "Mun riga mun yi wannan",
       "alreadyDidSub": "Ku faɗi yaushe da yadda {{check}} ya faru",

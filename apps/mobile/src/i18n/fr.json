@@ -74,6 +74,13 @@
     "phoneLanguageSub": "Actuellement : {{language}}",
     "draftNote": "Les traductions provisoires ont été faites par une machine et sont encore en cours de vérification. Certains mots peuvent être faux.",
     "restarting": "Changement de langue…",
+    "oldAudio": {
+      "ask": "Retirer de cet appareil l’ancien audio de l’aide ?",
+      "note": "L’aide utilise cet audio seulement quand l’application est dans cette langue. Si vous choisissez de nouveau cette langue, l’audio se télécharge de nouveau.",
+      "remove": "Retire l’ancien audio de l’aide, puis change la langue.",
+      "keep": "Le garder",
+      "keepHelp": "Garde l’ancien audio de l’aide et change la langue."
+    },
     "help": "Choisissez la langue dans laquelle LangQuest vous parle.",
     "draftBadge": "Provisoire",
     "draftSub": "{{language}} · traduction provisoire",
@@ -1349,7 +1356,7 @@
       "linkCopied": "Lien d’invitation copié. Collez-le dans un message.",
       "couldNotShare": "Impossible de le partager. Montrez plutôt le code.",
       "shareLink": "Partager en lien",
-      "whatWillTheyDo": "Que feront-ils ?",
+      "whatWillTheyDo": "Que fera la personne ?",
       "otherRoles": "Autres rôles · {{total}}",
       "newRole": "Autre chose : créer un nouveau rôle",
       "whichLanguage": "Dans quelle langue ?",
@@ -1743,7 +1750,7 @@
     },
     "newTemplate": {
       "title": "Nouveau modèle",
-      "what": "Qu’est-ce que les langues enregistreront avec ?",
+      "what": "Qu’est-ce que les langues enregistreront avec ce modèle ?",
       "scripture": "Écritures",
       "scriptureSub": "Livres et chapitres de la Bible, découpés en passages au fur et à mesure.",
       "else": "Autre chose",
@@ -3411,7 +3418,8 @@
       "recorded": "{{name}} a enregistré {{passage}}",
       "recordedBody": "C’est dans l’historique — demandez une vérification quand vous serez prêt.",
       "didReview": "{{name}} a fait ce que vous avez demandé : {{kind}}",
-      "didReviewBody": "{{passage}} ({{language}}) — c’est dans l’historique."
+      "didReviewBody": "{{passage}} ({{language}}) — c’est dans l’historique.",
+      "replied": "{{name}} a répondu à votre note"
     },
     "remote": {
       "joinRequest": "Une personne a demandé l’accès",
@@ -3428,7 +3436,9 @@
       "kept": "On a répondu à vos remarques",
       "keptOn": "On a répondu à vos remarques : {{passage}}",
       "requestDone": "Ce que vous avez demandé est fait",
-      "requestDoneOn": "Ce que vous avez demandé est fait : {{passage}}"
+      "requestDoneOn": "Ce que vous avez demandé est fait : {{passage}}",
+      "reply": "On a répondu à votre note",
+      "replyOn": "On a répondu à votre note : {{passage}}"
     },
     "outbox": {
       "notAccepted": "Non accepté",
@@ -4097,8 +4107,8 @@
       "feedbackSub": "{{kind}} · à modifier",
       "fix": "Corrigez-le, ou gardez-le et dites pourquoi",
       "status": {
-        "movedPast": "ignoré",
-        "movedPastWhy": "ignoré · {{reason}}",
+        "movedPast": "ignorée",
+        "movedPastWhy": "ignorée · {{reason}}",
         "setAside": "mis de côté",
         "answered": "traité",
         "answeredBack": "répondu · retour à la vérification",
@@ -4249,7 +4259,7 @@
       "sayInstead": "Le dire plutôt",
       "sayInsteadSub": "Une note vocale sur ce passage. Votre équipe l’écoute ici.",
       "someoneElse": "Quelqu’un d’autre devrait le faire",
-      "someoneElseRecord": "Demandez à une personne de l’équipe, ou à quelqu’un de l’extérieur par WhatsApp ou SMS",
+      "someoneElseRecord": "Demandez à une personne de l’équipe",
       "someoneElseCheck": "{{kind}} : demandez à une personne, à un groupe, ou à quelqu’un de l’extérieur par WhatsApp ou SMS",
       "alreadyDid": "Nous l’avons déjà fait",
       "alreadyDidSub": "Dites quand et comment la {{check}} a eu lieu",

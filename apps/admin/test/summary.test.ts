@@ -76,7 +76,7 @@ describe('a page\'s rows say their part once', () => {
   });
   it('lists a page\'s lines of every kind as cards folded to their line, as User issues does', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
-    for (const [title, list] of [['Needs you', 'need'], ['You decide', 'decide'], ['On its way', 'way'], ['Watching', 'watch']]) expect(html, title).toContain("block('" + title + "', " + list + ".length, '" + (list === 'need' ? 'need' : list === 'way' ? 'way' : 'watch') + "', lineList(" + list + ", g))");
+    for (const [title, list] of [['Urgent problems', 'need'], ['Waits for you', 'decide'], ['Next', 'way'], ['Watching', 'watch']]) expect(html, title).toContain("bucket('" + title + "', '" + list + "')");
     expect(html).toContain("fold: opts && opts.whole ? null : { open: issueOpen.has(lineCardId(a)), num: null, area: said },");
     expect(html).not.toContain('details class="srow');
   });
@@ -121,19 +121,19 @@ describe('where a line goes on a summary', () => {
 });
 
 describe('the sentence under a page title', () => {
-  it('says how many need you, and the rest', () => {
-    expect(logic.verdictOf({ ...none, need: 2, watch: 1 })).toEqual({ tone: 'need', text: '2 problems need you. 1 thing to watch.' });
-    expect(logic.verdictOf({ ...none, way: 1 })).toEqual({ tone: 'ok', text: '1 fix is merged and waits for its check.' });
+  it('says how many problems are urgent, and the rest', () => {
+    expect(logic.verdictOf({ ...none, need: 2, watch: 1 })).toEqual({ tone: 'need', text: '2 problems are urgent. 1 thing to watch.' });
+    expect(logic.verdictOf({ ...none, way: 1 })).toEqual({ tone: 'ok', text: '1 fix is live and a check runs now.' });
   });
   it('never says more than the checks found', () => {
-    expect(logic.verdictOf(none).text).toBe('Nothing needs you.');
+    expect(logic.verdictOf(none).text).toBe('Nothing waits for you.');
     expect(logic.verdictOf(none).text).not.toMatch(/works/);
-    expect(logic.verdictOf({ ...none, off: 1 }).text).toBe('Nothing needs you. 1 part is not connected.');
+    expect(logic.verdictOf({ ...none, off: 1 }).text).toBe('Nothing waits for you. 1 part is not connected.');
     expect(logic.verdictOf({ ...none, off: 2 })).toEqual({ tone: 'wait', text: 'Not connected.' });
     expect(logic.verdictOf({ ...none, loading: 1 })).toEqual({ tone: 'wait', text: 'Checking…' });
     // A part the dashboard could not read is its own fault: nothing for the reader to do.
-    expect(logic.verdictOf({ ...none, unread: 1 })).toMatchObject({ tone: 'watch', text: 'Nothing needs you. 1 part could not be read.' });
-    expect(logic.verdictOf({ ...none, need: 1, unread: 1 })).toMatchObject({ tone: 'need', text: '1 problem needs you. 1 part could not be read.' });
+    expect(logic.verdictOf({ ...none, unread: 1 })).toMatchObject({ tone: 'watch', text: 'Nothing waits for you. 1 part could not be read.' });
+    expect(logic.verdictOf({ ...none, need: 1, unread: 1 })).toMatchObject({ tone: 'need', text: '1 problem is urgent. 1 part could not be read.' });
   });
 });
 

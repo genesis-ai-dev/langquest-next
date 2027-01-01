@@ -1,6 +1,6 @@
 # The stages of the videos are on one map, the Videos and issues map
 
-Date: 2026-12-26 · By: Caleb Koster · Status: accepted
+Date: 2026-12-26 · By: Caleb Koster · Status: partly superseded by 2026-12-31-nine-pages-and-one-name-for-who-acts-next
 
 Reason: the Tutorial videos page and the Videos and issues map both drew the
 stages of the videos, with the videos that wait and the last 72 hours. Caleb
@@ -35,3 +35,7 @@ Considered: keep both maps and draw them from one source. The numbers then
 agree, but a person still has two places to look and to press.
 
 Reverse if: people who work only with the videos ask for their own map again.
+
+Amended (2026-12-31, Caleb Koster): the map has no menu line of its own. It is a tab of Issues and
+of Claude's work. It is still one map
+(`docs/decisions/2026-12-31-nine-pages-and-one-name-for-who-acts-next.md`).

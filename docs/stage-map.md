@@ -2,7 +2,7 @@
 
 Kind: reference
 
-The page **Videos and issues map** of the ops dashboard (`#stages`,
+The **Map** of the ops dashboard, a tab of Issues and of Claude's work (`#stages`,
 `docs/admin.md`) shows every stage a tutorial video or an issue of the app
 goes through, with what waits at each stage now. An admin can change the map
 as a draft, by hand or by telling Claude. The first map is the approved flow,
@@ -190,11 +190,12 @@ lines join on their way in.
 
 ## The numbers and the replay
 
-`diag.ops_stage_map()` gives facts, one row for each issue. The rules that
-say at which stage an issue is are in `apps/admin/src/sources/stageMap.ts`:
-`stageNow` for now, `stageAfter` for each step of the past. Videos use the
-places the job already writes (`diag.ops_tutorial_places`). When a rule of
-the process changes, change `stageNow`, `stageAfter` and `scripts/flow.json`
+`diag.ops_stage_map()` gives facts, one row for each issue. At which stage an
+issue is now, the one rule says that every page asks (`server/issueWay.ts`,
+[dashboard-truth.md](./dashboard-truth.md) "One rule"); `stageAfter` in
+`apps/admin/src/sources/stageMap.ts` says it for each step of the past. Videos
+use the places the job already writes (`diag.ops_tutorial_places`). When a rule
+of the process changes, change `issueWay`, `stageAfter` and `scripts/flow.json`
 together; `apps/admin/test/stageMapSource.test.ts` holds their stage ids
 together. Issue numbers and counts leave the database, no title and no name.
 
@@ -231,7 +232,7 @@ from records the page already read. The fix team's next runs come from the
 order the team keeps and the limits of the approved flow (`fixRuns`);
 `apps/admin/test/stageWaits.test.ts` holds it to `orderToTake` of
 `scripts/user-issues-fix.mjs`. An issue that no run takes says why: its group
-goes first, it has a set time, or too many fixes wait for a yes. "<" before a
+goes first, or it has a set time. "<" before a
 time means that no record says when the issue came to the stage, so it is that
 long at most.
 

@@ -6,12 +6,14 @@ import { RESEARCH_LOGIC, RESEARCH_SCRIPT } from '../src/pageResearch';
 import { RESEARCH_TEAM } from '../src/researchTeam';
 import { researchAlerts, researchWaiting, type Research } from '../src/sources/ops';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
+import { ruled, ruledData, ruleFor, WAY_JS } from './ruled';
+import type { IssueFacts, Ways } from '../../../server/issueWay';
 
 /** The Research page (docs/research-team.md): the team's report of a day, its map and week, and one card for each thing found. */
 type Row = Record<string, unknown>;
-interface Way { tab: string; pill: [string, string] }
-const logic = new Function(`${RESEARCH_LOGIC}; return { researchWay, researchTabs, researchOrder, researchReport, researchDays, researchSays, choiceText, weekOf };`)() as {
-  researchWay: (item: Row, fix: Row | null, notes: Row[] | null) => Way;
+interface Way { why: string; tab: string; pill: [string, string] }
+const logic = new Function(`${WAY_JS} ${RESEARCH_LOGIC}; return { researchWay, researchTabs, researchOrder, researchReport, researchDays, researchSays, choiceText, weekOf };`)() as {
+  researchWay: (item: Row, notes: Row[] | null) => Way;
   researchTabs: (ways: Way[], chosen: string | null) => { count: Record<string, number>; tab: string };
   researchOrder: (items: Row[]) => Row[];
   researchReport: (reports: Row[], day: string | null) => Row | null;
@@ -22,7 +24,8 @@ const logic = new Function(`${RESEARCH_LOGIC}; return { researchWay, researchTab
 };
 
 /** The drawing code with the page's helpers as plain stand-ins, as in issues.test.ts. */
-const draw = new Function(`
+const drawn = new Function(`
+  ${WAY_JS}
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = (v, l) => '<b>' + v + ' ' + l + '</b>', NOW = '', LAST_WEEK = '';
   const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';
@@ -48,6 +51,9 @@ const draw = new Function(`
   ${RESEARCH_SCRIPT}
   return { researchHtml, issues: (d) => { udata = d; } };
 `)() as { researchHtml: (d: Row) => string; issues: (d: Row | null) => void };
+/** Each item with the one rule's answer for its issue (ruled.ts). `asks`: the fact that the team wrote a choice for a person. */
+const asks: Partial<IssueFacts> = { ask: true };
+const draw = { ...drawn, researchHtml: (d: Row, prs: Row[] = [], more: Partial<IssueFacts> = asks) => drawn.researchHtml(ruledData(d, prs, { 'LAN-80': more })) };
 
 const ask = { why: 'A package change waits for a developer.', choices: [{ label: 'Upgrade hono now', then: 'The fix team changes only hono.' }, { label: 'Wait', then: null }] };
 const item = (over: Row = {}): Row => ({
@@ -63,19 +69,30 @@ const report = (over: Row = {}): Row => ({
 });
 
 describe('where a research item is', () => {
-  it('waits on you for a choice, goes to the fix team once you chose, and shows a fix', () => {
-    expect(logic.researchWay(item(), null, [])).toEqual({ tab: 'you', pill: ['Your choice', 'you'] });
-    expect(logic.researchWay(item(), null, [{ state: 'waiting' }])).toEqual({ tab: 'team', pill: ['Claude acts next', 'claude'] });
-    expect(logic.researchWay(item({ action: 'fix' }), null, [])).toEqual({ tab: 'team', pill: ['Waits on the fix team', ''] });
-    expect(logic.researchWay(item({ action: 'fix', handedAt: '2026-11-21T00:00:00Z' }), null, [])).toMatchObject({ pill: ['The fix team has it', ''] });
-    expect(logic.researchWay(item(), { decision: 'merge', pr: 9 }, [])).toMatchObject({ tab: 'fixed', pill: ['Fixed by Claude', 'done'] });
-    expect(logic.researchWay(item(), { decision: 'review', pr: 9 }, [])).toMatchObject({ tab: 'you', pill: ['Fix waits on you', 'you'] });
-    expect(logic.researchWay(item({ decision: 'watch' }), null, null).tab).toBe('watch');
-    expect(logic.researchWay(item({ decision: 'reject' }), null, null).tab).toBe('reject');
+  it('waits for you for a choice, goes to the fix team once you chose, and shows a fix', () => {
+    const way = (more: Partial<IssueFacts>, notes: Row[] = [], prs: Row[] = []) => logic.researchWay(ruled(item(), prs, notes, null, more), notes);
+    expect(way(asks)).toEqual({ why: 'choice', tab: 'you', pill: ['You', 'you'] });
+    expect(way(asks, [{ state: 'waiting' }])).toEqual({ why: 'told', tab: 'team', pill: ['Claude reads your message', 'claude'] });
+    // Your message, sent a moment ago: the rule has not read it yet.
+    expect(logic.researchWay(ruled(item(), [], [], null, asks), [{ state: 'waiting' }])).toMatchObject({ why: 'told', tab: 'team' });
+    expect(way({ queue: 'research' })).toEqual({ why: 'queued', tab: 'team', pill: ['Claude acts next', 'claude'] });
+    expect(way({ tried: Date.now() / 1000 - 600 })).toMatchObject({ pill: ['Claude works on it', 'claude'] });
+    expect(way({}, [], [{ number: 9, state: 'open', issues: ['LAN-80'], autoMerge: true }])).toMatchObject({ tab: 'team', pill: ['Check runs', 'claude'], pr: { number: 9 } });
+    expect(way({}, [], [{ number: 9, state: 'open', issues: ['LAN-80'] }])).toMatchObject({ tab: 'you', pill: ['You', 'you'] });
+    expect(way({ state: 'Deploying', type: 'started' })).toMatchObject({ tab: 'fixed', pill: ['Merged', 'done'] });
+    expect(logic.researchWay(item({ decision: 'watch' }), null).tab).toBe('watch');
+    expect(logic.researchWay(item({ decision: 'reject' }), null).tab).toBe('reject');
+  });
+
+  it('is fixed or closed with its issue, open with no guess when the rule could not be read, and the team\'s before it has an issue', () => {
+    expect(logic.researchWay(item({ stands: 'fixed' }), [])).toMatchObject({ tab: 'fixed', pill: ['Fixed', 'done'] });
+    expect(logic.researchWay(item({ stands: 'dropped' }), [])).toMatchObject({ tab: 'reject', pill: ['Closed with no fix', ''] });
+    expect(logic.researchWay(item(), [])).toEqual({ why: '', tab: 'team', pill: ['Open', ''] });
+    expect(logic.researchWay(item({ issue: null }), [])).toMatchObject({ tab: 'team', pill: ['Claude acts next', 'claude'] });
   });
 
   it('opens the tab chosen while it holds an item, else the first that does', () => {
-    const ways = [logic.researchWay(item({ decision: 'watch' }), null, null), logic.researchWay(item({ decision: 'reject' }), null, null)];
+    const ways = [logic.researchWay(item({ decision: 'watch' }), null), logic.researchWay(item({ decision: 'reject' }), null)];
     expect(logic.researchTabs(ways, null)).toMatchObject({ tab: 'watch', count: { you: 0, watch: 1, reject: 1, all: 2 } });
     expect(logic.researchTabs(ways, 'reject').tab).toBe('reject');
     expect(logic.researchTabs(ways, 'you').tab).toBe('watch');
@@ -170,9 +187,13 @@ describe('the lines the research team adds', () => {
   const fresh = report({ at: new Date().toISOString() }) as unknown as NonNullable<Research['reports']>[number];
 
   it('says a serious hole and a choice that waits, and nothing once it is fixed or told', () => {
-    expect(researchAlerts(r({ items: [it0], reports: [fresh] })).map((a) => [a.key, a.level])).toEqual([['research-security-hole', 'problem'], ['research-waits', 'watch']]);
-    expect(researchAlerts(r({ items: [it0], reports: [fresh], fixes: { 'LAN-80': { decision: 'merge', pr: 9 } as never } }))).toEqual([]);
-    expect(researchWaiting(r({ items: [it0], notes: { 'LAN-80': [{ state: 'waiting' } as never] } }))).toEqual([]);
+    const ways = (prs: Row[], notes: Row[] = []): Ways => ({ 'LAN-80': ruleFor(item(), prs, notes, null, asks)! });
+    expect(researchAlerts(r({ items: [it0], reports: [fresh] }), ways([])).map((a) => [a.key, a.level])).toEqual([['research-security-hole', 'problem'], ['research-waits', 'watch']]);
+    expect(researchAlerts(r({ items: [it0], reports: [fresh] }), ways([{ number: 9, state: 'open', issues: ['LAN-80'], autoMerge: true }]))).toEqual([]);
+    expect(researchWaiting(r({ items: [it0] }), ways([]))).toHaveLength(1);
+    expect(researchWaiting(r({ items: [it0] }), ways([], [{ state: 'waiting' }]))).toEqual([]);
+    // A hole that nobody could say anything about is still a hole.
+    expect(researchAlerts(r({ items: [it0], reports: [fresh] })).map((a) => a.key)).toEqual(['research-security-hole']);
   });
 
   it('says the team stopped when its newest report is older than 8 days, and nothing before its first', () => {

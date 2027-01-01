@@ -9,9 +9,10 @@ import {
   CALLBACK_PATH, consentUrl, exchangeCode, languageOfChannel, myChannel, readState, revoke, setHome, signState, YouTubeError,
   type ChannelLanguage, type Client, type Fetch
 } from '../../../server/youtube';
-import { dbIssues, IssueError, issueRpc, type IssueInfo, type IssueState } from '../../../server/issues';
+import { dbIssues, IssueError, issueRpc, type IssueInfo } from '../../../server/issues';
 import { fileSuggestion } from './fileSuggestion';
-import { startRun, type RunStart, type RunWorkflow } from './startRun';
+import { startByTap } from './agentStarts';
+import type { RunStart, RunWorkflow } from './startRun';
 import { isEmailKind, type EmailKind } from '../../../server/teamEmails';
 import { CARD, PAGE, QUESTION_MAX } from '../../../server/cardQuestions';
 import { SETTING_LIMITS, type SettingKey } from '../../../server/tutorialStages';
@@ -125,7 +126,6 @@ type Action =
   | { kind: 'issue-comment'; issue: string; body: string }
   | { kind: 'issue-change'; issue: string; state?: string; assignee?: string | null; priority?: number }
   /** The page shows these open issues: their states in Linear, kept now, so a close made in Linear shows at once. */
-  | { kind: 'issue-states'; issues: string[] }
   /**
    * The issues the Releases page's line of merges names: each one's title, when it was reported and its status
    * (docs/decisions/2026-11-26-release-timeline-on-the-releases-page.md). It reads only.
@@ -211,12 +211,8 @@ export interface ActionDeps extends MapDeps, Omit<ContentActionDeps, 'record'> {
   staffIssue(by: string, op: 'new' | 'comment' | 'change', p: Record<string, unknown>): Promise<unknown>;
   /** Closes an issue (server/issues.ts close): the state's name, or null where the issues are not set up. */
   closeIssue(issue: string, as: 'completed' | 'canceled'): Promise<string | null>;
-  /** These issues' states (server/issues.ts states), or null where the issues are not set up. */
-  issueStates(issues: string[]): Promise<IssueState[] | null>;
   /** These issues' titles, report times and states (server/issues.ts info), or null where the issues are not set up. */
   issueInfo(issues: string[]): Promise<IssueInfo[] | null>;
-  /** States kept on the dashboard (`ops_user_issue_states`): how many rows changed. */
-  keepIssueStates(states: IssueState[]): Promise<number>;
   /** A rule Claude learned, removed by this person (`ops_agent_lesson_remove`): false when it was gone already. */
   removeLesson(id: string, by: string): Promise<boolean>;
   /** A Linear issue claimed or released by this person (`ops_issue_claim`): `claimed`, `released`, `taken` or `not_yours`. */
@@ -262,7 +258,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
 /** A Linear issue's id (LAN-12). */
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
 /** The most issues one read of their states asks Linear about (one page of Linear's answer). */
-const ISSUE_STATES_MAX = 100;
+const ISSUES_READ_MAX = 100;
 /** An issue's title and text, and a comment, at most (the doors take more: these keep a page's tap small). */
 const ISSUE_TITLE_MAX = 250;
 const ISSUE_TEXT_MAX = 20_000;
@@ -423,10 +419,10 @@ export function parseAction(input: unknown): Action | null {
     }
     return Object.keys(out).length > 2 ? out : null;
   }
-  if (a.kind === 'issue-states' || a.kind === 'issue-info') {
+  if (a.kind === 'issue-info') {
     const l = (input as { issues?: unknown }).issues;
-    return Array.isArray(l) && l.length >= 1 && l.length <= ISSUE_STATES_MAX && l.every((x) => typeof x === 'string' && ISSUE.test(x))
-      ? { kind: a.kind, issues: [...new Set(l as string[])] } : null;
+    return Array.isArray(l) && l.length >= 1 && l.length <= ISSUES_READ_MAX && l.every((x) => typeof x === 'string' && ISSUE.test(x))
+      ? { kind: 'issue-info', issues: [...new Set(l as string[])] } : null;
   }
   if (a.kind === 'user-issue-note') {
     const issue = (input as { issue?: unknown }).issue;
@@ -469,7 +465,7 @@ export function parseAction(input: unknown): Action | null {
  */
 export const ACTION_NAMES = [
   'agent_lesson_remove', 'assistant_limit', 'card_question', 'content_close', 'content_files', 'content_making', 'content_ready', 'content_say', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'forward_add', 'forward_kind_off', 'forward_kind_on', 'forward_remove', 'issue_change', 'issue_claim', 'issue_close', 'issue_comment',
-  'issue_info', 'issue_new', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'map_remove', 'map_save', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
+  'issue_info', 'issue_new', 'issue_release', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'map_remove', 'map_save', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'report_archived', 'report_in_progress', 'report_issue', 'report_open', 'report_resolved', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_film', 'tutorial_look', 'tutorial_note', 'tutorial_setting', 'tutorials_publish', 'user_issue_note',
   'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
@@ -515,7 +511,6 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'issue-comment': return { name: 'issue_comment', target: action.issue };
     case 'issue-change': return { name: 'issue_change', target: action.issue };
     case 'agent-lesson-remove': return { name: 'agent_lesson_remove', target: action.id };
-    case 'issue-states': return { name: 'issue_states', target: `${action.issues.length} issues` };
     case 'issue-info': return { name: 'issue_info', target: `${action.issues.length} issues` };
     case 'roadmap-item': return { name: 'roadmap_item', target: action.id ?? 'new item' };
     case 'roadmap-suggestion': return { name: 'roadmap_suggestion', target: action.id };
@@ -680,10 +675,6 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
         return { ok: false, status: 404, error: 'There is no such issue.' };
       }
       const result = typeof answer === 'object' ? (op === 'new' ? answer.issue ?? '' : answer.state ?? '') : 'ok';
-      if (op === 'change' && action.kind === 'issue-change' && action.state) {
-        const closed = ['Live', 'Canceled', 'Duplicate'].includes(action.state);
-        await deps.keepIssueStates([{ issue: action.issue, state: action.state, closed, closedAt: closed ? new Date(deps.now()).toISOString() : null, fixedBy: null }]);
-      }
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', ...(op === 'new' ? { detail: result } : {}) });
       return { ok: true, result };
     }
@@ -693,16 +684,8 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
         await deps.record({ profileId: who.profileId, action: name, target, result: 'refused', detail: 'not_set_up' });
         return { ok: false, status: 503, error: 'The issues are not set up here.' };
       }
-      await deps.keepIssueStates([{ issue: action.issue, state, closed: true, closedAt: new Date(deps.now()).toISOString(), fixedBy: null }]);
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', detail: `state:${state}`.slice(0, 80) });
       return { ok: true, result: state };
-    }
-    if (action.kind === 'issue-states') {
-      // Read each time the page draws the issues: only a change is logged.
-      const states = await deps.issueStates(action.issues);
-      const changed = states && states.length ? await deps.keepIssueStates(states) : 0;
-      if (changed > 0) await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', detail: `changed:${changed}` });
-      return { ok: true, result: states === null ? 'not_set_up' : `changed:${changed}` };
     }
     if (action.kind === 'issue-info') {
       // A read: nothing is logged but a refusal or a failure.
@@ -888,7 +871,7 @@ export function actionDeps(env: Env): ActionDeps {
       return data === true;
     },
     runJob: (key) => env.JOBS.get(env.JOBS.idFromName(key)).run({}),
-    startRun: (workflow, inputs) => startRun(env.OPS_RUN_GITHUB_TOKEN, workflow, fetch, inputs),
+    startRun: (workflow, inputs) => startByTap(env, workflow, inputs),
     decideVerification: async (id, grant, profileId) => {
       const { data, error } = await db().rpc('org_verification_decide', { p_request: id, p_grant: grant, p_by: profileId });
       if (error) throw new Error(`org_verification_decide: ${error.message}`);
@@ -926,13 +909,7 @@ export function actionDeps(env: Env): ActionDeps {
     },
     staffIssue: async (by, op, p) => await issueRpc(db())('ops_issue_by_staff', { p_by: by, p_op: op, p }),
     closeIssue: async (issue, as) => await dbIssues(issueRpc(db()), 'Ops dashboard').close(issue, as),
-    issueStates: async (issues) => await dbIssues(issueRpc(db())).states(issues),
     issueInfo: async (issues) => await dbIssues(issueRpc(db())).info(issues),
-    keepIssueStates: async (states) => {
-      const { data, error } = await db().rpc('ops_user_issue_states', { p: { states } });
-      if (error) throw new Error(`ops_user_issue_states: ${error.message}`);
-      return Number(data) || 0;
-    },
     removeLesson: async (id, by) => {
       const { data, error } = await db().rpc('ops_agent_lesson_remove', { p_id: id, p_by: by });
       if (error) throw new Error(`ops_agent_lesson_remove: ${error.message}`);

@@ -1,0 +1,57 @@
+# The weekly recordings of help mode's new words (docs/localization.md "Help
+# audio", docs/decisions/2026-12-31-help-words-are-recorded-each-week.md).
+#
+# Each merge can change the words that the app's ? help says, and a changed
+# line has no recording: a phone then shows no play button. Each Sunday
+# scripts/help-recordings.ts finds those lines in each app language, says them
+# with Gemini's voice, checks the sound and puts them in the app. The ops
+# dashboard's page Help recordings shows each run.
+#
+# It holds the Gemini key and no production key: it reaches the app only
+# through the Worker's /api/help-recordings, which lets in this workflow on
+# main by its GitHub OIDC token. A late or dropped run only leaves new words
+# without a voice a week longer.
+name: help-recordings
+
+on:
+  schedule:
+    # apps/admin/src/pageHelpRecordings.ts HELP_RECORDINGS_AT says the same time.
+    - cron: '15 8 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: help-recordings
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    # Gemini's batches take minutes each; a first run for a new language says about 3,200 lines.
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - name: ffmpeg
+        run: |
+          for try in 1 2 3; do
+            timeout 300 bash -c 'sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg' && exit 0
+            echo "::warning::Installing ffmpeg did not finish within 5 minutes (try $try of 3); trying again."
+          done
+          exit 1
+      - name: Record the new help words
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npx tsx scripts/help-recordings.ts
+      # A refusal only a person can fix (no credit, a key refused), as an
+      # annotation the ops dashboard lists under Needs attention (needs-you.mjs).
+      - name: What needs a person
+        if: always()
+        run: node e2e/tutorials/needs-you.mjs

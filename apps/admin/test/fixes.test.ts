@@ -1,12 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import fc from 'fast-check';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { alertId, intervalMinutes, KINDS, lineIssues, mailedLines, settleMinutes, watchKeyOf, watchLines, WATCH_LINES_MAX, WORKFLOW_RECHECK, type AlertKind } from '../src/alertKinds';
 import { page } from '../src/page';
 import { FIX_LOGIC } from '../src/pageFixes';
 import { GROUPS } from '../src/pageOps';
 import { containerAlerts } from '../src/sources/container';
-import { fixesSection, fixPrs, FIX_DAYS, namedIssues } from '../src/sources/fixes';
+import { fixPrs, type PullFact } from '../src/sources/fixes';
+import { namedIssues } from '../src/sources/timeline';
 
 // Each line of the ops dashboard, its Linear issue, its fix and when it
 // should clear (docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md).
@@ -41,29 +42,27 @@ describe('the pull requests that name a Linear issue', () => {
     expect(namedIssues(null, undefined, '')).toEqual([]);
   });
 
-  it('keeps open ones and those merged in the last 14 days that name an issue', () => {
-    const p = (number: number, over: object) => ({ number, title: `PR ${number} LAN-${number}`, html_url: `u${number}`, state: 'closed', merged_at: null, updated_at: '', body: null, ...over });
+  const fact = (number: number, over: Partial<PullFact> = {}): PullFact => ({ number, title: `PR ${number}`, url: `u${number}`, state: 'open', base: 'main', branch: `claude/x-${number}`, issues: [{ issue: `LAN-${number}`, how: 'title' }], ...over });
+  it('keeps the open and the merged ones that fix an issue, each with the issues that it fixes', () => {
     const out = fixPrs([
-      p(1, { state: 'open' }),
-      p(2, { merged_at: new Date(NOW - 2 * 86_400_000).toISOString() }),
-      p(3, { merged_at: new Date(NOW - (FIX_DAYS + 1) * 86_400_000).toISOString() }),
-      p(4, {}),
-      p(5, { state: 'open', title: 'No issue named' }),
+      fact(1), fact(2, { state: 'merged', mergedAt: '2026-11-15T21:00:00+00:00' }), fact(3, { state: 'closed' }), fact(4, { issues: [] }),
       // A copy onto a release branch is not the fix (decisions.md 155).
-      p(6, { state: 'open', base: { ref: 'release/ios' } })
+      fact(5, { base: 'release/ios' }),
+      // One that only speaks of an issue, or is a part of it, does not end it (LAN-295, 2026-12-22).
+      fact(6, { issues: [{ issue: 'LAN-6', how: 'named' }, { issue: 'LAN-7', how: 'part' }] }),
+      fact(8, { issues: [{ issue: 'LAN-8', how: 'fixes' }, { issue: 'LAN-9', how: 'branch' }, { issue: 'LAN-10', how: 'named' }] })
     ], NOW);
-    expect(out.map((x) => [x.number, x.state, x.issues])).toEqual([[1, 'open', ['LAN-1']], [2, 'merged', ['LAN-2']]]);
+    expect(out.map((x) => [x.number, x.state, x.issues])).toEqual([[1, 'open', ['LAN-1']], [2, 'merged', ['LAN-2']], [8, 'open', ['LAN-8', 'LAN-9']]]);
+    expect(out[1]!.mergedAt).toBe('2026-11-15T21:00:00.000Z');
   });
 
-  it('reads pages of the newest updated until one is short or older than 14 days', async () => {
-    const old = new Date(NOW - 20 * 86_400_000).toISOString();
-    const recent = new Date(NOW - 86_400_000).toISOString();
-    const full = (updated: string) => Array.from({ length: 100 }, (_, i) => ({ number: i, title: 't', html_url: 'u', state: 'open', merged_at: null, updated_at: updated, body: null }));
-    const fetcher = vi.fn(async (url: string | URL | Request) => new Response(JSON.stringify(String(url).endsWith('&page=1') ? full(recent) : full(old)), { status: 200 }));
-    const s = await fixesSection({ GITHUB_REPO: 'o/r' }, fetcher as unknown as typeof fetch, NOW);
-    expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(s.state).toBe('ok');
-    expect(String(fetcher.mock.calls[0]![0])).toContain('/repos/o/r/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1');
+  it('says of an open one what GitHub said: a draft, the team\'s, a conflict, its merge and its checks', () => {
+    const open = fact(1, { draft: true, branch: 'user-issue/lan-1', conflict: true, autoMerge: true, autoMergeAt: '2026-11-17T20:00:00+00:00', checks: 'failed', checksAt: '2026-11-17T20:05:00+00:00', mergesAt: '2026-11-18T05:00:00+00:00' });
+    expect(fixPrs([open], NOW)).toEqual([{ number: 1, title: 'PR 1', url: 'u1', state: 'open', mergedAt: null, issues: ['LAN-1'], draft: true, team: true, conflict: true, autoMerge: true,
+      checks: 'failed', checksAt: '2026-11-17T20:05:00.000Z', mergeStartedAt: '2026-11-17T20:00:00.000Z', mergesAt: '2026-11-18T05:00:00.000Z' }]);
+    // The checks count only while a merge waits on them, and a merged one keeps nothing of when it was open.
+    expect(fixPrs([fact(1, { checks: 'failed' })], NOW)[0]).not.toHaveProperty('checks');
+    expect(fixPrs([{ ...open, state: 'merged', mergedAt: '2026-11-17T20:30:00+00:00' }], NOW)[0]).not.toHaveProperty('mergesAt');
   });
 });
 
@@ -310,8 +309,21 @@ describe('the workflows\' schedules', () => {
         const [h, m] = hm.split(':').map(Number);
         expect(crons.some((c) => Number(c[0]) === m && Number(c[1]) === h && c.slice(2).join(' ') === '* * *'), `${file} ${hm}`).toBe(true);
       }
-      if (r.everyMin) expect(crons.some((c) => c[1] === '*' && step(c[0]!) === r.everyMin), `${file} every ${r.everyMin} min`).toBe(true);
+      // One day of the week at one time is a weekly job.
+      const every = (c: string[]) => (c[1] === '*' ? step(c[0]!) : /^\*\/\d+$/.test(c[1]!) ? Number(c[1]!.slice(2)) * 60 : /^\d+$/.test(c[1]!) && /^\d$/.test(c[4]!) ? 7 * 1440 : null);
+      if (r.everyMin) expect(crons.some((c) => every(c) === r.everyMin), `${file} every ${r.everyMin} min`).toBe(true);
     }
+  });
+
+  it('are known for each workflow that no push starts: its fix is not wrong before it ran again (LAN-690)', () => {
+    const onlyScheduled = readdirSync('.github/workflows').filter((file) => {
+      const text = readFileSync(`.github/workflows/${file}`, 'utf8');
+      return /^ {2}schedule:/m.test(text) && !/^ {2}push:/m.test(text);
+    });
+    expect(onlyScheduled).toContain('video-copies.yml');
+    expect(onlyScheduled.filter((file) => !(file in WORKFLOW_RECHECK))).toEqual([]);
+    // The weekly job of small film copies: a week, its run and the deploy pass before its line can say the fix failed.
+    expect(settleMinutes(WORKFLOW_RECHECK['video-copies.yml']!)).toBeGreaterThan(7 * 1440);
   });
 
   it('reads a job\'s interval as Postgres writes it', () => {

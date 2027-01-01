@@ -29,7 +29,7 @@ import { OPS_LOOKUP_SCRIPT } from './pageOpsLookup';
  */
 export const GROUPS = [
   { id: 'lookup', title: 'Look up', src: 'An error code someone read out (E-…), an email or profile id, an install id, or an organization or language name', parts: [] },
-  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its issue. Problems a person sent go first for the fix team. Then every message as it came in, and the emails sent to contact@langquest.org', wide: true, tabs: true, parts: ['userreports', 'feedback', 'contactemails'] },
+  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its issue. Problems a person sent go first for the fix team. Then every message as it came in, and the emails sent to contact@langquest.org', wide: true, parts: ['userreports', 'feedback', 'contactemails'] },
   { id: 'userissues', title: 'User issues', src: 'What the watch for user issues filed as issues or found already fixed, each issue\'s state and the pull request that fixed it', wide: true, parts: ['userissues'] },
   { id: 'issues', title: 'Issues', src: 'ops.issues and its comments, history, links and files: every issue of the team, those Linear kept until 2026-12-22 among them (docs/issues-plan.md)', wide: true, parts: ['issues'] },
   { id: 'research', title: 'Research', src: 'What the research team looked at each week, what it found, recommends and rejected, and what the fix team fixed from it', wide: true, parts: ['research'] },
@@ -43,6 +43,7 @@ export const GROUPS = [
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: new people and who stays, accounts, activity, organizations, joining', wide: true, parts: ['people', 'growth'] },
   { id: 'uploads', title: 'Uploads', src: 'Recordings and files from every organization and language: the LangQuest Next app and LangQuest v2 through the v2 import. People are counted, never named', wide: true, parts: ['uploads'] },
   { id: 'timings', title: 'Verse timings', src: 'The batch run that times the verses of every Bible Brain recording FCBH has no timings for: how far it is, about when it ends, jobs that failed, and the samples people checked by ear', wide: true, parts: ['timings'] },
+  { id: 'helprecordings', title: 'Help recordings', src: 'The weekly job that records the new words of the app\'s ? help in each app language: what each run recorded, what still has no recording, and the cost', wide: true, parts: ['helprecordings'] },
   { id: 'support', title: 'Support', src: 'Content organizations ask us to bring in, content reports, suspensions, deletions, blue checks, and what was done from this page', wide: true, parts: ['support'] },
   { id: 'teamemails', title: 'Emails to the team', src: 'Which addresses of the team get an email when something comes in, and what each one gets', wide: true, parts: ['forwarding'] },
   { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
@@ -58,16 +59,16 @@ export const PART_TITLES: Record<string, string> = {
   expo: 'Phone app builds and updates (Expo)', adoption: 'Update adoption', jobs: 'Jobs', cron: 'Database timers', push: 'Push delivery and Inbox', v2: 'v2 import',
   database: 'Health', dbdetail: 'Where the space goes', supabase: 'Supabase project', cloudflare: 'Cloudflare Workers', worker: 'App Worker routes, last 24 h',
   storage: 'Storage and backups', capacity: 'Capacity and cost', support: 'Queue', feedback: 'Every message as it came in', security: 'Global Viewers and limits',
-  integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits on you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
+  integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits for you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
   userissues: 'Problems people hit', userreports: 'What people sent', contactemails: 'Emails to contact@langquest.org', forwarding: 'Who gets what', research: 'The research team', nightly: 'Nightly tests', agentruns: 'Each session', claudeplan: 'Frontier Claude plan this week',
-  safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days', timings: 'The batch run'
+  safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days', timings: 'The batch run', helprecordings: 'The weekly job'
 };
 
 /** Read as diag_reader in one call (/ops/api/ops). */
 export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'contactemails', 'forwarding', 'research', 'nearby', 'uploads', 'growth'] as const;
 
 /** Each from its own call (/ops/api/<id>), like the providers. */
-export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'agentruns', 'claudeplan', 'roadmap', 'timings', 'issues'] as const;
+export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'agentruns', 'claudeplan', 'roadmap', 'timings', 'helprecordings', 'issues'] as const;
 
 /**
  * Parts whose source changes by the hour or the day: an answer under SLOW_MS old still stands, so the page's
@@ -110,6 +111,7 @@ export const OPS_SECTIONS = [
   { id: 'agentruns', title: 'Agent sessions', src: 'diag.ops_agent_runs: ops.agent_runs and ops.agent_run_sessions, what the weekly agents that use the app did (docs/app-agents.md)' },
   { id: 'claudeplan', title: 'Frontier Claude plan this week', src: 'GitHub: the reading claude-plan.yml leaves on its latest run, every hour, with the agent team\'s token' },
   { id: 'timings', title: 'Verse timings', src: 'diag.ops_timings: public.timing_jobs of the batch run (timings.yml) and their chapters, and the verdicts on its samples (/timings-review)' },
+  { id: 'helprecordings', title: 'Help recordings', src: 'diag.ops_help_recordings: ops.help_recording_runs, what the weekly job that records new help words did (help-recordings.yml, docs/localization.md)' },
   { id: 'roadmap', title: 'Roadmap', src: 'diag.ops_roadmap: ops.roadmap_items and ops.roadmap_notes, what people sent from the public roadmap (docs/roadmap.md)' },
   { id: 'issues', title: 'Issues', src: 'diag.ops_issues and diag.ops_issue: ops.issues with its comments, links, relations, history and files (docs/issues-plan.md)' }
 ] as const;
