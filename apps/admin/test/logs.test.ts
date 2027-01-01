@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { handleLogs, hideLinkCodes, LOGS_MAX_LINES, redact, tail, type LogsDeps } from '../src/logs';
 import { READ_RULES, sha256 } from '../src/read';
 import type { OidcRule } from '../../web/worker/githubOidc';
+import { logStoreRefusal } from './logStore';
 
 /** The log gate (src/logs.ts, docs/production-reads.md, "Logs"). */
 
@@ -137,6 +138,20 @@ describe('Supabase logs', () => {
     expect(decodeURIComponent(d.calls[0]!.url)).toContain("'postgres_logs'");
     const own = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from logs where source = \'auth_logs\'' }, AGENT_JWT), d)).json<Answer>();
     expect(own.lines).toEqual(['event_message', 'sign-in for [email] from [ip]']);
+  });
+
+  it('asks each grouped query in words the log store takes, so the list of database errors comes (LAN-596)', async () => {
+    const store = (url: string) => {
+      const refused = logStoreRefusal(new URL(url).searchParams.get('sql') ?? '');
+      return refused ? { result: [], error: refused } : { result: [{ code: '42501', fn: 'get_user_state', n: 14 }] };
+    };
+    for (const query of ['postgres-errors', 'http-errors']) {
+      const res = await handleLogs(post({ source: 'supabase-logs', query }, AGENT_JWT), await deps(store));
+      expect(await res.json<Answer>(), query).toMatchObject({ lines: ['code\tfn\tn', '42501\tget_user_state\t14'] });
+    }
+    // The fake store refuses what the real one does, and the error reaches the reader.
+    const own = await handleLogs(post({ source: 'supabase-logs', sql: "select extract(event_message, 'a\\\\.b') from logs" }, AGENT_JWT), await deps(store));
+    expect({ status: own.status, ...(await own.json<Answer>()) }).toMatchObject({ status: 400, error: expect.stringContaining('cannot contain backslashes') });
   });
 
   it('runs claude_reader\'s own SQL, with personal data taken out', async () => {
