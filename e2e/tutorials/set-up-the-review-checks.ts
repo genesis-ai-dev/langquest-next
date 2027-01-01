@@ -54,6 +54,18 @@ export const setUpTheReviewChecks: Tutorial = {
     },
     {
       screen: 'flow_editor',
+      // The first check is scrolled to near the top first, a little at a time: where the cards are tall (Burmese), the
+      // film scrolled down to the last check and the header covered the first. From here both ends of the list show.
+      first: async (page) => {
+        const one = button(page, '1. Peer check');
+        await one.hover();
+        const up = (await one.boundingBox())!.y - 180;
+        for (let i = 0; i < 12; i++) {
+          await page.mouse.wheel(0, up / 12);
+          await page.waitForTimeout(40);
+        }
+        await page.waitForTimeout(600);
+      },
       part: (page) => [button(page, '1. Peer check'), button(page, '4. Final approval')],
       say: 'A recording goes through these checks, in order. Drag a check by its handle to move it.'
     },
