@@ -54,6 +54,19 @@ export const setUpTheReviewChecks: Tutorial = {
     },
     {
       screen: 'flow_editor',
+      // Where the checks are tall (Burmese), the last one ends below the screen, and the film's own scroll to it takes
+      // the first one under the header. So the list first scrolls only as far as the last one needs, which keeps the
+      // first one in view. That is also far enough for the app's down arrow at the foot to fade.
+      first: async (page) => {
+        const last = (await button(page, '4. Final approval').boundingBox())!;
+        const over = last.y + last.height - page.viewportSize()!.height;
+        // Within 52 points of the foot, the arrow can still be over the last check.
+        if (over > -52) {
+          await button(page, '1. Peer check').hover();
+          await page.mouse.wheel(0, Math.max(over + 24, 32));
+          await page.waitForTimeout(600);
+        }
+      },
       part: (page) => [button(page, '1. Peer check'), button(page, '4. Final approval')],
       say: 'A recording goes through these checks, in order. Drag a check by its handle to move it.'
     },
