@@ -1,5 +1,6 @@
 export * from './types';
 export * from './syncClient';
+export { receivedAt, wentBack } from './serverHistory';
 export * from './languageSession';
 export * from './orgSession';
 export * from './sessionTimers';

@@ -2,7 +2,7 @@ import {
   emptyLanguageState, emptyOrgState, foldLanguage, foldOrg, languageInfo, languageReport, mayViewLanguage, ORG_STREAM, orgLanguages,
   REDUCER_VERSION, renderLanguageReport, REPORT_VERSION, type AnyEvent, type LanguageReport, type LanguageState, type OrgState, type ReportInputs
 } from '@langquest-next/core';
-import { fetchSnapshot, type Transport } from '@langquest-next/sync';
+import { fetchSnapshot, receivedAt, wentBack, type Transport } from '@langquest-next/sync';
 import type { OrgReportsResponse } from '@langquest-next/core';
 
 /** What the folder reads from the server, with the service role. */
@@ -83,9 +83,11 @@ interface Held<S> {
   state: S;
   /** serverSeq of the newest event folded in. */
   cursor: number;
+  /** When the server received that event (ms): how a pull sees that the database went back to a backup (LAN-755). */
+  at?: number | undefined;
   /** Length of the fold as serialized text: read, packed or measured. Absent until one of those has happened. */
   bytes?: number | undefined;
-  /** Folded again from the start because a redaction reached into it; the cache must not keep the old fold. */
+  /** Folded again from the start because a redaction reached into it, or the database went back to a backup; the cache must not keep the old fold. */
   refolded?: boolean;
 }
 
@@ -275,7 +277,7 @@ export class OrgFolder {
       this.org = await this.restore<OrgState>('org');
       this.restored = true;
     }
-    const orgMoved = !this.org || heads === null || (heads[ORG_STREAM] ?? 0) > this.org.cursor;
+    const orgMoved = !this.org || heads === null || (heads[ORG_STREAM] ?? 0) !== this.org.cursor;
     if (!orgMoved) return;
     const next = await this.catchUp(ORG_STREAM, this.org, emptyOrgState, foldOrg);
     if (next !== this.org && next.cursor > 0) await this.cache.put('org', this.pack(next));
@@ -381,7 +383,7 @@ export class OrgFolder {
     }
     let peeked: AnyEvent[] | undefined;
     if (summary && !summary.fromInputs && summary.day === day && summary.info === said) {
-      if (head !== undefined && head <= summary.cursor) return;
+      if (head !== undefined && head === summary.cursor) return;
       if (head === undefined) {
         peeked = await this.pullAll(id, summary.cursor);
         if (peeked.length === 0) return;
@@ -390,7 +392,7 @@ export class OrgFolder {
     const known = await this.stateOf(id);
     // The peeked tail is reusable only when it starts where the fold ends; a fold already at the head needs no pull.
     const tail = peeked && known?.cursor === summary?.cursor ? peeked
-      : known && head !== undefined && head <= known.cursor ? [] : undefined;
+      : known && head !== undefined && head === known.cursor ? [] : undefined;
     const held = await this.catchUp(id, known, emptyLanguageState, foldLanguage, tail);
     const info = languageInfo(org.state, id);
     const next: Summary = { cursor: held.cursor, info: said, day, report: info ? languageReport(held.state, info, at) : null };
@@ -441,7 +443,7 @@ export class OrgFolder {
   private keep(id: string, held: Held<LanguageState>): void {
     held.bytes ??= JSON.stringify(held.state).length;
     this.states.delete(id);
-    this.states.set(id, { state: held.state, cursor: held.cursor, bytes: held.bytes });
+    this.states.set(id, { state: held.state, cursor: held.cursor, at: held.at, bytes: held.bytes });
     let total = 0;
     for (const h of this.states.values()) total += h.bytes ?? 0;
     for (const [oldest, h] of this.states) {
@@ -471,7 +473,7 @@ export class OrgFolder {
 
   /** The text kept in the cache; its length becomes the fold's recorded size. */
   private pack<S>(held: Held<S>): string {
-    const text = JSON.stringify({ v: REDUCER_VERSION, cursor: held.cursor, state: held.state });
+    const text = JSON.stringify({ v: REDUCER_VERSION, cursor: held.cursor, at: held.at, state: held.state });
     held.bytes = text.length;
     return text;
   }
@@ -479,8 +481,8 @@ export class OrgFolder {
   private async restore<S>(key: string): Promise<Held<S> | null> {
     const text = await this.cache.get(key);
     if (!text) return null;
-    const saved = JSON.parse(text) as { v: number; cursor: number; state: S };
-    return saved.v === REDUCER_VERSION ? { state: saved.state, cursor: saved.cursor, bytes: text.length } : null;
+    const saved = JSON.parse(text) as { v: number; cursor: number; at?: number; state: S };
+    return saved.v === REDUCER_VERSION ? { state: saved.state, cursor: saved.cursor, at: saved.at, bytes: text.length } : null;
   }
 
   private async restoreSummary(id: string): Promise<Summary | null> {
@@ -500,12 +502,25 @@ export class OrgFolder {
 
   /**
    * Fold what arrived after the cursor. A redaction of something already
-   * folded refolds the whole log, so what it targets really disappears.
+   * folded refolds the whole log, so what it targets really disappears. So
+   * does a database that went back to a backup: the event at the cursor,
+   * read again with the tail, is then gone or another one (LAN-755).
    */
   private async catchUp<S extends { appliedEventIds: Record<string, boolean> }>(
     streamId: string, known: Held<S> | null, empty: () => S, apply: (events: AnyEvent[], state: S) => S, pulled?: AnyEvent[]
   ): Promise<Held<S>> {
-    const tail = pulled ?? await this.pullAll(streamId, known?.cursor ?? 0);
+    let tail = pulled;
+    let back = false;
+    if (!tail && known && known.cursor > 0) {
+      const [there, ...rest] = await this.pullAll(streamId, known.cursor - 1);
+      back = wentBack(known.at ?? null, there?.serverSeq === known.cursor ? there : undefined);
+      if (!back) {
+        known.at ??= receivedAt.get(there!);
+        tail = rest;
+      }
+    }
+    if (back) known = null;
+    tail ??= await this.pullAll(streamId, 0);
     if (known && tail.length === 0) return known;
     const inTail = new Set(tail.map((e) => e.id));
     const redactsFolded = !!known && tail.some((e) => e.type === 'v1.Redacted' && !inTail.has(e.payload.eventId));
@@ -514,7 +529,11 @@ export class OrgFolder {
     // Events at or below the cursor are never pulled again, so their ids need not be kept.
     state.appliedEventIds = {};
     // The size is the old fold's until it is packed or measured again.
-    return { state, cursor: events.at(-1)?.serverSeq ?? known?.cursor ?? 0, bytes: redactsFolded ? undefined : known?.bytes, refolded: redactsFolded };
+    const last = events.at(-1);
+    return {
+      state, cursor: last?.serverSeq ?? known?.cursor ?? 0, at: last && receivedAt.get(last),
+      bytes: redactsFolded ? undefined : known?.bytes, refolded: redactsFolded || back
+    };
   }
 
   private async pullAll(streamId: string, after: number): Promise<AnyEvent[]> {

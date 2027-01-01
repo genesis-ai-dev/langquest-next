@@ -17,6 +17,7 @@ import { FILE, holdsKept, KeptLanguage, LINE, PART_KINDS } from './keptLanguage'
 import { KeptLines, lineRow } from './keptLines';
 import { CutGoneError, KeptFill, type FillRows } from './keptFill';
 import { sweepHiddenRows } from './keptSweep';
+import { ServerHistory, wentBack } from './serverHistory';
 import { MemoryStore } from './memoryStore';
 import type { KeptRecord } from './types';
 import { Checkpoints, CopyMark, KEPT_CHECKPOINT_FORMAT, SnapshotPieces } from './checkpoints';
@@ -147,6 +148,8 @@ export class SyncClient<S = LanguageState> {
   private readonly copyMark: CopyMark;
   /** The diagnostics records this client writes, and what they remember between syncs. */
   private readonly records: SyncRecords;
+  /** Is the server's stream still the one this client read (LAN-755)? */
+  private readonly history: ServerHistory;
 
   /** The organization and stream this client keeps (`SyncClientOptions`): a nearby session's phone glue reads them. */
   get orgId(): string { return this.opts.orgId; }
@@ -196,6 +199,7 @@ export class SyncClient<S = LanguageState> {
       write: (b) => this.storeWrite(b), calls: this.calls, pages: () => this.pages, refusals: () => this.refusals,
       refusedAgain: () => this.progress.refusedAgain, pending: () => this.pendingCount()
     });
+    this.history = new ServerHistory({ store: opts.store, transport: this.opts.transport, orgId: opts.orgId, streamId: opts.streamId });
     this.nearbyPart = opts.nearby?.(this.nearbyPort()) ?? null;
   }
 
@@ -1278,8 +1282,8 @@ export class SyncClient<S = LanguageState> {
             writes.push({ event: local.event, status: 'rejected', rejectReason: r.reason ?? 'rejected' });
           }
         }
-        await this.commit({ events: writes });
         const taken = writes.filter((w) => w.status === 'confirmed').map((w) => w.event);
+        await this.commit({ events: writes, ...(taken.length ? { meta: { [this.history.sentKey()]: '1' } } : {}) });
         if (taken.length) this.opts.onSent?.(taken);
         // The server refuses the whole stream until the language is listed:
         // the rest would be refused too, and reporting more would run sync
@@ -1440,18 +1444,32 @@ export class SyncClient<S = LanguageState> {
     /** The newest redaction whose target is inside the checkpoint: a snapshot at or past it will do. */
     let redactionSeq = 0;
     let membershipChanged = false;
+    /** Something this phone sent is not on the server any more, and waits to be sent again. */
+    let resend = false;
     let base = (await this.checkpoints.checkpointSeq()) ?? 0;
     // A nearby copy or a restamp can differ from the server's. Everyone else reads nothing here.
     // So does a phone holding a teammate's row in another language, whose id the server may hold here.
     const compares = (await this.comparesHere()) || (!!this.nearbyPart && await this.nearbyPart.holdsAny());
     let differs = false;
+    const sent = !!(await this.opts.store.meta(this.history.sentKey()));
+    let checked = false;
     for (;;) {
-      const page = await this.opts.transport.pull(
-        this.opts.orgId,
-        this.opts.streamId,
-        after,
-        this.pullPageSize
-      );
+      const from = after;
+      // The first page starts with the event at the cursor again: gone, or received at another time, the server went back to a backup.
+      const again = !checked && from > 0;
+      const size = again ? Math.max(2, this.pullPageSize) : this.pullPageSize;
+      const answer = await this.opts.transport.pull(this.opts.orgId, this.opts.streamId, again ? from - 1 : from, size);
+      if (again) {
+        const mark = await this.history.markAt(from);
+        if (wentBack(mark, answer.find((e) => e.serverSeq === from))) {
+          await this.followServerBack(from, mark);
+          // What the server lost waits to be sent again: another sync at once.
+          return { pulled: (await this.pullNow(budgetMs)).pulled, more: true };
+        }
+      }
+      checked = true;
+      const page = answer.filter((e) => (e.serverSeq ?? 0) > from);
+      const last = answer.length < size;
       this.pages += 1;
       // Passages this page has news of past the server's lines are filled in before it is folded, so no list shows them stale.
       // Its rows' calls count as the pull's network time; parsing and writing them is the phone's.
@@ -1521,13 +1539,16 @@ export class SyncClient<S = LanguageState> {
       }
       // The last page: this stream now holds everything up to the server's newest (2026-11-24, review item 27), in the
       // same write as the cursor, and a copy lost to an update is no longer missing.
-      const caughtUp = page.length < this.pullPageSize && downloaded !== '1' ? { [this.copyMark.downloadedKey()]: '1', [this.copyMark.copyLostKey()]: '' } : {};
+      const caughtUp = last && downloaded !== '1' ? { [this.copyMark.downloadedKey()]: '1', [this.copyMark.copyLostKey()]: '' } : {};
+      // What this phone sent since its last pull is on this page or a later one, or the server lost it (LAN-755).
+      const lost = sent ? await this.history.lostIn(from, last ? Infinity : after, new Set(page.map((e) => e.id)), (e) => this.madeHere(e)) : [];
+      if (lost.length > 0) resend = true;
       await this.commit({
-        events: nearby ? [...writes, ...nearby.events] : writes,
+        events: [...writes, ...(nearby?.events ?? []), ...lost],
         cursor: { orgId: this.opts.orgId, streamId: this.opts.streamId, seq: after },
-        meta: { ...this.clockMeta(), ...nearby?.meta, ...caughtUp }
+        meta: { ...this.clockMeta(), ...nearby?.meta, ...caughtUp, ...this.history.mark(answer.at(-1)), ...(sent && last ? { [this.history.sentKey()]: '' } : {}) }
       });
-      if (page.length < this.pullPageSize) downloaded = '1';
+      if (last) downloaded = '1';
       this.opts.onPullProgress?.(total);
       // A language kept on disk checkpoints as it goes (decisions.md 143): its checkpoint is the small shared
       // part, and each one moves the passages folded so far onto disk and out of memory, so a pull of the whole
@@ -1539,7 +1560,7 @@ export class SyncClient<S = LanguageState> {
         await this.checkpoint(after);
         base = after;
       }
-      if (page.length < this.pullPageSize) break;
+      if (last) break;
       if (this.wall() - started >= budgetMs) {
         more = true;
         break;
@@ -1556,10 +1577,10 @@ export class SyncClient<S = LanguageState> {
       await this.commit({ meta: { [this.checkpoints.minSnapshotKey()]: String(redactionSeq), [this.redactionKey()]: JSON.stringify({ seq: redactionSeq, since: this.wall() }) } });
       if (await this.resolvePendingRedaction()) {
         const rest = await this.pullNow(budgetMs);
-        return { pulled: total + rest.pulled, more: rest.more };
+        return { pulled: total + rest.pulled, more: rest.more || resend };
       }
       await this.refold('redaction');
-      return { pulled: total, more };
+      return { pulled: total, more: more || resend };
     }
     // A redaction may target an event already folded; only a refold undoes it.
     if (redacted) await this.refold('redaction');
@@ -1576,7 +1597,47 @@ export class SyncClient<S = LanguageState> {
       await this.retryNow(['NOT_MEMBER', 'NOT_ALLOWED'], 'membership');
       this.opts.onMembershipChanged?.();
     }
-    return { pulled: total, more };
+    return { pulled: total, more: more || resend };
+  }
+
+  /** An event this phone can send: this person's, from any device of theirs, or one somebody else made on this phone. */
+  private madeHere(e: AnyEvent): boolean {
+    return e.actorId === this.opts.actorId || e.deviceId === this.opts.deviceId;
+  }
+
+  /**
+   * The database was put back to a backup (LAN-755). Go back to the last event both hold, so the events that took the
+   * lost ones' numbers are pulled, and queue this person's lost events again, and those anyone else made on this phone
+   * for when they sign in. An event of ours the server does hold is answered as a duplicate. What a teammate made stays
+   * here as it is: their own phone sends it again.
+   *
+   * Nothing leaves the screen when the checkpoint is from before that point. One from after it holds lost events that
+   * are no longer in the log, and so does a fill's: it is dropped, as another reducer's is, and the language comes
+   * again from the server, with the log of this phone on top.
+   */
+  private async followServerBack(cursor: number, mark: number | null): Promise<void> {
+    const { orgId, streamId, store } = this.opts;
+    const shared = await this.history.lastShared(cursor, mark);
+    const seq = shared?.serverSeq ?? 0;
+    const again = await this.history.lostIn(seq, Infinity, new Set(), (e) => this.madeHere(e));
+    const keeps = seq > 0 && ((await this.checkpoints.checkpointSeq()) ?? 0) <= seq
+      && (this.fill?.rowsSeq ?? 0) <= seq && (!this.fill?.active() || this.fill.linesSeq <= seq);
+    this.opts.diag?.expected('server went back', keeps ? 'kept' : 'downloaded again', undefined, this.stream());
+    const meta: Record<string, string> = { [this.history.key()]: '', ...this.history.mark(shared) };
+    // A redaction the server lost is waited for no more.
+    if (Number((await store.meta(this.checkpoints.minSnapshotKey())) ?? 0) > seq) Object.assign(meta, { [this.checkpoints.minSnapshotKey()]: '', [this.redactionKey()]: '' });
+    if (this.nearbyPart) {
+      // The Worker's word on rows of the lost numbers, and the rows kept for it, are about events that are not there.
+      const claimed = this.nearbyKey('nearbyClaimed');
+      if (Number((await store.meta(claimed)) ?? 0) > seq) meta[claimed] = String(seq);
+      await this.commit({ dropAttests: { orgId, streamId, upToSeq: Number.MAX_SAFE_INTEGER } });
+    }
+    // Pieces of a snapshot cut short: another one can come with the same number.
+    await this.pieces.dropChunks();
+    await this.commit({ events: again, meta, ...(keeps ? { cursor: { orgId, streamId, seq } } : {}), ...(this.nearbyPart ? { prune: { orgId, streamId, uptoSeq: 0 } } : {}) });
+    if (keeps) return;
+    await this.dropStaleCheckpoint();
+    await this.refold('other');
   }
 
   /** How long a redacted-inside-checkpoint device waits for a snapshot before re-pulling the whole log. */

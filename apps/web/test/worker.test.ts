@@ -3,6 +3,7 @@ import {
   emptyLanguageState, encodeHlc, foldLanguage, REDUCER_VERSION, REPORT_VERSION, reportInputs, SEED_ROLES, takeSnapshot,
   type AnyEvent, type OrgReportsResponse, type ReportInputs
 } from '@langquest-next/core';
+import { receivedAt } from '@langquest-next/sync';
 import { handleApi, type ApiDeps } from '../worker/api';
 import { FOLD_ON_CATCH_UP_EVENTS, MemoryCache, OrgFolder, STATE_SAVE_EVERY, type Source } from '../worker/orgFolder';
 import { SqlCache, splitText } from '../worker/sqlCache';
@@ -61,7 +62,9 @@ class FakeLog implements Source {
 
 const unit = (unitId: string, label = unitId) => ({ unitId, parentUnitId: null, kind: 'passage', label, order: unitId });
 
-/** Languages din and nus, each with one passage; 'admin' at org scope, 'dinka' viewing din. */
+/**
+ * Languages din and nus, each with one passage, in two events: a pull reads the event at its cursor again (LAN-755),
+ * so one from a cursor of 2 starts after 1, and one from the start after 0. 'admin' at org scope, 'dinka' viewing din. */
 function orgLog(): FakeLog {
   const log = new FakeLog();
   log.add('_org', 'v1.OrgCreated', { name: 'Org' });
@@ -70,8 +73,7 @@ function orgLog(): FakeLog {
   log.add('_org', 'v1.LanguageAdded', { languageId: 'nus', name: 'Nuer', code: 'nus', sourceCode: 'eng' });
   log.add('_org', 'v1.MemberAdded', { profileId: 'admin', roleId: 'org_admin', scope: { level: 'org' } });
   log.add('_org', 'v1.MemberAdded', { profileId: 'dinka', roleId: 'viewer', scope: { level: 'language', languageId: 'din' } });
-  log.add('din', 'v1.UnitAdded', unit('d1'));
-  log.add('nus', 'v1.UnitAdded', unit('n1'));
+  for (const id of ['din', 'nus']) for (let i = 0; i < 2; i++) log.add(id, 'v1.UnitAdded', unit(`${id[0]}1`));
   return log;
 }
 
@@ -84,6 +86,35 @@ const withoutHeads = (log: FakeLog): Source => ({
 });
 
 describe('OrgFolder', () => {
+  it('follows a database that went back to a backup: who joined and what was added after it, not what was lost (LAN-755)', async () => {
+    for (const woken of [false, true]) {
+      const log = orgLog();
+      const cache = new MemoryCache();
+      let minute = 0;
+      const add = (...a: Parameters<FakeLog['add']>) => {
+        log.add(...a);
+        receivedAt.set(log.streams.get(a[0])!.at(-1)!, (minute += 1) * 60_000);
+      };
+      const folder = new OrgFolder(log, ORG, cache);
+      const backup = new Map([...log.streams].map(([id, list]) => [id, [...list]]));
+      add('_org', 'v1.MemberAdded', { profileId: 'lost', roleId: 'viewer', scope: { level: 'org' } });
+      add('din', 'v1.UnitAdded', unit('lost'));
+      await folder.reportsFor('admin');
+      expect(folder.knows('lost')).toBe(true);
+      log.streams.clear();
+      for (const [id, list] of backup) log.streams.set(id, list);
+      // The same numbers, given out again to other events.
+      add('_org', 'v1.MemberAdded', { profileId: 'new', roleId: 'viewer', scope: { level: 'org' } });
+      add('_org', 'v1.MemberAdded', { profileId: 'newer', roleId: 'viewer', scope: { level: 'org' } });
+      add('din', 'v1.UnitAdded', unit('d2'));
+      add('din', 'v1.UnitAdded', unit('d3'));
+      const after = woken ? new OrgFolder(log, ORG, cache) : folder;
+      await after.reportsFor('admin', true);
+      expect(['admin', 'new', 'newer', 'lost'].map((p) => after.knows(p)), `woken ${woken}`).toEqual([true, true, true, false]);
+      expect(Object.keys((await after.languageState('din'))!.state.units).sort(), `woken ${woken}`).toEqual(['d1', 'd2', 'd3']);
+    }
+  });
+
   it('gives each person only the languages they may view', async () => {
     const folder = new OrgFolder(orgLog(), ORG);
     expect(languages(await folder.reportsFor('admin'))).toEqual(['din', 'nus']);
@@ -147,7 +178,7 @@ describe('OrgFolder', () => {
     expect(report(await folder.reportsFor('admin')).progress.total).toBe(2);
     log.add('din', 'v1.Redacted', { eventId: added });
     expect(report(await folder.reportsFor('admin', true)).progress.total).toBe(1);
-    expect(log.pulls.filter((p) => p.streamId === 'din').map((p) => p.after)).toEqual([0, 2, 0]);
+    expect(log.pulls.filter((p) => p.streamId === 'din').map((p) => p.after)).toEqual([0, 3, 0]);
   });
 
   it('refolds every language when the organization changes, without pulling them again', async () => {
@@ -159,7 +190,7 @@ describe('OrgFolder', () => {
     log.add('_org', 'v1.LanguageCountrySet', { languageId: 'nus', country: 'SS' });
     now += 61_000;
     const out = await folder.reportsFor('admin');
-    expect(log.pulls).toEqual([{ streamId: '_org', after: 10 }]);
+    expect(log.pulls).toEqual([{ streamId: '_org', after: 9 }]);
     expect(report(out, 'nus').country).toBe('SS');
   });
 });
@@ -233,19 +264,19 @@ describe('OrgFolder across evictions (decision 44, amended 2026-10-03)', () => {
     const added = log.add('din', 'v1.UnitAdded', unit('d2', 'Mistake'));
     await folder.reportsFor('admin');
     const cachedCursor = () => (JSON.parse(cache.data.get('state:din')!) as { cursor: number }).cursor;
-    expect(cachedCursor()).toBe(2);
+    expect(cachedCursor()).toBe(3);
     log.add('din', 'v1.UnitAdded', unit('d3'));
     await folder.reportsFor('admin', true);
-    expect(cachedCursor()).toBe(2);
-    expect(JSON.parse(cache.data.get('summary:din')!).cursor).toBe(3);
+    expect(cachedCursor()).toBe(3);
+    expect(JSON.parse(cache.data.get('summary:din')!).cursor).toBe(4);
     log.add('din', 'v1.Redacted', { eventId: added });
     await folder.reportsFor('admin', true);
-    expect(cachedCursor()).toBe(4);
+    expect(cachedCursor()).toBe(5);
     expect(cache.data.get('state:din')).not.toContain('Mistake');
     for (let i = 0; i < STATE_SAVE_EVERY; i++) log.add('din', 'v1.UnitAdded', unit(`m${i}`));
     now += 61_000;
     await folder.reportsFor('admin');
-    expect(cachedCursor()).toBe(4 + STATE_SAVE_EVERY);
+    expect(cachedCursor()).toBe(5 + STATE_SAVE_EVERY);
   });
 
   it('keeps nothing for an organization with no log', async () => {

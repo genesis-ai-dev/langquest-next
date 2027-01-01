@@ -4,9 +4,17 @@ import {
   type AnyEvent, type OrgState, type PassageLine, type Snapshot
 } from '@langquest-next/core';
 import { parseBatchManifest } from '@langquest-next/core/nearby';
+import { receivedAt } from '../serverHistory';
 import { cutLanguage, languageLinesOf, type ServerCut } from '../serverCut';
 import type { AppendResult, KeptRecord, RelayAnswer, RelayBatch, RowCursor, Transport } from '../types';
 import { ClientTooOldError, NotAuthorizedError, OfflineError, ServerError } from '../types';
+
+/** What `FakeServer.backup` keeps and `restore` puts back. */
+interface ServerBackup {
+  log: readonly AnyEvent[];
+  snapshots: ReadonlyMap<string, Snapshot>;
+  lines: ReadonlyMap<string, { version: number; seq: number; byUnit: Map<string, PassageLine> }>;
+}
 
 /**
  * In-memory stand-in for append_events / pull_events with the same
@@ -312,6 +320,23 @@ export class FakeServer {
     this.lines.set(key, { version: this.linesVersion, seq: this.head(orgId, streamId), byUnit: new Map(languageLinesOf(state).map((l) => [l.unitId, l])) });
   }
 
+  /** A backup of the database as it is now: the log with its numbers and received times, and the snapshots. Files are not in it. */
+  backup(): ServerBackup {
+    return { log: [...this.log], snapshots: new Map(this.snapshots), lines: new Map(this.lines) };
+  }
+
+  /** The database put back to a backup: what came after it is gone, and each stream gives the numbers after it out again. */
+  restore(b: ServerBackup): void {
+    this.log.length = 0;
+    for (const m of [this.seqs, this.byId, this.byStream, this.orgs, this.orgAuthors, this.snapshots, this.replaced, this.lines]) m.clear();
+    for (const e of b.log) {
+      this.seqs.set(`${e.orgId}/${e.streamId}`, e.serverSeq!);
+      this.record(e, receivedAt.get(e));
+    }
+    for (const [k, v] of b.snapshots) this.snapshots.set(k, v);
+    for (const [k, v] of b.lines) this.lines.set(k, v);
+  }
+
   /** The highest seq in a stream, 0 when it has none. */
   head(orgId: string, streamId: string): number {
     return this.seqs.get(`${orgId}/${streamId}`) ?? 0;
@@ -462,7 +487,8 @@ export class FakeServer {
     return { id: e.id, accepted: true, serverSeq: seq, reason: null };
   }
 
-  private record(e: AnyEvent): void {
+  private record(e: AnyEvent, at = this.now()): void {
+    receivedAt.set(e, at);
     if (e.streamId === ORG_STREAM) {
       this.orgs.set(e.orgId, applyOrgEvent(this.orgState(e.orgId), e));
       const authors = this.orgAuthors.get(e.orgId) ?? new Set<string>();

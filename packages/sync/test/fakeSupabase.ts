@@ -43,7 +43,8 @@ export function fakeSupabase(server: FakeServer, opts: { snapshotCreatedAt?: str
       case 'pull_events':
         return (await transport.pull(String(a['p_org_id']), String(a['p_stream_id']), Number(a['p_after']), Number(a['p_limit']))).map((e) => ({
           id: e.id, org_id: e.orgId, stream_id: e.streamId, server_seq: e.serverSeq, type: e.type, actor_id: e.actorId,
-          device_id: e.deviceId, hlc: e.hlc, parent_event_id: e.parentEventId ?? null, payload: e.payload
+          device_id: e.deviceId, hlc: e.hlc, parent_event_id: e.parentEventId ?? null, payload: e.payload,
+          received_at: new Date(server.now()).toISOString()
         }));
       case 'get_snapshot_meta': {
         const m = await transport.snapshotMeta(String(a['p_org_id']), String(a['p_stream_id']), Number(a['p_reducer_version']));
