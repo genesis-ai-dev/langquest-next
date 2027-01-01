@@ -816,7 +816,7 @@ function mergeButton(issue, fix, notes) {
  */
 function issueFace(r, way, record, shown, notes, steps, canMerge) {
   const pr = way.pr && way.pr.number ? way.pr : null;
-  const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
+  const cause = r.issue && !r.closedAt && way.tab !== 'closed' ? causeOf(r, record) : null;
   const found = record && record.verdict && record.verdict !== 'unconfirmed' ? (record.card && record.card.known) || record.cause : '';
   const why = !cause ? firstSaid(r.known) : cause.state === 'none' ? ['No bug found. ', firstSaid(r.known), 'good']
     : cause.state === 'proven' ? ['Proven. ', firstSaid((record.card && record.card.known) || record.cause || r.known), 'good']
