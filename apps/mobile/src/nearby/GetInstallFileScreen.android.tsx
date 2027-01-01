@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { formatDayYear } from '../i18n/format';
+import { formatDayYear, formatNumber } from '../i18n/format';
 import type { Ctx } from '../shell/ctx';
 import { LetInCoverNote } from '../shell/LetInCoverNote';
 import { useAppCovered } from '../shell/useAppCovered';
@@ -150,7 +150,7 @@ export function GetInstallFileScreen(ctx: Ctx) {
               {steps ? (
                 <View style={{ gap: space.xs }}>
                   <Text style={[txt.sm, { fontWeight: '700' }]}>{t('nearby.letIn.getSteps.lead', { button: t('nearby.letIn.get') })}</Text>
-                  {steps.map((label, i) => <Text key={label} style={txt.sm}>{t('nearby.step', { n: i + 1, label })}</Text>)}
+                  {steps.map((label, i) => <Text key={label} style={txt.sm}>{t('nearby.step', { n: formatNumber(i + 1), label })}</Text>)}
                 </View>
               ) : null}
               {wrong ? (

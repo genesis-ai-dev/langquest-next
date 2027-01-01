@@ -5,7 +5,7 @@ import { installFileRow, joinRows, type ApkStep } from './carriedApkModel';
 import { useLetInOffered } from './useLetIn';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatTime } from '../i18n/format';
+import { formatNumber, formatTime } from '../i18n/format';
 import { lastFailedWords, lastSharedWords, quietWords, teammateSub } from './carryWords';
 import type { QuietLine } from './quietUntilModel';
 import { useStartingLook } from './useStartingLook';
@@ -58,7 +58,7 @@ export function JoinRows(props: { ctx: Ctx; needed: string | null; apkOld: boole
   // Steps at different moments, so they are numbered where more than one shows; one row alone is
   // not. A file already in hand offline is said, not numbered, and the rest count from 1.
   const before = file === 'step' ? 1 : 0;
-  const step = (n: number, label: string) => (file !== null ? t('nearby.step', { n: n + before, label }) : label);
+  const step = (n: number, label: string) => (file !== null ? t('nearby.step', { n: formatNumber(n + before), label }) : label);
   return (
     <>
       <Job label={t('nearby.newPerson')} line={t('nearby.newPersonLine')} />
@@ -153,7 +153,7 @@ export function Cards(props: { cards: readonly NearbyCard[]; iphone: boolean; ac
             <Card testID="nearby-card-recordings">
               <View style={styles.line}>
                 <Ico name="mic" size={20} color={TINT.amberText} />
-                <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{c.count > 0 ? t('nearby.cards.recordings', { name, n: c.count }) : t('nearby.cards.files', { name })}</Text>
+                <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{c.count > 0 ? t('nearby.cards.recordings', { name, n: formatNumber(c.count) }) : t('nearby.cards.files', { name })}</Text>
               </View>
               <Text style={txt.smMuted}>{line}</Text>
               {/* Only an Android's Wi-Fi is joined with a question, and only this iPhone's tap brings it (2026-12-23). */}
@@ -409,10 +409,10 @@ function lastNotes(l: NearbySessionLine | null, state: TeammateState | null): { 
   const ended = state === 'missed' ? endedWords(l.how) : null;
   return [
     ...(ended ? [{ text: t(ended), warn: false }] : []),
-    ...(l.refused ? [{ text: t('nearby.came.refused', { n: l.refused }), warn: false }] : []),
-    ...(l.filesFailed ? [{ text: t('nearby.came.filesFailed', { n: l.filesFailed }), warn: false }] : []),
+    ...(l.refused ? [{ text: t('nearby.came.refused', { n: formatNumber(l.refused) }), warn: false }] : []),
+    ...(l.filesFailed ? [{ text: t('nearby.came.filesFailed', { n: formatNumber(l.filesFailed) }), warn: false }] : []),
     ...(l.noRoom ? [{ text: t('nearby.came.noRoom'), warn: true }] : []),
-    ...(l.guideFilesShort ? [{ text: t('nearby.came.guideFilesShort', { n: l.guideFilesShort }), warn: false }] : []),
+    ...(l.guideFilesShort ? [{ text: t('nearby.came.guideFilesShort', { n: formatNumber(l.guideFilesShort) }), warn: false }] : []),
     ...(l.cutBackups ? [{ text: t('nearby.came.cutBackups'), warn: false }] : []),
     ...(l.olderFromServer ? [{ text: t('nearby.olderFromServer'), warn: false }] : [])
   ];
@@ -431,12 +431,12 @@ export function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p
   const lines: { key: string; text: string; tone?: string }[] = [];
   if (carry.notAllRecordings) lines.push({ key: 'notAll', text: t('nearby.carry.notAll'), tone: TINT.amberText });
   else if (carry.missing > 0) {
-    lines.push({ key: 'missing', text: t('nearby.carry.missing', { n: carry.missing }) });
-    if (carry.coming > 0) lines.push({ key: 'coming', text: t('nearby.carry.coming', { n: carry.coming }) });
+    lines.push({ key: 'missing', text: t('nearby.carry.missing', { n: formatNumber(carry.missing) }) });
+    if (carry.coming > 0) lines.push({ key: 'coming', text: t('nearby.carry.coming', { n: formatNumber(carry.coming) }) });
     for (const e of carry.elsewhere) {
       lines.push(e.profileId
         ? { key: `e-${e.profileId}`, text: t('nearby.carry.elsewhere', { name: who(e.profileId) }) }
-        : { key: 'e-unknown', text: t('nearby.carry.elsewhereUnknown', { n: e.files }) });
+        : { key: 'e-unknown', text: t('nearby.carry.elsewhereUnknown', { n: formatNumber(e.files) }) });
     }
   }
   if (carry.noRoom) lines.push({ key: 'noRoom', text: t('nearby.carry.noRoom'), tone: TINT.amberText });
@@ -453,7 +453,7 @@ export function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p
           </View>
         ) : null}
         {lines.map((l) => <Text key={l.key} style={[txt.sm, l.tone ? { color: l.tone } : null]}>{l.text}</Text>)}
-        {props.holding > 0 ? <Text style={txt.smMuted}>{t('nearby.carry.holding', { n: props.holding })}</Text> : null}
+        {props.holding > 0 ? <Text style={txt.smMuted}>{t('nearby.carry.holding', { n: formatNumber(props.holding) })}</Text> : null}
       </Card>
     </>
   );

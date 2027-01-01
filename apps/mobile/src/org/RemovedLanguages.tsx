@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { mayRemoveLanguage, removedLanguages, type OrgState } from '@langquest-next/core';
 import { t } from '../i18n';
-import { formatDay } from '../i18n/format';
+import { formatDay, formatNumber } from '../i18n/format';
 import { failureMessage as failure } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { Card, Group, Ico, Row, Sheet, SmallBtn } from '../ui/kit';
@@ -39,7 +39,7 @@ export function RemovedLanguages(props: { org: Org; actorId: string; name: (prof
       setBusy(null);
     }
   }
-  const label = `${t('orgRemove.removed')} (${rows.length})`;
+  const label = `${t('orgRemove.removed')} (${formatNumber(rows.length)})`;
   return (
     <>
       <Card testID="language-removed-list" onPress={() => setOpen(true)} accessibilityLabel={label} help={t('languageRemove.removedHelp')}>

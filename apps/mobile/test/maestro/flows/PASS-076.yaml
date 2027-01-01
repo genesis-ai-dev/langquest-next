@@ -1,0 +1,61 @@
+# PASS-076 The path numbers its steps in the digits of the app's language
+# (docs/ui-test-suite/05-passage-record.md). The phone's own number formats write
+# the digits (Hermes), not a browser's: in Bangla the steps are ১, ২, ৩ (LAN-677).
+# On a passage nobody recorded, so it changes nothing.
+#
+# Android only: since about iOS 18.4, Apple's number formats write Bangla with 0 to 9, so
+# every number of the Bangla app does on an iPhone (seen on iOS 26.5, 2027-01-01).
+appId: com.frontierrnd.langquestnext
+name: "PASS-076 The path numbers its steps in the digits of the app's language"
+tags:
+  - passage
+  - android-only
+  # Run alone with this tag.
+  - digits
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open-second-language.yaml
+- tapOn:
+    id: "tab-me"
+- scrollUntilVisible:
+    element: "Language[^s]+English.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Language[^s]+English.*"
+- scrollUntilVisible:
+    element: "বাংলা.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "বাংলা.*"
+# Picking a language restarts the app in it.
+- extendedWaitUntil:
+    visible: ".*মানচিত্র.*"
+    timeout: 90000
+- tapOn:
+    id: "tab-map"
+- extendedWaitUntil:
+    visible:
+      id: "map-search"
+    timeout: 120000
+- runFlow:
+    file: ../common/map-find.yaml
+    env:
+      FIND: "Luke 12"
+      ROW: ".*12:35.48"
+      LABEL: ${LANG_C}
+- tapOn:
+    text: ".*12:35.48.*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "path-row-record"
+    timeout: 30000
+- takeScreenshot: PASS-076-path
+- scrollUntilVisible:
+    element:
+      id: "team-row-peer"
+    direction: DOWN
+# What a screen reader says: the number, then the check's name.
+- assertVisible:
+    id: "team-row-peer"
+    text: "২\\. .*"

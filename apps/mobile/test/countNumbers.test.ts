@@ -26,12 +26,19 @@ const LINES: Record<string, string[]> = {
   'content.block.cardLabel': ['n'], 'content.block.cardLabelRecorded': ['n'],
   'backTranslation.part': ['n'], 'backTranslation.partDeleted': ['n'], 'backTranslation.partNotHere': ['n'], 'backTranslation.partNotUploaded': ['n'],
   'backTranslation.recordHelp': ['n'], 'backTranslation.recordPart': ['n'], 'backTranslation.playYourPart': ['n'], 'backTranslation.deletePart': ['n'],
-  'backTranslation.noteAtPart': ['part']
+  'backTranslation.noteAtPart': ['part'],
+  'content.book.chapter': ['chapter'], 'content.book.chapterParts': ['chapter'],
+  'disguise.calculatorN': ['n'], 'disguise.notesN': ['n'],
+  'nearby.step': ['n'], 'nearby.cards.recordings': ['n'],
+  'nearby.came.refused': ['n'], 'nearby.came.filesFailed': ['n'], 'nearby.came.guideFilesShort': ['n'],
+  'nearby.carry.missing': ['n'], 'nearby.carry.coming': ['n'], 'nearby.carry.elsewhereUnknown': ['n'], 'nearby.carry.holding': ['n'], 'nearby.carry.onlyHere': ['n']
 };
 
 const root = join(import.meta.dirname, '..');
 type Tree = { [k: string]: string | Tree };
 const catalog = (code: string) => JSON.parse(readFileSync(join(root, 'src/i18n', `${code}.json`), 'utf8')) as Tree;
+/** The words of the parts kept apart from the catalog (src/nearby/i18n and src/disguise/i18n). */
+const apart = (part: string) => JSON.parse(readFileSync(join(root, 'src', part, 'i18n/en.json'), 'utf8')) as Tree;
 
 /** Every string a t() call's first argument can be: 'a', or both sides of `x ? 'a' : 'b'`. */
 function keysOf(e: ts.Expression): string[] {
@@ -63,6 +70,39 @@ function calls(): { key: string; at: string; plain: string[] }[] {
   return found;
 }
 
+/**
+ * Numbers the code puts on the screen by itself, with no line of the catalogs: alone in a <Text> ("2" in a round mark),
+ * before a name ("2. Peer check") or after one ("Left out · 4", "Deleted (4)"). Told by their names, as the code calls
+ * a place or a count. Each as its place in the code and its words.
+ */
+const COUNT = /(^|\.)(n|count)$|\.(c|length|left_out)$|^\w+ \+ 1$|\.counts\[\w+\]$/;
+/** Not the app's own numbers: a list's numbers inside a text people read, in that text's language, and a count already in words. */
+const NOT_OURS = ['src/study/guide.tsx sec.n', 'src/study/ui.tsx sec.n', 'src/ui/FoldHeading.tsx props.count', 'src/map/mapParts.tsx count'];
+function written(): string[] {
+  const found: string[] = [];
+  for (const path of appFiles(root).filter((p) => p.endsWith('.tsx'))) {
+    const file = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const note = (e: ts.Expression) => {
+      const said = e.getText(file);
+      if (COUNT.test(said) && !NOT_OURS.includes(`${relative(root, path)} ${said}`)) found.push(`${relative(root, path)}:${file.getLineAndCharacterOfPosition(e.getStart(file)).line + 1} ${said}`);
+    };
+    const visit = (node: ts.Node): void => {
+      if (ts.isJsxExpression(node) && node.expression && ts.isJsxElement(node.parent)) note(node.expression);
+      if (ts.isTemplateExpression(node)) {
+        node.templateSpans.forEach((span, i) => {
+          const before = i ? node.templateSpans[i - 1]!.literal.text : node.head.text;
+          const first = i === 0 && before === '' && span.literal.text.startsWith('. ');
+          const last = before.endsWith(' · ') || (before.endsWith(' (') && span.literal.text === ')');
+          if (first || last) note(span.expression);
+        });
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(file);
+  }
+  return found;
+}
+
 afterEach(() => showLanguage('en'));
 
 describe('counts and places in a list, in the digits of the language showing (LAN-600)', () => {
@@ -73,9 +113,15 @@ describe('counts and places in a list, in the digits of the language showing (LA
   });
 
   it('is for lines that do not format the number themselves: one formatted twice is not a number', () => {
-    const english = catalog('en');
-    const line = (key: string) => key.split('.').reduce<string | Tree>((at, k) => (at as Tree)[k]!, english) as string;
+    const english = [catalog('en'), apart('nearby'), apart('disguise')];
+    const at = (key: string) => english.map((c) => key.split('.').reduce<string | Tree | undefined>((t, k) => (typeof t === 'object' ? t[k] : undefined), c)).find((l) => typeof l === 'string');
+    const line = (key: string) => at(key) ?? at(`${key}_other`);
     for (const [key, names] of Object.entries(LINES)) for (const n of names) expect(line(key), key).toContain(`{{${n}}}`);
+  });
+
+  // The passage's page numbered its steps 2, 3 and 4 in Bangla, where the rest of the page says ২ (LAN-677).
+  it('writes no number on a screen but through formatNumber', () => {
+    expect(written()).toEqual([]);
   });
 
   it('says a stored answer’s recording as Bangla writes numbers', () => {

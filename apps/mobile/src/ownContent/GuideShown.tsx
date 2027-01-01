@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { MiniPlayer } from '../recording/blocks';
 import type { Ctx } from '../shell/ctx';
 import { GuideNav, MediaCard, SectionView } from '../study/guide';
@@ -27,7 +28,7 @@ const NOTHING = () => undefined;
 
 /** The small number that marks the same part in the file and in the app. */
 export function PartNumber(props: { n: number; on: boolean }) {
-  return <View style={[styles.number, props.on && styles.numberOn]}><Text style={styles.numberText}>{props.n}</Text></View>;
+  return <View style={[styles.number, props.on && styles.numberOn]}><Text style={styles.numberText}>{formatNumber(props.n)}</Text></View>;
 }
 
 /** The number as a button: it opens how this part shows. */

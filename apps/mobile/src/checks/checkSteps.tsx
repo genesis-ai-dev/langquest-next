@@ -73,7 +73,7 @@ function StepCard(props: {
       </View>
       <Pressable onPress={open.onPress} disabled={props.readOnly && !props.onOpen} accessibilityRole="button" accessibilityLabel={t('review.checkSteps.cardA11y', { n: formatNumber(i + 1), title, who: props.usually })}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.7 }]}>
-        <View style={styles.num}><Text style={styles.numText}>{i + 1}</Text></View>
+        <View style={styles.num}><Text style={styles.numText}>{formatNumber(i + 1)}</Text></View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.title}>{title}</Text>
           <Text style={[txt.xs, { fontSize: 14 }]} numberOfLines={2}>{t('review.checkSteps.usually', { who: props.usually })}</Text>

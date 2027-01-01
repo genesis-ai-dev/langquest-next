@@ -11,6 +11,7 @@ import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { HelpInfo, Ico, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target, TINT } from '../ui/theme';
@@ -58,18 +59,18 @@ function teamDot(state: TeamStep['state']): PathStep['state'] | 'active' {
 function Dot(props: { n: number; state: PathStep['state'] | 'active' }) {
   const { state } = props;
   if (state === 'active') {
-    return <View style={[styles.dot, styles.dotActive]}><Text style={[styles.dotNum, { color: C.primary }]}>{props.n}</Text></View>;
+    return <View style={[styles.dot, styles.dotActive]}><Text style={[styles.dotNum, { color: C.primary }]}>{formatNumber(props.n)}</Text></View>;
   }
   if (state === 'done') {
     return <View style={[styles.dot, { backgroundColor: C.green }]}><Ico name="check" size={22} color={C.white} strokeWidth={3} /></View>;
   }
   if (state === 'current') {
-    return <View style={[styles.dot, { backgroundColor: C.primary }]}><Text style={[styles.dotNum, { color: C.white }]}>{props.n}</Text></View>;
+    return <View style={[styles.dot, { backgroundColor: C.primary }]}><Text style={[styles.dotNum, { color: C.white }]}>{formatNumber(props.n)}</Text></View>;
   }
   if (state === 'passed') {
     return <View style={[styles.dot, styles.dotTodo]}><Text style={[styles.dotNum, { color: C.faint }]}>–</Text></View>;
   }
-  return <View style={[styles.dot, styles.dotTodo]}><Text style={[styles.dotNum, { color: C.muted }]}>{props.n}</Text></View>;
+  return <View style={[styles.dot, styles.dotTodo]}><Text style={[styles.dotNum, { color: C.muted }]}>{formatNumber(props.n)}</Text></View>;
 }
 
 /** Where a row's line comes from and goes to: none at the path's ends, green where the passage has got that far. */
@@ -123,7 +124,7 @@ function StepRow(props: {
     <PathRow testID={`path-row-${step.kind}`} mark={<Dot n={props.n} state={step.state} />} lines={props.lines}>
         <View style={lit ? styles.litCard : styles.plain}>
           {press ? (
-            <Pressable testID={`path-step-${step.kind}`} onPress={press} accessibilityRole="button" accessibilityLabel={[`${props.n}. ${step.title}`, step.sub].filter(Boolean).join('. ')}
+            <Pressable testID={`path-step-${step.kind}`} onPress={press} accessibilityRole="button" accessibilityLabel={[`${formatNumber(props.n)}. ${step.title}`, step.sub].filter(Boolean).join('. ')}
               {...a11yState({ selected: lit }, 'button', 'current')} style={({ pressed }) => pressed && { opacity: 0.75 }}>
               {head}
               <HelpBadge spot={spot} />
@@ -158,7 +159,7 @@ function TeamRow(props: { ctx: Ctx; step: TeamStep; n: number; together: boolean
   const look = teamLook(step);
   return (
     <Pressable testID={step.part === 'check' ? `team-row-${step.kindId}-check` : `team-row-${step.kindId}`} onPress={press} disabled={!press} accessibilityRole="button"
-      accessibilityLabel={[`${props.n}. ${step.name}`, step.status].filter(Boolean).join(', ')}
+      accessibilityLabel={[`${formatNumber(props.n)}. ${step.name}`, step.status].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.teamCard, pressed && { opacity: 0.7 }]}>
       <View style={[styles.teamTile, { backgroundColor: look.tile }]} testID="team-row-icon">
         <Ico name={step.part === 'make' ? 'mic' : 'search'} size={20} color={look.color} strokeWidth={2.2} />

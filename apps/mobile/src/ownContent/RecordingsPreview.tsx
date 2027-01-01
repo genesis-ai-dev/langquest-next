@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatClock } from '../i18n/format';
+import { formatClock, formatNumber } from '../i18n/format';
 import { Badge, Banner, Card, Chip, ChipWrap, EmptyState, Field, Group, IconBtn, Row, SectionLabel, Sheet, ShowMore, SmallBtn, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
@@ -62,7 +62,7 @@ export function RecordingsPreview(props: { rec: OwnRecordings; assistant: Record
                 {outs.length === 0 ? <Text style={txt.smMuted}>{t('ownContent.recordings.noneOut')}</Text> : null}
                 {outs.map((g) => (
                   <HelpRow key={g.why} of="ownContent.recordingReason"><View style={{ gap: space.xs }}>
-                    <SectionLabel label={`${outReason(g.why)} · ${g.files.length}`} />
+                    <SectionLabel label={`${outReason(g.why)} · ${formatNumber(g.files.length)}`} />
                     {g.why === 'has_recording' ? <SmallBtn icon="plus" label={t('ownContent.recordings.addNewest')} help={t('ownContent.recordings.addNewestHelp')} onPress={() => rec.setRules({ ...rec.rules, existing: 'newest' })} /> : null}
                     {g.why === 'many_passages' ? <Text style={txt.smMuted}>{t('ownContent.recordings.cut')}</Text> : null}
                     <Group>

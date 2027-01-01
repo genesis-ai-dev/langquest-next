@@ -218,7 +218,7 @@ function QuickShareSteps(props: { letIn: boolean }) {
       {quickShareSteps(props.letIn).map((group) => (
         <View key={group.steps[0]!.n} style={{ gap: space.xs }}>
           <Text style={[txt.sm, { fontWeight: '700' }]}>{t(QUICK_SHARE_ON[group.on])}</Text>
-          {group.steps.map((step) => <Text key={step.key} style={txt.sm}>{t('nearby.step', { n: step.n, label: t(QUICK_SHARE_STEP[step.key]) })}</Text>)}
+          {group.steps.map((step) => <Text key={step.key} style={txt.sm}>{t('nearby.step', { n: formatNumber(step.n), label: t(QUICK_SHARE_STEP[step.key]) })}</Text>)}
         </View>
       ))}
     </Card>

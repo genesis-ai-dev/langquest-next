@@ -14,6 +14,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Ico, SmallBtn, type IconName } from '../ui/kit';
 import { Opened } from '../ui/RevealScroll';
 import { txt } from '../ui/textStyles';
@@ -291,7 +292,7 @@ export function SectionView(props: {
       <Pressable disabled={!props.canContribute && !select.id} onPress={props.canContribute || select.id ? select.onPress : undefined} accessibilityRole={props.canContribute ? 'button' : undefined}
         {...a11yState(question ? undefined : { selected: on }, props.canContribute ? 'button' : undefined, 'current')} style={[styles.section, on && styles.sectionOn]}>
         {body}
-        {props.notes.length > 0 && !on ? <View style={styles.count}><Text style={styles.countText}>{props.notes.length}</Text></View> : null}
+        {props.notes.length > 0 && !on ? <View style={styles.count}><Text style={styles.countText}>{formatNumber(props.notes.length)}</Text></View> : null}
         <HelpBadge spot={select} />
       </Pressable>
       {(on || question) && props.canContribute ? (

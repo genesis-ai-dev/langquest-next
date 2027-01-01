@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { formatDay } from '../i18n/format';
+import { formatDay, formatNumber } from '../i18n/format';
 import { failureMessage as failure } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { Card, Group, Ico, Row, Sheet, SmallBtn } from '../ui/kit';
@@ -31,7 +31,7 @@ export function RemovedOrgs(props: { rows: readonly OrgRow[]; onOpen: (orgId: st
       setBusy(null);
     }
   }
-  const label = `${t('orgRemove.removed')} (${props.rows.length})`;
+  const label = `${t('orgRemove.removed')} (${formatNumber(props.rows.length)})`;
   return (
     <>
       <Card testID="org-removed-list" onPress={() => setOpen(true)} accessibilityLabel={label} help={t('orgRemove.removedHelp')}>

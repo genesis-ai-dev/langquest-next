@@ -399,8 +399,8 @@ function ChapterTile(props: { c: number; n: number; part: string; parts: string;
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => [styles.chapterTile, pressed && { opacity: 0.7 }]}>
-      <Text style={[txt.h3, { fontVariant: ['tabular-nums'] }]}>{props.c}</Text>
-      {props.n > 1 ? <Text style={txt.xsStrong}>{props.n}</Text> : null}
+      <Text style={[txt.h3, { fontVariant: ['tabular-nums'] }]}>{formatNumber(props.c)}</Text>
+      {props.n > 1 ? <Text style={txt.xsStrong}>{formatNumber(props.n)}</Text> : null}
       <HelpBadge spot={spot} />
     </Pressable>
   );
@@ -417,7 +417,7 @@ const ChapterView = memo(function ChapterView(props: {
   return (
     <View style={{ paddingHorizontal: space.lg }}>
       <Text style={[txt.label, styles.chapterHead]}>
-        {t('content.book.chapter', { chapter: c })}
+        {t('content.book.chapter', { chapter: formatNumber(c) })}
         {props.translation ? <Text style={txt.xs}> · {props.translation}</Text> : null}
         {continues ? <Text style={txt.xs}> · {t('content.book.continues', { part: lower(part), verses: versesText(continues) })}</Text> : null}
       </Text>
