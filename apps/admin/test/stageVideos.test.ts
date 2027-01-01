@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { MORE_LOGIC } from '../src/pageMore';
 import { SV_CSS, SV_SCRIPT } from '../src/pageStageVideos';
 import { VS_LOGIC } from '../src/pageVideoStages';
 import { videoStages, type VideoStages } from '../src/sources/videoStages';
@@ -30,6 +31,7 @@ function run(data: Board | null, answer: () => Promise<unknown> = async () => ({
   const page = { sent, said, opened,
     perform: async (action: unknown, _button: unknown, opts: { tell(text: string): void }) => { sent.push(action); const body = await answer(); opts.tell(body ? 'Started.' : 'Refused.'); return body; } };
   const host = new Function('VIDEOS', 'page', `
+    ${MORE_LOGIC}
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';'), num = String, results = {}, withSends = (d) => d, claudeLimit = () => null, limitWhen = () => '';
     const vsClock = () => '1:00 PM', vsFilms = () => '', vsLooks = () => false, ytDate = String, languageName = String, when = String, SV_CSS = '', setTimeout = () => 0;
     const outLink = (href, words) => '<a href="' + esc(href) + '">' + words + '</a>', videoTabs = (d) => ({ you: d.admin.filter((a) => a.who === 'you') }), onSquare = (a, v) => a.tutorial === v.tutorial;

@@ -63,7 +63,7 @@ h2.oh a.more { margin-inline-start: auto; text-transform: none; letter-spacing: 
 .alerts.own { margin-bottom: 22px; } .alerts.own .alert { background: var(--soft); border-inline-start-color: var(--grey); }
 .alert .gos button.go { font: inherit; font-size: 13px; font-weight: 600; color: var(--primary); background: none; border: 0; padding: 0; min-height: 32px; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
 .alert .gos button.go:disabled { color: var(--muted); cursor: default; }
-details.ovmore > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; padding: 0 14px; font-size: 13.5px; font-weight: 600; color: var(--primary); border-top: 1px solid var(--line); }
+button.ovmore { width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--primary); text-align: start; cursor: pointer; } [data-rest] > .nxrow:first-child { border-top: 1px solid var(--line); }
 @media (max-width: 900px) {
   .alert { grid-template-columns: minmax(0, 1fr); } .alert .gos { justify-items: start; grid-auto-flow: column; justify-content: start; gap: 16px; } .alert a.go { min-height: 48px; }
 }
@@ -80,7 +80,7 @@ export const OVERVIEW_HTML = String.raw`
       </div>
       <section class="strip" id="start-tiles" aria-label="Today"></section>
       <details class="sblock wlater" id="ov-later" hidden></details>
-      <details class="sblock wlater" id="ov-watch" hidden><summary>Watching <span class="cnt" id="ov-watch-n"></span></summary><div class="wchips" id="start-watch"></div></details>
+      <details class="sblock wlater" id="ov-watch" hidden><summary>Watching <span class="cnt" id="ov-watch-n"></span></summary><div class="wchips lbox" id="start-watch"></div></details>
       <details class="resolved" id="start-resolved" hidden></details>
     </div>`;
 
@@ -219,10 +219,10 @@ function wayItems(plan, work, store, now) {
   return out.sort((x, y) => x.at - y.at);
 }
 
-/** How many rows of a list show before the rest fold under one line, so the Overview stays one screen. */
+/** How many rows of a list show before the rest wait under one line, so the Overview stays one screen. Open, the list scrolls in its own box (pageMore.ts). */
 const OV_ROWS = 6;
-const foldRows = (rows) => rows.length <= OV_ROWS + 1 ? rows.join('') : rows.slice(0, OV_ROWS).join('') +
-  '<details class="ovmore"><summary>' + num(rows.length - OV_ROWS) + ' more</summary>' + rows.slice(OV_ROWS).join('') + '</details>';
+const foldRows = (key, rows) => rows.length <= OV_ROWS + 1 ? rows.join('') : moreBox(key, 'ovrows') + rows.slice(0, OV_ROWS).join('') +
+  '<div' + moreRest(key) + '>' + rows.slice(OV_ROWS).join('') + '</div></div>' + moreButton(key, num(rows.length - OV_ROWS) + ' more', 'ovmore');
 
 /** Each user issue with its way on the User issues page (pageIssues.ts issueWay) and the agent team's record: what the questions read (pageQuestions.ts). */
 function issueWays() {
@@ -315,8 +315,8 @@ function drawStart() {
   drawWaits();
   const none = (words) => waiting ? skel('lines') : '<p class="sempty">' + esc(words) + '</p>';
   setCount('ov-urgent-n', urgent.length);
-  if (redraw($('start-urgent'), foldRows(urgent.map(urgentRow)) || none('No problem is urgent now.'))) annotate($('start-urgent'));
-  redraw($('start-way'), foldRows(way.map(wayRow)) || none('Nothing starts by itself now.'));
+  if (redraw($('start-urgent'), foldRows('ov-urgent', urgent.map(urgentRow)) || none('No problem is urgent now.'))) annotate($('start-urgent'));
+  redraw($('start-way'), foldRows('ov-next', way.map(wayRow)) || none('Nothing starts by itself now.'));
   // What to watch: a chip for each line, each opening its card. A line that waits for a person is in the first box.
   const chips = plan.watch.concat(plan.need.map((r) => ({ ...r, alerts: r.alerts.filter((a) => fixOf(a).state === 'noise') }))).flatMap((r) => r.alerts.map((a) => '<a class="chip watch" href="' + esc(cardHref(r.group, lineCardId(a))) + '">' + esc(lineWords(a.text).title.replace(/\.$/, '')) + '<small>' + esc(titleOf(r.group)) + '</small></a>'));
   if (claude.level === 'watch') chips.unshift('<a class="chip watch" href="#g/access">Claude plan: ' + esc(claude.said.replace(/\.$/, '')) + '<small>Keys and access</small></a>');

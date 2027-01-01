@@ -222,6 +222,6 @@ export const RENDER_SCRIPT = `const RENDER = {
     };
     const open = d.items.filter((f) => f.status !== 'done'), done = d.items.filter((f) => f.status === 'done');
     return (open.length ? '<div class="icards">' + open.map(item).join('') + '</div>' : '<p class="muted">Every message is marked done.</p>') +
-      (done.length ? '<details class="nfold"><summary>' + num(done.length) + ' done</summary><div class="icards">' + done.map(item).join('') + '</div></details>' : '');
+      (done.length ? '<details class="nfold"><summary>' + num(done.length) + ' done</summary>' + openList('<div class="icards">' + done.map(item).join('') + '</div>') + '</details>' : '');
   }
 };`;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MORE_LOGIC } from '../src/pageMore';
 import { page } from '../src/page';
 import { ROADMAP_LOGIC, ROADMAP_SCRIPT } from '../src/pageRoadmap';
 import { roadmapAlerts, type Roadmap } from '../src/sources/roadmap';
@@ -20,6 +21,7 @@ const logic = new Function(`${ROADMAP_LOGIC}; return { rmOrder, rmBarParts, rmIt
 
 /** The drawing code with the page's helpers as plain stand-ins. */
 const draw = new Function(`
+  ${MORE_LOGIC}
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const when = (iso) => iso ? 'then' : 'never', num = String, day = () => 'Nov 20', stat = (v, l) => '<b>' + v + ' ' + l + '</b>', NOW = '', LAST_DAY = '';
   const RENDER = {}, results = {}, document = { addEventListener() {} };

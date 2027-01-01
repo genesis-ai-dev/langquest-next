@@ -108,8 +108,8 @@ function svPast(stage) {
 function svLangs(d, videos, cls) {
   const by = new Map();
   for (const i of videos) { const l = d.videos[i].language; by.set(l, [...(by.get(l) || []), i]); }
-  return '<div class="v-langs">' + [...by].sort((a, b) => b[1].length - a[1].length).map(([l, xs]) => '<details><summary>' + esc(languageName(l)) + '<b>' + num(xs.length) + '</b></summary><ul>' +
-    xs.map((i) => { const v = d.videos[i]; return '<li><button data-video="open ' + esc(v.tutorial + '/' + v.language) + '" aria-haspopup="dialog"><i class="v-sw ' + cls + '"></i>' + esc(v.title) + (v.film ? '<small>' + when(v.film.madeAt) + '</small>' : '') + '</button></li>'; }).join('') + '</ul></details>').join('') + '</div>';
+  return '<div class="v-langs">' + [...by].sort((a, b) => b[1].length - a[1].length).map(([l, xs]) => '<details><summary>' + esc(languageName(l)) + '<b>' + num(xs.length) + '</b></summary>' + openList('<ul>' +
+    xs.map((i) => { const v = d.videos[i]; return '<li><button data-video="open ' + esc(v.tutorial + '/' + v.language) + '" aria-haspopup="dialog"><i class="v-sw ' + cls + '"></i>' + esc(v.title) + (v.film ? '<small>' + when(v.film.madeAt) + '</small>' : '') + '</button></li>'; }).join('') + '</ul>') + '</details>').join('') + '</div>';
 }
 /**
  * The picture and the words of the problem of a video that waits: for Claude's look, what stopped its film; then the

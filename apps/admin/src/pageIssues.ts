@@ -1045,8 +1045,8 @@ function userIssuesHtml(raw) {
 function lessonsHtml(lessons) {
   if (!Array.isArray(lessons)) return '';
   return '<details class="resolved lessons"><summary><b>What Claude learned from your answers</b><span class="muted">' + (lessons.length ? num(lessons.length) + (lessons.length === 1 ? ' rule' : ' rules') : 'none yet') + '</span></summary>' +
-    (lessons.length ? '<ul class="lsn">' + lessons.map((l) => '<li><p>' + esc(l.text) + '</p><small class="muted">' + when(l.at) + (l.issue ? ' · from ' + esc(l.issue) : '') + '</small>' +
-      '<button type="button" data-lessonoff="' + esc(l.id) + '">Remove</button></li>').join('') + '</ul>'
+    (lessons.length ? openList('<ul class="lsn">' + lessons.map((l) => '<li><p>' + esc(l.text) + '</p><small class="muted">' + when(l.at) + (l.issue ? ' · from ' + esc(l.issue) : '') + '</small>' +
+      '<button type="button" data-lessonoff="' + esc(l.id) + '">Remove</button></li>').join('') + '</ul>')
       : '<p class="muted">When you tell Claude what to do on an issue, Claude writes one rule from your words here, and follows it on later issues.</p>') + '</details>';
 }
 // Remove on a rule Claude learned: later runs no longer start with it.
