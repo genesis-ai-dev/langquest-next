@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { serviceClient, type Env } from './env';
+import { textUpTo } from './requestBody';
 
 /**
  * The organization export's door (decisions.md 206, docs/org-export.md).
@@ -103,6 +104,8 @@ async function validLink(url: URL, id: string, deps: ExportDeps): Promise<boolea
   return crypto.subtle.verify('HMAC', await hmacKey(deps.serviceKey), new Uint8Array(sig.match(/../g)!.map((b) => parseInt(b, 16))), bytes(`${id}\n${expires}`));
 }
 
+/** The most bytes an ask may carry: the ids of over 6,000 languages. */
+const ASK_BYTES = 256 * 1024;
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 export async function handleOrgExports(request: Request, deps: ExportDeps): Promise<Response> {
@@ -194,7 +197,11 @@ async function answer(request: Request, deps: ExportDeps): Promise<Response> {
     return json(200, { exports: await deps.store.list(orgId) });
   }
   if (method === 'POST') {
-    const body = (await request.json().catch(() => ({}))) as { languageIds?: unknown };
+    const text = await textUpTo(request, ASK_BYTES).catch(() => '');
+    // Refused, never read as an ask with no list, which is an export of every language.
+    if (text === null) return json(413, { error: 'Name fewer languages.' });
+    let body: { languageIds?: unknown };
+    try { body = JSON.parse(text) as typeof body; } catch { body = {}; }
     let languageIds: string[] | null = null;
     if (body.languageIds !== undefined && body.languageIds !== null) {
       const own = new Set(await deps.languagesOf(orgId));

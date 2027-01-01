@@ -93,6 +93,20 @@ const sam = author('05', 'sam');
 const ana = author('06', 'ana');
 
 describe('POST /api/relay', () => {
+  it('takes four full batches at once in a script of three bytes a letter: its size is counted in bytes (LAN-752)', async () => {
+    const { deps, w } = setup();
+    const full = (n: number) => batchOf(sam, n, Array.from({ length: 100 }, () => {
+      const e = note(sam);
+      return { ...e, payload: { ...e.payload, text: 'ሰ'.repeat(1_650) } } as AnyEvent;
+    }));
+    const body = JSON.stringify(relayBody([await full(1), await full(2), await full(3), await full(4)]));
+    // Each batch is about the 512 KiB of event text a phone closes one at.
+    expect(new TextEncoder().encode(body).length).toBeGreaterThan(4 * 490 * 1024);
+    const res = await handleRelay(post(body), deps);
+    expect(res.status).toBe(200);
+    expect(w.calls.flatMap((c) => c.ids)).toHaveLength(400);
+  });
+
   it('appends a signed batch as its author, with the carrier\'s version, and answers each event as append_events did', async () => {
     const events = [note(sam), note(sam)];
     const { deps, w } = setup();

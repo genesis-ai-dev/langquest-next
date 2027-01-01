@@ -6,6 +6,7 @@ import type { RpcAnswer } from './nearby';
 import { serviceClient, type Env } from './env';
 import { accountDeps, accountFromChain, trustedKeys, type AccountDeps, type CheckedJoin } from './nearbyJoin';
 import { subtleSha256, subtleVerify } from './nearbyKeys';
+import { textUpTo } from './requestBody';
 
 /**
  * Delivery through a teammate (docs/nearby-sync-plan.md section 6): a phone that reaches the
@@ -69,7 +70,7 @@ interface RelayBatchAnswer {
 /** A phone sends one batch at a time; a few fit, each at most 512 KiB of event text. */
 const MAX_BATCHES = 4;
 const MAX_BODY = 3 * 1024 * 1024;
-/** The most text a request to the relay may carry, here or from a backup's job (backups.ts). */
+/** The most bytes a request to the relay may carry, here or from a backup's job (backups.ts). */
 export const RELAY_MAX_BODY = MAX_BODY;
 /** What `append_events` takes at once. */
 const RPC_EVENTS = 500;
@@ -162,8 +163,8 @@ async function relay(request: Request, deps: RelayDeps): Promise<Response> {
   const profileId = token ? await deps.profileOf(token) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
 
-  const text = await request.text().catch(() => '');
-  if (text.length > MAX_BODY) return json(413, { error: 'Send fewer batches at a time.' });
+  const text = await textUpTo(request, MAX_BODY).catch(() => '');
+  if (text === null) return json(413, { error: 'Send fewer batches at a time.' });
   let body: unknown;
   try { body = JSON.parse(text); } catch { body = null; }
   return relayFor(profileId, body, deps, rootKeys);

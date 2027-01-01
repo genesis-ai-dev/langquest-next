@@ -5,7 +5,7 @@ import { fromService, resolveRange } from './blobs';
 import { serviceClient, type Env } from './env';
 import { subtleSha256 } from './nearbyKeys';
 import { RELAY_MAX_BODY, relayAs, type RelayWork } from './relay';
-import { bytesUpTo } from './requestBody';
+import { bytesUpTo, textUpTo } from './requestBody';
 
 /**
  * Backups uploaded through the web app (docs/backup-files-plan.md 6.2). A person signed in sends
@@ -452,8 +452,8 @@ async function forTheJob(request: Request, url: URL, deps: BackupDeps): Promise<
     if (method !== 'POST') return json(405, { error: 'Only POST is supported.' });
     if (row.status !== 'opening') return json(409, { error: 'That backup is not being opened.' });
     if (!deps.relay) return json(503, { error: 'Nearby sync is not set up here yet.' });
-    const text = await request.text().catch(() => '');
-    if (text.length > RELAY_MAX_BODY) return json(413, { error: 'Send fewer batches at a time.' });
+    const text = await textUpTo(request, RELAY_MAX_BODY).catch(() => '');
+    if (text === null) return json(413, { error: 'Send fewer batches at a time.' });
     let body: unknown;
     try { body = JSON.parse(text); } catch { body = null; }
     // As if the uploader's own phone carried it: their language rule, their name on each refusal.

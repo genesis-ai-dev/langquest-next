@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { serviceClient, type Env } from './env';
 import type { RpcAnswer } from './nearby';
 import { parseCertKeys, subtleSha256, subtleVerify } from './nearbyKeys';
+import { textUpTo } from './requestBody';
 
 /**
  * Joining offline, the server's door (docs/nearby-sync-plan.md 14.1, "First time online"). A
@@ -212,11 +213,9 @@ async function join(request: Request, deps: JoinDeps): Promise<Response> {
   if (!await deps.allowed(request.headers.get('cf-connecting-ip') ?? 'unknown')) return json(429, { error: 'Too many requests. Try again later.' });
   if (deps.rootKeys().size === 0) return json(503, { error: 'Nearby sync is not set up here yet.' });
 
-  const text = await request.text().catch(() => '');
-  let body: unknown = null;
-  if (text.length <= MAX_BODY) {
-    try { body = JSON.parse(text); } catch { body = null; }
-  }
+  let body: unknown;
+  // Anyone may call this signed out, so it is read only up to its size (LAN-752).
+  try { body = JSON.parse(await textUpTo(request, MAX_BODY) ?? 'null'); } catch { body = null; }
   const { chain, proof, profileId, requestId, token } = isObject(body) ? body : {};
   if (!Array.isArray(chain) || typeof proof !== 'string' || typeof profileId !== 'string' || typeof requestId !== 'string' || !UUID.test(requestId) ||
       (token !== undefined && (typeof token !== 'string' || !TOKEN.test(token)))) {

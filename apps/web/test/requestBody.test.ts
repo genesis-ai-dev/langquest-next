@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { body, MAX_BODY_BYTES } from '../worker/agent/http';
+import { handleDbl, type DblDoorDeps } from '../worker/dbl';
+import { ATTEST_PATH, CERTIFICATE_PATH, handleNearby, type NearbyDeps } from '../worker/nearby';
+import { handleJoin, JOIN_PATH, type JoinDeps } from '../worker/nearbyJoin';
+import { handleOrgExports } from '../worker/orgExports';
+import { handleRelay, RELAY_PATH, type RelayDeps } from '../worker/relay';
 import { handleRoadmap, type RoadmapDeps } from '../worker/roadmap';
 import { bytesUpTo, textUpTo } from '../worker/requestBody';
 import { JSON_BODY_MAX, jsonUpTo } from '../../../supabase/functions/_shared/requestBody';
@@ -95,6 +100,37 @@ describe('the roadmap\'s send reads at most its size (worker/roadmap.ts)', () =>
     const r = await handleRoadmap(request('https://x/roadmap/send', stream), deps);
     expect(r!.status).toBe(413);
     expect(seen.bytes).toBeLessThanOrEqual(16 * KB);
+  });
+});
+
+/**
+ * Share nearby's four routes and two an organization's admin calls (LAN-752). Each stand-in lets
+ * the caller in, so the body is the only thing left to refuse, and throws on any other call: a
+ * refused body must reach nothing.
+ */
+describe('Share nearby, a DBL key and an export ask read at most their size', () => {
+  const only = <T>(calls: Partial<T>): T => new Proxy(calls as object, {
+    get: (known, name) => { if (name in known) return known[name as never]; throw new Error(`asked for ${String(name)}`); }
+  }) as T;
+  const keys = () => new Map([['k1', 'key']]);
+  const profileOf = async () => 'person-1';
+  const nearby = only<NearbyDeps>({
+    signer: async () => ({ kid: 'k1', publicKey: 'key', sign: async () => '' }), certificateCaller: profileOf, profileOf, allowed: async () => true
+  });
+  const ROUTES: [path: string, max: number, status: number, handle: (r: Request) => Promise<Response>][] = [
+    [RELAY_PATH, 3 * KB * KB, 413, (r) => handleRelay(r, only<RelayDeps>({ rootKeys: keys, profileOf }))],
+    [CERTIFICATE_PATH, 64 * KB, 400, (r) => handleNearby(r, nearby)],
+    [ATTEST_PATH, 64 * KB, 400, (r) => handleNearby(r, nearby)],
+    [JOIN_PATH, 64 * KB, 400, (r) => handleJoin(r, only<JoinDeps>({ rootKeys: keys, allowed: async () => true }))],
+    ['/api/orgs/org1/dbl/key', 20_000, 400, (r) => handleDbl(r, only<DblDoorDeps>({ profileOf, mayImport: async () => true }))],
+    ['/api/orgs/org1/exports', 256 * KB, 413, (r) => handleOrgExports(r, only<Parameters<typeof handleOrgExports>[1]>({ profileOf, mayExport: async () => true }))]
+  ];
+
+  it.each(ROUTES)('%s refuses a 40 MB body with no Content-Length after about %i bytes of it', async (path, max, status, handle) => {
+    const { stream, seen } = bigJson(40 * KB * KB);
+    const r = await handle(request(`https://x${path}`, stream, { 'content-type': 'application/json', authorization: 'Bearer t' }));
+    expect(seen.bytes).toBeLessThanOrEqual(max + 64 * KB);
+    expect(r.status).toBe(status);
   });
 });
 
