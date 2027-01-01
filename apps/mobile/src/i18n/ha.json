@@ -1071,9 +1071,9 @@
       "doneHelp": "Yana kammala shirya {{language}}. Kuna iya gayyato masu fassararsa daga shafinsa daga baya."
     },
     "offers": {
-      "guides": "jagororin nazari na {{name}}",
+      "guides": "Jagororin nazari na {{name}}",
       "theBible": "{{name}}",
-      "guidesIn": "jagororin nazari na {{name}} cikin {{language}}",
+      "guidesIn": "Jagororin nazari na {{name}} cikin {{language}}",
       "wordsIn": "{{name}} cikin {{language}}"
     },
     "languages": {
