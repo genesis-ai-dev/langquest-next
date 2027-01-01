@@ -313,6 +313,12 @@ Bible Brain's CDN or openbible.com by plain links, as a browser fetches a
 file. That is content coming in, not data going out, so it adds no data
 type and no sharing.
 
+Those sites, and the ones study pictures, recordings and films come from,
+see what any website sees: the phone's IP address and which file it asked
+for. The privacy policy names them since 2027-01-01 (LAN-666; "The outside
+sources of Bible audio and study files"). What the app sends did not change,
+so no Play Console or App Store Connect answer changes.
+
 Open Bible Media starts on. The phone asks LangQuest for edition codes
 from existing language choices. The public media API receives no language
 choices. A language change reuses the same
