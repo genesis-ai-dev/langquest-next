@@ -9,7 +9,7 @@ do $$
 declare
   r jsonb;
   v jsonb;
-  words uuid; english uuid; edited uuid; asked uuid; lead uuid; rep uuid; other uuid; comment_id uuid;
+  words uuid; english uuid; edited uuid; asked uuid; lead uuid; rep uuid; other uuid; viewer uuid; comment_id uuid;
   look constant jsonb := jsonb_build_object('sha', repeat('a', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/911');
 begin
   insert into ops.tutorial_suggestions (kind, tutorial, title, detail) values ('code', 'key-words', 'A doubled word', 'x') returning id into words;
@@ -44,6 +44,18 @@ begin
     jsonb_build_object('kind', 'code', 'tutorial', 'key-words', 'clear', true, 'title', 'New layout', 'detail', 'x', 'inputs', '[]'::jsonb))));
   assert (select decision = 'accepted' from ops.tutorial_suggestions where title = 'New words'), 'new words are clear';
   assert (select decision is null and not clear from ops.tutorial_suggestions where title = 'New layout'), 'a new layout waits';
+
+  -- The app's words that a comment asked for wait for a person, though the look calls them clear: anyone may write a
+  -- comment. A clear change to the video's own files that a comment asked for is still Claude's (decisions.md 186).
+  r := public.ops_tutorial_reviewed(look || jsonb_build_object('suggestions', jsonb_build_array(
+    jsonb_build_object('kind', 'code', 'tutorial', 'key-words', 'language', 'pt', 'clear', true, 'title', 'Words a viewer asks for', 'detail', 'x', 'inputs', jsonb_build_array(comment_id)),
+    jsonb_build_object('kind', 'script', 'tutorial', 'key-words', 'language', 'pt', 'clear', true, 'title', 'A line a viewer asks for', 'detail', 'x', 'inputs', jsonb_build_array(comment_id)))));
+  select id into viewer from ops.tutorial_suggestions where title = 'Words a viewer asks for';
+  assert (select decision is null and not clear from ops.tutorial_suggestions where id = viewer), 'words a comment asked for wait for a person';
+  assert ops.tutorial_from_comment(viewer), 'with the comment on their card';
+  assert not exists (select 1 from jsonb_array_elements(public.ops_tutorial_fixes(50)->'toFix') x where (x->>'id')::uuid = viewer), 'and no change of them starts';
+  assert (select clear and decision = 'accepted' from ops.tutorial_suggestions where title = 'A line a viewer asks for'), 'a line of the video is clear as before';
+  update ops.tutorial_suggestions set clear = false, decision = null, decided_at = null where title = 'A line a viewer asks for';
 
   -- Waits: the card says why.
   r := public.ops_tutorial_reviewed(look || jsonb_build_object('waits', jsonb_build_array(jsonb_build_object('suggestion', rep, 'why', 'Two ways to show it.'))));

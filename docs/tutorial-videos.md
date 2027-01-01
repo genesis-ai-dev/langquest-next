@@ -739,8 +739,10 @@ word we do not know, comes to Claude as `[hidden]` (`docs/production-reads.md`,
 "What people write").
 Of what the look finds, two things happen without a person: a clear change
 to a video (or to wrong words in one language), only after the two checks
-below; and a fault of the app that the agent team fixes on its own rule. What
-a comment asked for always waits for a person.
+below; and a fault of the app that the agent team fixes on its own rule. A
+change to the app that a comment asked for, its words in one language too,
+always waits for a person: `ops_tutorial_reviewed` keeps it as a suggestion
+that waits, also when the look marked it clear.
 
 ### Claude makes an accepted change
 
