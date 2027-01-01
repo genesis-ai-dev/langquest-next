@@ -94,7 +94,7 @@ export const askSomeone: Tutorial = {
     },
     {
       screen: 'ask_someone',
-      part: (page) => [id(page, 'ask-team'), radio(page, /^Ruth/), button(page, 'Someone without the app')],
+      part: (page) => [id(page, 'ask-team'), radio(page, /^Ruth/), button(page, 'Someone on the team'), button(page, 'Someone without the app')],
       say: 'Choose its team, one person, or someone without the app.'
     },
     {
