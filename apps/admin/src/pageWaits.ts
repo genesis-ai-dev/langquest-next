@@ -4,7 +4,8 @@
  * (pageQuestions.ts yqNow: an issue, a research item, a suggestion about a video, a pull request) or a line that only a
  * person can end, as a key to renew (alertKinds.ts person). The filters say what kind of answer it takes. A tap shows
  * the thing at the right: a question with its picture, its choices and the box for Claude; a line with its whole card.
- * On a phone the thing takes the place of the list, and "All that waits" goes back.
+ * On a phone the thing takes the place of the list, and "All that waits" goes back. With every row open, the list
+ * scrolls in its own box beside the thing (pageMore.ts).
  * Plain JavaScript run inside page.ts's script; everything shown is escaped.
  */
 
@@ -22,6 +23,9 @@ export const WAITS_CSS = String.raw`
 .wrow:hover { background: var(--soft); } .wrow[aria-current] { background: color-mix(in srgb, var(--primary) 9%, var(--card)); box-shadow: inset 4px 0 var(--primary); } .wrow.sent b { color: var(--muted); font-weight: 500; }
 .wrow.more { display: flex; align-items: center; color: var(--primary); font-weight: 600; font-size: 14px; }
 .wrow .narrow { display: none; }
+/* Every row open: the list is as tall as the thing beside it, at least the height of an opened list, and scrolls inside. */
+@media (min-width: 761px) { .wlist:has(> .wrows.lbox) { display: flex; flex-direction: column; } .wrows.lbox { flex: 1 1 0; min-height: min(560px, 65vh); max-height: none; } }
+.wrows.lbox { border-top: 1px solid var(--line); } .wrows.lbox > .wrow:first-child { border-top: 0; }
 .wpane { padding: 20px 26px 22px; min-width: 0; } .wpane .yqcard { padding: 0; border: 0; background: none; border-radius: 0; }
 .wpane .yqcard h3 { font-size: 22px; line-height: 1.25; } .wpane .yqtop { display: flex; flex-direction: column-reverse; gap: 2px; } .wpane .yqtop small { font-size: 14px; } .wpane .yqcard h3 a { text-decoration: none; min-height: 0; } .wpane .yqcard h3 a:hover { text-decoration: underline; } .wpane .yqask { font-size: 17px; }
 .wpane .yqgo button { font-size: 15px; min-height: 56px; }
@@ -86,8 +90,8 @@ function lineWho(f, rule) {
 export const WAITS_SCRIPT = String.raw`
 /** The first rows; a phone shows fewer, so that they fill its first screen. */
 const WAIT_ROWS = 7, WAIT_PHONE = 5;
-/** The filter, the row in view, whether a person picked it (a phone then shows it alone), and whether every row shows. */
-let wtKind = 'all', wtAt = '', wtPicked = false, wtAll = false;
+/** The filter, the row in view, whether a person picked it (a phone then shows it alone), whether every row shows, and whether the list must scroll to the row in view. */
+let wtKind = 'all', wtAt = '', wtPicked = false, wtAll = false, wtFind = false;
 /** A line's address: its section and its card. */
 const waitId = (group, a) => 'line:' + group + '/' + lineCardId(a);
 /** The lines that only a person can end, on every page: not those that only count what a page's own list holds. */
@@ -139,9 +143,12 @@ function drawWaits() {
     (!all.length ? '<p class="wnone sempty">Nothing waits for you.</p>'
       : '<div class="wlist"><div class="sh"><h2 id="ov-waits-h">Waits for you</h2><span class="cnt watch">' + num(now.rows.length) + '</span></div>' +
         '<div class="wfilter" role="group" aria-label="Kind of answer">' + filters.map(([k, word, n]) => '<button type="button" class="fchip" data-wtkind="' + k + '" aria-pressed="' + (wtKind === k) + '">' + esc(word) + ' <small>' + num(n) + '</small></button>').join('') + '</div>' +
-        few.map(row).join('') + (few.length < rows.length ? '<button type="button" class="wrow more" data-wtall><span class="wide">' + num(rows.length - few.length) + ' more</span><span class="narrow">' + num(rows.length - WAIT_PHONE) + ' more</span></button>' : '') + '</div>' +
+        '<div class="wrows' + (few.length === rows.length && rows.length > WAIT_ROWS ? ' lbox' : '') + '">' + few.map(row).join('') + '</div>' + (few.length < rows.length ? '<button type="button" class="wrow more" data-wtall><span class="wide">' + num(rows.length - few.length) + ' more</span><span class="narrow">' + num(rows.length - WAIT_PHONE) + ' more</span></button>' : '') + '</div>' +
         '<div class="wpane" id="ov-pane">' + waitPane(at) + '</div>');
   if (redraw(el, html)) { wirePictures(); annotate(el); }
+  // A row that a link or the way back chose may be far down the list's box: the box scrolls to it, the page does not.
+  const list = el.querySelector('.wrows.lbox'), on = list && list.querySelector('[aria-current]');
+  if (wtFind && on && on.getClientRects().length) { list.scrollTop += on.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 3; wtFind = false; }
   drawLater(got);
 }
 /** The changes that merge without a person, each with the one button that keeps it. */
@@ -156,6 +163,7 @@ function waitsRoute(v) {
   const on = v.name === 'start';
   if (!on) { yqFlush(); YQ_STOPS.clear(); for (const [id, a] of YQ_SENT) if (a.state === 'sent' || a.state === 'failed') YQ_SENT.delete(id); }
   wtPicked = on && Boolean(v.at);
+  if (v.at && v.at !== wtAt) wtFind = true;
   if (v.at || !on) wtAt = v.at || '';
   if (!on) wtAll = false;
 }
@@ -166,7 +174,7 @@ document.addEventListener('click', (e) => {
   if (d.wt !== undefined) { wtAt = d.wt; wtPicked = true; }
   else if (d.wtkind) { wtKind = d.wtkind; wtAt = ''; wtPicked = false; wtAll = false; }
   else if (d.wtall !== undefined) { wtAll = true; if (!wtAt) { const c = document.querySelector('#ov-waits .wrow[aria-current]'); wtAt = c ? c.dataset.wt : ''; } }
-  else if (d.wtback !== undefined) wtPicked = false;
+  else if (d.wtback !== undefined) { wtPicked = false; wtFind = true; }
   else return;
   holdFree();
   drawWaits();

@@ -113,7 +113,7 @@ function issuesHtml(d) {
     '<div class="itrow"><span>Who acts next</span><div role="group" aria-label="Who acts next">' + chip('who', 'all', 'All open', n.all, who === 'all') + WHO_FILTERS.filter((w) => n[w] || w === 'you' || w === 'claude' || w === 'done').map((w) => chip('who', w, whoName(w), n[w], who === w)).join('') + '</div></div>' +
     '<div class="itrow"><span>Found by</span><div role="group" aria-label="Found by">' + chip('found', 'all', 'Everyone', f.length, itFound === 'all') + FOUND_BY.map(([id, word]) => chip('found', id, word, f.filter((r) => r.found === id).length, itFound === id)).join('') + '</div></div>' +
     '<details class="nfold"' + (ixLabel || ixState !== 'all' ? ' open' : '') + '><summary>More filters</summary><div class="itmore">' + pick('ix-label', 'Label', labels, ixLabel, ['', 'All labels']) + pick('ix-state', 'State', states, ixState, ['all', 'All states']) + '</div></details>' +
-    (rows.length ? '<table class="wt"><thead><tr><th>Issue</th><th></th><th>Found by</th><th>Who acts next</th><th>' + (who === 'done' ? 'Closed' : 'Waits') + '</th></tr></thead><tbody>' + shown.map(itRow).join('') + '</tbody></table>' +
+    (rows.length ? openList('<table class="wt"><thead><tr><th>Issue</th><th></th><th>Found by</th><th>Who acts next</th><th>' + (who === 'done' ? 'Closed' : 'Waits') + '</th></tr></thead><tbody>' + shown.map(itRow).join('') + '</tbody></table>', 'itrows') +
       (shown.length < rows.length ? '<div class="ixmore"><button type="button" data-ixall>Show all ' + num(rows.length) + ' issues</button></div>' : '')
       : '<p class="sempty">No issue matches.</p>') + ixPanel();
 }
@@ -121,8 +121,6 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-itwho], [data-itfound]');
   if (!b) return;
   if (b.dataset.itwho) itWho = b.dataset.itwho; else itFound = b.dataset.itfound;
-  ixAll = false;
-  holdFree();
-  ixRedraw();
+  ixFilter();
 });
 `;

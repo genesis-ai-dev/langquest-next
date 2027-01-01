@@ -214,7 +214,7 @@ function upTrends(langs) {
   };
   return '<div class="upctl"><div class="upseg" role="group" aria-label="Sort">' + upButton('data-upsort', 'down', upState.sort === 'down', 'Most down') + upButton('data-upsort', 'up', upState.sort === 'up', 'Most up') + upButton('data-upsort', 'most', upState.sort === 'most', 'Most recordings') + '</div>' +
     '<div class="upkey"><span><i class="line"></i>From v2</span><span><i class="line app"></i>From the LangQuest Next app</span></div></div>' +
-    '<div class="uptiles">' + shown.map(tile).join('') + '</div>' +
+    '<div class="uptiles' + (upState.all && rows.length > UP_TILES ? ' lbox' : '') + '">' + shown.map(tile).join('') + '</div>' +
     (rows.length > UP_TILES ? '<p><button type="button" data-upall="">' + (upState.all ? 'Show fewer' : 'Show all ' + rows.length) + '</button></p>' : '') +
     '<p class="muted">Each line is a language\'s recordings by the week they arrived on the server, the last 8 weeks, the newest at the right. The words under it compare the last 7 days with a usual week (the 4 weeks before): Down 50% is half a usual week. Languages with under ' + UPLOADS_USUAL_WEEK + ' recordings in both come last. Tap a language to open it.</p>';
 }

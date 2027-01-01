@@ -194,6 +194,12 @@ opened, typed, ticked, focused or scrolled sideways in it, and the pictures
 already fetched. A chart that cannot be read again keeps the old one. Only the
 first load shows that it loads. `test/refresh.test.ts` holds this.
 
+A long list that a person opens scrolls in its own box, so the page keeps its
+length (`pageMore.ts`,
+`docs/decisions/2027-01-01-an-opened-list-scrolls-in-its-own-box.md`). A new
+list uses `moreBox`, `moreRest` and `moreButton` when its first rows show, and
+`openList` when it is all under one tap.
+
 The page moves only when the person scrolls (`pageHold.ts`). The card or row
 at the person's reading line is the anchor: after any change to the page (a
 new answer, a card that comes, goes or grows, a picture that loads) the page

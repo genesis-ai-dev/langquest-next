@@ -47,8 +47,8 @@ function hrSaid(run) {
 function hrWords(l) {
   const list = (l.examples || []).filter((x) => /^[0-9a-f]{16}$/.test(x[0]));
   if (!list.length) return '';
-  return '<details class="hrwords"><summary>' + (list.length < l.made ? 'Hear ' + num(list.length) + ' of them' : 'Hear them') + '</summary><ul>' +
-    list.map((x) => '<li>' + outLink('https://app.langquest.org/api/help-audio/' + encodeURIComponent(l.language) + '/' + x[0] + '.m4a', '▶ Play') + ' <span dir="auto">' + esc(x[1]) + '</span></li>').join('') + '</ul></details>';
+  return '<details class="hrwords"><summary>' + (list.length < l.made ? 'Hear ' + num(list.length) + ' of them' : 'Hear them') + '</summary>' + openList('<ul>' +
+    list.map((x) => '<li>' + outLink('https://app.langquest.org/api/help-audio/' + encodeURIComponent(l.language) + '/' + x[0] + '.m4a', '▶ Play') + ' <span dir="auto">' + esc(x[1]) + '</span></li>').join('') + '</ul>') + '</details>';
 }
 function helpRecordingsHtml(runs, now) {
   now = now || Date.now();

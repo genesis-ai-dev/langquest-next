@@ -217,6 +217,8 @@ export const IX_SCRIPT = String.raw`
 let ixQ = '', ixState = 'all', ixLabel = '', ixAll = false, ixOpen = null;
 const ixDetail = {};
 const ixRedraw = () => { if (results.issues) show('issues', results.issues); };
+/** A filter makes another list: its box starts at the top (pageMore.ts). */
+function ixFilter() { ixAll = false; holdFree(); const box = document.querySelector('.itrows'); if (box) box.scrollTop = 0; ixRedraw(); }
 const ixPill = (r) => '<span class="ixst ixk-' + esc(ixKind(r)) + '">' + esc(r.state) + '</span>';
 /** The states a person may set (apps/web/worker/opsActions.ts ISSUE_STATE_NAMES): a deploy sets Deploying, Verifying and Outage. */
 const IX_SET_STATES = ['Backlog', 'Todo', 'In Progress', 'Live', 'Canceled', 'Duplicate'];
@@ -357,13 +359,13 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('input', (e) => {
   const q = e.target.closest && e.target.closest('[data-ixq]');
-  if (q) { ixQ = q.value; itWho = ''; ixAll = false; ixRedraw(); }
+  if (q) { ixQ = q.value; itWho = ''; ixFilter(); }
 });
 document.addEventListener('change', (e) => {
   const s = e.target.closest && e.target.closest('[data-ixstate]');
-  if (s) { ixState = s.value; ixAll = false; return ixRedraw(); }
+  if (s) { ixState = s.value; return ixFilter(); }
   const l = e.target.closest && e.target.closest('[data-ixlabel]');
-  if (l) { ixLabel = l.value; ixAll = false; ixRedraw(); }
+  if (l) { ixLabel = l.value; ixFilter(); }
 });
 /** The files an issue shows, fetched once as the signed-in admin and kept while the page is open: a picture or film shows, anything else downloads. */
 const ixFiles = {};

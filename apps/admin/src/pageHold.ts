@@ -19,6 +19,9 @@
  *   card (Caleb Koster, 2026-12-22: "when I look at the details view for a
  *   while ..., suddenly the detailed view collapses. Make sure it stays open").
  *
+ * A list that scrolls in its own box (pageMore.ts) keeps the row the person reads still too: a change above it in the
+ * box scrolls the box, not the page, and the person's own scroll in a box never moves the page.
+ *
  * Plain JavaScript inside page.ts's script; redraw() calls holdBefore and
  * holdAfter, keepOf and keepBack, and so do the windows over the timelines
  * (pageIssueLine.ts ilCardAgain, pageLine.ts lnCardAgain); route() calls holdRoute.
@@ -83,7 +86,10 @@ function holdTake() {
     for (let el = document.elementFromPoint(x, y); el && el !== main && main.contains(el); el = el.parentElement) {
       if (el.closest(HOLD_SKIP)) break;
       const key = (el.dataset && (el.dataset.card || el.dataset.href)) || el.id ? holdKey(el) : null;
-      if (key) { HOLD.at.push({ key, top: el.getBoundingClientRect().top }); break; }
+      if (!key) continue;
+      const box = el.parentElement.closest('.lbox');
+      HOLD.at.push({ key, top: el.getBoundingClientRect().top, box: box ? box.getBoundingClientRect().top : null });
+      break;
     }
   }
 }
@@ -93,7 +99,10 @@ function hold() {
   for (const a of HOLD.at) {
     const el = holdFind(a.key);
     if (!holdShown(el)) continue;
-    const d = el.getBoundingClientRect().top - a.top;
+    const box = a.box === null ? null : el.parentElement.closest('.lbox');
+    // In a list's own box, the box scrolls by what moved in it; the page scrolls by what the box itself moved.
+    if (box) { const inside = (el.getBoundingClientRect().top - box.getBoundingClientRect().top) - (a.top - a.box); if (Math.abs(inside) >= 1) box.scrollTop += inside; }
+    const d = box ? box.getBoundingClientRect().top - a.box : el.getBoundingClientRect().top - a.top;
     if (Math.abs(d) >= 1) { window.scrollTo(scrollX, scrollY + d); HOLD.own = scrollY; }
     break;
   }
@@ -108,6 +117,8 @@ window.addEventListener('scroll', () => {
   HOLD.own = null;
   holdTake();
 }, { passive: true });
+// A scroll inside a box is the person's own too: the row at the reading line is another one now.
+document.addEventListener('scroll', (e) => { if (e.target !== document) holdTake(); }, { passive: true, capture: true });
 window.addEventListener('resize', hold);
 {
   const main = document.querySelector('main');

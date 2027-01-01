@@ -458,8 +458,8 @@ export const FOLDED_CONTROLS = ['data-cr-id', 'data-shots', 'data-close-shots', 
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
-  // The Overview's own row (pageOverview.ts): read the parts again. A long table's rest (page.ts table).
-  'data-reread', 'data-more-rows', 'data-ptab',
+  // The Overview's own row (pageOverview.ts): read the parts again. A long list's rest and its words (pageMore.ts).
+  'data-reread', 'data-more-rows', 'data-more-words', 'data-ptab',
   // The Overview's first box (pageWaits.ts): the kind of answer, the row in view, all of them, and the way back on a phone.
   'data-wt', 'data-wtkind', 'data-wtall', 'data-wtback',
   // The filters of the Issues page (pageIssueTable.ts) and the phone's copies of the top line's buttons (pageShell.ts).

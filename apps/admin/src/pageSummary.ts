@@ -484,8 +484,8 @@ function drawNumbers(gs) {
   const chip = (r, mark) => '<button type="button" class="chip ok" data-chart="' + esc(r.part + '.' + r.metric) + '">' + mark + esc(r.label) + (mark ? '' : ' · ' + esc(r.value)) + '</button>';
   return { tiles, count: waiting ? null : rows.length, rows: block(rows.length ? 'Out of their usual range' : 'The numbers, last 14 days', rows.length, 'watch',
     (rows.length ? healthRows(rows) : waiting ? '' : '<p class="sempty">Every number is in its usual range.</p>') +
-    (usual.length ? '<details class="nfold"><summary>' + esc(countOf(usual.length, 'number', 'numbers')) + ' in ' + (usual.length === 1 ? 'its' : 'their') + ' usual range</summary><div class="quiet">' + usual.map((r) => chip(r, '')).join('') + '</div></details>' : '') +
-    (quiet.length ? '<details class="nfold"><summary>' + esc(countOf(quiet.length, 'number', 'numbers')) + ' checked, all at zero</summary><div class="quiet">' + quiet.map((r) => chip(r, '✓ ')).join('') + '</div></details>' : '') +
+    (usual.length ? '<details class="nfold"><summary>' + esc(countOf(usual.length, 'number', 'numbers')) + ' in ' + (usual.length === 1 ? 'its' : 'their') + ' usual range</summary>' + openList(usual.map((r) => chip(r, '')).join(''), 'quiet') + '</details>' : '') +
+    (quiet.length ? '<details class="nfold"><summary>' + esc(countOf(quiet.length, 'number', 'numbers')) + ' checked, all at zero</summary>' + openList(quiet.map((r) => chip(r, '✓ ')).join(''), 'quiet') + '</details>' : '') +
     (waiting ? skel('lines') : '') +
     errs.map((p) => failed('Could not read ' + (PART_TITLE[p] || p) + ': ' + sumHist[p].error, 'data-retry-hist="' + esc(p) + '"')).join('')) };
 }

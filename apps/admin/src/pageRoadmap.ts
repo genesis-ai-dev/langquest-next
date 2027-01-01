@@ -189,7 +189,7 @@ function roadmapHtml(d) {
     '<div class="rmbox"><h4>Suggestions</h4>' + (sugs.length ? sugs.map((s) => rmSuggestion(s, items)).join('') : '<p class="muted">No suggestion waits.</p>') + '</div>' +
     '<label class="rmdrop" id="rm-drop" for="rm-json">Drop a JSON file of items anywhere on this page, or click here to choose one. Titles the board has already are skipped.<input type="file" id="rm-json" accept=".json,application/json" data-rm-json></label>' +
     '<div class="rmbox"><h4>Items</h4><div class="rmboard">' + RM_STATES.slice(0, 4).map(([s, t]) => col(s, t)).join('') + '</div>' +
-    (hidden.length ? '<details><summary>Hidden (' + num(hidden.length) + ')</summary><div class="rmboard">' + hidden.map(rmItem).join('') + '</div></details>' : '') + '</div>' +
+    (hidden.length ? '<details><summary>Hidden (' + num(hidden.length) + ')</summary>' + openList(hidden.map(rmItem).join(''), 'rmboard') + '</details>' : '') + '</div>' +
     rmEditor(d);
 }
 RENDER.roadmap = (d) => roadmapHtml(d);

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { MORE_LOGIC } from '../src/pageMore';
 import { page } from '../src/page';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
@@ -29,6 +30,7 @@ const logic = { ...pure, issueWay: (r: Row, prs: Row[] | null, notes?: Row[] | n
 
 /** The drawing code with the page's helpers as plain stand-ins, so a card's words can be read without a browser. */
 const drawn = new Function(`
+  ${MORE_LOGIC}
   ${WAY_JS}
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = () => '', NOW = '', LAST_WEEK = '';

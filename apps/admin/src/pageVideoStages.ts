@@ -219,7 +219,7 @@ function vsPast(v) {
     return '<li><i class="mk ' + markClass(m) + '" aria-hidden="true">' + vicon(markKind(m)) + '</i><div><b>' + esc(markName(m)) + '</b><small>' + esc(recordStamp(m.at)) + '</small>' + (more ? '<p>' + esc(more.length > 220 ? more.slice(0, 219) + '…' : more) + '</p>' : '') +
       (links.length ? '<p class="vs-links">' + links.slice(0, 4).map((l) => outLink(l[1], esc(l[2]))).join('') + '</p>' : '') + '</div></li>';
   };
-  return '<h4>What happened</h4><ul class="vs-past">' + xs.slice(0, 5).map(line).join('') + '</ul>' + (xs.length > 5 ? '<details><summary>Show ' + num(xs.length - 5) + ' earlier</summary><ul class="vs-past">' + xs.slice(5).map(line).join('') + '</ul></details>' : '');
+  return '<h4>What happened</h4><ul class="vs-past">' + xs.slice(0, 5).map(line).join('') + '</ul>' + (xs.length > 5 ? '<details><summary>Show ' + num(xs.length - 5) + ' earlier</summary>' + openList('<ul class="vs-past">' + xs.slice(5).map(line).join('') + '</ul>') + '</details>' : '');
 }
 /** A wait's start: the time today, else the day. */
 const vsSince = (at) => { const d = new Date(at), today = d.toDateString() === new Date().toDateString(); return esc(today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' })); };
