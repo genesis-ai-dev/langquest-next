@@ -10281,7 +10281,7 @@
     "restored": "تمت استعادة {{name}}",
     "removed": "المُزالة",
     "removedHelp": "المنظمات التي أزالها مسؤول. اضغط على واحدة لفتحها. يمكن للمسؤول استعادتها.",
-    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "where": "{{switchOrg}} ← {{removed}} ← {{restore}}",
     "removedLine": "{{person}} · {{date}}"
   },
   "languageRemove": {
@@ -10289,7 +10289,7 @@
     "buttonHelp": "يزيل هذه اللغة لكل أعضاء المنظمة. لا يُحذف شيء. يمكن للمسؤول استعادتها.",
     "restoreHelp": "يعيد اللغة للجميع كما كانت.",
     "removedHelp": "اللغات التي أزالها مسؤول. اضغط على واحدة لفتحها. يمكن للمسؤول استعادتها.",
-    "where": "{{manage}} → {{removed}} → {{restore}}"
+    "where": "{{manage}} ← {{removed}} ← {{restore}}"
   },
   "known": {
     "row": "اللغات التي أعرفها",
