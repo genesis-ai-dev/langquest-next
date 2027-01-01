@@ -93,11 +93,26 @@ export const recordAPassage: Tutorial = {
       screen: 'workspace',
       // With the handle on its right edge, which stands half outside the part: the light on the part alone cut the handle
       // in two (the frame check held the film in eight languages, 2026-12-23).
+      // Stopped, the strip ends at the newest sound and shows half a minute at most, so a longer recording (a longer
+      // line for "tap stop" in another language) leaves the start of part 1 out of sight (the frame check held the Hindi
+      // film, 2027-01-01). First it slides back to its start, as a finger slides it: from the middle of part 2, since a
+      // finger on a part's edge moves the edge. A shorter recording shows whole and stays as it is.
+      first: async (page) => {
+        const b = (await id(page, 'live-part-2').boundingBox())!;
+        const [x, y] = [b.x + b.width / 2, b.y + 40];
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        for (let i = 1; i <= 20; i++) {
+          await page.mouse.move(x + i * 10, y);
+          await page.waitForTimeout(30);
+        }
+        await page.mouse.up();
+      },
       part: (page) => [id(page, 'live-part-1'), id(page, 'live-edge-1-to')],
       say: 'Tap a part to hear it.',
       help: 'recording.recorder.stoppedHelp',
       tap: true,
-      // The strip ends at the newest part, which can leave part of the first out of sight: the middle of what shows.
+      // Below the part's number and above its ×, which drops it.
       tapAt: (b) => ({ x: b.x + b.width / 2, y: b.y + 40 }),
       stay: 5.8
     },
