@@ -568,3 +568,83 @@ Expected:
 - Step 1: Sign In opens with "Sign in, then ask to join the Alpha team".
 - Step 2: "Join your team" opens, and at once "Ask UI Test Org", with "Alpha" under the title. Nobody had to find the organization again by name (UI audit, finding 33).
 - The tapped language is kept on the device for an hour at most, and only once: the next person to sign in on a shared phone is not sent to ask it.
+
+### NOORG-029 A member whose team list fails waits, and is never asked to join a team
+Roles: NOORG · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- A member of UI Test Org with nothing on this device. Asking the server for their organizations fails.
+
+Steps:
+1. Sign in.
+2. Let the server answer, and tap "Try again".
+
+Expected:
+- Step 1: the spinner, then within about 10 seconds "Opening your organization" / "Try again when connected.", with "Try again" and "Sign out". "Join your team" never shows, and no tabs do (LAN-656).
+- Step 2: the welcome to the team shows. The app also asks by itself, soon at first and then less often.
+
+### NOORG-030 A new account whose team list fails can ask again or sign out
+Roles: NOORG · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- A fresh account with no organization. Asking the server for its organizations fails.
+
+Steps:
+1. Sign in.
+2. Tap "Sign out", then "Cancel".
+3. Let the server answer, and tap "Try again".
+
+Expected:
+- Step 1: the spinner, then within about 10 seconds "Opening your organization" / "Try again when connected.", with "Try again" and "Sign out". "Join your team" never shows, and no tabs do.
+- Step 2: "Sign out?" opens, and Cancel comes back to the wait.
+- Step 3: "Join your team" shows.
+
+### NOORG-031 Signing out while the team list fails
+Roles: NOORG · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- As NOORG-030.
+
+Steps:
+1. On the wait, tap "Sign out", then "Sign Out".
+
+Expected:
+- Sign In shows.
+
+### NOORG-032 "Not now" on an invite while the team list fails
+Roles: NOORG · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- A member as in NOORG-029, who opens an invite link to UI Second Org.
+
+Steps:
+1. Tap "Not now".
+
+Expected:
+- Step 1: the spinner, then within about 10 seconds "Opening your organization" / "Try again when connected.", with "Try again" and "Sign out". "Join your team" never shows, and no tabs do.
+
+### NOORG-033 A member whose team's first sync fails waits, and is never asked to join a team
+Roles: NOORG · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- A member of UI Test Org with nothing on this device. The server lists their organizations, but reading the organization fails.
+
+Steps:
+1. Sign in.
+2. Let the server answer, and tap "Try again".
+
+Expected:
+- Step 1: the spinner, then within about 10 seconds "Opening your organization" / "Try again when connected.", with "Try again" and "Sign out". "Join your team" never shows, and no tabs do.
+- Step 2: the welcome to the team shows.
+
+### NOORG-034 Someone with no organization still opens on "Join your team" when the list fails later
+Roles: NOORG · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- A fresh account with no organization, which has seen "Join your team" on this device.
+
+Steps:
+1. Make asking for the organizations fail, and open the app again.
+
+Expected:
+- "Join your team" shows, with its cards: the server's last answer on this device was "no organization".

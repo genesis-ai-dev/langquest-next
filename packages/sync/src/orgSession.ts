@@ -29,6 +29,8 @@ export interface OrgStatus {
   pulled: boolean;
   /** The first sync attempt has finished, reached or not: the local fold is as good as it will get offline. */
   settled: boolean;
+  /** The server has answered at least once this session, with the stream or with a refusal: who is in the organization is known. */
+  answered: boolean;
   /** Bumped when a pulled event changed a membership or a role (the open language re-queues refused work). */
   membershipEpoch: number;
 }
@@ -75,7 +77,7 @@ export class OrgSession {
   private readonly scheduler: SyncScheduler;
   private readonly stops: (() => void)[] = [];
   private online: boolean | null = null;
-  private current: OrgStatus = { pending: 0, work: 0, live: false, pulled: false, settled: false, membershipEpoch: 0 };
+  private current: OrgStatus = { pending: 0, work: 0, live: false, pulled: false, settled: false, answered: false, membershipEpoch: 0 };
   private closed = false;
 
   static async open(o: OrgSessionOptions): Promise<OrgSession> {
@@ -144,10 +146,13 @@ export class OrgSession {
 
   async sync(): Promise<void> {
     let changed = true;
+    let answered = false;
     try {
       const r = await (this.o.aroundSync ? this.o.aroundSync(() => this.client.sync()) : this.client.sync());
       this.online = !r.offline;
       if (!r.offline && !r.refused && !r.more) this.set({ pulled: true });
+      // A refusal is an answer too (someone removed); no connection, or a build too old to read, is none.
+      answered = !r.offline && !r.tooOld && !r.more;
       changed = r.pushed > 0 || r.pulled > 0 || r.rejected > 0;
       const settled = this.o.onSettled;
       if (!r.offline && !r.more && settled) {
@@ -158,7 +163,8 @@ export class OrgSession {
       // Offline or refused: state is whatever the local log says. Honest and quiet.
     }
     if (changed) await this.counts();
-    this.set({ settled: true });
+    // After the fold is published: an answer with the fold from before it would read as "no membership".
+    this.set(answered ? { settled: true, answered: true } : { settled: true });
   }
 
   async append<T extends OrgEventType>(type: T, payload: EventPayloads[T]): Promise<void> {

@@ -26,7 +26,7 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | # | File | Area | IDs | Tests |
 | --- | --- | --- | --- | --- |
 | 01 | [01-getting-in.md](01-getting-in.md) | Sign in, create an account, terms, browsing public work, invites, sign-in codes, Forgot password, welcome | `AUTH` | 68 |
-| 02 | [02-no-organization.md](02-no-organization.md) | "Join your team", starting an organization, asking to join | `NOORG` | 28 |
+| 02 | [02-no-organization.md](02-no-organization.md) | "Join your team", starting an organization, asking to join | `NOORG` | 34 |
 | 03 | [03-home-and-navigation.md](03-home-and-navigation.md) | Tabs per role, My Work, the bell, the Inbox, the viewer's overview, flow gates, the header's sync icon | `NAV` | 40 |
 | 04 | [04-map.md](04-map.md) | All languages, a language's map, books, chapters, search, filter | `MAP` | 25 |
 | 05 | [05-passage-record.md](05-passage-record.md) | The passage record, Something else?, Ask someone, Already happened, versions and history, set aside, checkpoints, Undo and Withdraw in History | `PASS` | 70 |
@@ -45,7 +45,7 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 18 | [18-backup.md](18-backup.md) | Saving a backup, the copy kept on a memory card, restoring, uploading one in the web app | `BKUP` | 13 |
 | 19 | [19-share-nearby.md](19-share-nearby.md) | Share nearby's switch and permission, phones sharing with no internet, a new person joining without internet | `NEAR` | 13 |
 
-**810 tests in all.**
+**816 tests in all.**
 
 ## How a test is written
 

@@ -208,7 +208,7 @@ export default function App() {
  */
 function Shell(props: Who) {
   // A local person's one organization is the one their chain names: the server's list is not theirs to ask yet.
-  const { orgId, decided, selectionRevision, noOrganizations, arrival, openOrganization } = useOpenOrganization(props.actorId, props.signedIn,
+  const { orgId, decided, selectionRevision, noOrganizations, askAgain, arrival, openOrganization } = useOpenOrganization(props.actorId, props.signedIn,
     props.serverSession ? null : localOrgOf(props.local));
   // The held invite is used here, above the organization, so opening the
   // organization it joined cannot interrupt it. It redeems through the server.
@@ -220,7 +220,7 @@ function Shell(props: Who) {
   useBackupUpkeep({ actorId: props.actorId, signedIn: props.signedIn });
   // Just signed in on a new install: nothing chosen here, so the server is asked which organizations are theirs.
   if (!decided) return <Waiting label={t('shell.openingOrganization')} />;
-  return <Workspace key={`${orgId}:${selectionRevision}`} {...props} orgId={orgId} noOrganizations={noOrganizations} openOrganization={openOrganization} invite={invite}
+  return <Workspace key={`${orgId}:${selectionRevision}`} {...props} orgId={orgId} noOrganizations={noOrganizations} askAgain={askAgain} openOrganization={openOrganization} invite={invite}
     firstContact={firstContact} arrival={arrival?.orgId === orgId ? arrival : null} />;
 }
 
@@ -230,7 +230,7 @@ function Shell(props: Who) {
  * the first sync has had its chance), which languages it has is unknown, so
  * nothing is opened yet.
  */
-function Workspace(props: Who & { orgId: string | null; noOrganizations: boolean; openOrganization: Ctx['openOrganization']; invite: InviteHandle; firstContact: FirstContactView;
+function Workspace(props: Who & { orgId: string | null; noOrganizations: boolean; askAgain: () => void; openOrganization: Ctx['openOrganization']; invite: InviteHandle; firstContact: FirstContactView;
   arrival: Arrival | null; }) {
   // A local person's membership is their chain's until the fold has any entry for them (docs/nearby-sync-plan.md 14.1, 5).
   const org = useChainMembership(useOrg(props.orgId, props.actorId), props.orgId, props.local);

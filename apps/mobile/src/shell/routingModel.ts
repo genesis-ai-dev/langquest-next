@@ -32,7 +32,7 @@ export function addressSection(section: ScreenId | null, session: Session, wide:
 /**
  * Where a signed-in person's first screen left them, for diagnostics
  * (`auth` op `route`): in an organization, in none (the server listed
- * none), or somewhere while which organization is theirs is not known (the
+ * none, now or when it last answered here), or somewhere while which organization is theirs is not known (the
  * list could not be read).
  */
 export function routeOutcome(orgId: string | null, noOrganizations: boolean): 'home' | 'no_org' | 'org_unknown' {

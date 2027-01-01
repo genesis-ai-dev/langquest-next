@@ -24,7 +24,8 @@ import { useKeepOpenPage } from './useKeepOpenPage';
  * admin to the wrong home, or a new member to no home at all. Rendering
  * does not wait on the log fold: the home screen for this actor is
  * remembered from the last session and routed to at once, and a role change
- * is caught once both folds are in.
+ * is caught once both folds are in. While the server has not said which team
+ * is theirs (`session.teamUnknown`), nothing is in yet: the first wait stays.
  */
 export function useRouting(o: {
   nav: Nav; session: Session; loaded: boolean; signedIn: boolean; ready: boolean; actorId: string; orgId: string;
@@ -34,7 +35,8 @@ export function useRouting(o: {
   /** The server said "already welcomed" after routing had shown the welcome (useOnboarding). */
   welcomedLate?: boolean;
 }) {
-  const { nav, session, loaded, signedIn, ready } = o;
+  const { nav, session, signedIn, ready } = o;
+  const loaded = o.loaded && !session.teamUnknown;
   // Web: the section the address named when the page loaded (a refresh), if this person may open it (webHistory.ts).
   const urlSection = useRef<ScreenId | null>(sectionAtLoad);
   const takeUrlSection = (): ScreenId | null => {

@@ -39,10 +39,10 @@ import { frame, layoutKind } from '../ui/layout';
 import { C, space } from '../ui/theme';
 import { LayoutContext, type Layout, type OpenDetail } from '../ui/useLayout';
 import { PeopleContext } from '../ui/usePerson';
-import { Waiting } from './boundaries';
 import { chromeVisible, showsGlobalViewerLink, TASK_SCREENS } from './chromeModel';
 import type { Ctx } from './ctx';
 import { DevMenu } from './DevMenu';
+import { FirstScreenWait } from './FirstScreenWait';
 import { MAP_SCREENS, PASSAGE_READING, SCREEN_IDS, TAB_SCREENS, titleFor, titleOf, type ScreenId } from './flow';
 import { HeaderNearby } from '../nearby/HeaderNearby';
 import { navRef, type StackParams } from './nav';
@@ -91,7 +91,7 @@ export interface Who { actorId: string; email: string | null; signedIn: boolean;
  * place, without leaving the screen.
  */
 export function OrgWork(props: Who & {
-  orgId: string; noOrganizations: boolean; org: OrgHandle; openOrganization: Ctx['openOrganization']; invite: InviteHandle; firstContact: FirstContactView; arrival: Arrival | null;
+  orgId: string; noOrganizations: boolean; askAgain: () => void; org: OrgHandle; openOrganization: Ctx['openOrganization']; invite: InviteHandle; firstContact: FirstContactView; arrival: Arrival | null;
   /** Each screen's host on the stack, and a split's list pane, made once from App.tsx's screen table (stackHosts.tsx). */
   stack: StackHosts }) {
   const liveOrg = props.org;
@@ -125,9 +125,11 @@ export function OrgWork(props: Who & {
   // Someone from v2 is welcomed back to their work instead (demo ADR-043).
   const welcomeBack = useWelcomeBack(props.actorId, props.fromV2 && props.serverSession && onboarding.loaded && !onboarding.welcomed);
   const isLocal = !props.serverSession && props.local !== null;
+  // Whether the server has said which team is theirs: the list's answer, or the open organization's (LAN-656).
+  const teamAnswered = props.orgId ? liveOrg.answered : props.noOrganizations;
   const session = useMemo(
-    () => deriveSession(props.actorId, props.email, onboarding.welcomed, liveOrg.state, languageId, hasWelcome(welcomeBack.data), globalViewer, isLocal),
-    [props.actorId, props.email, onboarding.welcomed, liveOrg.state, languageId, welcomeBack.data, globalViewer, isLocal]
+    () => deriveSession(props.actorId, props.email, onboarding.welcomed, liveOrg.state, languageId, hasWelcome(welcomeBack.data), globalViewer, isLocal, teamAnswered),
+    [props.actorId, props.email, onboarding.welcomed, liveOrg.state, languageId, welcomeBack.data, globalViewer, isLocal, teamAnswered]
   );
   // A read-only session (a Global Viewer looking in) writes nothing, from any screen or hook (readOnly.ts).
   const { readOnly } = session;
@@ -242,7 +244,7 @@ export function OrgWork(props: Who & {
   // Every header also has the sync status and then the Share nearby button, on a phone where the switch exists, which
   // open Sync and offline and Share nearby from wherever they are, as chrome. They come before the screen's own button
   // (the bell) and the ? (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
-  const statusShown = props.signedIn && homeScreenFor(session) !== 'intent_chooser' && !!languageId;
+  const statusShown = props.signedIn && !session.hasNoOrg && !!languageId;
   // The Share nearby button is read here once for every header, and again when the screen on top changes: a header
   // drawn for a new screen has it from its first frame, so its title does not move as the screen opens (2026-12-02).
   const nearbyButton = useNearbyButton(ctx, nav.current.key);
@@ -257,7 +259,7 @@ export function OrgWork(props: Who & {
   const { width } = useWindowDimensions();
   const kind = layoutKind(width);
   const wide = kind !== 'phone';
-  const showTabs = props.signedIn && homeScreenFor(session) !== 'intent_chooser' && chromeVisible(kind, screen);
+  const showTabs = props.signedIn && !session.hasNoOrg && chromeVisible(kind, screen);
   // Reports is a wide window's section (decisions.md 57): a window made narrow while
   // on it has no tab to leave by, so it goes home (RPT-002).
   useEffect(() => {
@@ -362,7 +364,10 @@ export function OrgWork(props: Who & {
             </NavigationContainer>
             {/* Signed in but not yet routed: the spinner, not the Sign In the stack starts on (routingModel.ts awaitingFirstScreen).
                 Over the stack, not instead of it, so the navigator is ready for routing's reset. */}
-            {awaitingFirstScreen(props.signedIn, screen) ? <Waiting label={t('common.loading')} over /> : null}
+            {awaitingFirstScreen(props.signedIn, screen) ? (
+              <FirstScreenWait teamUnknown={session.teamUnknown} onTryAgain={props.orgId ? () => void liveOrg.sync() : props.askAgain}
+                onSignOut={() => navPush({ screen: 'sign_out_confirm' })} />
+            ) : null}
             {toastHost(toastAbove)}
             {/* Feedback from help mode, in the strip a screen leaves at its foot (decisions.md 145). */}
             {/* A local person's feedback waits on the phone as a signed-out person's does, and goes as theirs after first contact. */}
