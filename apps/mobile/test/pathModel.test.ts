@@ -6,6 +6,7 @@ import {
 } from '@langquest-next/core';
 import { badgeCounts, pathCount } from '../src/passage/pathCountModel';
 import { pathSteps, teamRuns, teamSteps, type PathInput } from '../src/passage/pathModel';
+import { isReviewLabel, reviewLabel } from '../src/checks/stepNames';
 import { addCatalog, showLanguage } from '../src/i18n';
 import { deriveKinds as localKinds } from '../src/i18n/coreText';
 import { hasStepMarks, stepMarks, stepMarksHelp } from '../src/passage/stepMarksModel';
@@ -340,5 +341,18 @@ describe('the back translation\'s rows in French (LAN-623)', () => {
     for (const saved of ['Vérifier rétrotraduction de Dinka vers Anglais', 'Vérifier rétrotraduction de Dinka vers anglais', 'Vérifier rétrotraduction de Dinka vers l’anglais']) {
       expect(rows(saved)).toEqual(['Enregistrer rétrotraduction de Dinka vers l’anglais', saved]);
     }
+  });
+});
+
+describe('a check saved in Amharic before "የ" was written once (LAN-676)', () => {
+  it('is still known as the app\'s own name for it', () => {
+    addCatalog('am', JSON.parse(readFileSync(join(import.meta.dirname, '../src/i18n/am.json'), 'utf8')) as object);
+    showLanguage('am');
+    try {
+      const label = reviewLabel({ name: 'ተመላሽ ትርጉም', from: 'የሱዳን ዓረብኛ', into: 'እንግሊዝኛ' });
+      expect(label).toBe('ተመላሽ ትርጉም ከሱዳን ዓረብኛ ወደ እንግሊዝኛ መፈተሽ');
+      expect(isReviewLabel('ተመላሽ ትርጉም ከየሱዳን ዓረብኛ ወደ እንግሊዝኛ መፈተሽ', label)).toBe(true);
+      expect(isReviewLabel('የሽማግሌዎች ፍተሻ', label)).toBe(false);
+    } finally { showLanguage('en'); }
   });
 });

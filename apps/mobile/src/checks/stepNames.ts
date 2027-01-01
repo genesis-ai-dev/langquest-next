@@ -37,10 +37,11 @@ export function reviewLabel(m: Made): string {
 
 /**
  * Whether a check's saved name is the one the app gives it (`label`, a `reviewLabel`). A name is saved in the words of
- * its day: French once wrote "… vers Anglais", then "… vers anglais", and now "… vers l’anglais".
+ * its day: French once wrote "… vers Anglais", then "… vers anglais", and now "… vers l’anglais"; Amharic once wrote
+ * "ከየሱዳን ዓረብኛ", and now "ከሱዳን ዓረብኛ" (i18n/genitive.ts).
  */
 export function isReviewLabel(name: string, label: string): boolean {
-  const plain = (s: string) => s.toLowerCase().replace(/ vers (le |l’)/, ' vers ');
+  const plain = (s: string) => s.toLowerCase().replace(/ vers (le |l’)/, ' vers ').replace(/ ከየ(?=.* ወደ )/, ' ከ');
   return plain(name) === plain(label);
 }
 
