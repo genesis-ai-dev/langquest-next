@@ -64,6 +64,17 @@ insert into v2_import.people_links (v2_id, next_id, email, confirmed_by) values
   ('del-test-v2-a', 'd0000000-0000-0000-0000-00000000000a', 'leaver@example.org', 'caleb'),
   ('del-test-v2-b', 'd0000000-0000-0000-0000-00000000000b', 'stayer@example.org', 'caleb');
 
+-- A problem each sent from help mode, and the issue that quotes both, as the watch files it (scripts/user-issues-text.mjs).
+insert into diag.feedback (id, profile_id, kind, body, install_id) values
+  ('de100000-0000-4000-8000-00000000000a', 'd0000000-0000-0000-0000-00000000000a', 'bug', 'leaver words', 'del-test-install-a'),
+  ('de100000-0000-4000-8000-00000000000b', 'd0000000-0000-0000-0000-00000000000b', 'bug', 'stayer words', 'del-test-install-b');
+insert into ops.issues (number, title, description, state, state_type, created_at, updated_at) values (99661, 'User issue: Record stops',
+  E'Record stops.\n\n**What the watch saw**\n\n**Sent from help mode** on Dec 1, 10:00 AM PT · android\n\n> leaver words\n>\n> more leaver words\n\n**That phone in the half hour before**\n\n- leaver phone\n\n'
+  || E'**Sent from help mode** on Dec 2, 10:00 AM PT · ios\n\n> stayer words\n\n+++ Agent notes\n\n- `feedback:de100000-0000-4000-8000-00000000000a`\n- `feedback:de100000-0000-4000-8000-00000000000b`\n\n+++',
+  'Backlog', 'backlog', now() - interval '1 day', now() - interval '1 day');
+insert into ops.issue_comments (id, issue, body, created_at, updated_at) values (gen_random_uuid(), 99661,
+  E'Again.\n\n**Sent from help mode** on Dec 3, 10:00 AM PT · android\n\n> leaver words\n\n+++ Agent notes\n\n* `feedback:de100000-0000-4000-8000-00000000000a`\n\n+++', now(), now());
+
 -- Signed out, nobody can call it.
 select set_config('request.jwt.claim.sub','',true);
 do $$ begin
@@ -112,6 +123,13 @@ begin
   if exists (select 1 from public.invites where email is not null and lower(email) = 'leaver@example.org') then raise exception 'invite email kept'; end if;
   if exists (select 1 from diag.installs where profile_id = a) or exists (select 1 from diag.records where delivered_by = a) then
     raise exception 'diagnostics kept';
+  end if;
+  -- What they wrote goes from the issue too; the issue and what somebody else wrote stay (LAN-661).
+  if exists (select 1 from diag.feedback where profile_id = a) then raise exception 'feedback kept'; end if;
+  if exists (select 1 from ops.issues where number = 99661 and description ~ 'leaver') then raise exception 'their words kept in the issue'; end if;
+  if exists (select 1 from ops.issue_comments where issue = 99661 and body ~ 'leaver') then raise exception 'their words kept in a comment of the issue'; end if;
+  if not exists (select 1 from ops.issues where number = 99661 and description ~ '^Record stops' and description ~ '> stayer words' and description ~ 'de100000-0000-4000-8000-00000000000a') then
+    raise exception 'the issue or somebody else''s words went too';
   end if;
   if exists (select 1 from public.install_keys where profile_id::text = a) then raise exception 'install key kept'; end if;
   if exists (select 1 from public.install_key_revocations where profile_id::text = a) then raise exception 'revocation row kept'; end if;

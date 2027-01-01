@@ -637,6 +637,19 @@ open item, with no merge: is it still a problem now? (`linear-sync.yml`, mode
 docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
 The watch's rows follow that state like any other, below.
 
+**Copied words go with the original.** An issue quotes what a person wrote:
+the watch, Turn into an issue and the tutorial videos' issues each put the
+words in `ops.issues` or a comment. When the original is deleted (the account
+is deleted, a report or an email is a year old, a YouTube comment is 30 days
+old), a trigger on `diag.feedback`, `ops.contact_emails` and
+`ops.tutorial_inputs` takes the quote out in the same transaction
+(`ops.copied_words_go`), with an email's subject, what the phone did just
+before, and the title of an issue that staff made from the person's words. The
+issue, its summary and its kinds stay. The nightly expiry of the emails does
+it again. The database finds a quote by the line above it, so a new writer of
+such a quote keeps that line (`apps/web/test/copiedWords.test.ts`). Claude's
+own summary of a problem stays, as do words someone typed again by hand.
+
 **Closed stays closed.** The issues list (`ops.issues`) says how each issue
 is, and the watch's rows follow it in the same transaction
 (`docs/dashboard-truth.md`, One issues list). An issue that closes (Live,
