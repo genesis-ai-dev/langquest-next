@@ -1086,6 +1086,7 @@ Expected:
 - A feedback card with a player "{REV-name}'s feedback" that plays the 5-second note, and "“Verse 18 is too fast”".
 - "Hear Version 1, the version they heard" opens Version 1.
 - The footer has "Record a fix" (primary) and "Keep it, say why".
+- On a small phone (360 wide), with the play button at the foot of the page, the round down arrow sits beside the button, and a tap on the button's middle plays (LAN-730). The phone flow `REV-040.yaml` does this on Android, made small in its own Settings.
 
 Fixed (2026-10-13): the review's pill reads "Peer Review · needs changes", and a review opened from Versions and history is headed "Peer Review" / "Consultant Check": `ReviewDetail` (`passage.tsx`) names the kind by `kind.name`, not by its check name (`checkName`, decision 91), while the path above it says "Peer check".
 

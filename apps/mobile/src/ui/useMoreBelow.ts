@@ -23,7 +23,7 @@ export function useMoreBelow(scroller: RefObject<Scrollable | null>) {
   const [clear] = useState(arrowClear);
   const still = useReduceMotion();
   const update = useCallback(() => setShow(moreBelow(m.current)), []);
-  const onLayout = useCallback((e: LayoutChangeEvent) => { m.current.view = e.nativeEvent.layout.height; update(); }, [update]);
+  const onLayout = useCallback((e: LayoutChangeEvent) => { m.current.view = e.nativeEvent.layout.height; update(); clear.moved(); }, [update, clear]);
   const onContentSizeChange = useCallback((_w: number, h: number) => { m.current.content = h; update(); clear.moved(); }, [update, clear]);
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => { m.current.y = e.nativeEvent.contentOffset.y; update(); }, [update]);
   const scrollDown = useCallback(() => {

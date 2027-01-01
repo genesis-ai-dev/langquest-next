@@ -1,0 +1,96 @@
+# REV-040, on a small phone (docs/ui-test-suite/07-reviewing.md, LAN-730): the
+# feedback page is longer than the screen, and its round down arrow lay on the
+# middle of the feedback's Play. A tap there scrolled the page, and nothing
+# played. The web test puts the two at one height exactly
+# (e2e/ui/07-reviewing.spec.ts); this shows it on a phone. The nightly's Android
+# phone is made small in its own Settings, and put back at the end, also when a
+# step fails. An iPhone has no such setting: there the whole page fits, and the
+# flow shows that the feedback plays.
+appId: com.frontierrnd.langquestnext
+name: "REV-040 The down arrow keeps off the feedback's Play on a small phone"
+tags:
+  - rev
+  - arrowplay
+onFlowComplete:
+  - runFlow:
+      when:
+        platform: Android
+      file: ../common/display-size.yaml
+      env:
+        SIZE: own
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      EMAIL: ${TRANS_EMAIL}
+      PASSWORD: ${TRANS_PASSWORD}
+- runFlow: ../common/welcome-skip.yaml
+# Small only now: the start and the sign-in look for words that a small screen
+# has below its foot. The app then starts again, still signed in.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "tab-map"
+          timeout: 60000
+      - runFlow:
+          file: ../common/display-size.yaml
+          env:
+            SIZE: small
+      - launchApp:
+          stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-map"
+    timeout: 60000
+- tapOn:
+    id: "tab-map"
+- runFlow:
+    file: ../common/map-find.yaml
+    env:
+      FIND: ${P_NEEDS.split(':')[0]}
+      ROW: "${P_NEEDS}.*"
+      LABEL: ${LANG_A}
+- tapOn: "${P_NEEDS}.*"
+- extendedWaitUntil:
+    visible:
+      id: "primary-action"
+    timeout: 30000
+- tapOn:
+    id: "primary-action"
+- extendedWaitUntil:
+    visible: "Record a fix"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Play ${REV_NAME}'s feedback"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: "more-below"
+- takeScreenshot: REV-040-feedback
+- tapOn:
+    text: "Play ${REV_NAME}'s feedback"
+    waitToSettleTimeoutMs: 0
+# Pause shows only while the 5 seconds play, and a slow emulator can read the
+# screen later; the pictures show it when it does not.
+- takeScreenshot: REV-040-after-tap
+- extendedWaitUntil:
+    visible: "Pause"
+    timeout: 5000
+    optional: true
+- assertNotVisible: "Audio could not play.*"
+# What lasts: the tap did not scroll the page, so the arrow is still there.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: "more-below"

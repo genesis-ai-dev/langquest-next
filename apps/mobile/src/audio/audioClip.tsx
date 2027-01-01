@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { IconBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, target } from '../ui/theme';
+import { useClearOfArrow } from '../ui/useClearOfArrow';
 import { useClip } from './useClip';
 
 // A player failure is a fault (native audio): it is reported and said without its message.
@@ -23,12 +24,15 @@ export function AudioClip(props: {
     disabled: props.disabled, rows: false,
     where: 'audio clip', whereCreate: 'audio clip create player' // i18n-ignore: log labels
   });
+  const clear = useClearOfArrow();
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <IconBtn name={clip.available ? clip.playing ? 'pause' : 'play' : 'download'} busy={clip.loading} size={target.primary} bg={C.light} color={C.primary}
-          label={clip.available ? clip.playing ? t('common.pause') : props.label ?? t('recording.player.playAudio') : t('recording.player.notOnDevice')}
-          help={t('recording.player.playHelp')} disabled={!clip.available || props.disabled} onPress={clip.toggle} />
+        <View {...clear}>
+          <IconBtn name={clip.available ? clip.playing ? 'pause' : 'play' : 'download'} busy={clip.loading} size={target.primary} bg={C.light} color={C.primary}
+            label={clip.available ? clip.playing ? t('common.pause') : props.label ?? t('recording.player.playAudio') : t('recording.player.notOnDevice')}
+            help={t('recording.player.playHelp')} disabled={!clip.available || props.disabled} onPress={clip.toggle} />
+        </View>
       </View>
       {/* Wraps under the buttons rather than widening the clip and squeezing the words beside it. */}
       {clip.error ? <Text accessibilityRole="alert" style={[txt.error, { maxWidth: ERROR_WIDTH }]}>{clip.error}</Text> : null}

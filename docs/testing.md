@@ -217,8 +217,8 @@ These keep the suite fast enough to run and stable enough to trust.
 - **A phone flow taps what is in the middle of the screen, once it is
   still.** While a page longer than the screen is at its top, the down arrow
   (`MoreBelow.tsx`) sits over the foot of it (off the choices, which are
-  `Chip`s, but over rows and wide buttons), and a tap on the middle of a
-  row there lands on the arrow, which scrolls the page instead. Maestro taps
+  `Chip`s, and off the players' play buttons, but over rows and wide buttons),
+  and a tap on the middle of a row there lands on the arrow, which scrolls the page instead. Maestro taps
   an element's middle, so a flow brings up a row before tapping it
   (`scrollUntilVisible` with `centerElement: true`). A page's last row can
   never reach the middle, and a centring scroll gives up on it with the row
