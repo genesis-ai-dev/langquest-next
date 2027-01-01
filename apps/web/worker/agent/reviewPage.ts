@@ -163,11 +163,13 @@ function makePlayer(cards) {
   if (!cards.length) return null;
   $('listen').hidden = false;
   const starts = []; let total = 0;
-  for (const c of cards) { starts.push(total); total += c.durationMs || 0; }
+  // The length shown adds whole seconds, each part as the app's row shows it (audio/clipTime.ts totalMs), so both say one length (LAN-675).
+  let shown = 0;
+  for (const c of cards) { starts.push(total); total += c.durationMs || 0; shown += Math.max(0, Math.round((c.durationMs || 0) / 1000)) * 1000; }
   const audio = new Audio(); audio.preload = 'auto';
   let i = 0, playing = false, pendingSeek = null;
   const now = () => starts[i] + (audio.currentTime || 0) * 1000;
-  const show = () => { const at = now(); if (total) $('seek').value = String(Math.round((at / total) * 1000)); $('time').textContent = fmt(at) + (total ? ' / ' + fmt(total) : ''); };
+  const show = () => { const at = now(); if (total) $('seek').value = String(Math.round((at / total) * 1000)); $('time').textContent = total ? fmt(Math.min(at, shown)) + ' / ' + fmt(shown) : fmt(at); };
   const setIcon = () => { $('play').textContent = playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', playing ? T('pause') : T('play')); };
   const load = (n, offsetMs) => {
     i = n;

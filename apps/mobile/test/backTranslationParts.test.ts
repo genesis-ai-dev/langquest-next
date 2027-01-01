@@ -30,6 +30,12 @@ describe('pieces of the back translation, part by part', () => {
     expect(saidLine(parts)).toBe('2 of 3 parts said');
   });
 
+  it('a part is as long as its pieces\' rows add up to', () => {
+    // Why: the same three pieces read 0:27 on the version and 0:26 here (LAN-675).
+    const [part] = backParts(source, ['p1', 'p2', 'p3'].map((hash) => pieceFor(source[0]!, { hash, durationMs: 8600 })));
+    expect(part!.saidMs).toBe(27_000);
+  });
+
   it('pieces from before parts were tracked fill the parts not yet said, in order', () => {
     const parts = backParts(source, [{ hash: 'old1', durationMs: 1 }, pieceFor(source[0]!, { hash: 'new', durationMs: 1 }), { hash: 'old2', durationMs: 1 }]);
     expect(parts.map((p) => p.cards.map((c) => c.hash))).toEqual([['new'], ['old1'], ['old2']]);

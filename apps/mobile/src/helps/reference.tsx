@@ -40,6 +40,7 @@ import { useOtherLanguageTerms } from '../reference/useOtherLanguageTerms';
 import { bookOf, mmss, verseRefs } from '../recording/model';
 import { Back10, DashedBtn, MiniPlayer, PlayBtn, PlayRow } from '../recording/blocks';
 import { styles as ps } from '../recording/blockStyles';
+import { lengthClock } from '../audio/clipTime';
 import { useClip } from '../audio/useClip';
 import { noteLabel } from './referenceText';
 import { useNoteStep } from '../checks/useNoteStep';
@@ -908,7 +909,8 @@ export function EarlierPane(props: { ctx: Ctx; v: PassageView; focusReviewId?: s
 function EarlierRow(props: { ctx: Ctx; item: EarlierItem; last: boolean }) {
   const it = props.item;
   const clip = useClip(props.ctx.language, it.hashes);
-  const length = `${clip.total > 0 ? ` · ${mmss(clip.total * 1000)}` : ''}${it.after ? ` · ${it.after}` : ''}`;
+  const whole = lengthClock(clip.lengths);
+  const length = `${whole ? ` · ${whole}` : ''}${it.after ? ` · ${it.after}` : ''}`;
   if (it.hashes.length === 0) {
     return (
       <View style={[ps.playRow, !props.last && ps.rowBorder, it.focus && styles.focus]}>

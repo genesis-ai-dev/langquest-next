@@ -9,6 +9,7 @@
 import { clockMs, type Card } from '@langquest-next/core';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
+import { totalMs } from './model';
 
 /** One part of the version being back-translated. */
 interface SourcePart {
@@ -59,7 +60,7 @@ export function backParts(source: readonly SourcePart[], cards: readonly Card[])
     const open = parts.find((p) => p.cards.length === 0) ?? parts[parts.length - 1]!;
     open.cards.push(c);
   }
-  for (const p of parts) p.saidMs = p.cards.reduce((n, c) => n + c.durationMs, 0);
+  for (const p of parts) p.saidMs = totalMs(p.cards.map((c) => c.durationMs)) ?? 0;
   return parts;
 }
 

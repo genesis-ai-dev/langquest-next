@@ -1,0 +1,71 @@
+# PASS-076, one length for a recording (docs/ui-test-suite/05-passage-record.md):
+# a version's card, its page and its player say the same length, the one its
+# parts' rows add up to.
+#
+# Passage: P-NEEDS (Luke 14:15-24), which no other phone flow touches. The
+# phones in the tests hear no voice and the fixture's parts are whole seconds,
+# so rec/three-parts.js sends Version 2, three parts of 8.6 seconds, as another
+# phone of TRANS would. Its files are not sent, so nothing here plays them.
+appId: com.frontierrnd.langquestnext
+name: "PASS-076 A recording has one length"
+tags:
+  - pass
+  - onelength
+---
+- runScript:
+    file: ../rec/three-parts.js
+    env:
+      EMAIL: ${TRANS_EMAIL}
+      PASSWORD: ${TRANS_PASSWORD}
+      ORG: ${ORG_NAME}
+      LANGUAGE: ${LANG_A}
+      UNIT: ${P_NEEDS_UNIT}
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      EMAIL: ${TRANS_EMAIL}
+      PASSWORD: ${TRANS_PASSWORD}
+- runFlow: ../common/welcome-skip.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-map"
+    timeout: 60000
+- tapOn:
+    id: "tab-map"
+- runFlow:
+    file: ../common/map-find.yaml
+    env:
+      FIND: ${P_NEEDS.split(':')[0]}
+      ROW: ${P_NEEDS}
+      LABEL: ${LANG_A}
+- tapOn:
+    text: "${P_NEEDS}.*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "path-row-record"
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*Versions and history.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: ".*Versions and history.*"
+- extendedWaitUntil:
+    visible: "Open Version 2"
+    timeout: 30000
+# The card says three rows of 0:09. An iPhone gives the whole card one label, without this line.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "3 parts · 0:27"
+- tapOn: "Open Version 2"
+- extendedWaitUntil:
+    visible: ".*Part 3.*"
+    timeout: 30000
+- assertVisible: "3 parts · 0:27"
+- takeScreenshot: PASS-076-one-length
+# The end of the player's bar, under that line.
+- assertVisible: "0:27"
+- assertNotVisible: "0:26"

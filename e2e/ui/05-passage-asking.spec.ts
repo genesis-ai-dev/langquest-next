@@ -7,7 +7,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { button, byId, enterPassage, expect, field, openAs, screenText, tab, test, text, type AccountKey } from './support';
 import { catalog, say } from './account-helpers';
-import { useRunWorld } from './reviewing-helpers';
+import { uploadVoice, useRunWorld } from './reviewing-helpers';
 
 import {
   actAs, closeSheet, expand, header, id, mainButton, myWork, openTeamRow, pageFor, passageAs, pathStep, recordAs, recordOn, recordOnePart,
@@ -461,6 +461,45 @@ test('PASS-044 LADMIN may withdraw COORD\'s request', async ({ browser }) => {
   await withdrawRequestOnQ4(browser, 'LADMIN', true);
   expect(await myWork(await pageFor(browser, world(), 'TRANS'))).not.toContain(label('P-Q4'));
   void sheetButtons;
+});
+
+test('PASS-076 A recording has one length', async ({ browser }) => {
+  // Why: a version's card said 0:27 and the player under it 0:26, and a review link's page 0:26 (LAN-675).
+  const w = world();
+  const [p] = await sparePassages(w, 1, 64);
+  // A phone times a part by its clock, so its file can be a little shorter than the record says.
+  const cards: Awaited<ReturnType<typeof uploadVoice>>[] = [];
+  for (let i = 0; i < 3; i++) cards.push({ ...await uploadVoice(w, 'TRANS', 1.5, 8.4), durationMs: 8600 });
+  await actAs(w, 'TRANS', (c) => cards.flatMap((card) => {
+    const recordingId = id();
+    return c.addRecording({ commandId: recordingId, recordingId, unitId: p!.unitId, kind: 'target', card });
+  }));
+  await actAs(w, 'TRANS', (c) => c.publishVersion({ commandId: id(), unitId: p!.unitId, cardHashes: cards.map((x) => x.hash), actorId: w.accounts.TRANS.id }));
+
+  const page = await recordAs(browser, w, 'TRANS', p!);
+  await expect(text(page, '0:27')).toBeVisible();
+  await versionsPage(page);
+  await text(page, '3 parts · 0:27').click();
+  await expect(page.getByText('0:09', { exact: true }).locator('visible=true')).toHaveCount(3);
+  await expect(text(page, '3 parts · 0:27')).toBeVisible();
+  await expect(text(page, '0:27')).toBeVisible();
+  // It stays so once the player has the file, which knows a length of its own.
+  await button(page, 'Play Version 1').click();
+  await expect(text(page, '0:02')).toBeVisible({ timeout: 15_000 });
+  await expect(text(page, '0:27')).toBeVisible();
+  await button(page, 'Pause').first().click();
+
+  // Someone without the app, on a review link.
+  await refreshRecord(page, w, p!);
+  await openTeamRow(page, 'Peer check');
+  await sheet(page).getByRole('button', { name: 'Send to someone else', exact: true }).first().click();
+  await button(page, 'Someone without the app').click();
+  const url = await makeLink(page);
+  const theirs = await browser.newContext();
+  const guest = await theirs.newPage();
+  await guest.goto(url);
+  await expect(guest.locator('#time')).toHaveText('0:00 / 0:27');
+  await theirs.close();
 });
 
 test('PASS-070 TRANS Ask for review on an older version, and the check hears it', async ({ browser }) => {

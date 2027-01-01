@@ -1630,6 +1630,29 @@ not count, such as v2 work whose audio was lost.
 
 Resets: none (a spare passage).
 
+### PASS-076 A recording has one length
+Roles: TRANS, and someone with no account · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- A Luke passage with a version of three parts of 8.6 seconds each, by
+  TRANS.
+
+Steps:
+1. Open the passage, then "Versions and history".
+2. Open the version, and play it.
+3. Web: make a review link (PASS-042) and open it in another browser.
+
+Expected:
+- Step 1: the version's card says "3 parts · 0:27".
+- Step 2: each part's row says "0:09", the line over the player "3 parts ·
+  0:27", and the end of the player's bar "0:27", before and while it plays.
+- Step 3: the page says "0:00 / 0:27".
+
+Added (2027-01-01, LAN-675).
+
+Resets: none (web: a spare passage; phones: P-NEEDS, which no other phone
+flow uses).
+
 ### PASS-070 Ask for review on an older version
 Roles: TRANS, TREV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 

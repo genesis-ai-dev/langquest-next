@@ -90,6 +90,34 @@ describe('pages the Worker serves, in the reader’s language', () => {
     });
   }
 
+  it('says the length on a review link that the app says: each part as its row shows it', async () => {
+    // Why: for three parts of 8.6 seconds the app said 0:27 and the link's page 0:26 (LAN-675).
+    const at = async (...seconds: number[]) => {
+      const els = new Map<string, Record<string, unknown>>();
+      const el = (id: string) => els.get(id) ?? els.set(id, { addEventListener() {}, setAttribute() {}, append() {}, value: '', textContent: '', hidden: false }).get(id)!;
+      const heard: Record<string, () => void> = {};
+      const audio = { dataset: {} as Record<string, string>, currentTime: 0, addEventListener: (type: string, run: () => void) => { heard[type] = run; }, play: async () => {}, pause() {} };
+      const data = {
+        language: 'ж', open: true, label: '', passage: { label: 'ж', path: [] }, kind: { id: 'peer', name: 'ж' },
+        audio: seconds.map((s, i) => ({ url: `https://x/${i}`, durationMs: s * 1000, verses: [] }))
+      };
+      const script = /<script>([\s\S]*)<\/script>/.exec(await reviewPage('a'.repeat(22), 'en').text())![1]!;
+      runPageScript(script, {
+        document: { getElementById: el, querySelectorAll: () => [], createElement: () => el('new'), addEventListener() {}, documentElement: { lang: 'en' } },
+        fetch: async () => ({ ok: true, json: async () => data }), Audio: class { constructor() { return audio; } }
+      });
+      await vi.waitFor(() => expect(el('time')['textContent']).not.toBe(''));
+      const start = el('time')['textContent'];
+      // The last moment of the last part.
+      for (let i = 1; i < seconds.length; i++) heard['ended']!();
+      audio.currentTime = seconds.at(-1)!;
+      heard['timeupdate']!();
+      return [start, el('time')['textContent']];
+    };
+    expect(await at(8.6, 8.6, 8.6)).toEqual(['0:00 / 0:27', '0:26 / 0:27']);
+    expect(await at(8.4, 8.4, 8.4)).toEqual(['0:00 / 0:24', '0:24 / 0:24']);
+  });
+
   it('lists the videos by who they are for, each to play, download, and watch on YouTube once it is up (decisions.md 187)', async () => {
     const v = (tutorial: string, playlist: string, youtube: boolean, sha = 'a'): PageVideo =>
       ({ tutorial, sha256: sha.repeat(64), title: `<${tutorial}>`, playlist, seconds: 93, bytes: 12_900_000, youtube });
