@@ -86,14 +86,15 @@ tags:
 - extendedWaitUntil:
     visible: "This phone has internet"
     timeout: 120000
-# Sync and offline says the same as the page, and off is one tap.
+# Sync and offline says the same as the page, and off is one tap. Sharing that began while there was no internet goes on
+# for a minute after it comes back (NEARBY_ONLINE_GRACE_MS), and the row says "Looking" until then.
 - tapOn:
     id: "header-back"
 - extendedWaitUntil:
     visible:
       id: "sync-share-nearby"
       text: ".*On\\. It shares only while this phone has no internet\\..*"
-    timeout: 20000
+    timeout: 90000
 - tapOn:
     id: "sync-share-nearby"
 - tapOn:

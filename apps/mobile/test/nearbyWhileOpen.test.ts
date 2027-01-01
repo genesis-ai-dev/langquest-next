@@ -1,4 +1,7 @@
 import type { NearbyRoomEvent } from '@langquest-next/sync/nearby';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { NEARBY_ONLINE_GRACE_MS } from '../src/nearby/nearbyModel';
 import type { Ctx } from '../src/shell/ctx';
 import { fakeReact, drawn } from './fakeReact';
 
@@ -407,6 +410,24 @@ describe('no session is cut', () => {
     await screen.ctx(ctxOf({ online: true }));
     await wait(61_000);
     expect(runs()).toEqual([]);
+  });
+
+  // LAN-760: airplane mode on and off. The phone flow gave the row 20 s, and failed when the room had begun in between.
+  it('by an outage of a second: a room that began in it goes on for the minute, stops, and NEAR-001 waits longer than that', async () => {
+    const screen = await mounted(ctxOf({ online: true }));
+    await screen.ctx(ctxOf());
+    await wait(1_400);
+    await screen.ctx(ctxOf({ online: true }));
+    await wait(26_000);
+    expect(runs()).toEqual(['open']);
+    await wait(NEARBY_ONLINE_GRACE_MS - 26_000 + 100);
+    expect(phone.log).toEqual(['open: start', 'open: stop asked']);
+    await wait(5 * 60_000);
+    expect(runs()).toEqual([]);
+
+    const flow = readFileSync(join(__dirname, 'maestro/flows/NEAR-001.yaml'), 'utf8');
+    const rowWait = /id: "sync-share-nearby"\n\s+text: "[^"]*only while this phone has no internet[^"]*"\n\s+timeout: (\d+)/.exec(flow);
+    expect(Number(rowWait?.[1])).toBeGreaterThan(NEARBY_ONLINE_GRACE_MS);
   });
 });
 
