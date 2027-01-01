@@ -88,6 +88,8 @@ const RECHECK_MS = 7 * 24 * 3600_000;
 const TRAILING_MS = 3600_000;
 /** A whole read cut off (a deploy's rollout) resumes for this long after it began; later, the next starts over. */
 const RESUME_MS = 24 * 3600_000;
+/** `Target.status` after the last log line there can be: each project's latest transfer, and no log. */
+const NO_LOG = Number.MAX_SAFE_INTEGER;
 
 /** What an event adds, in the words the log uses; events not named here are left out of the summary. */
 const ADDS: Partial<Record<AnyEvent['type'], string>> = {
@@ -110,6 +112,8 @@ export async function sync(deps: PassDeps, opts: { all?: boolean; projects?: str
   const confirmed = plan.placements.filter((p) => p.confirmed_at && p.org_id).map((p) => p.project_id);
   const passed = new Set(plan.passes.map((p) => p.project_id));
   let ids: string[];
+  /** Read only because their latest transfer failed. */
+  let again = new Set<string>();
   if (opts.projects?.length) ids = opts.projects.filter((id) => confirmed.includes(id));
   else if (opts.all) ids = await wholeRead(deps, plan.passes, confirmed, started);
   else {
@@ -119,6 +123,12 @@ export async function sync(deps: PassDeps, opts: { all?: boolean; projects?: str
     const lastPass = new Map(plan.passes.map((p) => [p.project_id, Date.parse(p.finished_at)]));
     const moved = new Set(plan.placements.filter((p) => p.moved_at && Date.parse(p.moved_at) > (lastPass.get(p.project_id) ?? 0)).map((p) => p.project_id));
     ids = confirmed.filter((id) => !changed || changed.has(id) || !passed.has(id) || moved.has(id));
+    // So is one whose latest transfer failed: after the nightly whole read nothing else would read it until the next
+    // night, since v2 says nothing changed (LAN-298). Last, so one that fails slowly holds up no other.
+    const reading = new Set(ids);
+    const failedLast = new Set((await deps.target.status(NO_LOG)).passes.filter((p) => p.error !== null).map((p) => p.project_id));
+    again = new Set(confirmed.filter((id) => failedLast.has(id) && !reading.has(id)));
+    ids = [...ids, ...again];
   }
   deps.print?.('', 'info', `${ids.length} of ${confirmed.length} confirmed projects to read`);
   const summaries = new Map((opts.summaries ?? (await deps.v2.projects())).map((p) => [p.id, p]));
@@ -136,15 +146,16 @@ export async function sync(deps: PassDeps, opts: { all?: boolean; projects?: str
     try {
       reports.push(await run.project(id));
     } catch (e) {
-      failed += 1;
+      // One read again for its failure alone is read by the next pass too, wherever the cursor is.
+      if (!again.has(id)) failed += 1;
       reports.push({ projectId: id, skipped: `failed: ${(e as Error).message}`, error: e });
     }
   }
   // Only a pass that read everything it meant to moves the cursor; otherwise the next looks again.
-  if (!opts.projects?.length && failed === 0 && !stopped) {
-    await deps.target.cursor('changes', started);
-    if (opts.all) await deps.target.cursor('whole_done', new Date(now()));
-  }
+  if (!opts.projects?.length && failed === 0 && !stopped) await deps.target.cursor('changes', started);
+  // A whole read that came to its end is done, though a project failed: the next pass reads that one again. Left
+  // undone, the next night would resume it and skip every project it had read.
+  if (!opts.projects?.length && opts.all && !stopped) await deps.target.cursor('whole_done', new Date(now()));
   return reports;
 }
 

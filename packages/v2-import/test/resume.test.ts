@@ -19,6 +19,7 @@ function fakes(passes: { project_id: string; finished_at: string }[]) {
       passes: passes.map((p) => ({ ...p, report: {} })),
       links: []
     }),
+    status: async () => ({ passes: [] }),
     cursor: async (name: string, value?: Date) => {
       if (value) cursors.set(name, value);
       return cursors.get(name) ?? null;
@@ -107,7 +108,7 @@ describe('what a 15-minute pass asks v2 for', () => {
   async function askedSince(lastPass: Date, now: Date) {
     const asked: Date[] = [];
     const deps = {
-      target: { plan: async () => ({ placements: [], passes: [], links: [] }), cursor: async (_name: string, value?: Date) => value ?? lastPass },
+      target: { plan: async () => ({ placements: [], passes: [], links: [] }), status: async () => ({ passes: [] }), cursor: async (_name: string, value?: Date) => value ?? lastPass },
       v2: { changedSince: async (since: Date) => { asked.push(since); return new Set<string>(); }, projects: async () => [] },
       now: () => now.getTime()
     } as unknown as PassDeps;

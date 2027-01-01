@@ -53,6 +53,10 @@ function fakes(opts: { log?: boolean } = {}) {
   const calls = { lists: 0, unstored: 0, uploads: 0 };
   let changed = new Set<string>();
   const passes: { project_id: string; finished_at: string; report: unknown }[] = [];
+  /** Each project's latest transfer, with its error when it failed, as `v2_import_status` answers. */
+  const latest = new Map<string, { project_id: string; error: string | null }>();
+  const cursors = new Map<string, Date>();
+  const v2Is = { slow: false };
   let events: AnyEvent[] = [];
   let now = Date.parse('2026-10-24T05:00:00Z');
   const target = {
@@ -63,10 +67,18 @@ function fakes(opts: { log?: boolean } = {}) {
       ],
       placements: [{ ...placement }], roles: [], links: [], passes: [...passes]
     }),
-    cursor: async (_name: string, value?: Date) => (value ? null : new Date(now - 60_000)),
+    cursor: async (name: string, value?: Date) => {
+      if (value) cursors.set(name, value);
+      return cursors.get(name) ?? new Date(now - 60_000);
+    },
+    status: async () => ({ passes: [...latest.values()], log: [], signed_in: 0 }),
     passStart: async () => 1,
     passProgress: async () => {},
-    passFinish: async (_id: number, report: { projectId: string }) => { passes.push({ project_id: report.projectId, finished_at: new Date(now).toISOString(), report }); },
+    passFinish: async (_id: number, report: { projectId: string }, error?: string) => {
+      latest.set(report.projectId, { project_id: report.projectId, error: error ?? null });
+      // The plan names only the transfers that finished without an error.
+      if (!error) passes.push({ project_id: report.projectId, finished_at: new Date(now).toISOString(), report });
+    },
     log: async () => {},
     orgCreator: async () => null,
     ledger: async (scope: string) => new Map(ledgers.get(scope) ?? []),
@@ -98,7 +110,10 @@ function fakes(opts: { log?: boolean } = {}) {
     addNames: async () => {}
   };
   const v2 = {
-    projectRows: async () => structuredClone(rows),
+    projectRows: async () => {
+      if (v2Is.slow) throw new Error('v2 asset: canceling statement due to statement timeout');
+      return structuredClone(rows);
+    },
     changedSince: async () => changed,
     projects: async () => [{ id: 'birat', name: 'BIRAT RAJBANSHI', template: 'unstructured' }],
     people: async () => [],
@@ -106,7 +121,7 @@ function fakes(opts: { log?: boolean } = {}) {
   };
   const deps = { target, v2, wait: async () => {}, now: () => now } as unknown as PassDeps;
   return {
-    placement, ledgers, r2, calls,
+    placement, ledgers, r2, calls, cursors, v2Is,
     /** A 15-minute pass, a while after the last; `edited`: v2 says the project changed. */
     pass: async (edited = false) => {
       now += 15 * 60_000;
@@ -204,5 +219,49 @@ describe('what the import already stored for a language', () => {
     expect(f.calls.lists).toBe(1);
     expect(report!.files).toMatchObject({ uploaded: 1 });
     expect(f.r2.has(lost)).toBe(true);
+  });
+});
+
+/**
+ * One v2 read over v2's time limit stopped one project of the night's whole read (2027-01-01). v2 said nothing
+ * changed in it, so no 15-minute pass read it again, and the ops dashboard said for a day that it failed (LAN-298).
+ */
+describe('a project whose transfer failed in the whole read', () => {
+  const failedNight = async () => {
+    const f = fakes();
+    await f.pass();
+    f.v2Is.slow = true;
+    const [report] = await f.whole();
+    expect(report!.skipped).toMatch(/^failed: v2 asset/);
+    return f;
+  };
+
+  it('is read again by the next 15-minute pass, though v2 says nothing changed, and then no more', async () => {
+    const f = await failedNight();
+    f.v2Is.slow = false;
+    const next = await f.pass();
+    expect(next.reports.map((r) => [r.projectId, r.error])).toEqual([['birat', undefined]]);
+    expect((await f.pass()).reports).toEqual([]);
+  });
+
+  it('is tried on each pass while it fails, and does not hold back the time the passes look for changes from', async () => {
+    const f = await failedNight();
+    const before = f.cursors.get('changes')!;
+    for (let i = 1; i <= 2; i++) {
+      expect((await f.pass()).reports.map((r) => r.skipped)).toEqual([expect.stringMatching(/^failed: /)]);
+      expect(f.cursors.get('changes')!.getTime()).toBe(before.getTime() + (i + 1) * 15 * 60_000);
+    }
+    // One v2 says changed still holds it, so what changed is looked for again.
+    const held = f.cursors.get('changes')!;
+    await f.pass(true);
+    expect(f.cursors.get('changes')).toEqual(held);
+  });
+
+  it('does not leave the whole read unfinished: the next night reads every project, not only what failed', async () => {
+    const f = await failedNight();
+    expect(f.cursors.get('whole_done')).toEqual(f.cursors.get('whole'));
+    f.v2Is.slow = false;
+    await f.pass();
+    expect((await f.whole()).map((r) => r.projectId)).toEqual(['birat']);
   });
 });

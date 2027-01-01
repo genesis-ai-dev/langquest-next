@@ -276,6 +276,7 @@ What this plan takes from that one, under F:
 | The object, made again mid-run, drained, killed or past its limit, writes one row only when the process could not, and keeps a cut-off whole read owed | `apps/web/test/jobRunner.test.ts` | in place |
 | A rollout leaves a run alone longer than the whole read takes | `scripts/cloudflare-deploy.test.ts` | in place |
 | A whole read stopped within a day resumes; a missing file is asked for every pass only in its first hour | `packages/v2-import/test/resume.test.ts` | in place |
+| A project whose transfer failed in the whole read is read again by the next pass, and the whole read still counts as done | `packages/v2-import/test/move.test.ts` | in place |
 | Hosted projects schedule only push delivery on pg_cron | `server/cronSmoke.sql`, `scripts/secrets.test.ts` | in place |
 | Stored report inputs, rendered on any later day, equal the report folded that day | `packages/core/test/reports.test.ts` | in place |
 | A tail the pass skips cannot change the report inputs | `packages/core/test/quiet.test.ts` | in place |
