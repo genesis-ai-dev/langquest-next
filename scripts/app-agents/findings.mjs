@@ -14,7 +14,7 @@
 //   - nothing about the app's hidden look: this is a public repository, and people's safety depends on it.
 //
 // It leaves <dir>/filed.json (FILED_FILE), which says the issue of each finding, for sessions.mjs beside it.
-import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { foundFixProblems } from '../card-words.mjs';
@@ -169,8 +169,21 @@ const dryDoor = () => {
   };
 };
 
+/**
+ * GitHub's download gives each group's artifact a folder of its name, which app-agents.yml moves into `dir`. The files of
+ * a run's only artifact (one group alone) it puts straight into `found`, beside `dir`: then findings.json there names the
+ * group, and its files move to the group's folder, for sessions.mjs too (LAN-759).
+ */
+function placeOnlyGroup(dir) {
+  const found = join(dir, '..', 'found');
+  let group = null;
+  try { group = JSON.parse(readFileSync(join(found, 'findings.json'), 'utf8'))?.group; } catch { /* more than one group, or none */ }
+  if (typeof group === 'string' && Object.hasOwn(GROUPS, group) && !existsSync(join(dir, group))) renameSync(found, join(dir, group));
+}
+
 async function main([step, dir, ...rest]) {
   if (step !== 'file' || !dir) throw new Error('usage: node scripts/app-agents/findings.mjs file <dir> [--dry-run]');
+  placeOnlyGroup(dir);
   const dry = rest.includes('--dry-run');
   const door = dry ? dryDoor() : issuesDoor({ workflow: 'app-agents.yml', as: 'Claude (agents that use the app)' });
   const { GITHUB_SERVER_URL: at, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: id, GITHUB_STEP_SUMMARY: summary } = process.env;

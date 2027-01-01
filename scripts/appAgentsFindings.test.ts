@@ -1,6 +1,8 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { descriptionOf, fileGroup, findingOf, findingsOf, groupLabel, PERSON_LABEL, pictureOf, roomOf, sameTitle } from './app-agents/findings.mjs';
 import { GROUPS, MAX_FINDINGS } from './app-agents/groups.mjs';
 import { atMost, sessionArgs, sessionEnv } from './app-agents/session.mjs';
@@ -140,6 +142,44 @@ describe('filing', () => {
     for (const g of Object.keys(GROUPS)) expect(descriptionOf(g, { ...findingOf(finding()) as object }, {})).toContain(GROUPS[g as keyof typeof GROUPS].name);
     const f = findingOf(finding({ proof: { kind: 'test', file: 'tests/a.test.ts', command: 'npx vitest run a' } }));
     expect(descriptionOf('problem-makers', f, { test: 'it("x")' })).toMatch(/`npx vitest run a`[\s\S]*it\("x"\)/);
+  });
+});
+
+// The step "File the findings" of app-agents.yml, as GitHub runs it, on the files as actions/download-artifact leaves
+// them: a folder for each group, but with one group alone ("Only this group") its files with no folder (LAN-759).
+describe('the findings of a run', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const workflow = readFileSync(join(root, '.github/workflows/app-agents.yml'), 'utf8');
+  const step = /- name: File the findings\n[\s\S]*?run: \|\n((?: {10}.*\n)+)/.exec(workflow)?.[1] ?? '';
+
+  function run(groups: string[], named = (group: string) => group) {
+    const temp = mkdtempSync(join(tmpdir(), 'agents-run-'));
+    for (const group of groups) {
+      const dir = groups.length === 1 ? join(temp, 'found') : join(temp, 'found', `app-agents-${group}`);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'findings.json'), JSON.stringify({ group: named(group), ran: [], findings: [finding({ pictures: [] })] }));
+    }
+    expect(step).toContain('findings.mjs file');
+    const out = execFileSync('bash', ['-e', '-c', step.replaceAll('node scripts/', `node ${join(root, 'scripts')}/`)], {
+      cwd: temp, encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: temp, DRY: '--dry-run', GITHUB_STEP_SUMMARY: '' }
+    });
+    return { out, temp };
+  }
+
+  it('are filed when one group ran alone, and its sessions find their folder', () => {
+    const { out, temp } = run(['full-team']);
+    expect(out).toContain('A full team: 1 filed');
+    expect(existsSync(join(temp, 'by-group/full-team/findings.json'))).toBe(true);
+  });
+
+  it('are read for each group when more than one ran', () => {
+    const { out } = run(['full-team', 'new-people']);
+    expect(out).toContain('A full team: ');
+    expect(out).toContain('New people: 1 filed');
+  });
+
+  it('are not filed when the files name no group of ours', () => {
+    for (const name of ['../out', 'constructor']) expect(run(['full-team'], () => name).out, name).toContain('No group left findings');
   });
 });
 
