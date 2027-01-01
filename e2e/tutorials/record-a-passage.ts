@@ -91,13 +91,26 @@ export const recordAPassage: Tutorial = {
     },
     {
       screen: 'workspace',
-      // With the handle on its right edge, which stands half outside the part: the light on the part alone cut the handle
-      // in two (the frame check held the film in eight languages, 2026-12-23).
-      part: (page) => [id(page, 'live-part-1'), id(page, 'live-edge-1-to')],
+      // The strip ends at the newest part, so a long recording leaves the start of the first part off the screen: a slide
+      // brings the strip back to its start, from the middle of part 2, clear of the handles and the ×.
+      first: async (page) => {
+        const two = (await id(page, 'live-part-2').boundingBox())!;
+        const from = two.x + two.width / 2;
+        const to = page.viewportSize()!.width - 10;
+        await page.mouse.move(from, two.y + 40);
+        await page.mouse.down();
+        for (let i = 1; i <= 16; i++) {
+          await page.mouse.move(from + ((to - from) * i) / 16, two.y + 40);
+          await page.waitForTimeout(28);
+        }
+        await page.mouse.up();
+      },
+      // With the handles on both its edges, which stand half outside the part: the light on the part alone cut them in two
+      // (the frame check held the film, 2026-12-23 for the right one and 2027-01-01 for the left one).
+      part: (page) => [id(page, 'live-part-1'), id(page, 'live-edge-1-from'), id(page, 'live-edge-1-to')],
       say: 'Tap a part to hear it.',
       help: 'recording.recorder.stoppedHelp',
       tap: true,
-      // The strip ends at the newest part, which can leave part of the first out of sight: the middle of what shows.
       tapAt: (b) => ({ x: b.x + b.width / 2, y: b.y + 40 }),
       stay: 5.8
     },
