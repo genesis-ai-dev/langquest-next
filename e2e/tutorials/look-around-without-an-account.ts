@@ -10,7 +10,6 @@ import { button } from './workspace';
 import { serviceClient } from '../ui/people-helpers';
 
 const names = recordAPassage.names.languages!;
-const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const card = (page: Page, key: LanguageKey) => button(page, new RegExp(`^${names[key]}, \\d+%$`));
 
 /** How much of each language the video shows as recorded, in percent. */
@@ -76,8 +75,9 @@ export const lookAroundWithoutAnAccount: Tutorial = {
     },
     {
       screen: 'explore_home',
-      // One card's: both together would take in the card between them.
-      part: (page) => words(page, 'All rights reserved · Only your organization'),
+      // One card that says "All rights reserved", lit whole: words in a card light their card (decisions.md 191),
+      // and light round the license words alone cut the progress bar under them (Hindi film of 2026-12-31).
+      part: (page) => card(page, 'B'),
       say: 'It says how its organization lets others use the recordings.'
     },
     {

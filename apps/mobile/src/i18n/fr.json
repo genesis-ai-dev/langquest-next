@@ -1750,7 +1750,7 @@
     },
     "newTemplate": {
       "title": "Nouveau modèle",
-      "what": "Qu’est-ce que les langues enregistreront avec ?",
+      "what": "Qu’est-ce que les langues enregistreront avec ce modèle ?",
       "scripture": "Écritures",
       "scriptureSub": "Livres et chapitres de la Bible, découpés en passages au fur et à mesure.",
       "else": "Autre chose",
