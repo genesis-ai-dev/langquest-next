@@ -34,7 +34,7 @@ import { clientAs, send } from './fixture';
 import { cardVerseEvents, checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
 import { caughtUp, keepOnDevice } from './sync-helpers';
-import { catalog, en, say as words } from './account-helpers';
+import { catalog, en, roomBeside, say as words } from './account-helpers';
 import { cutOff } from './17-a11y-helpers';
 import { closeSheet, openTeamRow, sheet } from './05-passage-helpers';
 
@@ -442,6 +442,31 @@ test('REV-010 What changed in a later version', async ({ page }) => {
   await byId(page, 'header-close').click();
   await startCheck(page, 'P-NEW');
   await expect(text(page, 'What changed in Version 2: Added verse 9 again, slower')).toBeVisible();
+});
+
+test('REV-011 In Arabic, English verses keep their left edge and the player its times', async ({ page }) => {
+  const ar = catalog('ar');
+  const john = 'John 3:1–8';
+  await publishVersion(world(), 'TRANS', { label: john });
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await open(page, world(), 'REV');
+  await tab(page, 'map').click();
+  await page.getByTestId('map-search').locator('visible=true').fill(john);
+  await button(page, new RegExp(`^${john}\\.`)).click();
+  await button(page, words(ar, 'passage.page.main.doCheck', { check: words(ar, 'core.kinds.peer.name') })).click();
+  await button(page, new RegExp(`^${words(ar, 'review.parts.background')}`)).click();
+  // A verse that wraps fills its line, so each of its lines still starts at the left (LAN-674).
+  const verse = page.getByRole('button', { name: new RegExp(`^${words(ar, 'review.simple.verseA11y', { verse: '\\d+:\\d+', text: '.{90,}' })}`) }).locator('visible=true').first();
+  const lines = await roomBeside(verse.getByText(/[a-z]{3}/).first());
+  expect(lines.length).toBeGreaterThan(1);
+  for (const line of lines) expect(line.left).toBeLessThanOrEqual(2);
+  // The player runs from the left in every language: the time gone by stays at that end of its bar.
+  const [time] = await roomBeside(text(page, '0:00').first());
+  expect(time!.left).toBeLessThanOrEqual(1);
+  // The Bible's short name is one line, at the right.
+  const picker = button(page, new RegExp(`^${words(ar, 'review.simple.chooseBible')}`));
+  const [name] = await roomBeside(picker.getByText(/[A-Z]/).first());
+  expect(name!.right).toBeLessThanOrEqual(2);
 });
 
 test('REV-011 Background', async ({ page }) => {
