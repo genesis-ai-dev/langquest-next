@@ -6,6 +6,7 @@ import { expoAlerts, expoFrom } from '../src/sources/expo';
 import { filmingRun, filmingSection, filmJobs, type Filming } from '../src/sources/filming';
 import { APP_BUILD_PATHS, changesApp, codeAlerts, codeSection, latestPerWorkflow, needsYouOf, ownWorkflows, PHONE_CHECK, saidByFilms, saidByNightly, type Code } from '../src/sources/github';
 import { SQLSTATE, errorGroups, httpErrorsSql, pathShape, pgErrorsSql, projectsOf, supabaseAlerts, supabaseSection } from '../src/sources/supabase';
+import { logStoreRefusal } from './logStore';
 
 const NOW = Date.parse('2026-10-19T22:00:00Z');
 const hAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
@@ -496,6 +497,23 @@ describe('Supabase', () => {
     ]);
     expect(s.data!.projects[0]!.logs!.since).toBe(new Date(NOW - 86_400_000 + 60_000).toISOString());
     expect(s.alerts.map((a) => a.text)).toEqual(['Next: auth UNHEALTHY.', 'Next: Edge Functions answered 12 server errors in the last day.']);
+  });
+
+  it('lists what the errors were from a log store that refuses a backslash in a text (LAN-596)', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/analytics/endpoints/logs')) {
+        const sql = url.searchParams.get('sql') ?? '';
+        const refused = logStoreRefusal(sql);
+        if (refused) return Response.json({ result: [], error: refused });
+        if (sql.includes('gatewayTotal')) return Response.json({ result: [{ gatewayTotal: '10', gateway5xx: '0', function5xx: '0', postgresErrors: '5', authErrors: '0' }] });
+        return Response.json({ result: sql.includes('sql_state_code') ? [{ code: '42501', role: 'authenticator', app: 'PostgREST 14.5', fn: 'get_user_state', n: '5', last: NOW - 60_000 }] : [] });
+      }
+      if (url.pathname.endsWith('/health') || url.pathname.endsWith('/functions')) return Response.json([]);
+      return Response.json({ status: 'ACTIVE_HEALTHY' });
+    }) as unknown as typeof fetch;
+    const s = await supabaseSection({ ADMIN_SUPABASE_TOKEN: 't', SUPABASE_PROJECTS: 'abc:Next' }, fetcher, NOW);
+    expect(s.data!.projects[0]!.logs).toMatchObject({ postgresErrors: 5, errors: [{ source: 'Postgres', code: '42501', what: 'get_user_state() · authenticator · PostgREST 14.5', n: 5 }] });
   });
 
   it('names an error by what raised it, never by its message, and hides ids in paths', () => {
