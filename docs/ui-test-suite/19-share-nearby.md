@@ -67,6 +67,23 @@ Expected:
 - No Share nearby button in the header, and no "Share nearby" row or "Backup"
   fold on the page.
 
+### NEAR-014 Refuse nearby devices twice
+Roles: OWNER2 · Priority: P1 · Platforms: Android · Run: Auto
+
+Preconditions: as NEAR-001.
+
+Steps:
+1. Open Share nearby from "Sync and offline", and turn the switch on.
+2. Tap "Continue", and answer Android's question with "Don't allow". Do both
+   again.
+3. Tap "Open settings". Come back without allowing it.
+
+Expected:
+- 2: after the first no the page still offers "Continue". After the second,
+  Android asks no more, and the page offers "Open settings" in its place.
+- 3: the app's page in Android's settings. Back on the page, still "Open
+  settings".
+
 ---
 
 ## Two phones and more

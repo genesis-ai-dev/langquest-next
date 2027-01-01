@@ -1,0 +1,82 @@
+# NEAR-014 Refuse nearby devices twice (docs/ui-test-suite/19-share-nearby.md).
+# OWNER2 works in ORG2, where Share nearby is on. Android asks twice at most: after the
+# second no it answers by itself and shows nothing, so the page must offer the app's
+# settings in place of Continue, and go on offering them when the person comes back
+# without allowing it.
+#
+# Android only: an iPhone asks once, and its simulator has no Bluetooth.
+appId: com.frontierrnd.langquestnext
+name: "NEAR-014 Refuse nearby devices twice"
+tags:
+  - sync
+  - nearby
+  - near-refused
+  - android-only
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open-second-language.yaml
+# Maestro allows every permission as it starts the app: take them back, as on a new phone.
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible:
+      id: "tab-me"
+    timeout: 60000
+- runFlow: ../common/open-sync.yaml
+- scrollUntilVisible:
+    element:
+      id: "sync-share-nearby"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "sync-share-nearby"
+- tapOn:
+    id: "nearby-switch"
+- extendedWaitUntil:
+    visible: "Continue"
+    timeout: 20000
+# The first no: Android may be asked once more.
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Don.t allow"
+    timeout: 20000
+- tapOn: "Don.t allow"
+- extendedWaitUntil:
+    visible: "Continue"
+    timeout: 20000
+# The second no: Android asks no more.
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Don.t allow"
+    timeout: 20000
+- tapOn: "Don.t allow"
+- extendedWaitUntil:
+    visible: "Continue|Open settings"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: NEAR-014-refused-twice
+- assertVisible: "Open settings"
+- assertNotVisible: "Continue"
+# The app's settings open. Back without allowing it, the page still offers them.
+- tapOn: "Open settings"
+- extendedWaitUntil:
+    notVisible:
+      id: "nearby-switch"
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible:
+      id: "nearby-switch"
+    timeout: 20000
+- waitForAnimationToEnd
+- assertVisible: "Open settings"
+- assertNotVisible: "Continue"
+# Off again, as the page was.
+- tapOn:
+    id: "nearby-switch"
+- extendedWaitUntil:
+    visible: "Share nearby is off"
+    timeout: 20000

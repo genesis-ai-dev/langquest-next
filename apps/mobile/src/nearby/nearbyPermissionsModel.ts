@@ -60,7 +60,7 @@ export function nearbyPermissionsFor(sdk: number, os: NearbyOs = 'android'): rea
  */
 export type PermissionAnswer = 'granted' | 'denied' | 'never_ask_again';
 
-/** Each permission this phone asks, and its answer or what a check found (a check says only granted or denied). */
+/** Each permission this phone asks, and its answer or what a check found (the phone's check says only granted or not; a refusal for good is remembered for the run). */
 export type PermissionAnswers = Partial<Record<NearbyPermission, PermissionAnswer>>;
 
 /**
@@ -150,6 +150,17 @@ export function permissionStepOf(f: PermissionStepFacts): PermissionStep {
   if (state === 'blocked') return { t: 'settings' };
   if (prompts) return { t: 'explain', reason: permissionReasonOf(f.sdk, state, os)!, permissions: missingPermissions(f.sdk, f.answers, os) };
   return { t: 'ready' };
+}
+
+/**
+ * What Android's prompt answered, one request's permissions together. React Native reads
+ * `never_ask_again` wherever Android gives no reason to explain, and Android 12 and 12L give none
+ * right after the person chose "Approximate", though they still ask once for precise: coarse granted
+ * by the same request says so, and leaves fine to ask again.
+ */
+export function promptAnswersOf(said: PermissionAnswers): PermissionAnswers {
+  const approximate = said.ACCESS_COARSE_LOCATION === 'granted' && said.ACCESS_FINE_LOCATION === 'never_ask_again';
+  return approximate ? { ...said, ACCESS_FINE_LOCATION: 'denied' } : said;
 }
 
 /**
