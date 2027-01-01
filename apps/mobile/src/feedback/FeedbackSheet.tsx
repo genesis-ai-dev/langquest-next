@@ -8,21 +8,25 @@
 // screenshot and the person's name and email each go only if they turn them
 // on. A picture of their own (a photo, or a screenshot of something else) can
 // go too, on Android and the web: chosen from the phone's files and made
-// smaller (LAN-198, pictureFile.ts). Saved as an account change, it goes when the phone is online.
+// smaller (LAN-198, pictureFile.ts). The first Send of an account names the AI that
+// reads feedback and waits for a yes (LAN-642, aiAgreed.ts). Saved as an account change, it goes when the phone is online.
 import { useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
-import { Chip, ChipWrap, Field, GhostBtn, Group, HELP_FOOT_ROOM, Ico, IconBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
+import { Chip, ChipWrap, Field, GhostBtn, Group, HELP_FOOT_ROOM, Ico, IconBtn, LinkBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
 import { VoiceNote } from '../recording/voiceNote';
 import { HelpLit, HelpRow } from '../helpMode/helpBadge';
 import { useHelpMode } from '../helpMode/useHelpMode';
 import { useAccountActions, useDisplayNames } from '../account/useAccount';
 import { ownName } from '../account/accountText';
+import { PRIVACY_URL } from '../auth/legal';
 import { failureMessage, noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
 import { lift } from '../ui/shadow';
 import { C, onColor, radius, space } from '../ui/theme';
+import { txt } from '../ui/textStyles';
+import { aiAgreed, keepAiAgreed } from './aiAgreed';
 import { captureWindow } from './capture';
 import { adoptWaitingFeedback, sendFeedback } from './feedbackData';
 import {
@@ -161,6 +165,8 @@ function FeedbackSheet(props: { ctx: Ctx; screen: string; shot: Shot | null; sig
   /** A chosen picture being made smaller: Send waits for it. */
   const shrinking = useRef<Promise<string | null> | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Send was tapped and this account has not agreed yet to who reads it: the sheet asks, and nothing has gone. */
+  const [asking, setAsking] = useState(false);
   const profile = props.signedIn;
   const ready = feedbackReady(kind, body, voice);
 
@@ -195,13 +201,22 @@ function FeedbackSheet(props: { ctx: Ctx; screen: string; shot: Shot | null; sig
     setPicture(null);
   }
 
-  async function send() {
+  async function send(agreed: boolean) {
     if (voiceTooLong(voice)) { ctx.toast(t('feedback.toast.voiceTooLong')); return; }
     if (!feedbackReady(kind, body, voice)) return;
     setBusy(true);
+    const sender = props.signedIn ? me : null;
+    if (agreed) await keepAiAgreed(sender);
+    else if (!(await aiAgreed(sender))) {
+      // A chosen picture is made smaller from what shows on the sheet: that ends before the sheet asks.
+      await shrinking.current;
+      setAsking(true);
+      setBusy(false);
+      return;
+    }
     try {
       const chosen = picture?.base64 ?? (picture && shrinking.current ? await shrinking.current : null);
-      const sent = await sendFeedback(props.signedIn ? me : null, {
+      const sent = await sendFeedback(sender, {
         kind, body, voice, shareProfile: withProfile && profile, shot: withShot && shot ? shot.base64 : null, picture: chosen, screen: props.screen
       });
       ctx.toast(sentMessage(sent, props.signedIn));
@@ -212,37 +227,53 @@ function FeedbackSheet(props: { ctx: Ctx; screen: string; shot: Shot | null; sig
     }
   }
 
+  const notNow = () => setAsking(false);
   return (
-    <Sheet visible title={t('feedback.title')} onClose={props.onClose}
-      footer={<PrimaryBtn help={t('help.stock.sendFeedback')} label={t('feedback.send')} icon="send" disabled={(!ready && !voiceTooLong(voice)) || busy} busy={busy} onPress={() => void send()} />}>
-      <ChipWrap>
-        {/* help-each: a problem and an idea are different reports */}
-        {FEEDBACK_KINDS.map((k) => (
-          <Chip key={k} label={kindLabel(k)} icon={k} on={kind === k} onPress={() => setKind(k)}
-            help={k === 'bug' ? t('feedback.help.bug') : t('feedback.help.idea')} />
-        ))}
-      </ChipWrap>
-      <Field value={body} onChangeText={setBody} placeholder={bodyPlaceholder(kind)} multiline testID="feedback-body" help={t('feedback.help.body')} />
-      <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={voice?.hash ?? null}
-        onChange={(hash, card) => setVoice(hash && card ? { hash, format: card.format, durationMs: card.durationMs } : null)} />
-      {shot || canChoosePicture || profile ? (
-        <Group>
-          {shot ? (
-            <Row testID="feedback-screenshot" label={t('feedback.addScreenshot')} role="switch" checked={withShot} onPress={() => setWithShot((v) => !v)}
-              help={t('feedback.help.screenshot')} last={!canChoosePicture && !profile}
-              leading={<Image source={{ uri: `data:image/jpeg;base64,${shot.base64}` }} style={[styles.thumb, { height: Math.round((THUMB * shot.height) / shot.width) }]}
-                accessibilityIgnoresInvertColors />} />
-          ) : null}
-          {canChoosePicture ? (
-            <Row testID="feedback-picture" icon="media" label={picture ? t('feedback.otherPicture') : t('feedback.addPicture')}
-              onPress={() => void choose()} help={t('feedback.help.picture')} last={!picture && !profile} />
-          ) : null}
-          {picture ? (
-            <PicturePreview key={picture.uri} picture={picture} last={!profile} onShown={(view, size) => shown(picture, view, size)} onRemove={removePicture} />
-          ) : null}
-          {profile ? <ProfileSwitch ctx={ctx} on={withProfile} onToggle={() => setWithProfile((v) => !v)} /> : null}
-        </Group>
+    <Sheet visible title={t('feedback.title')} onClose={props.onClose} {...(asking ? { onBack: notNow } : {})}
+      footer={(
+        <>
+          <PrimaryBtn help={t('help.stock.sendFeedback')} label={asking ? t('feedback.ai.agree') : t('feedback.send')} icon="send"
+            disabled={(!ready && !voiceTooLong(voice)) || busy} busy={busy} onPress={() => void send(asking)} />
+          {asking ? <GhostBtn label={t('common.notNow')} help={t('help.details.cancel')} onPress={notNow} /> : null}
+        </>
+      )}>
+      {asking ? (
+        <View testID="feedback-ai" accessibilityLiveRegion="polite">
+          <Text style={txt.body}>{t('feedback.ai.who')}</Text>
+          <LinkBtn label={t('entry.terms.readFull')} help={t('entry.terms.readFullHelp')} onPress={() => void Linking.openURL(PRIVACY_URL)} />
+        </View>
       ) : null}
+      {/* Out of sight while it asks, so the whole question shows on a small phone; not taken down, so nothing written, said or chosen goes. */}
+      <View style={[styles.parts, asking && styles.away]}>
+        <ChipWrap>
+          {/* help-each: a problem and an idea are different reports */}
+          {FEEDBACK_KINDS.map((k) => (
+            <Chip key={k} label={kindLabel(k)} icon={k} on={kind === k} onPress={() => setKind(k)}
+              help={k === 'bug' ? t('feedback.help.bug') : t('feedback.help.idea')} />
+          ))}
+        </ChipWrap>
+        <Field value={body} onChangeText={setBody} placeholder={bodyPlaceholder(kind)} multiline testID="feedback-body" help={t('feedback.help.body')} />
+        <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={voice?.hash ?? null}
+          onChange={(hash, card) => setVoice(hash && card ? { hash, format: card.format, durationMs: card.durationMs } : null)} />
+        {shot || canChoosePicture || profile ? (
+          <Group>
+            {shot ? (
+              <Row testID="feedback-screenshot" label={t('feedback.addScreenshot')} role="switch" checked={withShot} onPress={() => setWithShot((v) => !v)}
+                help={t('feedback.help.screenshot')} last={!canChoosePicture && !profile}
+                leading={<Image source={{ uri: `data:image/jpeg;base64,${shot.base64}` }} style={[styles.thumb, { height: Math.round((THUMB * shot.height) / shot.width) }]}
+                  accessibilityIgnoresInvertColors />} />
+            ) : null}
+            {canChoosePicture ? (
+              <Row testID="feedback-picture" icon="media" label={picture ? t('feedback.otherPicture') : t('feedback.addPicture')}
+                onPress={() => void choose()} help={t('feedback.help.picture')} last={!picture && !profile} />
+            ) : null}
+            {picture ? (
+              <PicturePreview key={picture.uri} picture={picture} last={!profile} onShown={(view, size) => shown(picture, view, size)} onRemove={removePicture} />
+            ) : null}
+            {profile ? <ProfileSwitch ctx={ctx} on={withProfile} onToggle={() => setWithProfile((v) => !v)} /> : null}
+          </Group>
+        ) : null}
+      </View>
     </Sheet>
   );
 }
@@ -307,6 +338,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.full, backgroundColor: onColor.green, borderWidth: 2, borderColor: C.white, ...lift({ opacity: 0.3, radius: 14, y: 5, elevation: 6 })
   },
   pillText: { fontSize: 16, fontWeight: '800', color: C.white, flexShrink: 1 },
+  parts: { gap: space.md },
+  away: { display: 'none' },
   thumb: { width: THUMB, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, backgroundColor: C.bg },
   preview: { padding: space.md, gap: space.md, alignItems: 'center' },
   previewBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },

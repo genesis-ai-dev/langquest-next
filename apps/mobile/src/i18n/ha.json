@@ -2929,7 +2929,7 @@
       "reporting": "Taɓa tutar da ke kan bayani, naɗi ko bita don kai ƙararsa, ko don kai ƙara ko toshe wanda ya yi shi. Toshewa tana ɓoye abin da suke ƙarawa, a gare ku kaɗai, kuma ba a faɗa musu. Masu kula da ƙungiyarku da tawagar LangQuest suna ganin ƙararraki. Muna ɗaukar mataki a kansu cikin sa'o'i 24.",
       "enforcement": "Ana cire abun da ya karya waɗannan sharuɗɗa. Ana iya cire masu karya su daga ƙungiyarsu, a dakatar ko a goge asusunsu. Tambayoyi ko ƙararraki ta imel: contact@langquest.org.",
       "privacyTitle": "Manufar Sirri",
-      "privacy": "LangQuest yana riƙe imel ɗinku, sunanku da aikin da kuke yi, don tawagarku ta yi aiki tare, ko da babu intanet. Membobin ƙungiyarku suna ganin aikinku; jama'a suna ganin abin da ƙungiyarku ta zaɓi rabawa kaɗai. Babu talla kuma babu bin diddigi. Ana iya kashe rahotannin gudu da kurakurai a shafin Ni, kuma kuna iya goge asusunku a can. Naɗe-naɗen da kuka yi suna zama tare da ƙungiyarku.",
+      "privacy": "LangQuest yana riƙe imel ɗinku, sunanku da aikin da kuke yi, don tawagarku ta yi aiki tare, ko da babu intanet. Membobin ƙungiyarku suna ganin aikinku; jama'a suna ganin abin da ƙungiyarku ta zaɓi rabawa kaɗai. Babu talla kuma babu bin diddigi. Ana iya kashe rahotannin gudu da kurakurai a shafin Ni, kuma kuna iya goge asusunku a can. Naɗe-naɗen da kuka yi suna zama tare da ƙungiyarku. Claude, sabis na AI daga Anthropic, yana karanta kalmomin ra'ayin da kuke aikawa da rahotannin gudu da kurakurai, don taimaka mana gano matsaloli. Ba ya samun suna ko imel na asusunku, hotunanku ko saƙonnin muryarku.",
       "readFull": "Karanta cikakkiyar manufar sirri",
       "readFullHelp": "Yana buɗe dukan manufar a yanar gizo, a burauzarku."
     },
@@ -8147,6 +8147,10 @@
     "open": "Aika ra'ayi",
     "title": "Ra'ayi",
     "send": "Aika",
+    "ai": {
+      "who": "Claude, sabis na AI daga Anthropic, yana karanta kalmominku da rahotannin gudu da kurakurai na wannan na'ura, don taimaka wa tawagar LangQuest ta gano matsaloli. Ba ya samun suna ko imel na asusunku, hotunanku ko saƙon muryarku.",
+      "agree": "Yarda kuma aika"
+    },
     "kind": {
       "bug": "Akwai matsala",
       "idea": "Shawara"

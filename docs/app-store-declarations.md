@@ -165,6 +165,14 @@ people's words each word we do not know is hidden first
 (docs/decisions/2026-12-31-claude-gets-no-personal-data.md). App Privacy asks
 what the app collects, and that stays the same: no answer changes.
 
+Guideline 5.1.2(i) (since 2025-11-13) asks an app to name a third-party AI
+that gets personal data, and to get explicit permission first. The first time
+an account sends feedback from help mode, the sheet names Claude, from
+Anthropic, says what it reads and does not get, and sends nothing before
+Agree and send (LAN-642, `apps/mobile/src/feedback/aiAgreed.ts`). Terms &
+Privacy in the app names it too, for the speed and error reports as well. The
+App Review notes below say how to reach it.
+
 Two more kinds of data were in the app before the privacy policy named them
 (LAN-431; the policy names them from 2026-12-12). An organization's admin who
 asks for a blue check types an email address at the organization's website
@@ -214,6 +222,12 @@ diagnostics' new `backup` kind is more of "Diagnostics → Other diagnostic
 data", with no content.
 
 ## App Review notes
+
+The notes say where the app asks before feedback goes to an AI: "To see the
+permission for third-party AI, sign in, tap the ? at the top of any screen,
+tap Send feedback, type a few words and tap Send. The sheet names Claude, an
+AI service from Anthropic, and sends nothing until you tap Agree and send. It
+asks one time for each account on a device."
 
 Share nearby appears only for an organization LangQuest staff have turned
 nearby sync on for, so "LangQuest Sample" must have it on before a build

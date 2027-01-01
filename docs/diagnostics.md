@@ -520,7 +520,9 @@ offline and goes as its author, like a profile change) and arrives in
 `diag.feedback` with the **install id** above, so its phone's records are
 one lookup away. A screenshot and the person's name and email come only when
 they turn those switches on, and a picture of their own only when they add
-one (LAN-198). `public.feedback_submit` is the one way in
+one (LAN-198). The first time an account sends one from a device, the sheet
+names the AI that reads it (Claude, from Anthropic) and sends nothing before
+a yes (LAN-642, `apps/mobile/src/feedback/aiAgreed.ts`). `public.feedback_submit` is the one way in
 (signed in, 20 a day per account); `diag.feedback()` and
 `diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()` are for the ops
 dashboard, whose User reports page shows staff the report whole. The

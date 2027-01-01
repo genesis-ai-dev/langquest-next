@@ -826,6 +826,9 @@ test('ACCT-058 Feedback carries a picture of their own', async ({ page }) => {
   await byId(page, 'feedback-body').fill(words);
   await expect(primary(page)).toHaveAccessibleName('Send');
   await primary(page).click();
+  // The first time, who reads it is asked first (ACCT-068).
+  await expect(primary(page)).toHaveAccessibleName('Agree and send');
+  await primary(page).click();
   await expectToast(page, 'Sent. Thank you!');
   // On the server: the words and the picture, a JPEG no longer than 1600 px, within 1 MB.
   const sent = await psql(`select encode(picture, 'base64') from diag.feedback where body = '${words}'`);
@@ -833,6 +836,45 @@ test('ACCT-058 Feedback carries a picture of their own', async ({ page }) => {
   expect(jpeg.subarray(0, 3).toString('hex')).toBe('ffd8ff');
   expect(jpeg.length).toBeLessThanOrEqual(1_000_000);
   expect(jpegSize(jpeg)).toEqual({ width: 1600, height: 800 });
+});
+
+test('ACCT-068 The first feedback names the AI that reads it, and waits for a yes', async ({ page }) => {
+  await openAs(page, world(), 'TRANS');
+  await openMe(page);
+  // What leaves the browser, by its words.
+  const gone: string[] = [];
+  page.on('request', (q) => { if (q.method() === 'POST' && q.url().includes('/rpc/feedback_submit')) gone.push(q.postData() ?? ''); });
+  const count = (body: string) => gone.filter((g) => g.includes(body)).length;
+  const write = async (body: string) => {
+    await byId(page, 'header-help').click();
+    await byId(page, 'help-feedback').click();
+    await byId(page, 'feedback-body').fill(body);
+    await expect(primary(page)).toHaveAccessibleName('Send');
+    await primary(page).click();
+  };
+  const asked = byId(page, 'feedback-ai');
+  // 1. Send names the AI and its company, and sends nothing yet.
+  const first = `The list is empty (${Date.now()})`;
+  await write(first);
+  await expect(asked).toContainText('Claude, an AI service from Anthropic, reads your words');
+  await expect(button(page, 'Read the full privacy policy')).toBeInViewport({ ratio: 1 });
+  await expect(primary(page)).toHaveAccessibleName('Agree and send');
+  // 2. Not now goes back to the words, still there and still not sent.
+  await button(page, 'Not now').click();
+  await expect(page.getByTestId('feedback-ai')).toHaveCount(0);
+  await expect(byId(page, 'feedback-body')).toHaveValue(first);
+  expect(count(first)).toBe(0);
+  // 3. Agree and send sends it.
+  await primary(page).click();
+  await expect(asked).toBeVisible();
+  await primary(page).click();
+  await expectToast(page, 'Sent. Thank you!');
+  expect(count(first)).toBe(1);
+  // 4. The next one goes at once.
+  const second = `The list is empty again (${Date.now()})`;
+  await write(second);
+  await expect.poll(() => count(second)).toBe(1);
+  await expect(page.getByTestId('feedback-ai')).toHaveCount(0);
 });
 
 test('ACCT-062 Help mode\'s play button lists the screen\'s videos, and help opens again after', async ({ page }) => {

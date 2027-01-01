@@ -2830,7 +2830,7 @@
       "reporting": "Ketuk bendera pada catatan, rekaman, atau pemeriksaan untuk melaporkannya, atau untuk melaporkan atau memblokir orang yang membuatnya. Memblokir menyembunyikan apa yang dia tambahkan, hanya untuk Anda, dan dia tidak diberi tahu. Admin organisasi Anda dan tim LangQuest melihat laporan. Kami menindaklanjutinya dalam 24 jam.",
       "enforcement": "Konten yang melanggar ketentuan ini akan dihapus. Orang yang melanggarnya dapat dikeluarkan dari organisasinya, dan akunnya ditangguhkan atau dihapus. Pertanyaan atau laporan lewat email: contact@langquest.org.",
       "privacyTitle": "Kebijakan Privasi",
-      "privacy": "LangQuest menyimpan email, nama, dan pekerjaan Anda, agar tim Anda dapat bekerja bersama, bahkan saat offline. Anggota organisasi Anda melihat pekerjaan Anda; publik hanya melihat apa yang dipilih organisasi Anda untuk dibagikan. Tanpa iklan dan tanpa pelacakan. Laporan kecepatan dan kesalahan dapat dimatikan di “Saya”, dan Anda dapat menghapus akun Anda di sana. Rekaman yang Anda buat tetap berada di organisasi Anda.",
+      "privacy": "LangQuest menyimpan email, nama, dan pekerjaan Anda, agar tim Anda dapat bekerja bersama, bahkan saat offline. Anggota organisasi Anda melihat pekerjaan Anda; publik hanya melihat apa yang dipilih organisasi Anda untuk dibagikan. Tanpa iklan dan tanpa pelacakan. Laporan kecepatan dan kesalahan dapat dimatikan di “Saya”, dan Anda dapat menghapus akun Anda di sana. Rekaman yang Anda buat tetap berada di organisasi Anda. Claude, layanan AI dari Anthropic, membaca kata-kata masukan yang Anda kirim serta laporan kecepatan dan kesalahan, untuk membantu kami menemukan masalah. Claude tidak menerima nama atau email akun Anda, gambar Anda, atau catatan suara Anda.",
       "readFull": "Baca kebijakan privasi lengkap",
       "readFullHelp": "Membuka kebijakan lengkap di web, di browser Anda."
     },
@@ -7798,6 +7798,10 @@
     "open": "Kirim masukan",
     "title": "Masukan",
     "send": "Kirim",
+    "ai": {
+      "who": "Claude, layanan AI dari Anthropic, membaca kata-kata Anda serta laporan kecepatan dan kesalahan perangkat ini, untuk membantu tim LangQuest menemukan masalah. Claude tidak menerima nama atau email akun Anda, gambar Anda, atau catatan suara Anda.",
+      "agree": "Setuju dan kirim"
+    },
     "kind": {
       "bug": "Ada yang salah",
       "idea": "Sebuah ide"

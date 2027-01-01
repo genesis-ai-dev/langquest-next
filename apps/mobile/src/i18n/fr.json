@@ -3028,7 +3028,7 @@
       "reporting": "Touchez le drapeau sur une note, un enregistrement ou une vérification pour le signaler, ou pour signaler ou bloquer la personne qui l’a fait. Bloquer cache ce qu’elle ajoute, pour vous seulement, et elle n’est pas prévenue. Les administrateurs de votre organisation et l’équipe LangQuest voient les signalements. Nous les traitons dans les 24 heures.",
       "enforcement": "Le contenu qui enfreint ces conditions est retiré. Les personnes qui les enfreignent peuvent être retirées de leur organisation, et leur compte suspendu ou supprimé. Questions ou signalements par e-mail : contact@langquest.org.",
       "privacyTitle": "Politique de confidentialité",
-      "privacy": "LangQuest garde votre e-mail, votre nom et le travail que vous faites, pour que votre équipe puisse travailler ensemble, même hors ligne. Les membres de votre organisation voient votre travail ; le public ne voit que ce que votre organisation choisit de partager. Pas de publicité et pas de pistage. Les rapports de vitesse et d’erreurs peuvent être désactivés dans « Moi », et vous pouvez y supprimer votre compte. Les enregistrements que vous avez faits restent à votre organisation.",
+      "privacy": "LangQuest garde votre e-mail, votre nom et le travail que vous faites, pour que votre équipe puisse travailler ensemble, même hors ligne. Les membres de votre organisation voient votre travail ; le public ne voit que ce que votre organisation choisit de partager. Pas de publicité et pas de pistage. Les rapports de vitesse et d’erreurs peuvent être désactivés dans « Moi », et vous pouvez y supprimer votre compte. Les enregistrements que vous avez faits restent à votre organisation. Claude, un service d’IA d’Anthropic, lit les mots des avis que vous envoyez et les rapports de vitesse et d’erreurs, pour nous aider à trouver les problèmes. Il ne reçoit ni le nom ni l’e-mail de votre compte, ni vos images, ni vos notes vocales.",
       "readFull": "Lire la politique de confidentialité complète",
       "readFullHelp": "Ouvre toute la politique sur le web, dans votre navigateur."
     },
@@ -8496,6 +8496,10 @@
     "open": "Envoyer un avis",
     "title": "Avis",
     "send": "Envoyer",
+    "ai": {
+      "who": "Claude, un service d’IA d’Anthropic, lit vos mots et les rapports de vitesse et d’erreurs de cet appareil, pour aider l’équipe LangQuest à trouver les problèmes. Il ne reçoit ni le nom ni l’e-mail de votre compte, ni vos images, ni votre note vocale.",
+      "agree": "Accepter et envoyer"
+    },
     "kind": {
       "bug": "Quelque chose ne va pas",
       "idea": "Une idée"
