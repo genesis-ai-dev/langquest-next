@@ -473,10 +473,10 @@ describe('the app\'s own words in small letters inside a sentence', () => {
       records: expect.stringMatching(/^Ruth l’enregistre en anglais —/) as string,
       make: 'Enregistrer x de Kabwa vers l’anglais',
       guide: 'Pas de guide en français pour ce passage. Il montre l’anglais.',
-      bibles: 'Bibles en anglais, Kabwa et français', team: 'Bibles en Kabwa', asked: 'demandé à quelqu’un',
+      bibles: 'Bibles en anglais, Kabwa et français', team: 'Bibles en Kabwa', asked: 'demandée à quelqu’un',
       alone: expect.stringMatching(/^Vous \/ Anglais \/ Langue\s: Anglais\. /) as string
     });
-    expect(inLanguage('fr', () => t('passage.path.status.askedWho', { who: t('common.you') }))).toBe('demandé à vous');
+    expect(inLanguage('fr', () => t('passage.path.status.askedWho', { who: t('common.you') }))).toBe('demandée à vous');
   });
 
   it('puts the French article after "vers", before a language the app names', () => {
@@ -504,8 +504,8 @@ describe('the app\'s own words in small letters inside a sentence', () => {
     });
     // "You" after a preposition, as the app gives it alone or in a sentence.
     expect(inLanguage('es', () => [t('common.you'), t('shell.youInSentence')].map((who) => t('passage.path.status.askedWho', { who })))).toEqual(['se pidió a ti', 'se pidió a ti']);
-    expect(inLanguage('es', () => t('passage.record.sub.recordedBy', { who: t('common.you') }))).toBe('Grabado por ti');
-    expect(inLanguage('es', () => t('passage.review.askedBy', { name: t('shell.youInSentence') }))).toBe('Pedido por ti');
+    expect(inLanguage('es', () => t('passage.record.sub.recordedBy', { who: t('common.you') }))).toBe('Grabada por ti');
+    expect(inLanguage('es', () => t('passage.review.askedBy', { name: t('shell.youInSentence') }))).toBe('Pedida por ti');
   });
 
   it('is done in Portuguese', () => {

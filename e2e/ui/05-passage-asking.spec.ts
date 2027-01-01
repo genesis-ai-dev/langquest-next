@@ -564,4 +564,6 @@ test('PASS-073 TRANS A check\'s team is named in the app\'s language', async ({ 
   await byId(page, 'primary-action').click();
   await toast(page, say(fr, 'passage.page.sentToTeam', { target: team }));
   await expect(peer).toContainText(say(fr, 'passage.path.status.askedWho', { who: team }));
+  // The check is feminine in French (LAN-678).
+  await expect(peer).toContainText('demandée à l’équipe');
 });
