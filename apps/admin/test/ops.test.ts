@@ -7,7 +7,7 @@ import { lookup } from '../src/sources/diag';
 import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
   FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
-  tutorialsOf, userIssueAlerts, userIssuesOf, userIssuesSection, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
+  tutorialsOf, userIssueAlerts, userIssuesOf, userIssuesSection, wordsOfIssue, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
   type Support, type Tutorials, type UserIssues, type VersionFloor
 } from '../src/sources/ops';
 import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
@@ -399,6 +399,27 @@ describe('reading as diag_reader', () => {
     expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
     expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
     expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks|ops_issue_pictures|ops_number_faults|ops_issue_facts|ops_github_differences/.test(text))).toBe(true);
+  });
+
+  // LAN-771, 2027-01-01: an issue that an agent filed had no lines, so its card said only its title.
+  it('gives an open issue with no card the first words of its own text, and asks for no other text', async () => {
+    const row = (issue: string, more: object = {}) => ({ issue, title: 'T', problem: null, closedAt: null, keys: [], ...more });
+    const asked: unknown[][] = [];
+    const answers = fakeQuery([
+      ['ops_user_issues()', { issues: [row('LAN-1'), row('LAN-2', { problem: 'The watch wrote this.' }), row('LAN-3', { closedAt: hoursAgo(1) }), row('LAN-4'), row('LAN-5')], open: 4, closed: 1, fixed: 0, noiseWeek: 0, last: null }],
+      ['ops_user_issue_fixes', { 'LAN-4': { at: hoursAgo(1), decision: 'waits', card: { problem: 'The manager wrote this.' } } }],
+      ['ops_issue(n)', { 'LAN-1': 'A translator sees English digits. They slow the translator.\n\n**What shows it:** apps/x.ts', 'LAN-5': null }]
+    ]);
+    const s = await userIssuesSection((async (text: string, params?: unknown[]) => { if (text.includes('ops_issue(n)')) asked.push(params ?? []); return answers(text); }) as Query);
+    expect((s.data as { issues: { problem: string | null }[] }).issues.map((r) => r.problem)).toEqual(['A translator sees English digits. They slow the translator.', 'The watch wrote this.', null, 'The manager wrote this.', null]);
+    expect(asked).toEqual([['1,5']]);
+  });
+
+  it('takes whole sentences of an issue\'s text, and none from code, a path or a test\'s steps', () => {
+    for (const text of [null, '', '`e2e/ui/a.spec.ts:1` failed in the nightly run', '**What went wrong:** The flow tapped it.', '```\nError\n```']) expect(wordsOfIssue(text)).toBeNull();
+    const long = wordsOfIssue('A reviewer waits a long time here. '.repeat(20))!;
+    expect(long.length).toBeLessThanOrEqual(300);
+    expect(long.endsWith('here.')).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {

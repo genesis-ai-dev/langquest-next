@@ -120,7 +120,7 @@ function testBody(test, sha, url) {
 export function uiBroke(tests, status) {
   const failing = tests?.filter((t) => !t.passed).length ?? 0;
   if (!tests) return `The job ${ended(status)} and left no report: the suite did not run to the end.`;
-  if (failing > MANY) return `${failing} tests failed, which is one cause rather than ${failing}.`;
+  if (failing > MANY) return `${failing} tests failed: one issue holds them all.`;
   if (status !== 'success' && !failing) return `The job ${ended(status)} with every test that ran passing: a step around the tests broke.`;
   return null;
 }

@@ -96,6 +96,33 @@ function noLine(job: string, conclusion: string | null): SuiteNight {
   return { suite: `${job} job`, ran: null, passed: null, failed: !passed, broke: passed ? null : `the job ${ended} and left no line for this page.`, issues: [] };
 }
 
+/**
+ * Each suite in words for a person who does not know the tests (docs/card-words.md "Start from the people"), by the name
+ * it leaves: what ran, what its failure can mean for people, and whose work nobody knows about when it gave no result.
+ */
+const SUITE_WORDS: [RegExp, { tests: string; can: string; unknown: string }][] = [
+  [/^(Web UI|nightly-ui-web)/, { tests: 'tests of the web app', can: 'Some of the work of translators and admins can fail in the web app.', unknown: 'the newest web app works for translators and admins' }],
+  [/^Android/, { tests: 'tests of the app on a simulated Android phone', can: 'Some of the work of translators can fail on Android phones.', unknown: 'the newest app works for translators on Android phones' }],
+  [/^iPhone/, { tests: 'tests of the app on a simulated iPhone', can: 'Some of the work of translators can fail on iPhones.', unknown: 'the newest app works for translators on iPhones' }],
+  [/^(Fleet|nightly-fleet)/, { tests: 'tests of many phones at once', can: 'The work of translators can arrive late or not at all, because these tests send work from many phones.', unknown: 'the work of many phones still arrives' }],
+  [/^(Mutation|nightly-mutation)/, { tests: 'checks of the tests themselves', can: 'A mistake in the code that keeps the work of translators can stay unseen, because the tests miss too many mistakes.', unknown: 'the tests still find mistakes in the code that keeps the work of translators' }]
+];
+const wordsOf = (suite: string) => SUITE_WORDS.find(([re]) => re.test(suite))?.[1] ??
+  { tests: `tests of ${suite}`, can: 'Some of the work of translators can fail.', unknown: 'the newest app works for translators' };
+
+/**
+ * A failed suite's line: what happened, then what it can mean for people, each a sentence of its own. Its issues are in
+ * the line's `issues`, never in the words: LAN-756's card (2027-01-01) had "(LAN-756)" after its first sentence, and
+ * showed it as the whole reason.
+ */
+function suiteSaid(s: SuiteNight): string {
+  const w = wordsOf(s.suite);
+  const many = s.broke ? /^(\d+) tests failed\b/.exec(s.broke)?.[1] : undefined;
+  if (many) return `Last night, ${many} ${w.tests} failed. ${w.can}`;
+  if (s.broke) return `Last night, the ${w.tests} broke: ${s.broke.replace(/^The /, 'the ').replace(/[.]$/, '')}. Nobody knows yet if ${w.unknown}.`;
+  return `Last night, ${s.ran !== null && s.passed !== null ? `${s.ran - s.passed} of ${s.ran}` : 'the'} ${w.tests} failed. ${w.can}`;
+}
+
 export function nightlyAlerts(n: Nightly, now = Date.now()): Alert[] {
   const out: Alert[] = [];
   for (const r of n.runs) {
@@ -107,15 +134,13 @@ export function nightlyAlerts(n: Nightly, now = Date.now()): Alert[] {
       out.push({ level: 'problem', key: 'nightly-stopped', subject: r.workflow, text: `The ${r.title} last ran on its schedule ${Math.round(age)} h ago: the schedule may have stopped.`, link: `https://github.com/${n.repo}/actions/workflows/${r.workflow}`, ...(recheck ? { recheck } : {}) });
     }
     for (const s of r.suites) {
-      const ids = s.issues.length ? ` (${s.issues.map((i) => i.id).join(', ')})` : '';
       const link = s.issues.find((i) => i.url)?.url ?? r.run.url;
       const named = { subject: s.suite, ...(s.issues.length ? { issues: s.issues.map((i) => i.id) } : {}), ...(recheck ? { recheck } : {}) };
-      if (s.broke) out.push({ level: 'problem', key: 'nightly-broke', ...named, text: `Nightly ${s.suite} broke: ${s.broke}${ids}`, link });
+      if (s.broke) out.push({ level: 'problem', key: 'nightly-broke', ...named, text: suiteSaid(s), link });
       else if (s.failed) {
-        const what = s.ran !== null && s.passed !== null ? `: ${s.ran - s.passed} of ${s.ran} failed` : ' failed';
         // Each failed test is an issue of its own (its Linear issue), so the menu counts each.
         const tests = Math.max(s.ran !== null && s.passed !== null ? s.ran - s.passed : 0, s.issues.length);
-        out.push({ level: 'watch', key: 'nightly-failed', ...named, ...many(tests), text: `Nightly ${s.suite}${what}${ids}.`, link });
+        out.push({ level: 'watch', key: 'nightly-failed', ...named, ...many(tests), text: suiteSaid(s), link });
       }
     }
   }

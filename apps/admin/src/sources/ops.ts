@@ -907,6 +907,28 @@ export function withCards(rows: UserIssueRow[], fixes: Record<string, UserIssueF
   });
 }
 
+/**
+ * What goes wrong, from the first paragraph of an issue that another agent filed: whole sentences, or null for a text that
+ * does not start with a sentence (a nightly test's starts with its path or with the test's own steps, and its title says more).
+ * The watch takes such an issue with no lines of its own, so its card said only its title until the fix team wrote one
+ * (docs/card-words.md "Every card has words").
+ */
+export function wordsOfIssue(text: string | null | undefined): string | null {
+  const said = (String(text ?? '').replace(/\r/g, '').trim().split(/\n\s*\n/)[0] ?? '').replace(/\s+/g, ' ').trim();
+  if (!/^["'“‘]?[A-Z]/.test(said)) return null;
+  if (said.length <= WORDS_MAX) return said;
+  const end = Math.max(...['. ', '! ', '? '].map((e) => said.lastIndexOf(e, WORDS_MAX - 1)));
+  return end > 0 ? said.slice(0, end + 1) : null;
+}
+/** As long as a line of a card that Claude writes (server/userIssues.ts LINE_MAX). */
+const WORDS_MAX = 300;
+/** The open issues whose card has no words of its own: neither the watch nor the fix team wrote any. */
+const wordless = (rows: readonly UserIssueRow[]) => rows.filter((r) => r.issue && !r.closedAt && !r.problem);
+/** The most issues whose text one read of the page takes. */
+const WORDLESS_MAX = 40;
+/** The start of each issue's text, by its id, from the door of one issue (sources/issues.ts issueDetail). */
+const TEXTS_SQL = `select coalesce(jsonb_object_agg('LAN-' || n, left(diag.ops_issue(n)->>'description', 2000)), '{}') as v from unnest(string_to_array($1, ',')::int[]) n`;
+
 /** One step of an issue's diagram (server/userIssues.ts DiagramStep): where, what happens, and whether it goes wrong. */
 interface DiagramStep { where: string | null; text: string; wrong: boolean }
 
@@ -1256,6 +1278,10 @@ async function userIssueReads(query: Query) {
     part<IssueFacts[]>(query, `select diag.ops_issue_facts() as v`),
     part<UserIssues['github']>(query, `select diag.ops_github_differences() as v`)
   ]);
+  // The text of each open issue that nobody wrote a card for, so that its card says what goes wrong (wordsOfIssue).
+  const silent = userissues.ok ? wordless(userissues.value?.issues ?? []).map((r) => r.issue!).filter((i) => /^LAN-\d+$/.test(i) && !(fixes.ok && fixes.value?.[i]?.card?.problem)).slice(0, WORDLESS_MAX) : [];
+  const texts = silent.length ? await part<Record<string, string | null>>(query, TEXTS_SQL, [silent.map((i) => i.slice(4)).join(',')]) : null;
+  if (userissues.ok && texts?.ok && texts.value) userissues.value = { ...userissues.value, issues: userissues.value.issues.map((r) => (r.issue && silent.includes(r.issue) ? { ...r, problem: wordsOfIssue(texts.value[r.issue]) } : r)) };
   const ways = facts.ok && Array.isArray(facts.value) ? waysOf(facts.value) : undefined;
   const against = ways && facts.ok ? orderAgainstRule(facts.value, ways) : [];
   if (faults.ok && Array.isArray(faults.value) && against.length) faults.value = [...faults.value, { rule: 'order-against-rule', n: against.length, issues: against.slice(0, 10) }];
