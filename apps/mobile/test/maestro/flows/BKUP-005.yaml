@@ -31,6 +31,9 @@ tags:
 - runFlow: ../common/open-sync.yaml
 - runFlow: ../common/open-backup.yaml
 - assertVisible: "Not on the server yet: 1 change\\."
+- scrollUntilVisible:
+    element: "For a phone that is lost, stolen or broken\\..*"
+    direction: DOWN
 - tapOn: "Save a backup"
 - runFlow:
     file: ../common/backup-password.yaml
@@ -84,6 +87,9 @@ tags:
     timeout: 120000
 - runFlow: ../common/open-sync.yaml
 - runFlow: ../common/open-backup.yaml
+- scrollUntilVisible:
+    element: "Restore from a backup"
+    direction: DOWN
 - tapOn: "Restore from a backup"
 - assertVisible: "Choose the backup"
 - tapOn: "Choose the backup folder"
@@ -117,6 +123,10 @@ tags:
     timeout: 60000
 - assertVisible: "1 of your changes will go to the server when you are next online\\."
 - tapOn: "Done"
+- scrollUntilVisible:
+    element:
+      id: "sync-backup"
+    direction: UP
 - assertVisible: "Not on the server yet: 1 change\\."
 # Online, it goes up as an ordinary change of this phone's.
 - setAirplaneMode: disabled
