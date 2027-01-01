@@ -81,15 +81,28 @@ export function hasRtl(text: string): boolean {
 export type FactPart = readonly [text: string, alone: boolean];
 
 /**
+ * What an Arabic line put together from parts starts with, where its first
+ * part is a name (a language in bold, then its country): the mark above, so
+ * the line runs from the right whatever letters the name has (LAN-673).
+ * Nothing in a language written from the left.
+ */
+export const lineStart = (): string => (isRtl() ? '\u200f' : '');
+
+/**
  * A right-to-left line of facts ("FIA study guides · 1 of 2" in Arabic) as
  * its parts and the " · " between them, for ui/text.tsx to keep each part
  * with letters written from the left to itself: a number after a Latin name
- * was taken as part of the name, and "1 of 2" came apart. False for any other
- * text, which is drawn as it is (a Bible's English words stay left to right).
+ * was taken as part of the name, and "1 of 2" came apart. A line that only
+ * starts with a name ("Kitara" and then "has gone quiet" in Arabic) is one
+ * part: at least half its words are written from the right (LAN-673). False
+ * for any other text, which is drawn as it is (a Bible's English words stay
+ * left to right, and so does an English note with a Hebrew word in it).
  */
 export function factParts(text: unknown): FactPart[] | false {
-  return typeof text === 'string' && text.includes(' · ') && hasRtl(text)
-    && text.split(/( · )/).map((part) => [part, /[^\P{L}\u0590-\u08ff]/u.test(part)]);
+  if (typeof text !== 'string' || !hasRtl(text)) return false;
+  if (text.includes(' · ')) return text.split(/( · )/).map((part) => [part, /[^\P{L}\u0590-\u08ff]/u.test(part)]);
+  const words = text.match(/[\p{L}\p{M}]+/gu) ?? [];
+  return !hasRtl(words[0] ?? '') && words.filter(hasRtl).length * 2 >= words.length && [[text, false]];
 }
 
 /** The catalogs handed to i18next so far: a language may already hold other words (addWords). */

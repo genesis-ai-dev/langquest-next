@@ -533,3 +533,27 @@ Expected:
   column.
 - Step 2: "Recorded" and "Done" are each on one line beside their bars
   ("Vimerekodiwa" and "Vimekamilika" in Swahili).
+
+### RPT-025 In Arabic each line of the reports runs from the right
+Roles: COORD · Priority: P2 · Platforms: Web (1280 px) · Run: Auto
+
+A browser reads a line in the direction of its first letter. An Arabic
+percent holds a hidden left-to-right mark, so a line that began with one ran
+from the left, and a name in Latin letters sat at the far left (LAN-673).
+
+Preconditions:
+- The app is in "العربية".
+
+Steps:
+1. Reports, "اللغات" (Languages): look at Alpha in the table.
+2. Tap "Alpha". Look at the title, the cards with figures, and the Bible
+   coverage.
+3. Go back and open "تقرير الميدان" (Field report). Look at Alpha's bar.
+
+Expected:
+- Step 1: "Alpha" starts at the right, over the line with its code.
+- Step 2: "Alpha" is under the way back to Reports. Each figure is over its
+  label. A coverage line reads, from the right, the percent recorded,
+  "recorded", the percent done, "done", and each "%" is beside its number.
+- Step 3: the line over the bar reads "Alpha", then the Gospels. The line
+  under it reads, from the right, the percent before, "←", the percent after.

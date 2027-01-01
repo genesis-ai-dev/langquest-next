@@ -14,6 +14,7 @@ import { ArrowClearContext } from './arrowClear';
 import { MoreBelow } from './MoreBelow';
 import { useMoreBelow } from './useMoreBelow';
 import { useKeyboardCover } from './useKeyboardCover';
+import { atStartOnWeb } from './alwaysLtr';
 import { txt } from './textStyles';
 import { HeaderExtraContext } from './headerExtra';
 import { ScrollHoldContext } from './scrollHoldContext';
@@ -239,9 +240,9 @@ export function Header(props: {
       ) : null}
       <View style={{ flex: 1, minWidth: 0, paddingLeft: props.onBack ? 0 : space.xs }}>
         {crumbs}
-        <Text style={wide || props.onBack ? txt.title : styles.homeTitle} accessibilityRole="header">{props.title}</Text>
+        <Text style={[wide || props.onBack ? txt.title : styles.homeTitle, atStartOnWeb()]} accessibilityRole="header">{props.title}</Text>
         {props.subNode ? <View style={{ marginTop: 2 }}>{props.subNode}</View>
-          : props.sub ? <Text style={[txt.xs, { marginTop: 2 }]}>{props.sub}</Text> : null}
+          : props.sub ? <Text style={[txt.xs, { marginTop: 2 }, atStartOnWeb()]}>{props.sub}</Text> : null}
       </View>
       {extra}
       {props.action}

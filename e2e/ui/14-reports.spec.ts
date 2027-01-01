@@ -6,8 +6,8 @@
 // `/api/orgs/{orgId}/reports`, and settings' saves with routes on
 // `append_events`. Every test runs in the wide project (@wide); RPT-002
 // changes the window's width itself.
-import type { Browser, Page, Route } from '@playwright/test';
-import { button, expect, openAs, screenText, tab, tabsShown, test, testState, text, useWorld, type AccountKey, type UiWorld } from './support';
+import type { Browser, Locator, Page, Route } from '@playwright/test';
+import { back, button, expect, openAs, screenText, tab, tabsShown, test, testState, text, useWorld, type AccountKey, type UiWorld } from './support';
 import { UI_LANGUAGES, type OrgReportsResponse } from '@langquest-next/core';
 import { browserStateFor } from './fixture';
 import { projectionPass } from './pass-helpers';
@@ -385,6 +385,70 @@ test('RPT-013 In Arabic the done mark on a coverage bar counts from the right, a
     expect(Math.abs(b.fill), JSON.stringify(b)).toBeLessThan(1);
     expect(b.mark, JSON.stringify(b)).toBeLessThan(b.width / 4);
   }
+});
+
+/** Where the first `words` inside `within` are drawn. */
+const drawnAt = (within: Locator, words: string): Promise<{ left: number; right: number }> => within.evaluate((el, find) => {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const at = node.textContent!.indexOf(find);
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + find.length);
+    const { left, right } = range.getBoundingClientRect();
+    return { left, right };
+  }
+  throw new Error(`${find} is not drawn here`);
+}, words);
+
+/** Each of a line's `parts` is drawn whole, to the left of the one before it. */
+async function runsFromRight(line: Locator, parts: string[]): Promise<void> {
+  for (const [i, part] of parts.entries()) {
+    if (i === 0) continue;
+    const [before, at] = [await drawnAt(line, parts[i - 1]!), await drawnAt(line, part)];
+    expect.soft(at.right, `"${part}" comes after "${parts[i - 1]}", from the right`).toBeLessThanOrEqual(before.left + 1);
+  }
+}
+
+// The Arabic film of 27 December: "%" apart from its number, "0% ← 2.1%" the wrong way round, and each name far from its line (LAN-673).
+test('RPT-025 In Arabic each line of the reports runs from the right, with its percents whole @wide', async ({ page }) => {
+  const ar = catalog('ar');
+  const shown = (words: string | RegExp) => page.getByText(words).locator('visible=true').first();
+  /** A percent as the browser writes it in Arabic: its number, a hidden mark and the sign. */
+  const percents = async (line: Locator) => (await line.textContent())!.match(/[\d.]+\u200e%/g)!;
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, world(), 'COORD');
+  await tab(page, 'reports').click();
+
+  // The table: a language's name starts where its code's line does.
+  await chip(page, say(ar, 'reports.sections.languages')).click();
+  const name = page.getByText('Alpha', { exact: true }).locator('visible=true').first();
+  await expect(name).toBeVisible({ timeout: 60_000 });
+  const [inTable, code] = [await drawnAt(name, 'Alpha'), await drawnAt(shown(/^ALP · /), 'ALP')];
+  expect.soft(Math.abs(inTable.right - code.right), 'the name is over its code').toBeLessThan(3);
+
+  // Alpha's page: the title under the way back, a figure over its label, and "2.1% recorded · 0.3% done".
+  await name.click();
+  await expect(text(page, say(ar, 'reports.coverage.title'))).toBeVisible();
+  const [named, crumb] = [await drawnAt(title(page), 'Alpha'), await drawnAt(page.getByRole('link', { name: say(ar, 'reports.title') }).locator('visible=true').first(), say(ar, 'reports.title'))];
+  expect.soft(Math.abs(named.right - crumb.right), 'the title is under the way back').toBeLessThan(3);
+  const [figure, label] = [await drawnAt(shown(/^613$/), '613'), await drawnAt(text(page, say(ar, 'reports.headline.passages')), say(ar, 'reports.headline.passages'))];
+  expect.soft(Math.abs(figure.right - label.right), 'the figure is over its label').toBeLessThan(3);
+  const [recorded, done] = say(ar, 'reports.coverage.recordedDone').replace(/<[^>]*>|\{\{\w+\}\}/g, '').split(' · ').map((w) => w.trim());
+  const coverage = shown(new RegExp(`${recorded} · .*${done}$`));
+  const [first, second] = await percents(coverage);
+  await runsFromRight(coverage, [first!, recorded!, second!, done!]);
+
+  // The field report: the language, then the part of the Bible; under the bar, "before ← after".
+  await back(page).click();
+  await chip(page, say(ar, 'reports.sections.field')).click();
+  const gospels = say(ar, 'reports.scope.gospels');
+  const moved = shown(new RegExp(`%.*←.*${gospels}$`));
+  await expect(moved).toBeVisible();
+  const [before, after] = await percents(moved);
+  await runsFromRight(moved, [before!, '←', after!, gospels]);
+  await runsFromRight(shown(new RegExp(`Alpha.*${gospels}$`)), ['Alpha', gospels]);
 });
 
 // Chrome has no date words for these three and wrote "Dec 27" on a Hausa report (LAN-669).
