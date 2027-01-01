@@ -219,10 +219,11 @@ Expected:
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 Preconditions:
-- Fresh install, so the system has not been asked. The Maestro flow
-  (`flows/ACCT-008.yaml`) sets the permission to "deny" first, which is
-  what refusing in the prompt leaves behind; a person refusing in the
-  prompt itself is still a device check.
+- Fresh install, so the system has not been asked. On an iPhone the Maestro
+  flow (`flows/ACCT-008.yaml`) refuses in the prompt itself. On Android it
+  sets the permission to "deny" first, which is what refusing in the prompt
+  leaves behind; a person refusing in Android's prompt is still a device
+  check.
 
 Steps:
 1. Tap "Me", then "Notifications".
