@@ -54,6 +54,20 @@ export const setUpTheReviewChecks: Tutorial = {
     },
     {
       screen: 'flow_editor',
+      // Where the last check is below the screen (Burmese, whose rows are tall), the list scrolls up first, only as far
+      // as shows that check. Left to the film, it scrolled to its end, and the first check was out of sight.
+      first: async (page) => {
+        const last = (await button(page, '4. Final approval').boundingBox())!;
+        const over = last.y + last.height + 32 - page.viewportSize()!.height;
+        if (over <= 0) return;
+        await button(page, '1. Peer check').hover();
+        // A little at a time, as a finger scrolls; 32 at least, which puts away the app's round down arrow.
+        for (let i = 0; i < 8; i++) {
+          await page.mouse.wheel(0, Math.max(over, 32) / 8);
+          await page.waitForTimeout(40);
+        }
+        await page.waitForTimeout(600);
+      },
       part: (page) => [button(page, '1. Peer check'), button(page, '4. Final approval')],
       say: 'A recording goes through these checks, in order. Drag a check by its handle to move it.'
     },
