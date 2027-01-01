@@ -77,8 +77,9 @@ export const removeFromTheRecord: Tutorial = {
     },
     {
       screen: 'inbox_home',
-      // The warning and the two buttons under it, lit as one: round the words alone the light stood too close to them.
-      part: (page) => [page.getByText(/It leaves the record for everyone in the organization/).locator('visible=true').first(), button(page, 'Remove for everyone'), button(page, 'Cancel')],
+      // The box that holds the warning and the two buttons under it, from side to side of the sheet: round those three
+      // alone the light stood off on the left only, and stopped against the words and the red button on the right.
+      part: (page) => page.getByText(/It leaves the record for everyone in the organization/).locator('visible=true').first().locator('..'),
       say: 'It leaves the record for everyone in the organization, so it asks first.'
     },
     {
