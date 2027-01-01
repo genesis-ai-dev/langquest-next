@@ -2,6 +2,7 @@
 // RPT-004 and RPT-013): in each app language every number, date and name in a
 // chart is whole. The server's answer is filled in with figures as large as a
 // busy organization's, because the fixture world's own are too short to be cut.
+// With the same figures, in Arabic each sign is on the left of its number.
 import type { Page } from '@playwright/test';
 import { UI_LANGUAGES, type OrgReportsResponse } from '@langquest-next/core';
 import { expect, openAs, tab, test, text, useWorld } from './support';
@@ -103,3 +104,42 @@ for (const { code } of UI_LANGUAGES) {
     await look('Alpha\'s page');
   });
 }
+
+/** Each number on screen with a plus or minus sign, and whether the sign is drawn on the left of it. */
+const signsDrawn = (page: Page) => page.evaluate(() => {
+  const out: { said: string; left: boolean }[] = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const el = node.parentElement!;
+    if (el.closest('style, script') || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    for (const m of node.textContent!.matchAll(/(?<![\p{Nd}\p{L}])[+\u2212-][\u200e\u200f]*(?=\p{Nd})/gu)) {
+      const at = (from: number) => {
+        const range = document.createRange();
+        range.setStart(node!, from);
+        range.setEnd(node!, from + 1);
+        return range.getBoundingClientRect();
+      };
+      const [sign, digit] = [at(m.index), at(m.index + m[0].length)];
+      if (sign.width) out.push({ said: node.textContent!, left: sign.right <= digit.left + 1 });
+    }
+  }
+  return out;
+});
+
+// "+" was put before the number as plain text: in an Arabic line it was drawn on the right, "2.1+" (LAN-770).
+test('RPT-004 In Arabic each plus and minus sign is on the left of its number @wide', async ({ page }) => {
+  const ar = catalog('ar');
+  await busyReports(page);
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, world(), 'COORD');
+  await tab(page, 'reports').click();
+  // Each section with the words of a line there that has a sign.
+  const lines = { activity: 'reports.delta.against', field: 'reports.field.pointsGained', pace: 'reports.pace.points', ledger: 'reports.pace.badge' };
+  for (const [section, key] of Object.entries(lines)) {
+    await chip(page, say(ar, `reports.sections.${section}`)).click({ timeout: 60_000 });
+    await expect(page.getByText(say(ar, key).replace(/.*\}\}/, '').trim()).locator('visible=true').first(), section).toBeVisible();
+    const signs = await signsDrawn(page);
+    expect.soft(signs.length, `${section}: numbers with a sign`).toBeGreaterThan(0);
+    expect.soft(signs.filter((s) => !s.left).map((s) => s.said), `${section}: a sign on the right of its number`).toEqual([]);
+  }
+});

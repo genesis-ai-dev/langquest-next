@@ -4,7 +4,7 @@
 // lists are catalog strings and country names come from reports/countries.ts.
 // Chrome has no dates in Hausa, Burmese or Nepali: dateNames.ts holds those.
 import { dateFormatter, type DateFormatter } from './dateNames';
-import { currentLocale, t } from './index';
+import { currentLocale, isRtl, t } from './index';
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
 const dateFormats = new Map<string, DateFormatter>();
@@ -35,6 +35,14 @@ export function formatNumber(n: number, options?: Intl.NumberFormatOptions): str
 export function formatPercent(percent: number): string {
   return numberFormat({ style: 'percent', maximumFractionDigits: Number.isInteger(percent) ? 0 : 1 }).format(percent / 100);
 }
+
+/**
+ * A number with its sign already before it ("+12", "+5%"), for a line in the language showing. In an Arabic line a
+ * plain "+" was drawn on the right of its number (LAN-770): a left-to-right mark keeps it on the left, as Intl does
+ * for "-3", and a right-to-left mark on each side keeps the line around it running from the right. Marks the number
+ * already holds go, so that none comes between the sign and its number.
+ */
+export const signFirst = (number: string): string => (isRtl() ? `\u200f\u200e${number.replace(/[\u200e\u200f]/g, '')}\u200f` : number);
 
 type DateLike = Date | number | string;
 const asDate = (d: DateLike) => (d instanceof Date ? d : new Date(d));

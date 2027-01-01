@@ -592,7 +592,7 @@ export function FieldReport(p: SectionProps) {
 
         <FieldHeading>{t('reports.field.recordedMost')}</FieldHeading>
         {fr.mostRecorded.length === 0 ? <Text style={txt.smMuted}>{t('reports.charts.noRecordingsInPeriod')}</Text> : fr.mostRecorded.slice(0, 10).map((x, i) => (
-          <ListLine key={x.row.languageId} right={<><ToneBadge tone="green" label={t('reports.field.ntShare', { share: pctText(x.row.report.coverage.recorded.nt) })} /><Text style={[txt.sm, { fontWeight: '700' }]}>+{num(x.cards)}</Text></>}>
+          <ListLine key={x.row.languageId} right={<><ToneBadge tone="green" label={t('reports.field.ntShare', { share: pctText(x.row.report.coverage.recorded.nt) })} /><Text style={[txt.sm, { fontWeight: '700' }]}>{signed(x.cards)}</Text></>}>
             <Text style={txt.sm}><Text style={{ fontWeight: '700' }}>{num(i + 1)}. {x.row.report.name}</Text><Text style={{ color: C.muted }}> {x.row.report.country ? countryName(x.row.report.country) : ''}</Text></Text>
             <RankBar value={x.cards} max={maxCards} />
           </ListLine>

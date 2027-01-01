@@ -4,10 +4,12 @@ import {
   alertsFor, fieldReport,
   type AlertLevel, type LanguageReport, type LanguageRow, type PaceBand, type PassageWork, type RecencyBand, type TargetScope
 } from '@langquest-next/core';
+import ar from '../src/i18n/ar.json';
 import th from '../src/i18n/th.json';
 import bn from '../src/i18n/bn.json';
 import zhHans from '../src/i18n/zh-Hans.json';
 import { addCatalog, showLanguage, t } from '../src/i18n';
+import { formatPercent, signFirst } from '../src/i18n/format';
 import {
   bottleneckText, LEVEL_TONE, levelCount, levelLabel, milestoneText, PACE_TONE, paceAdvice, paceLabel, recencyAdvice, recencyDaysLabel, recencyLabel,
   RECENCY_TONE, scopeLabel, scopeShort, stageName, WORK_TONE, workLabel
@@ -229,6 +231,13 @@ describe('Reports\' dates fall on UTC days', () => {
     expect(signed(5)).toBe('+5');
     expect(signed(0)).toBe('+0');
     expect(signed(-3)).toMatch(/^[-−]3$/);
+    // In Arabic a left-to-right mark keeps the sign on the left of its number, and right-to-left marks the line around it (LAN-770).
+    addCatalog('ar', ar);
+    showLanguage('ar');
+    expect(signed(5)).toBe('\u200f\u200e+5\u200f');
+    expect(signed(-3)).toMatch(/^\u200f\u200e[-−]3\u200f$/);
+    expect(signFirst(`+${formatPercent(6)}`)).toBe('\u200f\u200e+6%\u200f');
+    showLanguage('en');
     expect(partOf(12, 40)).toBe(t('reports.partOf', { part: '12', total: '40' }));
     expect(bookOf({ bookId: null, label: 'Our own book' })).toBe('Our own book');
     expect(bookOf({ bookId: 'LUK', label: 'ignored' })).not.toBe('ignored');
