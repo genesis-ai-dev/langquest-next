@@ -8,6 +8,7 @@ import {
 } from '../worker/backups';
 import type { RpcAnswer } from '../worker/nearby';
 import { subtleSha256, subtleVerify } from '../worker/nearbyKeys';
+import { RELAY_MAX_BODY } from '../worker/relay';
 import { backupKeyPair, nodeBackupCrypto, TEST_SCRYPT } from '../../../packages/sync/src/testing/backupCrypto';
 
 /**
@@ -644,6 +645,25 @@ describe('the routes only the job uses', () => {
     expect((await handleBackups(service(path, { method: 'POST', body: '{"batches":[]}' }), s.deps)).status).toBe(400);
     const { relay: _relay, ...withoutRelay } = s.deps;
     expect((await handleBackups(service(path, { method: 'POST', body }), withoutRelay)).status).toBe(503);
+  });
+
+  it('stops reading a delivery sent with no Content-Length at the relay\'s size (LAN-752)', async () => {
+    const s = setup();
+    const { upload } = await opening(s);
+    s.store.rows.get(upload.id)!.status = 'opening';
+    const piece = 64 * 1024;
+    let taken = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (taken === 640 * piece) return controller.close();
+        taken += piece;
+        controller.enqueue(new Uint8Array(piece));
+      }
+    }, { highWaterMark: 0 });
+    const res = await handleBackups(service(`/api/backup-files/${upload.id}/deliver`, { method: 'POST', body: stream, duplex: 'half' } as { method: string; body: ReadableStream }), s.deps);
+    expect(res.status).toBe(413);
+    expect(taken).toBeLessThanOrEqual(RELAY_MAX_BODY + piece);
+    expect(s.reads).toEqual([]);
   });
 
   it('deletes the file once opened, never one still waiting for the job', async () => {

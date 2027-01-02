@@ -15,6 +15,7 @@
 import { checkKey, DblBusy, DblRefused, listEntries, type DblDeps, type DblEntry, type DblKey } from '../../../server/dblApi';
 import { dblLanguage } from '../../../server/dblBibles';
 import { serviceClient, type Env } from './env';
+import { textUpTo } from './requestBody';
 
 export interface DblDoorDeps {
   profileOf(token: string): Promise<string | null>;
@@ -43,6 +44,8 @@ interface DblBible {
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
 const bearer = (r: Request) => /^Bearer (.+)$/.exec(r.headers.get('authorization') ?? '')?.[1];
 const KEY_PART = /^[A-Za-z0-9._~+/=-]{8,200}$/;
+/** The most bytes the key's request may carry: two parts of at most 200 characters, with room. */
+const KEY_BODY_BYTES = 20_000;
 
 /** The list the sheet shows of one medium: licensed Bibles first, then by language and name. */
 export function sheetList(entries: readonly DblEntry[], licensed: ReadonlySet<string>, medium: 'text' | 'audio' = 'text'): DblBible[] {
@@ -67,7 +70,8 @@ export async function handleDbl(request: Request, deps: DblDoorDeps): Promise<Re
   try {
     if (m[2] === 'key') {
       if (request.method !== 'POST') return json(405, { error: 'Only POST is supported.' });
-      const body = (await request.json().catch(() => null)) as { token?: unknown; secret?: unknown } | null;
+      let body: { token?: unknown; secret?: unknown } | null;
+      try { body = JSON.parse(await textUpTo(request, KEY_BODY_BYTES) ?? 'null') as typeof body; } catch { body = null; }
       const key = { token: String(body?.token ?? '').trim(), secret: String(body?.secret ?? '').trim() };
       if (!KEY_PART.test(key.token) || !KEY_PART.test(key.secret)) return json(400, { error: 'bad_key' });
       await checkKey(deps.dbl, key);

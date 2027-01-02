@@ -9,6 +9,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { cachedIdentityOf, type Identity } from './isolateCache';
 import { hexBytes, nearbySigner, subtleSha256, subtleVerify, type NearbySigner } from './nearbyKeys';
+import { textUpTo } from './requestBody';
 
 /**
  * Nearby sync's two Worker routes (docs/nearby-sync-plan.md 5.5, 5.10, 5.12
@@ -94,10 +95,8 @@ const isId = (v: unknown, max = 256): v is string => typeof v === 'string' && v.
 const isCount = (v: unknown, min = 0): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= min;
 
 async function bodyOf(request: Request): Promise<Record<string, unknown> | null> {
-  const text = await request.text().catch(() => '');
-  if (text.length > MAX_BODY) return null;
   try {
-    const parsed: unknown = JSON.parse(text);
+    const parsed: unknown = JSON.parse(await textUpTo(request, MAX_BODY) ?? 'null');
     return isObject(parsed) ? parsed : null;
   } catch {
     return null;
