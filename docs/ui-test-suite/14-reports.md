@@ -104,6 +104,9 @@ Expected:
   alerts listed in the Alerts section.
 - "Languages" lists LANG-A ("Alpha") and LANG-B ("Bravo"). Tapping Alpha
   opens its page (RPT-013).
+- In "Field report", the bars of "Year to date" add up to its
+  "Recordings", from 1 January on. The week that holds 1 January shows its
+  days of this year; from 5 February both count that week whole (LAN-772).
 - "Field report" has "Copy as text" on the web, "Share as text" on a
   tablet, and the periods "Weekly", "Monthly", "Year to date". On the web,
   copying says "Copied. Paste it into an email or a message."

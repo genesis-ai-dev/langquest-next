@@ -7,7 +7,7 @@ import {
   activityWindow, alertsFor, attentionCount, combinedActivity, countryCounts, coverageAverage, defaultLedgerMonth, fieldReport,
   isSettled, ledgerFor, ledgerMonths, logByDay, mergedDaily, milestonesSince, orgTotals, paceGroups,
   paceOf, portfolioCounts, portfolioOf, recencyOf, SETTLE_DAYS, sortLanguages, topLanguages, watchList,
-  weeklyCards, type AlertLevel, type ClusterInfo, type LanguageRow, type LanguageSortKey, type Portfolio, type ReportWindow, type SortDir
+  weeklyCards, weeklyCardsFrom, type AlertLevel, type ClusterInfo, type LanguageRow, type LanguageSortKey, type Portfolio, type ReportWindow, type SortDir
 } from '@langquest-next/core';
 import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Share, View } from 'react-native';
@@ -501,6 +501,7 @@ export function FieldReport(p: SectionProps) {
   const [period, setPeriod] = useState<ReportWindow>('week');
   const [copied, setCopied] = useState('');
   const fr = fieldReport(rows, period, now);
+  const yearWeeks = period === 'ytd' ? weeklyCardsFrom(rows, fr.from) : [];
   const countryCards = new Map<string, number>();
   for (const x of fr.mostRecorded) if (x.row.report.country) countryCards.set(x.row.report.country, (countryCards.get(x.row.report.country) ?? 0) + x.cards);
   const maxCards = Math.max(1, ...fr.mostRecorded.map((x) => x.cards));
@@ -582,9 +583,9 @@ export function FieldReport(p: SectionProps) {
 
         <FieldHeading>{t('reports.field.dayByDay')}</FieldHeading>
         {period === 'ytd' ? (
-          <GroupedBars labels={combinedActivity(rows).map((w) => w.weekStart)} format={shortDate} title={(d) => t('reports.charts.weekOf', { date: shortDate(d) })}
+          <GroupedBars labels={yearWeeks.map((w) => w.weekStart)} format={shortDate} title={(d) => t('reports.charts.weekOf', { date: shortDate(d) })}
             empty={t('reports.field.noRecordingsThisYear')}
-            series={[{ key: 'cards', label: t('reports.field.perWeek'), color: C.primary, values: combinedActivity(rows).map((w) => (w.weekStart >= fr.from ? w.cards : 0)) }]} />
+            series={[{ key: 'cards', label: t('reports.field.perWeek'), color: C.primary, values: yearWeeks.map((w) => w.cards) }]} />
         ) : (
           <DayBars days={mergedDaily(rows).map((d) => ({ day: d.day, value: d.cards }))} highlightFrom={fr.from}
             label={period === 'week' ? t('reports.last7Days') : t('reports.field.last30Days')} unit="recordings" />
