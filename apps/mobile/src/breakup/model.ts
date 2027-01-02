@@ -10,6 +10,7 @@ import {
 import { bookNameOf, STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
 import { bookName } from '../i18n/coreText';
 import { currentLanguage, t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import type { LibraryOp } from '../library/model';
 
 /** The ways LangQuest publishes (scripts/library-seed.ts `breakupWays`), in the order offered. */
@@ -230,7 +231,7 @@ export function piecesOf(doc: TemplateDoc, book: string, v11n: VersificationDoc 
   const name = bookNameOf(book);
   const max = v11n?.maxVerses[book] ?? [];
   if (b.divide === 'book') return [{ label: name, verses: max.reduce((n, v) => n + v, 0) || 1 }];
-  if (b.divide === 'chapters') return max.map((v, i) => ({ label: `${name} ${i + 1}`, verses: v }));
+  if (b.divide === 'chapters') return max.map((v, i) => ({ label: `${name} ${formatNumber(i + 1)}`, verses: v }));
   return (b.passages ?? []).map((p) => {
     const r = parseRef(p.ref);
     if (!r) return { label: p.name ?? p.ref, verses: 1 };
@@ -328,10 +329,10 @@ export function lessonSlides(): LessonSlide[] {
       tree: [{
         name: ruth,
         items: [
-          t('breakup.lesson.bible.chapterVerses', { book: ruth, chapter: 1, last: 22 }),
-          t('breakup.lesson.bible.chapterVerses', { book: ruth, chapter: 2, last: 23 }),
-          `${ruth} 3`,
-          `${ruth} 4`
+          t('breakup.lesson.bible.chapterVerses', { book: ruth, chapter: formatNumber(1), last: formatNumber(22) }),
+          t('breakup.lesson.bible.chapterVerses', { book: ruth, chapter: formatNumber(2), last: formatNumber(23) }),
+          `${ruth} ${formatNumber(3)}`,
+          `${ruth} ${formatNumber(4)}`
         ]
       }]
     },

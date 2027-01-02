@@ -5,6 +5,7 @@ import { languageLines, languageName, type Indexes, type LanguageState, type Org
 import { bookRows, bookSegments, fiaStarts, type BibleBook, type Segment } from './contentTemplatesModel';
 import { bookName } from '../i18n/coreText';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { readingsFor } from '../passage/scripture';
 import { lower } from './outlineModel';
 
@@ -50,5 +51,5 @@ export const partsStartingIn = (segments: Segment[], c: number): number => segme
 
 /** The spoken label of a chapter tile: "Chapter 3", or "Chapter 3, 2 stories" when several parts start there. */
 export function chapterTileLabel(c: number, n: number, part: string, parts: string): string {
-  return n > 1 ? t('content.book.chapterParts', { chapter: c, count: n, part: lower(part), parts }) : t('content.book.chapter', { chapter: c });
+  return n > 1 ? t('content.book.chapterParts', { chapter: formatNumber(c), count: n, part: lower(part), parts }) : t('content.book.chapter', { chapter: formatNumber(c) });
 }

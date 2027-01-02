@@ -21,6 +21,15 @@ describe("a script's English in another language", () => {
     expect(finds('FIA passages', 'Passagens do FIA')).toBe(true);
   });
 
+  // The rating's buttons are in the digits of the app's language, and the film of the consultant check taps "4" (LAN-701).
+  it.each([['bn', '৪', '৫'], ['ne', '४', '५'], ['my', '၄', '၅'], ['fr', '4', '5']])('finds a number by itself in the digits of %s', async (language, four, five) => {
+    vi.stubEnv('TUTORIAL_LANGUAGE', language);
+    vi.resetModules();
+    const { inUi } = await import('./ui');
+    const r = inUi('4') as RegExp;
+    expect([four, five, `${four}${four}`, `${four} x`].map((shown) => r.test(shown))).toEqual([true, false, false, false]);
+  });
+
   // Without this the Portuguese trailer stops where it asks the Peer check team (LAN-532).
   it('finds a Portuguese button that joins "a" with the article of the name after it', async () => {
     vi.stubEnv('TUTORIAL_LANGUAGE', 'pt');

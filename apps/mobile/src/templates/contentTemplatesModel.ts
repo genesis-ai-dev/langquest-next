@@ -14,6 +14,7 @@ import {
 import { BIBLE_BOOKS, FIA_PERICOPES, type BibleBook } from '@langquest-next/core';
 import { bookName } from '../i18n/coreText';
 import { currentLanguage, t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import type { SharedItem } from '../library/model';
 import { itemLabel, NO_LABELS, sharedLabel, type Label, type Labels } from '../library/labelsModel';
 
@@ -87,7 +88,7 @@ export function versesText(s: { from: VerseRef; to: VerseRef }): string {
 
 /** Jump-bar label: a whole chapter reads "Ch 15", a part its verses. */
 export function chipLabel(book: BibleBook, s: { from: VerseRef; to: VerseRef }): string {
-  if (s.from.v === 1 && s.from.c === s.to.c && s.to.v === versesIn(book, s.to.c)) return t('content.chapterChip', { chapter: s.from.c });
+  if (s.from.v === 1 && s.from.c === s.to.c && s.to.v === versesIn(book, s.to.c)) return t('content.chapterChip', { chapter: formatNumber(s.from.c) });
   if (s.from.c === s.to.c) return s.from.v === s.to.v ? `${s.from.c}:${s.from.v}` : `${s.from.c}:${s.from.v}–${s.to.v}`;
   return versesText(s);
 }

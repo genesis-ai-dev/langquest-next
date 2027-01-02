@@ -33,6 +33,14 @@ export function yesNoLabel(v: YesNo): string {
   return v === 'Yes' ? t('common.yes') : t('common.no');
 }
 
+/** A rating's answers as the record keeps them, lowest first: shown through `ratingLabel`. */
+export const RATINGS: readonly string[] = ['1', '2', '3', '4', '5'];
+
+/** A stored rating in the digits of the language showing ("4", "৪"). */
+export function ratingLabel(v: string): string {
+  return RATINGS.includes(v) ? formatNumber(Number(v)) : v;
+}
+
 // ---- what is being reviewed ----------------------------------------------------------
 
 /** The version a review hears: the one named, else the latest (REV-8). */

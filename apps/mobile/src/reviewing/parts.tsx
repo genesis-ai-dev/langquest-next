@@ -21,7 +21,7 @@ import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { authoredText, recordTarget } from '../moderation/reportTargets';
 import { C, radius, space, target, type as T, withAlpha } from '../ui/theme';
 import {
-  YES_NO, yesNoLabel
+  ratingLabel, RATINGS, YES_NO, yesNoLabel
 } from './capture';
 import { a11yState } from '../ui/a11yModel';
 
@@ -48,7 +48,7 @@ export function AnswerInput(props: { type: SourcedQuestion['q']['type']; value?:
     return (
       <View style={styles.choices} accessibilityRole="radiogroup">
         {/* help-each: each score is a different answer */}
-        {['1', '2', '3', '4', '5'].map((n) => <Choice key={n} label={n} big on={props.value === n} onPress={() => props.onChange(n)} />)}
+        {RATINGS.map((n) => <Choice key={n} label={ratingLabel(n)} big on={props.value === n} onPress={() => props.onChange(n)} />)}
       </View>
     );
   }

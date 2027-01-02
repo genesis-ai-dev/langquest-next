@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { a11yState } from '../ui/a11yModel';
 import { Card, Chip, ChipWrap, EmptyState, GhostBtn, Group, Ico, Row, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
 import { Text } from '../ui/text';
@@ -57,7 +58,7 @@ function kindName(k: CountKind): string {
 }
 
 /** Beside a kind's bar: how much is missing, else what the admin left out, else that all of it is there. */
-const kindNote = (by: Count['by']): string => (by.out ? t('ownContent.cover.missing', { count: by.out }) : by.left_out ? `${t('ownContent.cover.leftOut')} · ${by.left_out}` : t('ownContent.cover.allIn'));
+const kindNote = (by: Count['by']): string => (by.out ? t('ownContent.cover.missing', { count: by.out }) : by.left_out ? `${t('ownContent.cover.leftOut')} · ${formatNumber(by.left_out)}` : t('ownContent.cover.allIn'));
 
 /** One color of a bar: a button that lists its parts. */
 function BarColor(props: { status: CountStatus; count: number; share: number; name: string; height: number; on: boolean; onPress: () => void }) {
@@ -167,7 +168,7 @@ function GroupCard(props: { own: OwnContent; group: CountGroup; status: CountSta
   return (
     <Card>
       <View style={{ gap: space.sm }}>
-        <Text style={txt.xsStrong}>{`${kindName(g.kind)} · ${g.parts.length}`}</Text>
+        <Text style={txt.xsStrong}>{`${kindName(g.kind)} · ${formatNumber(g.parts.length)}`}</Text>
         <Text style={txt.body}>{reasonText(g.reason, g.detail)}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {status === 'out' && fix ? <SmallBtn tone="primary" label={fix === 'passage' ? t('ownContent.fix.passage') : t('ownContent.fix.place')} help={fix === 'passage' ? t('ownContent.fix.passageHelp') : t('ownContent.fix.placeHelp')} onPress={() => setFixing(true)} /> : null}
@@ -223,7 +224,7 @@ function PlaceSheet(props: { own: OwnContent; group: CountGroup; onClose: () => 
     <Sheet visible title={parts.find((p) => p.id === id)?.label ?? ''} sub={guide ? t('ownContent.fix.whichStep') : t('ownContent.fix.whichGuide')} onClose={props.onClose}>
       <Group>
         {guide ? guide.steps.map((s, i) => (
-          <HelpRow key={s.id} of="ownContent.placeStep"><Row label={`${i + 1}. ${s.title}`} last={i === guide.steps.length - 1} help={t('ownContent.fix.placeHelp')} onPress={() => put(i + 1)} /></HelpRow>
+          <HelpRow key={s.id} of="ownContent.placeStep"><Row label={`${formatNumber(i + 1)}. ${s.title}`} last={i === guide.steps.length - 1} help={t('ownContent.fix.placeHelp')} onPress={() => put(i + 1)} /></HelpRow>
         )) : guides.slice(0, more).map((g, i, all) => (
           <HelpRow key={g.key} of="ownContent.placeGuide"><Row label={g.title} sub={`${own.names.name(g.ref.slice(0, 3))} ${g.ref.slice(4)}`} last={i === all.length - 1} help={t('ownContent.fix.placeHelp')} onPress={() => setRef(g.ref)} /></HelpRow>
         ))}
