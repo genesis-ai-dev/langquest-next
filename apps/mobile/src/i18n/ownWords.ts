@@ -102,6 +102,22 @@ function ownWords(code: string, beforeLanguage: RegExp): OwnWords {
 const articleAfterVers = (text: string, into: unknown, languages: readonly string[]) =>
   typeof into === 'string' && languages.includes(into) ? text.replace(`vers ${into}`, `vers ${into.startsWith('Hé') ? 'l’' : 'le '}${into}`) : text;
 
+/** The article of each language's own word for a back translation, which all three make feminine. */
+const THE_MADE: Partial<Record<string, string>> = { fr: 'la', es: 'la', pt: 'a' };
+/**
+ * What a step makes takes its article after a word of the sentence: "Enregistrer la rétrotraduction de Kabwa vers
+ * l’anglais", and Portuguese "de a" is "da". Only the app's own word (`made`), in a sentence that also says what it is
+ * made `from`: a step a team named stays as typed, as its letters do not say its gender. A check's saved name, read
+ * back (format.ts), may hold the article already.
+ */
+function articleBeforeMade(text: string, { what, from }: Readonly<Record<string, unknown>>, code: string): string {
+  if (from === undefined || typeof what !== 'string') return text;
+  const made = wordsAt(code, 'core.kinds.bt.produces.what')[0];
+  const the = `${THE_MADE[code]} ${made}`;
+  if (!made || (what !== made && what !== the)) return text;
+  return (what === made ? text.replace(` ${made}`, ` ${the}`) : text).replace(` de a ${made}`, ` da ${made}`);
+}
+
 /** The i18next post-processor: what `t` returns fits the names the call gave. */
 export const fitNames = {
   type: 'postProcessor' as const,
@@ -111,7 +127,8 @@ export const fitNames = {
     const before = BEFORE_LANGUAGE[code];
     if (!before || typeof value !== 'string') return value;
     const own = ownWords(code, before);
-    const text = code === 'fr' ? elide(articleAfterVers(value, options.into, own.languages), Object.values(options).filter((v): v is string => typeof v === 'string')) : value;
+    const said = articleBeforeMade(value, options, code);
+    const text = code === 'fr' ? elide(articleAfterVers(said, options.into, own.languages), Object.values(options).filter((v): v is string => typeof v === 'string')) : said;
     return lowerOwnWords(text, options, own);
   }
 };

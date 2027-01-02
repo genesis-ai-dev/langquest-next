@@ -65,3 +65,16 @@ hindi". A check's name is saved in the words of its day, so
 `checks/stepNames.ts` (`isReviewLabel`) still knows one saved as "… vers
 Anglais" or "… vers anglais" for the app's own. A first visit's budget rose by
 400 bytes. Rejected: "le {{into}}" in the catalog, which gives "vers le Kabwa".
+
+Amended (2027-01-02, LAN-703 fix by the agent team): a back translation that a
+step makes takes its article too, in French, Spanish and Portuguese. Claude's
+nightly look at the tutorial films found "Enregistrer rétrotraduction de …" on
+the passage page; the step, its check and the check inside a sentence had no
+article, where the catalogs' other sentences write one ("Enregistrer la
+{{what}}"). `ownWords.ts` now writes "Enregistrer la rétrotraduction", "Grabar
+la retrotraducción" and "Gravar a retrotradução", and "da" for Portuguese "de
+a". Only before the app's own word, whose gender it knows: a step a team named
+stays as typed ("Enregistrer résumé"). `isReviewLabel` still knows a check's
+name saved without the article. Rejected: the article in the catalog's three
+sentences, which gives "la résumé" for a team's own step, and no longer reads
+back a name saved before it.
