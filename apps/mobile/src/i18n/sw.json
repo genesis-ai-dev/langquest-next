@@ -1063,8 +1063,8 @@
         "onHelp": "Timu ya {{language}} itakuwa nayo. Gusa ili kuiacha nje.",
         "offHelp": "Imeachwa nje. Gusa ili timu ya {{language}} iwe nayo.",
         "nothing": "Bado hakuna Biblia wala miongozo ya kujifunza kwa {{languages}}",
-        "count": "{{on, number}} kati ya {{total, number}}",
-        "named": "{{names}} · {{on, number}} kati ya {{total, number}}",
+        "count": "{{on, number}} kati ya {{total, number}}",
+        "named": "{{names}} · {{on, number}} kati ya {{total, number}}",
         "find": "Tafuta kwa jina"
       },
       "teamLanguages": "Watafsiri wa {{language}} wanatumia lugha zipi?",
@@ -3737,7 +3737,7 @@
         "notesHint": "Madokezo ya timu kuhusu kifungu hiki.",
         "earlier": "Za awali"
       },
-      "stepDone": "{{step}} imekamilika · {{done, number}} kati ya {{total, number}}",
+      "stepDone": "{{step}} imekamilika · {{done, number}} kati ya {{total, number}}",
       "allDone": "Kila hatua imekamilika",
       "backToGuide": "Rudi kwenye mwongozo",
       "backTo": "Rudi kwenye {{chip}}",
@@ -4385,7 +4385,7 @@
       "countHelp": "Namba iliyo juu yake inaonyesha vingapi ni vipya."
     },
     "readyCard": {
-      "label": "Andaa {{language}} · {{done}} kati ya {{total}}",
+      "label": "Andaa {{language}} · {{done}} kati ya {{total}}",
       "choose": "Chagua",
       "progress_one": "Swali {{done}} kati ya {{count, number}} limejibiwa",
       "progress_other": "Maswali {{done}} kati ya {{count, number}} yamejibiwa",

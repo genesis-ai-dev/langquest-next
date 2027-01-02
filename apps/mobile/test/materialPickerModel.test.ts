@@ -28,12 +28,12 @@ describe('the rows of New language\'s Reference material', () => {
   it('says how many of how many are ticked, with the names when one or two are', () => {
     const ticked = new Set(['g0', 'w0', 'b0', 'b1', 'b2']);
     const [bibles, guides, words] = materialGroups([...BIBLES, ...GUIDES, ...WORDS], (k) => ticked.has(k));
-    expect(foldSummary(guides!.rows)).toBe("FIA's study guides in English · 1 of 2");
-    expect(foldSummary(words!.rows)).toBe('FIA key words in English · 1 of 1');
+    expect(foldSummary(guides!.rows)).toBe("FIA's study guides in English · 1\u00a0of\u00a02");
+    expect(foldSummary(words!.rows)).toBe('FIA key words in English · 1\u00a0of\u00a01');
     // Three or more names would fill the row: the count alone.
-    expect(foldSummary(bibles!.rows)).toBe('3 of 9');
-    expect(foldSummary(materialGroups(BIBLES, () => false)[0]!.rows)).toBe('0 of 9');
-    expect(foldSummary(materialGroups(GUIDES, () => true)[0]!.rows)).toBe("FIA's study guides in English and Example's study guides in English · 2 of 2");
+    expect(foldSummary(bibles!.rows)).toBe('3\u00a0of\u00a09');
+    expect(foldSummary(materialGroups(BIBLES, () => false)[0]!.rows)).toBe('0\u00a0of\u00a09');
+    expect(foldSummary(materialGroups(GUIDES, () => true)[0]!.rows)).toBe("FIA's study guides in English and Example's study guides in English · 2\u00a0of\u00a02");
   });
 
   it('gives a long list a search that finds every word typed, in the name or its line, ignoring case and accents', () => {
@@ -58,8 +58,8 @@ describe('a kind\'s rows by language, when the team reads more than one', () => 
     expect(parts.map((p) => p.language)).toEqual(['eng', 'kor']);
     expect(parts[0]!.rows.map((x) => x.key)).toEqual(english.map((x) => x.key));
     expect(parts[1]!.rows).toEqual([korean]);
-    expect(onCount(parts[0]!.rows)).toBe('1 of 9');
-    expect(onCount(parts[1]!.rows)).toBe('0 of 1');
+    expect(onCount(parts[0]!.rows)).toBe('1\u00a0of\u00a09');
+    expect(onCount(parts[1]!.rows)).toBe('0\u00a0of\u00a01');
     expect(languageParts([korean, ...english], ['kor', 'eng']).map((p) => p.language)).toEqual(['kor', 'eng']);
   });
 

@@ -1063,8 +1063,8 @@
         "onHelp": "{{language}}-এর দল এটি পাবে। বাদ দিতে চাপুন।",
         "offHelp": "বাদ দেওয়া হয়েছে। {{language}}-এর দলকে দিতে চাপুন।",
         "nothing": "{{languages}} ভাষায় এখনও কোনো বাইবেল বা অধ্যয়ন নির্দেশিকা নেই",
-        "count": "{{total, number}}-এর মধ্যে {{on, number}}",
-        "named": "{{names}} · {{total, number}}-এর মধ্যে {{on, number}}",
+        "count": "{{total, number}}-⁠এর মধ্যে {{on, number}}",
+        "named": "{{names}} · {{total, number}}-⁠এর মধ্যে {{on, number}}",
         "find": "নাম দিয়ে খুঁজুন"
       },
       "teamLanguages": "{{language}}-এর অনুবাদকেরা কোন কোন ভাষা ব্যবহার করেন?",
@@ -3737,7 +3737,7 @@
         "notesHint": "এই অংশ নিয়ে দলের নোট।",
         "earlier": "আগের"
       },
-      "stepDone": "{{step}} শেষ · {{total, number}}-এর মধ্যে {{done, number}}",
+      "stepDone": "{{step}} শেষ · {{total, number}}-⁠এর মধ্যে {{done, number}}",
       "allDone": "সব ধাপ শেষ",
       "backToGuide": "নির্দেশিকায় ফিরে যান",
       "backTo": "{{chip}}-এ ফিরে যান",
@@ -4385,7 +4385,7 @@
       "countHelp": "এর ওপরের সংখ্যাটি হলো কয়টি নতুন।"
     },
     "readyCard": {
-      "label": "{{language}} প্রস্তুত করুন · {{total}}-এর মধ্যে {{done}}",
+      "label": "{{language}} প্রস্তুত করুন · {{total}}-⁠এর মধ্যে {{done}}",
       "choose": "বেছে নিন",
       "progress_one": "{{count, number}}টি প্রশ্নের মধ্যে {{done}}টির উত্তর দেওয়া হয়েছে",
       "progress_other": "{{count, number}}টি প্রশ্নের মধ্যে {{done}}টির উত্তর দেওয়া হয়েছে",

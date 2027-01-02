@@ -1063,8 +1063,8 @@
         "onHelp": "Tawagar {{language}} za ta samu. Taɓa don a bar shi.",
         "offHelp": "An bar shi. Taɓa don tawagar {{language}} ta samu.",
         "nothing": "Babu Littattafai Masu Tsarki ko jagororin nazari cikin {{languages}} tukuna",
-        "count": "{{on, number}} cikin {{total, number}}",
-        "named": "{{names}} · {{on, number}} cikin {{total, number}}",
+        "count": "{{on, number}} cikin {{total, number}}",
+        "named": "{{names}} · {{on, number}} cikin {{total, number}}",
         "find": "Nemo da suna"
       },
       "teamLanguages": "Waɗanne harsuna masu fassarar {{language}} suke amfani da su?",
@@ -3737,7 +3737,7 @@
         "notesHint": "Bayanan tawagar game da wannan nassi.",
         "earlier": "Na baya"
       },
-      "stepDone": "An gama {{step}} · {{done, number}} cikin {{total, number}}",
+      "stepDone": "An gama {{step}} · {{done, number}} cikin {{total, number}}",
       "allDone": "An gama kowane mataki",
       "backToGuide": "Koma ga jagorar",
       "backTo": "Koma zuwa {{chip}}",
@@ -4385,7 +4385,7 @@
       "countHelp": "Lambar da ke kansa ita ce yawan sababbi."
     },
     "readyCard": {
-      "label": "Shirya {{language}} · {{done}} cikin {{total}}",
+      "label": "Shirya {{language}} · {{done}} cikin {{total}}",
       "choose": "Zaɓi",
       "progress_one": "An amsa tambaya {{done}} cikin {{count, number}}",
       "progress_other": "An amsa tambayoyi {{done}} cikin {{count, number}}",

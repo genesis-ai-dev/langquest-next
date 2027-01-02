@@ -1063,8 +1063,8 @@
         "onHelp": "{{language}}’s team will have it. Tap to leave it out.",
         "offHelp": "Left out. Tap so {{language}}’s team has it.",
         "nothing": "No Bibles or study guides in {{languages}} yet",
-        "count": "{{on, number}} of {{total, number}}",
-        "named": "{{names}} · {{on, number}} of {{total, number}}",
+        "count": "{{on, number}} of {{total, number}}",
+        "named": "{{names}} · {{on, number}} of {{total, number}}",
         "find": "Find by name"
       },
       "teamLanguages": "Which languages do {{language}}'s translators use?",
@@ -3737,7 +3737,7 @@
         "notesHint": "The team's notes on this passage.",
         "earlier": "Earlier"
       },
-      "stepDone": "{{step}} done · {{done, number}} of {{total, number}}",
+      "stepDone": "{{step}} done · {{done, number}} of {{total, number}}",
       "allDone": "Every step is done",
       "backToGuide": "Back to the guide",
       "backTo": "Back to {{chip}}",
@@ -4385,7 +4385,7 @@
       "countHelp": "The number on it is how many are new."
     },
     "readyCard": {
-      "label": "Get {{language}} ready · {{done}} of {{total}}",
+      "label": "Get {{language}} ready · {{done}} of {{total}}",
       "choose": "Choose",
       "progress_one": "{{done}} of {{count, number}} question answered",
       "progress_other": "{{done}} of {{count, number}} questions answered",

@@ -679,8 +679,8 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
   await expect(byId(page, 'material-source')).toContainText('0 of 20');
   await byId(page, 'material-source').click();
   // One part for each language, closed, each saying how many of its rows are ticked.
-  await expect(byId(page, 'material-source-eng')).toHaveAccessibleName(/^English\. 0 of 18/);
-  await expect(byId(page, 'material-source-fra')).toHaveAccessibleName(/^French\. 0 of 2/);
+  await expect(byId(page, 'material-source-eng')).toHaveAccessibleName(/^English\. 0\sof\s18/);
+  await expect(byId(page, 'material-source-fra')).toHaveAccessibleName(/^French\. 0\sof\s2/);
   await expectNotOnScreen(page, 'English Bible 1');
   await byId(page, 'material-source-eng').click();
   await expectOnScreen(page, 'English Bible 1', 'English Bible 18');
@@ -716,7 +716,7 @@ test('SETUP-090 Reference material of a ready language: a long list of Bibles st
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
   // Closed, each kind says how many of its rows are on, and all four fit on the screen.
-  await expect(byId(page, 'material-source')).toHaveAccessibleName(/^Bibles\. 0 of 18/);
+  await expect(byId(page, 'material-source')).toHaveAccessibleName(/^Bibles\. 0\sof\s18/);
   for (const kind of ['guide', 'words', 'note']) await expect(byId(page, `material-${kind}`)).toBeInViewport();
   await expectNotOnScreen(page, 'English Bible 1');
   await openKind(page, 'source');

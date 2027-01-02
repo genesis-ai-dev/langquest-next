@@ -1087,8 +1087,8 @@
         "onHelp": "A equipe de {{language}} vai ter isto. Toque para deixar de fora.",
         "offHelp": "Deixado de fora. Toque para a equipe de {{language}} ter isto.",
         "nothing": "Ainda não há Bíblias nem guias de estudo em {{languages}}",
-        "count": "{{on, number}} de {{total, number}}",
-        "named": "{{names}} · {{on, number}} de {{total, number}}",
+        "count": "{{on, number}} de {{total, number}}",
+        "named": "{{names}} · {{on, number}} de {{total, number}}",
         "find": "Buscar pelo nome"
       },
       "teamLanguages": "Quais idiomas os tradutores de {{language}} usam?",
@@ -3850,7 +3850,7 @@
         "notesHint": "As notas da equipe sobre esta passagem.",
         "earlier": "Anteriores"
       },
-      "stepDone": "{{step}} feita · {{done, number}} de {{total, number}}",
+      "stepDone": "{{step}} feita · {{done, number}} de {{total, number}}",
       "allDone": "Todas as etapas estão feitas",
       "backToGuide": "Voltar ao guia",
       "backTo": "Voltar para {{chip}}",
@@ -4519,7 +4519,7 @@
       "countHelp": "O número nele mostra quantos são novos."
     },
     "readyCard": {
-      "label": "Preparar {{language}} · {{done}} de {{total}}",
+      "label": "Preparar {{language}} · {{done}} de {{total}}",
       "choose": "Escolher",
       "progress_one": "{{done}} de {{count, number}} pergunta respondida",
       "progress_many": "{{done}} de {{count, number}} de perguntas respondidas",

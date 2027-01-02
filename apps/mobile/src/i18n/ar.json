@@ -1159,8 +1159,8 @@
         "onHelp": "سيحصل عليه فريق {{language}}. اضغط لاستبعاده.",
         "offHelp": "مستبعد. اضغط ليحصل عليه فريق {{language}}.",
         "nothing": "لا توجد بعد ترجمات للكتاب المقدس أو أدلة دراسة باللغة {{languages}}",
-        "count": "{{on, number}} من {{total, number}}",
-        "named": "{{names}} · {{on, number}} من {{total, number}}",
+        "count": "{{on, number}} من {{total, number}}",
+        "named": "{{names}} · {{on, number}} من {{total, number}}",
         "find": "ابحث بالاسم"
       },
       "teamLanguages": "ما اللغات التي يستخدمها مترجمو {{language}}؟",
@@ -4189,7 +4189,7 @@
         "notesHint": "ملاحظات الفريق على هذا المقطع.",
         "earlier": "سابقًا"
       },
-      "stepDone": "تمت {{step}} · {{done, number}} من {{total, number}}",
+      "stepDone": "تمت {{step}} · {{done, number}} من {{total, number}}",
       "allDone": "تمت كل الخطوات",
       "backToGuide": "ارجع إلى الدليل",
       "backTo": "العودة إلى {{chip}}",
@@ -4921,7 +4921,7 @@
       "countHelp": "الرقم الذي عليه هو عدد الجديد منها."
     },
     "readyCard": {
-      "label": "جهّز {{language}} · {{done}} من {{total}}",
+      "label": "جهّز {{language}} · {{done}} من {{total}}",
       "choose": "اختر",
       "progress_zero": "تمت الإجابة عن {{done}} من {{count, number}} سؤال",
       "progress_one": "تمت الإجابة عن {{done}} من سؤال واحد",

@@ -1063,8 +1063,8 @@
         "onHelp": "{{language}} की टीम के पास यह होगा। इसे छोड़ने के लिए टैप करें।",
         "offHelp": "छोड़ दिया गया। {{language}} की टीम को देने के लिए टैप करें।",
         "nothing": "अभी {{languages}} में कोई बाइबल या अध्ययन गाइड नहीं",
-        "count": "{{total, number}} में से {{on, number}}",
-        "named": "{{names}} · {{total, number}} में से {{on, number}}",
+        "count": "{{total, number}} में से {{on, number}}",
+        "named": "{{names}} · {{total, number}} में से {{on, number}}",
         "find": "नाम से खोजें"
       },
       "teamLanguages": "{{language}} के अनुवादक कौन-सी भाषाएँ इस्तेमाल करते हैं?",
@@ -3737,7 +3737,7 @@
         "notesHint": "इस अंश पर टीम के नोट।",
         "earlier": "पहले का"
       },
-      "stepDone": "{{step}} पूरा · {{total, number}} में से {{done, number}}",
+      "stepDone": "{{step}} पूरा · {{total, number}} में से {{done, number}}",
       "allDone": "हर चरण पूरा हो गया",
       "backToGuide": "गाइड पर वापस जाएँ",
       "backTo": "{{chip}} पर वापस जाएँ",
@@ -4385,7 +4385,7 @@
       "countHelp": "इस पर लिखी संख्या बताती है कि कितने नए हैं।"
     },
     "readyCard": {
-      "label": "{{language}} को तैयार करें · {{total}} में से {{done}}",
+      "label": "{{language}} को तैयार करें · {{total}} में से {{done}}",
       "choose": "चुनें",
       "progress_one": "{{count, number}} में से {{done}} सवाल का जवाब दिया",
       "progress_other": "{{count, number}} में से {{done}} सवालों के जवाब दिए",

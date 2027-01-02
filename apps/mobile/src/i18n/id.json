@@ -1039,8 +1039,8 @@
         "onHelp": "Tim {{language}} akan memilikinya. Ketuk untuk tidak menyertakannya.",
         "offHelp": "Tidak disertakan. Ketuk agar tim {{language}} memilikinya.",
         "nothing": "Belum ada Alkitab atau panduan studi dalam bahasa {{languages}}",
-        "count": "{{on, number}} dari {{total, number}}",
-        "named": "{{names}} · {{on, number}} dari {{total, number}}",
+        "count": "{{on, number}} dari {{total, number}}",
+        "named": "{{names}} · {{on, number}} dari {{total, number}}",
         "find": "Cari berdasarkan nama"
       },
       "teamLanguages": "Bahasa apa saja yang dipakai penerjemah {{language}}?",
@@ -3624,7 +3624,7 @@
         "notesHint": "Catatan tim tentang perikop ini.",
         "earlier": "Sebelumnya"
       },
-      "stepDone": "{{step}} selesai · {{done, number}} dari {{total, number}}",
+      "stepDone": "{{step}} selesai · {{done, number}} dari {{total, number}}",
       "allDone": "Semua langkah sudah selesai",
       "backToGuide": "Kembali ke panduan",
       "backTo": "Kembali ke {{chip}}",
@@ -4251,7 +4251,7 @@
       "countHelp": "Angka di atasnya menunjukkan berapa yang baru."
     },
     "readyCard": {
-      "label": "Siapkan {{language}} · {{done}} dari {{total}}",
+      "label": "Siapkan {{language}} · {{done}} dari {{total}}",
       "choose": "Pilih",
       "progress_other": "{{done}} dari {{count, number}} pertanyaan terjawab",
       "chooseHelp": "Membuka pertanyaan ini, untuk menjawabnya.",

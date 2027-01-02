@@ -1039,8 +1039,8 @@
         "onHelp": "ทีม {{language}} จะได้สิ่งนี้ แตะเพื่อไม่ใส่",
         "offHelp": "ไม่ได้ใส่ แตะเพื่อให้ทีม {{language}} ได้สิ่งนี้",
         "nothing": "ยังไม่มีพระคัมภีร์หรือคู่มือศึกษาภาษา {{languages}}",
-        "count": "{{on, number}} จาก {{total, number}}",
-        "named": "{{names}} · {{on, number}} จาก {{total, number}}",
+        "count": "{{on, number}} จาก {{total, number}}",
+        "named": "{{names}} · {{on, number}} จาก {{total, number}}",
         "find": "ค้นหาตามชื่อ"
       },
       "teamLanguages": "ผู้แปลของ {{language}} ใช้ภาษาอะไรบ้าง",
@@ -3624,7 +3624,7 @@
         "notesHint": "โน้ตของทีมเกี่ยวกับตอนพระคัมภีร์นี้",
         "earlier": "ก่อนหน้า"
       },
-      "stepDone": "{{step}} เสร็จแล้ว · {{done, number}} จาก {{total, number}}",
+      "stepDone": "{{step}} เสร็จแล้ว · {{done, number}} จาก {{total, number}}",
       "allDone": "ทุกขั้นตอนเสร็จแล้ว",
       "backToGuide": "กลับไปที่คู่มือ",
       "backTo": "กลับไปที่ {{chip}}",
@@ -4251,7 +4251,7 @@
       "countHelp": "ตัวเลขคือจำนวนรายการใหม่"
     },
     "readyCard": {
-      "label": "เตรียม {{language}} ให้พร้อม · {{done}} จาก {{total}}",
+      "label": "เตรียม {{language}} ให้พร้อม · {{done}} จาก {{total}}",
       "choose": "เลือก",
       "progress_other": "ตอบแล้ว {{done}} จาก {{count, number}} คำถาม",
       "chooseHelp": "เปิดคำถามนี้ เพื่อตอบ",

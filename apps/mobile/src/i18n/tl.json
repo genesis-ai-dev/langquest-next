@@ -1063,8 +1063,8 @@
         "onHelp": "Magkakaroon nito ang pangkat ng {{language}}. I-tap para hindi isama.",
         "offHelp": "Hindi isinama. I-tap para magkaroon nito ang pangkat ng {{language}}.",
         "nothing": "Wala pang Bibliya o gabay sa pag-aaral sa {{languages}}",
-        "count": "{{on, number}} sa {{total, number}}",
-        "named": "{{names}} · {{on, number}} sa {{total, number}}",
+        "count": "{{on, number}} sa {{total, number}}",
+        "named": "{{names}} · {{on, number}} sa {{total, number}}",
         "find": "Hanapin ayon sa pangalan"
       },
       "teamLanguages": "Anong mga wika ang ginagamit ng mga tagasalin ng {{language}}?",
@@ -3737,7 +3737,7 @@
         "notesHint": "Ang mga tala ng pangkat sa siping ito.",
         "earlier": "Dati"
       },
-      "stepDone": "Tapos na ang {{step}} · {{done, number}} sa {{total, number}}",
+      "stepDone": "Tapos na ang {{step}} · {{done, number}} sa {{total, number}}",
       "allDone": "Tapos na ang bawat hakbang",
       "backToGuide": "Bumalik sa gabay",
       "backTo": "Bumalik sa {{chip}}",
@@ -4385,7 +4385,7 @@
       "countHelp": "Ang numero rito ay kung ilan ang bago."
     },
     "readyCard": {
-      "label": "Ihanda ang {{language}} · {{done}} sa {{total}}",
+      "label": "Ihanda ang {{language}} · {{done}} sa {{total}}",
       "choose": "Pumili",
       "progress_one": "{{done}} sa {{count, number}} tanong ang nasagot",
       "progress_other": "{{done}} sa {{count, number}} tanong ang nasagot",
