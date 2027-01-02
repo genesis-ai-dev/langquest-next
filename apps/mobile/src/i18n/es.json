@@ -107,11 +107,11 @@
   "core": {
     "states": {
       "todo": "Todavía no",
-      "asked": "Pedido",
+      "asked": "Pedida",
       "suggestions": "Necesita cambios",
       "addressed": "Comentarios respondidos",
       "approved": "Está bien",
-      "skipped": "Apartado",
+      "skipped": "Apartada",
       "locked": "Espera un punto de control"
     },
     "kinds": {
@@ -3924,7 +3924,7 @@
   "passage": {
     "view": {
       "outcome": {
-        "recorded": "grabado",
+        "recorded": "grabada",
         "looksGood": "está bien",
         "needsChanges": "necesita cambios"
       },
@@ -3941,7 +3941,7 @@
       "listenersAtPlace": "Oyentes en {{place}}",
       "via": {
         "link": "por enlace",
-        "logged": "grabado después · anotado por {{name}}",
+        "logged": "grabada después · anotada por {{name}}",
         "app": "en la app"
       },
       "version": "Versión {{n, number}}"
@@ -3969,7 +3969,7 @@
       },
       "startsAfter": "Empieza después del punto de control de {{step}}",
       "startsAfterCheckpoint": "Empieza después del punto de control",
-      "setAsideBecause": "Apartado: {{reason}}",
+      "setAsideBecause": "Apartada: {{reason}}",
       "actions": {
         "reviewNow": "Revisarlo ahora",
         "sendTo": "Enviar a {{target}}",
@@ -3981,15 +3981,15 @@
         "reviewMyself": "Lo reviso yo"
       },
       "sub": {
-        "reviewsIt": "{{kind}} lo revisa",
-        "askedYou": "{{by}} te lo pidió",
-        "askedYourTeam": "Pedido por {{by}} a tu equipo de {{team}}",
-        "askedYourReviewTeam": "Pedido por {{by}} a tu equipo de revisión",
-        "byLinkOver": "la app no lo envió · {{channel}}",
+        "reviewsIt": "{{kind}} la revisa",
+        "askedYou": "{{by}} te la pidió",
+        "askedYourTeam": "Pedida por {{by}} a tu equipo de {{team}}",
+        "askedYourReviewTeam": "Pedida por {{by}} a tu equipo de revisión",
+        "byLinkOver": "la app no la envió · {{channel}}",
         "askedForChanges": "Cambios pedidos por {{who}}",
         "answered": "Comentarios respondidos: se cierra cuando el revisor dice Está bien",
-        "recordedBy": "Grabado por {{who}}",
-        "recorded": "Grabado",
+        "recordedBy": "Grabada por {{who}}",
+        "recorded": "Grabada",
         "bestAfter": "Mejor después de responder los comentarios de {{kind}}, para hacerlo sobre la versión que se queda",
         "recordsItIn": "{{who}} lo graba en {{language}}: contenido nuevo, no un veredicto",
         "loggedStillWaits": "Anotada como “Está bien” · todavía espera una verificación en la app"
@@ -4011,7 +4011,7 @@
         "versionPublished": "Versión {{n, number}} publicada",
         "firstRecording": "Primera grabación.",
         "from": "De {{who}}",
-        "loggedBy": "Anotado por {{name}}",
+        "loggedBy": "Anotada por {{name}}",
         "revisedAfter": "Corregido después de {{kind}}",
         "status": {
           "open": "abierta",
@@ -4021,11 +4021,11 @@
         "askedToRecord": "Grabación pedida a {{who}}",
         "askedFor": "Se pidió a {{who}}: {{kind}}",
         "byLinkOver": "Por enlace en {{channel}}",
-        "assigned": "Asignado",
-        "broughtBack": "recuperado {{when}}",
-        "broughtBackJustNow": "recuperado hace un momento",
-        "undone": "deshecho {{when}}",
-        "undoneJustNow": "deshecho hace un momento",
+        "assigned": "Asignada",
+        "broughtBack": "se recuperó {{when}}",
+        "broughtBackJustNow": "se recuperó hace un momento",
+        "undone": "deshecha {{when}}",
+        "undoneJustNow": "deshecha hace un momento",
         "movedPast": "Se saltó un punto de control",
         "setAside": "{{kind}} apartada",
         "note": "Nota · {{anchor}}",
@@ -4109,13 +4109,13 @@
       "status": {
         "movedPast": "se saltó",
         "movedPastWhy": "se saltó · {{reason}}",
-        "setAside": "apartado",
-        "answered": "respondido",
+        "setAside": "apartada",
+        "answered": "respondida",
         "answeredBack": "respondida · vuelve a la verificación",
         "looksGood": "está bien",
         "needsChanges": "necesita cambios",
         "askedWho": "se pidió a {{who}}",
-        "asked": "pedido",
+        "asked": "pedida",
         "made": "hecha",
         "checked": "revisada"
       },
@@ -4168,7 +4168,7 @@
       "undone": {
         "override": "El punto de control volvió: los pasos siguientes vuelven a esperarlo",
         "keep": "Deshecho: los comentarios vuelven a estar pendientes",
-        "skip": "Recuperado: vuelve a ser un paso sugerido"
+        "skip": "Recuperada: vuelve a ser un paso sugerido"
       },
       "withdrawn": "Solicitud retirada",
       "studyGuideName": "Guía de {{pattern}}",
@@ -4229,11 +4229,11 @@
         "asked": "Un reloj: se le pidió a alguien y todavía no ha respondido.",
         "skipped": "Gris: esta verificación se apartó.",
         "locked": "Un candado: espera hasta que se haga una verificación obligatoria.",
-        "todo": "Un círculo vacío: todavía no está hecho."
+        "todo": "Un círculo vacío: todavía no está hecha."
       },
       "actionHelp": {
-        "do": "Lo abre, para que lo hagas tú ahora.",
-        "send": "Lo envía a quien suele hacerlo. Puedes retirarlo después.",
+        "do": "La abre, para que la hagas tú ahora.",
+        "send": "La envía a quien suele hacerla. Puedes retirarla después.",
         "ask": "Elige una persona, un equipo o alguien sin la app.",
         "log": "Pasó fuera de la app: déjalo en el registro.",
         "skip": "Deja fuera esta verificación. Dices por qué.",
@@ -4362,12 +4362,12 @@
       "answers_other": "{{count, number}} respuestas",
       "hearVersion": "Escuchar {{version}}, la versión que escucharon",
       "newContent": "Contenido nuevo hecho a partir de la versión, no un veredicto sobre ella.",
-      "comparedBy": "La {{kind}} lo compara con la fuente.",
+      "comparedBy": "La {{kind}} la compara con la fuente.",
       "people_one": "{{count, number}} persona",
       "people_many": "{{count, number}} personas",
       "people_other": "{{count, number}} personas",
-      "askedBy": "Pedido por {{name}}",
-      "madeFrom": "Hecho a partir de {{version}}",
+      "askedBy": "Pedida por {{name}}",
+      "madeFrom": "Hecha a partir de {{version}}",
       "reviewed": "Revisó {{version}}",
       "noteFromBt": "Nota del retrotraductor",
       "feedback": "Comentarios",
@@ -4456,7 +4456,7 @@
         "changes": "Versión {{version, number}} revisada por {{name}}: necesita cambios",
         "answered": "Versión {{version, number}} revisada por {{name}}: necesita cambios, respondidos en la versión {{answer, number}}",
         "kept": "Versión {{version, number}} revisada por {{name}}: necesita cambios, se dejó como está",
-        "recorded": "Hecho por {{name}} para la versión {{version, number}}"
+        "recorded": "Hecha por {{name}} para la versión {{version, number}}"
       }
     },
     "resources": {
@@ -4507,7 +4507,7 @@
     "title": "Mi trabajo",
     "loading": "Cargando tu trabajo…",
     "notReady": "Cuando {{language}} tenga pasajes para grabar, tu trabajo aparecerá aquí.",
-    "askedBy": "pedido por {{name}}",
+    "askedBy": "solicitud hecha por {{name}}",
     "checkPassage": "Revisar {{passage}}",
     "bell": {
       "label": "Novedades",
@@ -4543,8 +4543,8 @@
       "draftIt": "Terminar de grabarlo"
     },
     "waiting": {
-      "askedJustNow": "pedido hace un momento",
-      "askedWhen": "pedido {{when}}",
+      "askedJustNow": "solicitud hecha hace un momento",
+      "askedWhen": "solicitud hecha {{when}}",
       "recording": "Grabación",
       "review": "Revisión",
       "someone": "alguien",
@@ -5511,7 +5511,7 @@
       "parts_one": "{{count, number}} parte",
       "parts_many": "{{count, number}} partes",
       "parts_other": "{{count, number}} partes",
-      "withBible": "grabado con la Biblia {{bible}}",
+      "withBible": "grabada con la Biblia {{bible}}",
       "atMoment": "En {{time}}:",
       "answers": "Responde a los comentarios de {{kind}} de {{from}}",
       "answersUnheard": "Los comentarios en voz todavía no están en este dispositivo.",
@@ -6648,8 +6648,8 @@
       },
       "listenLine": {
         "played": "La versión que se reprodujo",
-        "group": "Pónselo al grupo",
-        "alone": "Primero escúchalo todo"
+        "group": "Pónsela al grupo",
+        "alone": "Primero escúchala toda"
       },
       "saidAloud": "Dicho en voz alta · {{time}} · grabación {{n}}",
       "typedAndSaidAloud": "{{typed}} (dicho en voz alta · {{time}} · grabación {{n}})",
@@ -6679,7 +6679,7 @@
       "leftUnanswered": "Sin responder:",
       "listen": "Escuchar",
       "playWhatChanged": "Reproducir qué cambió",
-      "asked": "Pedido por {{name}}",
+      "asked": "Solicitud hecha por {{name}}",
       "playDirections": "Reproducir sus instrucciones",
       "toCompare": "{{kind}} para comparar",
       "aRecording": "una grabación",
@@ -6753,10 +6753,10 @@
       "nameHearsWithAnswer": "{{name}} lo escucha con tu respuesta",
       "whatShouldChange": "¿Qué debería cambiar?",
       "goesTo": "Va a {{name}}",
-      "goesToTitle": "¿Quién lo cambia?",
-      "goesToHelp": "Abre quién lo cambia: el traductor, o quien hizo lo que escucha esta verificación.",
+      "goesToTitle": "¿Quién la cambia?",
+      "goesToHelp": "Abre quién la cambia: el traductor, o quien hizo lo que escucha esta verificación.",
       "goesToVersionHelp": "El traductor cambia la versión.",
-      "goesToBtHelp": "Lo hacen otra vez.",
+      "goesToBtHelp": "La hacen otra vez.",
       "sayWhatTheySaidMine": "Di lo que dijeron. Queda en el registro.",
       "sayWhatTheySaid": "Di lo que dijeron. {{name}} lo escuchará.",
       "sayInYourWordsMine": "Dilo con tus palabras. Queda en el registro.",
@@ -6770,7 +6770,7 @@
       "whoSheetSub": "Opcional. Queda en el registro con esta revisión.",
       "sayWhoListens": "Di quién escucha y dónde",
       "sayWhoListened": "Di quién escuchó y dónde",
-      "sayWhoReviewed": "Di quién lo revisó y dónde",
+      "sayWhoReviewed": "Di quién la revisó y dónde",
       "whoRecorded": "Dicho en voz alta",
       "whoMadeIt": "Quién la hizo; p. ej., Okello Joseph",
       "whoReviewedIt": "Quién la revisó; p. ej., Peter Lual",
@@ -7055,7 +7055,7 @@
     "yourWhat": "Tu {{what}}, {{said}}",
     "loadingParts": "Cargando tus partes…",
     "saidInMore": "{{length}} en {{into}} · graba para agregar más",
-    "sayingNext": "Lo dices a continuación",
+    "sayingNext": "La dices a continuación",
     "saidIn": "{{length}} en {{into}}",
     "partSaidHelp": "Dicha. Toca para volver a escuchar la parte o rehacerla.",
     "partTapHelp": "Toca para trabajar en esta parte.",

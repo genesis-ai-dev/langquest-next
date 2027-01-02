@@ -107,11 +107,11 @@
   "core": {
     "states": {
       "todo": "Pas encore",
-      "asked": "Demandé",
+      "asked": "Demandée",
       "suggestions": "À modifier",
       "addressed": "Remarques traitées",
       "approved": "C’est bon",
-      "skipped": "Mis de côté",
+      "skipped": "Mise de côté",
       "locked": "Attend un point de contrôle"
     },
     "kinds": {
@@ -317,7 +317,7 @@
     "review_detail": "Vérification",
     "ask_someone": "Demander à quelqu’un",
     "guest_review": "Vérification par lien",
-    "add_record": "Déjà fait",
+    "add_record": "Déjà faite",
     "study_guide": "Guide d’étude",
     "study_step": "Étape de l’étude",
     "workspace": "Enregistrer",
@@ -3403,8 +3403,8 @@
       "askedToRecord": "{{name}} vous demande d’enregistrer",
       "askedToReview": "{{name}} vous demande de faire : {{kind}}",
       "ready": "{{kind}} de {{passage}} : disponible",
-      "madeFromVersion": "{{name}} l’a fait à partir de la version {{n, number}}.",
-      "madeFromYours": "{{name}} l’a fait à partir de votre version.",
+      "madeFromVersion": "{{name}} l’a faite à partir de la version {{n, number}}.",
+      "madeFromYours": "{{name}} l’a faite à partir de votre version.",
       "looksGood": "{{kind}} : c’est bon",
       "approvedVersion": "{{name}} a approuvé {{passage}} (version {{n, number}}).",
       "approvedYours": "{{name}} a approuvé {{passage}} (votre version).",
@@ -3924,7 +3924,7 @@
   "passage": {
     "view": {
       "outcome": {
-        "recorded": "enregistré",
+        "recorded": "enregistrée",
         "looksGood": "c’est bon",
         "needsChanges": "à modifier"
       },
@@ -3941,7 +3941,7 @@
       "listenersAtPlace": "Auditeurs à {{place}}",
       "via": {
         "link": "par lien",
-        "logged": "noté après coup · par {{name}}",
+        "logged": "notée après coup · par {{name}}",
         "app": "dans l’application"
       },
       "version": "Version {{n, number}}"
@@ -3969,30 +3969,30 @@
       },
       "startsAfter": "Commence après le point de contrôle « {{step}} »",
       "startsAfterCheckpoint": "Commence après le point de contrôle",
-      "setAsideBecause": "Mis de côté : {{reason}}",
+      "setAsideBecause": "Mise de côté : {{reason}}",
       "actions": {
         "reviewNow": "Le vérifier maintenant",
         "sendTo": "Envoyer à {{target}}",
         "askAgain": "Redemander",
         "sendElsewhere": "Envoyer à quelqu’un d’autre",
         "askSomeone": "Demander à quelqu’un",
-        "alreadyHappened": "Déjà fait",
+        "alreadyHappened": "Déjà faite",
         "setAside": "Mettre de côté",
         "reviewMyself": "Le vérifier moi-même"
       },
       "sub": {
-        "reviewsIt": "examiné lors de : {{kind}}",
-        "askedYou": "Pour vous · demandé par {{by}}",
-        "askedYourTeam": "Pour votre équipe {{team}} · demandé par {{by}}",
-        "askedYourReviewTeam": "Pour votre équipe de vérification · demandé par {{by}}",
-        "byLinkOver": "non envoyé par l’application · {{channel}}",
+        "reviewsIt": "examinée lors de : {{kind}}",
+        "askedYou": "Pour vous · demandée par {{by}}",
+        "askedYourTeam": "Pour votre équipe {{team}} · demandée par {{by}}",
+        "askedYourReviewTeam": "Pour votre équipe de vérification · demandée par {{by}}",
+        "byLinkOver": "non envoyée par l’application · {{channel}}",
         "askedForChanges": "Modifications demandées par {{who}}",
         "answered": "Remarques traitées — c’est réglé quand le vérificateur dit C’est bon",
-        "recordedBy": "Enregistré par {{who}}",
-        "recorded": "Enregistré",
+        "recordedBy": "Enregistrée par {{who}}",
+        "recorded": "Enregistrée",
         "bestAfter": "Mieux après avoir répondu aux remarques ({{kind}}), pour le faire sur la version que vous gardez",
         "recordsItIn": "{{who}} l’enregistre en {{language}} — un nouveau contenu, pas un avis",
-        "loggedStillWaits": "Noté « C’est bon » · attend toujours une vérification dans l’application"
+        "loggedStillWaits": "Notée « C’est bon » · attend toujours une vérification dans l’application"
       },
       "channels": {
         "whatsapp": "WhatsApp",
@@ -4011,23 +4011,23 @@
         "versionPublished": "Version {{n, number}} publiée",
         "firstRecording": "Premier enregistrement.",
         "from": "De {{who}}",
-        "loggedBy": "Noté par {{name}}",
+        "loggedBy": "Notée par {{name}}",
         "revisedAfter": "Retravaillé après : {{kind}}",
         "status": {
-          "open": "ouvert",
-          "done": "terminé",
-          "withdrawn": "retiré"
+          "open": "ouverte",
+          "done": "terminée",
+          "withdrawn": "retirée"
         },
         "askedToRecord": "Demandé à {{who}} d’enregistrer",
         "askedFor": "Demandé à {{who}} : {{kind}}",
         "byLinkOver": "Par lien via {{channel}}",
-        "assigned": "Attribué",
-        "broughtBack": "rétabli {{when}}",
-        "broughtBackJustNow": "rétabli à l’instant",
-        "undone": "annulé {{when}}",
-        "undoneJustNow": "annulé à l’instant",
+        "assigned": "Attribuée",
+        "broughtBack": "de retour {{when}}",
+        "broughtBackJustNow": "de retour à l’instant",
+        "undone": "annulée {{when}}",
+        "undoneJustNow": "annulée à l’instant",
         "movedPast": "Point de contrôle ignoré",
-        "setAside": "{{kind}} : mis de côté",
+        "setAside": "{{kind}} : mise de côté",
         "note": "Note · {{anchor}}",
         "photo": "Photo",
         "studyStepDone": "Étape {{n, number}} {{pattern}} terminée · {{step}}",
@@ -4070,7 +4070,7 @@
       },
       "candidate": {
         "member": "Membre",
-        "doneHere": "L’a déjà fait ici"
+        "doneHere": "L’a déjà faite ici"
       },
       "questionType": {
         "yesno": "Oui/Non",
@@ -4109,13 +4109,13 @@
       "status": {
         "movedPast": "ignorée",
         "movedPastWhy": "ignorée · {{reason}}",
-        "setAside": "mis de côté",
-        "answered": "traité",
-        "answeredBack": "répondu · retour à la vérification",
+        "setAside": "mise de côté",
+        "answered": "traitée",
+        "answeredBack": "traitée · retour à la vérification",
         "looksGood": "c’est bon",
         "needsChanges": "à modifier",
-        "askedWho": "demandé à {{who}}",
-        "asked": "demandé",
+        "askedWho": "demandée à {{who}}",
+        "asked": "demandée",
         "made": "faite",
         "checked": "vérifiée"
       },
@@ -4129,7 +4129,7 @@
         "team": "Une vérification par l’équipe : {{status}}. Touchez pour voir qui et les options.",
         "withMark": "{{help}} {{mark}}",
         "state": {
-          "done": "Coche verte : terminé.",
+          "done": "Coche verte : étape terminée.",
           "current": "Numéro bleu : l’étape à faire maintenant.",
           "todo": "Numéro gris : vient plus tard.",
           "passed": "Tiret : étape laissée de côté. Rien n’en dépend."
@@ -4168,7 +4168,7 @@
       "undone": {
         "override": "Le point de contrôle est rétabli — les étapes suivantes l’attendent à nouveau",
         "keep": "Annulé — les remarques attendent à nouveau",
-        "skip": "Rétabli — c’est à nouveau une étape suggérée"
+        "skip": "Rétablie — c’est à nouveau une étape suggérée"
       },
       "withdrawn": "Demande retirée",
       "studyGuideName": "Guide {{pattern}}",
@@ -4229,11 +4229,11 @@
         "asked": "Une horloge : on a demandé à quelqu’un, qui n’a pas encore répondu.",
         "skipped": "Gris : cette vérification a été mise de côté.",
         "locked": "Un cadenas : elle attend qu’une vérification obligatoire soit faite.",
-        "todo": "Un cercle vide : pas encore fait."
+        "todo": "Un cercle vide : pas encore faite."
       },
       "actionHelp": {
-        "do": "L’ouvre, pour le faire vous-même maintenant.",
-        "send": "L’envoie à la personne qui le fait d’habitude. Vous pourrez le retirer ensuite.",
+        "do": "L’ouvre, pour la faire vous-même maintenant.",
+        "send": "L’envoie à la personne qui la fait d’habitude. Vous pourrez la retirer ensuite.",
         "ask": "Choisissez une personne, une équipe, ou quelqu’un sans l’application.",
         "log": "Cela s’est fait hors de l’application : notez-le dans l’historique.",
         "skip": "Laissez cette vérification de côté. Vous dites pourquoi.",
@@ -4317,7 +4317,7 @@
       "cellLatestOf_one": "{{kind}} de {{who}} (la plus récente sur {{count, number}})",
       "cellLatestOf_many": "{{kind}} de {{who}} (la plus récente sur {{count, number}})",
       "cellLatestOf_other": "{{kind}} de {{who}} (la plus récente sur {{count, number}})",
-      "kindRecorded": "{{kind}} : enregistré",
+      "kindRecorded": "{{kind}} : enregistrée",
       "gridHelp": "Chaque ligne est une version, chaque colonne une vérification. Un point gris : rien pour l’instant.",
       "cellHelp": "Ouvre cette vérification. {{mark}}",
       "madeHelp": "Ouvre la {{kind}} faite à partir de cette version. Ce n’est pas un avis."
@@ -4352,7 +4352,7 @@
       "parts_one": "{{count, number}} partie",
       "parts_many": "{{count, number}} parties",
       "parts_other": "{{count, number}} parties",
-      "madeRecorded": "Enregistré : {{what}}",
+      "madeRecorded": "{{what}} enregistrée",
       "recordFix": "Enregistrer une correction",
       "whoseFeedback": "Remarques de {{name}}",
       "noWords": "Pas de mots avec celle-ci. Ouvrez le passage pour entendre ce qu’ils ont entendu.",
@@ -4366,8 +4366,8 @@
       "people_one": "{{count, number}} personne",
       "people_many": "{{count, number}} personnes",
       "people_other": "{{count, number}} personnes",
-      "askedBy": "Demandé par {{name}}",
-      "madeFrom": "Fait à partir de {{version}}",
+      "askedBy": "Demandée par {{name}}",
+      "madeFrom": "Faite à partir de {{version}}",
       "reviewed": "{{version}} vérifiée",
       "noteFromBt": "Note du rétrotraducteur",
       "feedback": "Remarques",
@@ -4456,7 +4456,7 @@
         "changes": "Version {{version, number}} vérifiée par {{name}} : à modifier",
         "answered": "Version {{version, number}} vérifiée par {{name}} : à modifier, réponse dans la version {{answer, number}}",
         "kept": "Version {{version, number}} vérifiée par {{name}} : à modifier, gardée telle quelle",
-        "recorded": "Fait par {{name}} pour la version {{version, number}}"
+        "recorded": "Faite par {{name}} pour la version {{version, number}}"
       }
     },
     "resources": {
@@ -4474,7 +4474,7 @@
       "saved": "Sauvegardé {{when}}",
       "savedJustNow": "Sauvegardé à l’instant",
       "notDeleted": "Non supprimé. {{reason}}",
-      "deleted": "{{name}} supprimé.",
+      "deleted": "Supprimé : {{name}}.",
       "delete": "Supprimer {{name}}",
       "open": "Ouvrir {{title}}",
       "lengthFrom": "{{length}} · à partir de {{version}}",
@@ -4507,7 +4507,7 @@
     "title": "Mon travail",
     "loading": "Chargement de votre travail…",
     "notReady": "Quand {{language}} aura des passages à enregistrer, votre travail s’affichera ici.",
-    "askedBy": "demandé par {{name}}",
+    "askedBy": "demande faite par {{name}}",
     "checkPassage": "Vérifier {{passage}}",
     "bell": {
       "label": "Notifications",
@@ -4543,8 +4543,8 @@
       "draftIt": "Finir de l’enregistrer"
     },
     "waiting": {
-      "askedJustNow": "demandé à l’instant",
-      "askedWhen": "demandé {{when}}",
+      "askedJustNow": "demande faite à l’instant",
+      "askedWhen": "demande faite {{when}}",
       "recording": "Enregistrement",
       "review": "Vérification",
       "someone": "quelqu’un",
@@ -5511,7 +5511,7 @@
       "parts_one": "{{count, number}} partie",
       "parts_many": "{{count, number}} parties",
       "parts_other": "{{count, number}} parties",
-      "withBible": "enregistré avec la Bible {{bible}}",
+      "withBible": "enregistrée avec la Bible {{bible}}",
       "atMoment": "À {{time}} :",
       "answers": "Répond aux remarques de {{from}} ({{kind}})",
       "answersUnheard": "Les remarques dites à voix haute ne sont pas encore sur cet appareil.",
@@ -6648,7 +6648,7 @@
       },
       "listenLine": {
         "played": "La version qui a été jouée",
-        "group": "Faites-le écouter au groupe",
+        "group": "Faites-la écouter au groupe",
         "alone": "Écoutez d’abord tout"
       },
       "saidAloud": "Dit à voix haute · {{time}} · enregistrement {{n}}",
@@ -6679,12 +6679,12 @@
       "leftUnanswered": "Sans réponse :",
       "listen": "Écouter",
       "playWhatChanged": "Écouter ce qui a changé",
-      "asked": "Demandé par {{name}}",
+      "asked": "Demande faite par {{name}}",
       "playDirections": "Écouter ses consignes",
       "toCompare": "{{kind}} à comparer",
       "aRecording": "un enregistrement",
       "compareFrom": "{{who}} · d’après la version {{n, number}} · {{when}}",
-      "madeFromOlder": "Fait d’après la version {{from, number}} — vous vérifiez la version {{now, number}}. Regardez ce qui a changé.",
+      "madeFromOlder": "Faite d’après la version {{from, number}} — vous vérifiez la version {{now, number}}. Regardez ce qui a changé.",
       "playThe": "Écouter la {{what}}",
       "playMadeFrom": "Écouter le {{language}} d’où elle vient",
       "playTheRecording": "Écouter l’enregistrement",
@@ -6705,9 +6705,9 @@
     },
     "screen": {
       "notInLanguage": "Ce passage n’est pas dans cette langue",
-      "alreadyHappened": "Déjà fait",
+      "alreadyHappened": "Déjà faite",
       "reviewIt": "Le vérifier",
-      "kindAlreadyHappened": "{{kind}} · déjà fait",
+      "kindAlreadyHappened": "{{kind}} · déjà faite",
       "noRecording": "Il n’y a pas encore d’enregistrement à vérifier.",
       "noRecordingSub": "Dès qu’une version est publiée, elle peut être vérifiée ici.",
       "makesRecording": "{{kind}} produit un enregistrement",
@@ -6716,7 +6716,7 @@
       "looksGoodSentTo": "C’est bon · envoyé à {{name}}",
       "feedbackOnRecord": "Remarques dans l’historique",
       "feedbackSentTo": "Remarques envoyées à {{name}}",
-      "addedToRecord": "{{kind}} : ajouté à l’historique",
+      "addedToRecord": "{{kind}} : ajoutée à l’historique",
       "notSaved": "Non sauvegardé : {{reason}}",
       "sendFeedback": "Envoyer les remarques",
       "nextQuestion": "Question suivante",
@@ -6725,7 +6725,7 @@
       "versionBy": "Version {{n, number}} · enregistrée par {{name}}",
       "whatChangedIn": "Ce qui a changé dans la version {{n, number}} :",
       "saidInVoiceNote": "dit dans une note vocale",
-      "whoReviewed": "Qui l’a vérifié ?",
+      "whoReviewed": "Qui l’a vérifiée ?",
       "whoIsListening": "Qui écoute ?",
       "addDetails": "Ajouter des détails",
       "where": "Où",
@@ -6753,7 +6753,7 @@
       "nameHearsWithAnswer": "{{name}} l’entend avec votre réponse",
       "whatShouldChange": "Qu’est-ce qu’il faudrait changer ?",
       "goesTo": "Va à {{name}}",
-      "goesToTitle": "Qui le modifie ?",
+      "goesToTitle": "Qui la modifie ?",
       "goesToHelp": "Ouvre qui la change : le traducteur, ou la personne qui a fait ce que cette vérification écoute.",
       "goesToVersionHelp": "Le traducteur modifie la version.",
       "goesToBtHelp": "Ils la refont.",
@@ -6770,10 +6770,10 @@
       "whoSheetSub": "Facultatif. Cela va dans l’historique avec cette vérification.",
       "sayWhoListens": "Dites qui écoute et où",
       "sayWhoListened": "Dites qui a écouté et où",
-      "sayWhoReviewed": "Dites qui l’a vérifié et où",
+      "sayWhoReviewed": "Dites qui l’a vérifiée et où",
       "whoRecorded": "Dit à voix haute",
-      "whoMadeIt": "Qui l’a fait — p. ex. Okello Joseph",
-      "whoReviewedIt": "Qui l’a vérifié — p. ex. Peter Lual",
+      "whoMadeIt": "Qui l’a faite — p. ex. Okello Joseph",
+      "whoReviewedIt": "Qui l’a vérifiée — p. ex. Peter Lual",
       "wherePlaceholder": "Où — p. ex. église de Bor, après le culte",
       "detailsSub": "Quelle version a été jouée, et une restitution.",
       "whichVersion": "Quelle version a été jouée",
@@ -6816,7 +6816,7 @@
       "looksGoodOffline": "C’est bon. Ce sera envoyé à {{name}} quand cet appareil sera connecté.",
       "feedbackOffline": "Remarques sauvegardées. Elles seront envoyées à {{name}} quand cet appareil sera connecté.",
       "helpWordsHelp": "Ouvre les mots clés de ce passage, avec le mot de l’équipe pour chacun et si cette version l’a utilisé.",
-      "addedAtCheckpoint": "{{kind}} : ajouté à l’historique. Le point de contrôle attend toujours une vérification faite dans l’application.",
+      "addedAtCheckpoint": "{{kind}} : ajoutée à l’historique. Le point de contrôle attend toujours une vérification faite dans l’application.",
       "keptNotSent": "Votre vérification est gardée sur ce téléphone. Elle n’est pas encore envoyée.",
       "notOnPhoneYet": "L’enregistrement n’est pas encore sur ce téléphone. Il se lira ici une fois le téléphone connecté.",
       "notUploadedYet": "L’enregistrement n’a pas encore été envoyé depuis l’appareil où il a été fait. Il se lira ici une fois que cet appareil aura été connecté.",
@@ -7025,13 +7025,13 @@
   "backTranslation": {
     "title": "Rétrotraduction",
     "published": "Rétrotraduction publiée.",
-    "whatPublished": "Publié : {{what}}.",
+    "whatPublished": "{{what}} publiée.",
     "fromInto": "{{from}} → {{into}}",
     "subInto": "Rétrotraduction · en {{into}}",
     "whatInto": "{{what}} · en {{into}}",
     "partDeleted": "Partie {{n}} supprimée.",
-    "notDeleted": "Non supprimé : {{reason}}",
-    "notPublished": "Non publié : {{reason}}",
+    "notDeleted": "Non supprimée : {{reason}}",
+    "notPublished": "Non publiée : {{reason}}",
     "partNotSaved": "Une partie n’a pas été sauvegardée.",
     "retrySaving": "Réessayer de sauvegarder",
     "partNotHere": "La partie {{n}} n’est pas encore sur cet appareil. Vous pourrez la redire une fois l’appareil connecté.",
@@ -7057,7 +7057,7 @@
     "saidInMore": "{{length}} en {{into}} · enregistrez pour en ajouter",
     "sayingNext": "À dire ensuite",
     "saidIn": "{{length}} en {{into}}",
-    "partSaidHelp": "Dit. Touchez pour réécouter la partie ou la refaire.",
+    "partSaidHelp": "Dite. Touchez pour réécouter la partie ou la refaire.",
     "partTapHelp": "Touchez pour travailler sur cette partie.",
     "partA11y": "{{part}}, {{sub}}",
     "playYourPart": "Écouter votre partie {{n}}",
