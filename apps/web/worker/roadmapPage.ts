@@ -1,4 +1,4 @@
-import type { UiLanguage } from '@langquest-next/core';
+import { dateFormatter, type UiLanguage } from '@langquest-next/core';
 import { languageChoices, pageWords } from './i18n/pages';
 
 /**
@@ -54,7 +54,7 @@ export function roadmapPage(language: UiLanguage, items: RoadmapItem[] | null): 
   const info = languageChoices().find((l) => l.code === language)!;
   const h = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   const choices = languageChoices().map((l) => `<option value="${l.code}"${l.code === language ? ' selected' : ''}>${h(l.name)}</option>`).join('');
-  const date = new Intl.DateTimeFormat(info.locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const date = dateFormatter(info.locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const card = (i: RoadmapItem) => `<button type="button" class="card" data-id="${i.id}" data-state="${i.state}">
       ${i.picture === null ? '' : `<img class="pic" src="${pictureUrl(i)}" alt="" loading="lazy" decoding="async">`}
       <h3>${h(i.title)}</h3>${i.body ? `<p>${h(i.body)}</p>` : ''}<span class="mine" hidden></span>

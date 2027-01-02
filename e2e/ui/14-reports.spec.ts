@@ -394,9 +394,9 @@ for (const code of ['ha', 'my', 'ne']) {
     await page.addInitScript((c) => localStorage.setItem('ui-language:v1', c), code);
     await openAs(page, world(), 'COORD');
     await tab(page, 'reports').click();
-    // Node knows the languages; the browser writes the digits it has for them. Yesterday too, for a run over midnight.
+    // Node knows the languages, and their own digits (LAN-771). Yesterday too, for a run over midnight.
     const said = (options: Intl.DateTimeFormatOptions) => [0, 86_400_000]
-      .map((ago) => new Intl.DateTimeFormat(`${code}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(Date.now() - ago))).join('|');
+      .map((ago) => new Intl.DateTimeFormat(code, { ...options, timeZone: 'UTC' }).format(new Date(Date.now() - ago))).join('|');
     // "Figures as of 27 Dis, 2026, 14:05 UTC", then a day's heading in Recent activity.
     await expect(text(page, new RegExp(`(${said({ month: 'short', day: 'numeric', year: 'numeric' })}).+UTC`))).toBeVisible({ timeout: 60_000 });
     await chip(page, say(words, 'reports.sections.activity')).click();

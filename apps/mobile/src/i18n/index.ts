@@ -17,7 +17,8 @@
 //   may be in Latin letters (LAN-621).
 // - Counts: `t('map.passages', { count })` picks `passages_one`,
 //   `passages_other` (Arabic has six forms, Chinese one) and formats the
-//   number for the language with `{{count, number}}`.
+//   number for the language with `{{count, number}}`, in the language's own
+//   digits (the formatter below).
 // - Never call `t` at module scope: the language is known only once the app
 //   starts. Wrap fixed lists in a function.
 // - Dates and numbers go through `format.ts` (Intl), not hand-made strings.
@@ -31,6 +32,7 @@
 // or in a browser before the first screen draws.
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { ownDigits } from '@langquest-next/core';
 import en from './en.json';
 import { languageInfo, SOURCE_LANGUAGE, UI_LANGUAGES, type UiLanguage } from './languages';
 import { installPluralFallback } from './plurals';
@@ -53,6 +55,12 @@ void i18next.use(initReactI18next).use(fitNames).init({
   interpolation: { escapeValue: false },
   postProcess: [fitNames.name],
   react: { useSuspense: false }
+});
+
+// i18next's own `number` leaves the digits to the engine, and an iPhone writes Bengali with 0 to 9 (LAN-771).
+i18next.services.formatter!.addCached('number', (lng, options) => {
+  const numbers = new Intl.NumberFormat(lng, options as Intl.NumberFormatOptions);
+  return (n: number) => ownDigits(numbers.format(n), lng ?? SOURCE_LANGUAGE);
 });
 
 /** The app's words in the language now showing. */

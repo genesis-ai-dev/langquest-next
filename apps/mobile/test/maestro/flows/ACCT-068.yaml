@@ -1,0 +1,67 @@
+# ACCT-068 The app in Bangla writes its own digits on a phone
+# (docs/ui-test-suite/11-account-and-settings.md). Apple's number formats write
+# Bangla with 0 to 9 since about iOS 18.4, and a phone formats with Hermes, so
+# only a phone shows it (LAN-771). A count from the catalog, a number the code
+# formats and a recording's time. It changes nothing.
+appId: com.frontierrnd.langquestnext
+name: "ACCT-068 The app in Bangla writes its own digits"
+tags:
+  - acct
+  # Run alone with this tag.
+  - own-digits
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      EMAIL: ${TRANS_EMAIL}
+      PASSWORD: ${TRANS_PASSWORD}
+- runFlow: ../common/welcome-skip.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-me"
+    timeout: 60000
+- tapOn:
+    id: "tab-me"
+- scrollUntilVisible:
+    element: "Language[^s]+English.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Language[^s]+English.*"
+- scrollUntilVisible:
+    element: "বাংলা.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "বাংলা.*"
+# Picking a language restarts the app in it.
+- extendedWaitUntil:
+    visible: ".*মানচিত্র.*"
+    timeout: 90000
+- tapOn:
+    id: "tab-map"
+- extendedWaitUntil:
+    visible:
+      id: "row-luk"
+    timeout: 120000
+- takeScreenshot: ACCT-068-map
+# "97 passages, 6 recorded" on Luke's row, with no 0 to 9 in it.
+- assertVisible:
+    id: "row-luk"
+    text: "[^0-9]*[০-৯]+[^0-9]*"
+# A published version's time on its player.
+- runFlow:
+    file: ../common/map-find.yaml
+    env:
+      FIND: ${P_DONE.split(':')[0]}
+      ROW: ${P_DONE}
+      LABEL: ${LANG_A}
+- tapOn:
+    text: "${P_DONE}.*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "path-row-record"
+    timeout: 30000
+- takeScreenshot: ACCT-068-passage
+- assertVisible: "[০-৯]:[০-৯][০-৯]"
+- assertNotVisible: "[0-9]:[0-9][0-9]"

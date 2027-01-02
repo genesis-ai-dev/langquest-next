@@ -135,6 +135,52 @@ describe('pages the Worker serves, in the reader’s language', () => {
     expect(sent).toEqual(['Bearer fresh']);
   });
 
+  // An iPhone writes Bengali with 0 to 9, and Chrome has no Burmese: it writes 12/27/2026 (LAN-771).
+  const NodeDates = Intl.DateTimeFormat;
+  const browser = (given: (locale: string) => string | null) => Object.create(Intl, { DateTimeFormat: { value: function (locales: string[], options: Intl.DateTimeFormatOptions) {
+    return new NodeDates(locales.map(given).find((l) => l !== null) ?? 'en-US', { ...options, timeZone: 'UTC' });
+  } } }) as typeof Intl;
+  for (const [language, intl, want] of [
+    ['bn', browser((l) => (l === 'bn' ? 'bn-u-nu-latn' : l)), '২৭/১২/২০২৬'],
+    ['my', browser((l) => (l === 'my' ? null : l)), '၂၇/၁၂/၂၀၂၆'],
+    ['es', Intl, '27/12/2026']
+  ] as const) {
+    it(`writes a token's days on /connect in ${language} with the language's own digits, whatever the browser does`, async () => {
+      const html = await connectPage({ supabaseUrl: 'https://x.supabase.co', anonKey: 'k' }, language).text();
+      const script = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? '';
+      const at = '2026-12-27T12:07:09Z';
+      const answers: Record<string, unknown> = {
+        '/orgs': [{ orgId: 'o', name: 'x', languages: [], scopes: [] }],
+        '/tokens': [{ id: 't', name: 'x', orgId: 'o', languageIds: null, scopes: [], createdAt: at, lastUsedAt: at, expiresAt: null, revokedAt: null }]
+      };
+      const tokens = { innerHTML: '' };
+      // Every other element, and whatever is asked of it: itself.
+      const other: object = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === 'value' ? 'o' : other), set: () => true, apply: () => other });
+      runPageScript(script, {
+        Intl: intl,
+        // The browser's own Date writes with the browser's Intl too.
+        Date: class extends Date {
+          override toLocaleString(locale?: unknown): string {
+            return new intl.DateTimeFormat([String(locale)], { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).format(this.getTime());
+          }
+        },
+        document: { getElementById: (id: string) => (id === 'tokens-body' ? tokens : other), querySelector: () => other, querySelectorAll: () => [], documentElement: { lang: language } },
+        localStorage: { getItem: () => JSON.stringify({ access_token: 'a', expires_at: Date.now() / 1000 + 3600 }) },
+        fetch: async (url: string) => ({ ok: true, status: 200, json: async () => answers[url.replace('/api/v1/session', '')] ?? {} })
+      });
+      await vi.waitFor(() => expect(tokens.innerHTML).not.toBe(''));
+      const said = /<small>([^<]*)</.exec(tokens.innerHTML)?.[1] ?? '';
+      expect(said).toContain(want);
+      if (language !== 'es') expect(said).not.toMatch(/[0-9]/);
+    });
+  }
+
+  it('writes a recording’s time on a shared link in the language’s own digits', async () => {
+    const script = /<script>([\s\S]*)<\/script>/.exec(await reviewPage('a'.repeat(22), 'bn').text())?.[1] ?? '';
+    const time = new Function(`${/^const own = .*$/m.exec(script)?.[0]}\n${/^const fmt = .*$/m.exec(script)?.[0]}\nreturn fmt(74500);`) as () => string;
+    expect(time()).toBe('১:১৫');
+  });
+
   it('has the same words in every language as in English', () => {
     const want = keys(PAGE_CATALOGS.en as unknown as Tree);
     for (const l of UI_LANGUAGES) expect(keys(PAGE_CATALOGS[l.code] as unknown as Tree), l.code).toEqual(want);

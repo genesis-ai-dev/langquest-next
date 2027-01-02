@@ -1,6 +1,12 @@
 import type { UiLanguage } from '@langquest-next/core';
-import { languageChoices, pageWords } from '../i18n/pages';
+import { languageChoices, ownDigitsScript, pageWords } from '../i18n/pages';
 import { SCOPES, type Scope } from './tokens';
+
+/**
+ * A language with the same order of day, month and year, for a browser that has none of these three: it would write
+ * a Burmese date as an American one.
+ */
+const SAME_ORDER: Partial<Record<UiLanguage, string>> = { ha: 'sv', my: 'en-GB', ne: 'sv' };
 
 /**
  * `/connect`: where a person approves an app's request (the device flow)
@@ -97,6 +103,7 @@ pre { white-space: pre-wrap; word-break: break-all; background: var(--bg); paddi
 <script>
 const CFG = ${config};
 const W = CFG.words;
+${ownDigitsScript(info.locale)}
 const T = (key, values) => String(W[key]).replace(/\\{\\{\\s*(\\w+)\\s*\\}\\}/g, (m, k) => (values && k in values ? values[k] : m));
 const $ = (id) => document.getElementById(id);
 $('ui-lang').addEventListener('change', (e) => { const u = new URL(location.href); u.searchParams.set('lang', e.target.value); location.replace(u); });
@@ -236,7 +243,8 @@ async function renderTokens() {
   const list = await api('/tokens');
   const orgName = (id) => (orgs.find((o) => o.orgId === id) || {}).name || id;
   const langName = (orgId, id) => ((orgs.find((o) => o.orgId === orgId) || { languages: [] }).languages.find((l) => l.languageId === id) || {}).name || id;
-  const when = (t) => t ? new Date(t).toLocaleString(document.documentElement.lang) : T('neverUsed');
+  const times = new Intl.DateTimeFormat(${JSON.stringify([info.locale, ...(SAME_ORDER[language] ? [SAME_ORDER[language]] : [])])}, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  const when = (t) => t ? own(times.format(new Date(t))) : T('neverUsed');
   $('tokens-body').innerHTML = list.length === 0 ? '<p class="muted">' + esc(T('noneYet')) + '</p>' : list.map((t) => {
     const state = t.revokedAt ? T('revokedAt', { when: when(t.revokedAt) }) : t.expiresAt && Date.parse(t.expiresAt) < Date.now() ? T('expired') : T('active');
     return '<div class="token"><b>' + esc(t.name) + '</b> <span class="tag">' + esc(state) + '</span>' + (t.clientName ? ' <span class="tag">' + esc(T('askedBy', { app: t.clientName })) + '</span>' : '') +
@@ -265,7 +273,7 @@ async function renderRequest(code) {
   }
   const org = g.requestedOrgId && orgs.some((o) => o.orgId === g.requestedOrgId) ? g.requestedOrgId : (orgs[0] || {}).orgId;
   const mins = Math.max(0, Math.round((Date.now() - Date.parse(g.createdAt)) / 60000));
-  $('request-body').innerHTML = '<p class="code">' + esc(g.userCode) + '</p><p>' + esc(T('checkCode')) + ' ' + esc(mins < 1 ? T('askedJustNow') : T(new Intl.PluralRules(document.documentElement.lang).select(mins) === 'one' ? 'askedMinutes_one' : 'askedMinutes_other', { count: mins })) + '</p>' +
+  $('request-body').innerHTML = '<p class="code">' + esc(g.userCode) + '</p><p>' + esc(T('checkCode')) + ' ' + esc(mins < 1 ? T('askedJustNow') : T(new Intl.PluralRules(document.documentElement.lang).select(mins) === 'one' ? 'askedMinutes_one' : 'askedMinutes_other', { count: own(mins) })) + '</p>' +
     '<p class="notice">' + esc(T('approveOnly')) + '</p>' +
     '<p><b>' + esc(g.clientName) + '</b> <span class="tag">' + esc(T('unverified')) + '</span></p><p class="muted">' + esc(T('selfNamed')) + '</p>' +
     '<form id="approve-form">' + orgSelect('d-org', org) + '<label>' + esc(T('itAsks')) + '</label><div id="d-scopes-wrap">' + scopeBoxes('d-scope', usable(org, g.requestedScopes), g.requestedScopes.filter((s) => s.startsWith('read'))) + '</div>' +

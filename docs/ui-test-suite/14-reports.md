@@ -512,6 +512,8 @@ Expected:
 - Step 1: the day in "Figures as of" is in the app's language ("27 Dis,
   2026" in Hausa), never in English ("Dec 27, 2026").
 - Step 2: each day's heading is too ("Lahadi, Dis 27").
+- Burmese and Nepali write the day and the year in their own digits
+  ("၂၀၂၆ ဒီ ၂၇"), never in 0 to 9 (LAN-771).
 
 ### RPT-024 Short labels, counts and bars stay whole
 Roles: COORD · Priority: P2 · Platforms: Web (1280 px, 768 px) · Run: Auto

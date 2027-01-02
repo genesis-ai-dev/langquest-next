@@ -43,6 +43,14 @@ event log.
 - **Dates, numbers, sizes** go through `src/i18n/format.ts` (`formatNumber`,
   `formatDay`, `formatAgo`, `formatClock`, `formatBytes`, ...), never
   `toLocaleString('en-US')` or month tables.
+- **Digits and dates are checked, not trusted to the engine.** Bengali,
+  Burmese and Nepali have digits of their own, but an iPhone writes Bengali
+  with 0 to 9, and Chrome and the Worker's engine have no Burmese, Nepali or
+  Hausa at all. `packages/core` holds what they lack: `ownDigits`
+  (`uiDigits.ts`), which every number passes through after Intl, a catalog's
+  `{{count, number}}` too, and `dateFormatter` (`uiDates.ts`). The Worker's
+  pages and the emails use the same two; a page's own script gets `own()`
+  from `ownDigitsScript` (`apps/web/worker/i18n/pages.ts`).
 - **Bold or linked words inside a sentence** use `Trans` from `src/i18n`:
   `"Tap <b>Start</b> to begin"` with
   `<Trans i18nKey="work.tapStart" components={{ b: <Text style={bold} /> }} />`.

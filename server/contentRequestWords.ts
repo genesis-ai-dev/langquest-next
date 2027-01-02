@@ -3,7 +3,7 @@
  * the language the app showed when it was sent. LangQuest's own words to the admin go in it as staff wrote them. A new
  * language of the app does not compile until it has its lines.
  */
-import type { UiLanguage } from '@langquest-next/core';
+import { dateFormatter, type UiLanguage } from '@langquest-next/core';
 
 interface Lines { subject: string; answered: string; ready: string; date: string; closed: string; open: string }
 
@@ -33,7 +33,7 @@ export interface ContentAnswer { language: string; body: string; step: 'making' 
 /** One answer's subject and text. The day is written as its language writes one. */
 export function contentRequestEmail(a: ContentAnswer, url: string): { subject: string; text: string } {
   const [language, w] = linesOf(a.language);
-  const day = a.dueOn ? new Intl.DateTimeFormat(language, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${a.dueOn}T12:00:00Z`)) : '';
+  const day = a.dueOn ? dateFormatter(language, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${a.dueOn}T12:00:00Z`)) : '';
   const step = a.step === 'ready' ? w.ready : a.step === 'closed' ? w.closed : a.step && day ? w.date.replace('{date}', day) : null;
   return { subject: w.subject, text: [step ?? w.answered, ...(a.body ? ['', a.body] : []), '', w.open, url].join('\n') };
 }
