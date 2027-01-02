@@ -9,8 +9,8 @@ import { commands, derivePassage } from '@langquest-next/core';
 import type { SyncClient } from '@langquest-next/sync';
 import { setupBlobs } from './blob-upload';
 import {
-  expectAccountSent, languageAs, languageLoaded, newAccount, noteAs, openHistory, outboxRows, quietDevice, quietDevServer,
-  reportAs, serverBlocks, setBlocked, toTabs
+  catalog, expectAccountSent, languageAs, languageLoaded, newAccount, noteAs, openHistory, outboxRows, quietDevice, quietDevServer,
+  reportAs, say, serverBlocks, setBlocked, toTabs
 } from './account-helpers';
 import { send, signIn, type UiWorld } from './fixture';
 import { headerTitle } from './nav-helpers';
@@ -799,6 +799,22 @@ test('MOD-023 Reports need a connection to read and to act on', async ({ page })
   await closeSheet(page).click().catch(() => undefined);
   await expect(row(page, 'A note was reported')).toBeVisible();
   // Steps 1 and 2 need the projection worker's notification on this device: checked by hand (see the spec).
+});
+
+test('MOD-020 In Chinese, the question before removing has no gap between its sentences', async ({ page }) => {
+  const w = world();
+  const zh = catalog('zh-Hans');
+  const noteId = await noteAs(w, 'TREV', 'P-BT', 'MOD-020 disposable note, in Chinese');
+  await reportAs(w, 'REV', { kind: 'note', id: noteId, profileId: w.accounts.TREV.id, unitId: w.passages['P-BT'].unitId }, 'spam');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'zh-Hans'));
+  await openAs(page, w, 'ADMIN');
+  await tab(page, 'work').click();
+  await button(page, new RegExp(`^${say(zh, 'work.bell.label')}`)).click();
+  await row(page, say(zh, 'moderation.things.note.reported')).click();
+  await button(page, say(zh, 'moderation.removeFromRecord')).click();
+  // Both sentences are one text: the full stop's own width is the gap (LAN-702).
+  await expect(text(page, say(zh, 'moderation.remove.sub') + say(zh, 'moderation.remove.body'))).toBeVisible();
+  await button(page, say(zh, 'common.cancel')).click();
 });
 
 /** A short WAV uploaded where the app keeps the language's files, for a version made through the server. */

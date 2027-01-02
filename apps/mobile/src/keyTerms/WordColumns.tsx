@@ -25,7 +25,7 @@ import type { Ctx } from '../shell/ctx';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, wholeSentences } from '../i18n/format';
 import { APP_CONTENT_LANGUAGES, readerLanguage } from '../reference/languages';
 import { indexesFor } from '../sync/indexes';
 import { Card, Chip, ChipWrap, EmptyState, Field, GhostBtn, Header, Ico, PrimaryBtn, Row, Group, Screen, SearchField, Sheet, ShowMore, SmallBtn } from '../ui/kit';
@@ -241,7 +241,7 @@ function WordPill(props: { word: ColumnWord; on: boolean; status: boolean; onPre
   const { word } = props;
   const marks = props.marks ?? 0;
   const rows = props.rows ?? 0;
-  const help = [t('wordColumns.openHelp'), marks ? t('keyTerms.marks.countHelp') : '', rows > 1 ? t('wordColumns.inRowsHelp') : ''].filter(Boolean).join(' ');
+  const help = wholeSentences(t('wordColumns.openHelp'), marks ? t('keyTerms.marks.countHelp') : '', rows > 1 ? t('wordColumns.inRowsHelp') : '');
   const spot = useHelpSpot(nameOf(word), help, props.onPress);
   const mark = props.status && word.status === 'preferred' ? 'star' : props.status && word.status === 'doNotUse' ? 'block' : null;
   const markLabel = mark === 'star' ? t('keyWordFields.status.preferred') : mark ? t('keyWordFields.status.doNotUse') : '';

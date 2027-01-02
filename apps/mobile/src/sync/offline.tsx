@@ -23,7 +23,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
 import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
-import { noMaterial, sentences, withStudy, type KeptOffline } from './offlineText';
+import { noMaterial, withStudy, type KeptOffline } from './offlineText';
 import { useKeptCountOf } from './useKeptOffline';
 import { fillBanner, groupButtonSize, groupSpoken, keepConfirm, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
 import { useReferenceOf } from './useOfflineSummary';
@@ -38,7 +38,7 @@ import { useServerDownload } from './useBookDownload';
 import type { ServerDownloadView } from './useBookDownload.native';
 import type { WaitReason } from './bookDownloadModel';
 import { choiceOfUnit, NO_CHOICE, type ContentChoice, type ContentTypeId } from '@langquest-next/core';
-import { formatBytes, formatPercent } from '../i18n/format';
+import { formatBytes, formatPercent, wholeSentences } from '../i18n/format';
 import { shareOfRoom } from '../study/keptVideosModel';
 import { useRoom } from './useRoom';
 import { ContentRows } from '../study/ContentRows';
@@ -659,7 +659,7 @@ export function FillBanner(props: { ctx: Ctx }) {
   const offline = isOffline(props.ctx.language.online);
   const count = t('offline.fill.count', { filled: shown.filled, total: shown.total });
   const title = t(shown.done ? 'offline.onDevice' : 'offline.fill.title');
-  const body = shown.done ? count : sentences(count, !offline ? t('offline.stayConnected') : OFFERS_OFFLINE ? t('offline.connectToFinish') : t('offline.connectToFinishWeb'));
+  const body = shown.done ? count : wholeSentences(count, !offline ? t('offline.stayConnected') : OFFERS_OFFLINE ? t('offline.connectToFinish') : t('offline.connectToFinishWeb'));
   return (
     <View onLayout={(e) => { if (!shown.done) setHeight(e.nativeEvent.layout.height); }} style={{ minHeight: shown.done ? height : 0 }}>
       <Card style={{ flexGrow: 1 }} accessibilityLabel={t('shell.a11y.labelDetail', { label: title, detail: body })}>
@@ -692,7 +692,7 @@ export function PassageNotHere(props: { ctx: Ctx; unitId: string }) {
   ].filter((f): f is string => !!f);
   return (
     <Screen header={<Header title={title} onBack={ctx.back} />}>
-      <Card accessibilityLabel={t('shell.a11y.labelDetail', { label: title, detail: facts.join(' ') })}>
+      <Card accessibilityLabel={t('shell.a11y.labelDetail', { label: title, detail: wholeSentences(...facts) })}>
         {facts.map((f) => <Text key={f} style={txt.body}>{f}</Text>)}
       </Card>
       <Card>

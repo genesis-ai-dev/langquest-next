@@ -30,7 +30,7 @@ import { Bell } from '../work/home';
 import { meSyncLine } from '../account/meModel';
 import { updateTarget } from '../work/homeModel';
 import { t } from '../i18n';
-import { formatAgo, formatDayTime, formatNumber, formatShortDate } from '../i18n/format';
+import { formatAgo, formatDayTime, formatNumber, formatShortDate, wholeSentences } from '../i18n/format';
 import { useOnlyHereNote } from '../nearby/useOnlyHereNote';
 import { useBackupTrouble } from '../backup/useBackupTrouble';
 import { OFFERS_OFFLINE, syncTitle } from '../sync/offersOffline';
@@ -817,19 +817,19 @@ export function SignOutConfirm(ctx: Ctx) {
   const askHelper = needsHelp && !LOCKS_ON_SIGN_OUT;
   // Two whole sentences side by side where both apply.
   const reason = handsOver
-    ? [t('account.signOut.handsOver', { things }), ...(askHelper ? [helpLine] : [])].join(' ')
+    ? wholeSentences(t('account.signOut.handsOver', { things }), askHelper && helpLine)
     : blocked
       ? online === false ? t('account.signOut.blockedOffline', { things }) : t('account.signOut.blocked', { things })
       : refused
         ? t('account.signOut.refused')
         : askHelper
-          ? `${helpLine} ${t('account.signOut.setPasswordFirst')}`
+          ? wholeSentences(helpLine, t('account.signOut.setPasswordFirst'))
           : FORGETS_ON_SIGN_OUT
             ? t('account.signOut.forgets')
             : online === false && !LOCKS_ON_SIGN_OUT ? '' : t('account.signOut.anytime');
   // A browser needs the server to let you back in, so offline it says so; a phone has the lock.
   const why = finishing ? t('account.me.local.finishing')
-    : !blocked && online === false && !LOCKS_ON_SIGN_OUT ? [reason, t('account.signOut.offlineBackIn')].filter(Boolean).join(' ') : reason;
+    : !blocked && online === false && !LOCKS_ON_SIGN_OUT ? wholeSentences(reason, t('account.signOut.offlineBackIn')) : reason;
   if (choosing === 'picture') {
     return (
       <Screen header={<HelpTop />} bodyStyle={styles.centered}

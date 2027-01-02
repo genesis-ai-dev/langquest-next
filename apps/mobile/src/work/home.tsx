@@ -8,7 +8,7 @@ import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, wholeSentences } from '../i18n/format';
 import { HelpInfo, Ico, PrimaryBtn, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, onColor, radius, space, target, type as T } from '../ui/theme';
@@ -24,7 +24,7 @@ export function Bell(props: { count: number; stale?: boolean; onPress: () => voi
   const shape = badgeShape(props.count, props.stale === true);
   const label = props.count ? t('work.bell.labelNew', { count: props.count }) : t('work.bell.label');
   // The number on it says how many are new (rule 3).
-  const spot = useHelpSpot(t('work.bell.label'), props.count > 0 ? `${t('work.bell.help')} ${t('work.bell.countHelp')}` : t('work.bell.help'), props.onPress);
+  const spot = useHelpSpot(t('work.bell.label'), props.count > 0 ? wholeSentences(t('work.bell.help'), t('work.bell.countHelp')) : t('work.bell.help'), props.onPress);
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => [styles.bell, pressed && styles.pressed]}>

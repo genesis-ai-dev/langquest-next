@@ -3131,7 +3131,7 @@
       "waitFor_other": "尝试次数太多。请 {{count, number}} 分钟后再试，或扫描团队成员给你的登录码。",
       "notMe": "不是我的图片",
       "notMeHelp": "回到图片。",
-      "pictureHelp": "在这部手机上退出过登录？ 点你的图片，然后画出你的图案。不需要网络。"
+      "pictureHelp": "在这部手机上退出过登录？点你的图片，然后画出你的图案。不需要网络。"
     },
     "forgot": {
       "title": "忘记密码",
@@ -4375,7 +4375,7 @@
       "notSavedCode": "未保存。出了点问题（代码 {{code}}）。",
       "dismissLabel": "{{message}}关闭",
       "close": "关闭消息",
-      "goesWhenConnected": "{{message}} 本设备联网后你的团队才会收到。"
+      "goesWhenConnected": "{{message}}本设备联网后你的团队才会收到。"
     },
     "nav": {
       "cannotOpenHere": "这里无法打开它。",
@@ -4578,7 +4578,7 @@
       "refused": "带警告的红色云：服务器拒绝了某些内容。点按查看是什么，以及该怎么做。",
       "tooOld": "琥珀色带向下箭头的云：这个应用版本太旧，无法下载团队的更改。点按即可更新。",
       "withWaiting": "{{standing}}数字表示有多少项等待上传。",
-      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待上传的内容。",
+      "withReceiving": "{{standing}}文件下载到此设备时，圆环会转动。没有等待上传的内容。",
       "lowStorage": "琥珀色标记：本设备的空间快用完了。点按可查看占用空间的内容。"
     },
     "stock": {

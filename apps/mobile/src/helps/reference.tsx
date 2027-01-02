@@ -14,7 +14,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatNumber, joinAnd } from '../i18n/format';
+import { formatNumber, joinAnd, wholeSentences } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { Opened, RevealScroll } from '../ui/RevealScroll';
 import { Field, Group, Ico, LinkBtn, PrimaryBtn, Row, SectionLabel, Sheet, ShowMore } from '../ui/kit';
@@ -294,13 +294,13 @@ function Verse(props: {
   const r = props.row;
   const verse = r.key.includes(':') ? r.key.slice(r.key.indexOf(':') + 1) : r.key;
   // What it does, then what its marks mean: underlined key words, a tick on one tied to the draft, the count of notes.
-  const detail = [
+  const detail = wholeSentences(
     props.timed ? t('reference.bible.verseHelpTimed') : t('reference.bible.verseHelp'),
     props.terms === 'open' ? t('reference.bible.verseTermsHelp') : props.terms === 'marked' ? t('reference.bible.verseTermsMarkedHelp') : null,
     props.tied ? t('reference.bible.verseTiedHelp') : null,
     props.ours ? t('reference.bible.verseOursHelp') : null,
     props.notes ? t('reference.bible.verseNotesHelp') : null
-  ].filter(Boolean).join(' ');
+  );
   const spot = useHelpSpot(t('reference.bible.verse', { verse }), detail, props.onPress);
   return (
     <>

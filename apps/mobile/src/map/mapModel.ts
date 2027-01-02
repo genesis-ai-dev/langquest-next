@@ -11,7 +11,7 @@ import {
 import { flowName } from '../flows/kindsModel';
 import { deriveKinds, stepName } from '../i18n/coreText';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, wholeSentences } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { languageFigures, oldestAsOf } from '../org/orgFigures';
 import { filterByCluster, type ClusterFilter } from '../clusters/model';
@@ -513,10 +513,10 @@ export function tileLabel(c: ChapterTile, changed: boolean): string {
 /** What help mode says a chapter tile does, and what the marks on it mean. */
 export function tileHelp(c: ChapterTile, changed: boolean): string {
   const parts = c.list.length;
-  return [
+  return wholeSentences(
     parts > 1 ? t('map.tile.pickHelp', { count: parts }) : parts === 1 ? t('map.tile.openHelp') : t('map.tile.noneHelp'),
     parts ? t('map.tile.marksHelp') : null,
     changed ? t('map.marks.changedHelp') : null,
     c.matches ? null : t('map.tile.outsideHelp')
-  ].filter(Boolean).join(' ');
+  );
 }

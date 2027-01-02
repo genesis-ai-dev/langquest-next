@@ -36,6 +36,24 @@ export function formatPercent(percent: number): string {
   return numberFormat({ style: 'percent', maximumFractionDigits: Number.isInteger(percent) ? 0 : 1 }).format(percent / 100);
 }
 
+/** A Chinese text that ends with its own mark, whose width already holds the gap. */
+const ENDS_FULL_WIDTH = /(?:[。！？；：，）]|[\u4e00-\u9fff]…+)[”’]?$/;
+
+/** What stands between a text and the words after it. */
+function gapAfter(text: string): '' | ' ' {
+  return ENDS_FULL_WIDTH.test(text) ? '' : ' ';
+}
+
+/**
+ * Whole sentences one after another, each with its own stop: a space between
+ * them, and none after a full-width Chinese mark ("移除。需要联网。"). Empty
+ * ones are left out. Never `${t(…)} ${t(…)}` or `{t(…)} {t(…)}`: Chinese then
+ * shows a gap.
+ */
+export function wholeSentences(...parts: (string | false | null | undefined)[]): string {
+  return parts.filter((p): p is string => !!p).reduce((text, next) => (text ? text + gapAfter(text) + next : next), '');
+}
+
 type DateLike = Date | number | string;
 const asDate = (d: DateLike) => (d instanceof Date ? d : new Date(d));
 

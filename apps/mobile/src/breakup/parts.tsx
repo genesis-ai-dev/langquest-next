@@ -14,7 +14,7 @@ import { t } from '../i18n';
 import { Chip, GhostBtn, HelpInfo, Ico, PrimaryBtn, Sheet, CheckRow, ChoiceCard, Pills } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { alsoUsedLine } from './templateNames';
-import { joinAnd } from '../i18n/format';
+import { joinAnd, wholeSentences } from '../i18n/format';
 import type { BookChangeSheet } from './useBookChange';
 import { C, radius, space, TINT } from '../ui/theme';
 import {
@@ -71,8 +71,8 @@ export function WayCard(props: {
   const goes = doc?.format === 'template@2' ? doc.goesWith?.pattern : undefined;
   // Picking it, and what its bar of pieces means (rule 3), where the bar shows a book cut up.
   const barBook = row.later && !props.oneBook ? null : props.oneBook ?? SAMPLE_BOOK;
-  const help = [t('breakup.way.pickHelp'),
-    barBook && doc && piecesOf(doc, barBook, props.v11n).length > 0 ? t('breakup.way.barHelp', { book: bookNameOf(barBook) }) : null].filter(Boolean).join(' ');
+  const help = wholeSentences(t('breakup.way.pickHelp'),
+    barBook && doc && piecesOf(doc, barBook, props.v11n).length > 0 ? t('breakup.way.barHelp', { book: bookNameOf(barBook) }) : null);
   return (
     <ChoiceCard on={props.on} icon={row.later ? 'clock' : 'book'} title={choiceName(row.choice)} sub={lines.join(' · ')} onPress={props.onPress} help={help}>
       <View style={styles.indent}>

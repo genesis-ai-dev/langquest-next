@@ -21,7 +21,7 @@ import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
-import { formatNumber, formatPercent } from '../i18n/format';
+import { formatNumber, formatPercent, wholeSentences } from '../i18n/format';
 import { DownloadKey, FillBanner, GroupDownloadButton, GroupOfflineBar, GroupStatusLine } from '../sync/offline';
 import { OFFERS_OFFLINE } from '../sync/offersOffline';
 import { useBookOffline } from '../sync/useGroupOffline';
@@ -128,11 +128,11 @@ function FunnelRows(props: { progress: LanguageProgress; stepNames?: string[] })
 
 /** What a language's card says in help mode beyond its name (which says it opens): what its marks, bar and clock mean (rule 3). */
 function languageHelp(here: boolean, progress: LanguageProgress | null): string {
-  return [
+  return wholeSentences(
     here ? null : t('map.status.languageAwayHelp'),
     progress ? t('map.status.funnelHelp') : null,
     progress && progress.waiting > 0 ? t('map.status.clockHelp', { count: progress.waiting }) : null
-  ].filter(Boolean).join(' ');
+  );
 }
 
 export function StatusHome(ctx: Ctx) {

@@ -14,6 +14,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 import { Ico, SmallBtn, type IconName } from '../ui/kit';
 import { Opened } from '../ui/RevealScroll';
 import { txt } from '../ui/textStyles';
@@ -270,11 +271,11 @@ export function SectionView(props: {
   const inline = <Inline text={sec.text} resolve={props.resolve} onOpen={props.onOpen} />;
   // What a tap does, then what its marks mean: underlined words that open, and the count of its notes.
   const marked = links.length > 0 || props.notes.length > 0;
-  const detail = [
+  const detail = wholeSentences(
     props.canContribute ? (question ? t('study.guide.help.tapToAnswer') : t('study.guide.help.tapToNote')) : null,
     links.length ? t('study.guide.help.links') : null,
     props.notes.length && !props.selected ? t('study.guide.help.noteCount') : null
-  ].filter(Boolean).join(' ');
+  );
   const select = useHelpSpot(question ? t('study.guide.help.question') : t('study.guide.help.part'), detail || undefined,
     props.canContribute ? (question ? props.onAdd : props.onSelect) : marked ? NOTHING : undefined);
   const on = props.selected && !question;

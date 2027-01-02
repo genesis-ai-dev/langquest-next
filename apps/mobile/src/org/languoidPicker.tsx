@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 import { HelpRow } from '../helpMode/helpBadge';
 import { Banner, Group, LinkBtn, Row, SectionLabel, SmallBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
@@ -66,7 +67,7 @@ export function LanguoidPicker(props: {
   if (search.status === 'none') {
     return (
       <View style={{ gap: space.xs }}>
-        <Text style={txt.smMuted}>{`${props.noMatch ?? t('languoid.picker.noMatch')} ${props.unlisted}`}</Text>
+        <Text style={txt.smMuted}>{wholeSentences(props.noMatch ?? t('languoid.picker.noMatch'), props.unlisted)}</Text>
         {ask}
       </View>
     );

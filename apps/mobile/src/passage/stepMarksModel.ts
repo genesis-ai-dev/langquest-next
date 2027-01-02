@@ -5,6 +5,7 @@
 // Pure, from a passage's line.
 import { isCompleteState, type KindState, type PassageGlance } from '@langquest-next/core';
 import { t } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 import { stepBehind } from './pathCountModel';
 
 /** `partly`: some of the step's checks are done, not all. */
@@ -62,9 +63,9 @@ export function markHelp(state: KindState): string {
 export function stepMarksHelp(s: Pick<PassageGlance, 'steps' | 'next'>): string {
   const marks = stepMarks(s);
   const shown = [...new Set(marks.map((m) => m.state))];
-  return [
+  return wholeSentences(
     t('map.marks.stepsHelp'),
     ...shown.map((state) => (state === 'partly' ? t('map.marks.partlyHelp') : markHelp(state))),
     marks.some((m) => m.checkpoint) ? t('map.marks.mustPassHelp') : null
-  ].filter(Boolean).join(' ');
+  );
 }

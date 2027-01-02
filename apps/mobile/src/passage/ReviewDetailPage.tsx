@@ -7,6 +7,7 @@ import { useHardwareBack } from '../ui/useHardwareBack';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { t, Trans } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 import { Badge, Card, Disclosure, Field, GhostBtn, Group, Header, Ico, LinkBtn, PrimaryBtn, Row, Screen } from '../ui/kit';
 import { kindIcon } from '../ui/kindIcon';
 import { txt } from '../ui/textStyles';
@@ -184,7 +185,7 @@ export function ReviewDetailPage({ ctx }: { ctx: Ctx }) {
       </View>
       {makes ? (
         <Text style={[txt.xs, { paddingHorizontal: space.xs }]}>
-          {[t('passage.review.newContent'), checkedBy ? t('passage.review.comparedBy', { kind: checkedBy }) : ''].filter(Boolean).join(' ')}
+          {wholeSentences(t('passage.review.newContent'), checkedBy ? t('passage.review.comparedBy', { kind: checkedBy }) : '')}
         </Text>
       ) : null}
       {makes && artifacts ? <Authored ctx={ctx} by={review.by}>{artifacts}</Authored> : null}

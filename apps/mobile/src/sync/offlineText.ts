@@ -1,5 +1,6 @@
 // What is kept on this phone, and how it is said (sync/offline.tsx).
 import type { UnitOffline } from '@langquest-next/core';
+import { wholeSentences } from '../i18n/format';
 import { noStudyCounts, studyCounts, studyKnown, studyRevision, type StudyTypeCounts } from '../study/studyFiles';
 import { bibleTextCounts, bibleTextKnown, bibleTextRevision } from './bibleTextCounts';
 import { referenceCounts, referenceKnown, referenceRevision } from './referenceCounts';
@@ -118,6 +119,4 @@ export function referenceStanding(unitId: string): string {
 }
 
 /** Whole sentences, one after another. */
-export function sentences(...parts: (string | false | null | undefined)[]): string {
-  return parts.filter(Boolean).join(' ');
-}
+export const sentences = wholeSentences;

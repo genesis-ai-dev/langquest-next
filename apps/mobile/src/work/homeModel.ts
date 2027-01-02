@@ -2,6 +2,7 @@
 // ADR-039, SIMPLE-1). Pure, so the rules are tested without a screen.
 import type { Highlight } from '@langquest-next/core';
 import { t } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 
 // ---- getting a language ready -------------------------------------------------------
 
@@ -179,7 +180,7 @@ export function elsewhereCounts(
  */
 export function divideSub(o: { wayName: string | null; book: string; waiting: number; bookByBook: boolean }): string {
   const why = o.wayName && !o.bookByBook ? t('work.divide.leftOut', { way: o.wayName, book: o.book }) : null;
-  return !why ? t('work.divide.waiting', { count: o.waiting }) : o.waiting > 1 ? `${why} ${t('work.divide.more', { count: o.waiting - 1 })}` : why;
+  return !why ? t('work.divide.waiting', { count: o.waiting }) : o.waiting > 1 ? wholeSentences(why, t('work.divide.more', { count: o.waiting - 1 })) : why;
 }
 
 /**

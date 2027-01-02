@@ -1,12 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import i18next from 'i18next';
 import { addCatalog, currentLanguage, showLanguage, t } from '../src/i18n';
 import { elide } from '../src/i18n/elision';
-import { formatClock, formatDay, formatNumber, joinAnd, nameInSentence } from '../src/i18n/format';
+import { formatClock, formatDay, formatNumber, joinAnd, nameInSentence, wholeSentences } from '../src/i18n/format';
 import { lowerOwnWords } from '../src/i18n/ownWords';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
 import { appFiles, findModuleScopeT, findUiText, keysNamed } from './uiText';
+import { leftOutLine } from '../src/backup/backupModel';
+import { goesWhenConnected } from '../src/passage/recordModel';
+import { groupSpoken, type GroupLook } from '../src/sync/offlineModel';
+import { installBlock } from '../src/sync/syncScreenModel';
+import { savedToast } from '../src/templates/model';
+import { divideSub } from '../src/work/homeModel';
 import { mergeWords } from '../scripts/mergeWords.cjs';
 
 // The app's words (LAN-42, decisions.md 81): none written into the code,
@@ -532,5 +539,55 @@ describe('an Arabic line that starts with a name', () => {
       const line = ar.get(key)!.replace('{{org}}', 'Kabwa Team');
       expect(firstStrong(line), key).toMatch(/[\u0590-\u08ff\u200f]/);
     }
+  });
+});
+
+describe('two sentences one after another', () => {
+  // Why: a full-width Chinese mark holds its own gap, so a space after it shows as a hole in the line (LAN-702).
+  const GAP = /[。！？；：，）] /;
+  const inChinese = <T>(read: () => T): T => {
+    for (const dir of [DIR, NEARBY_DIR, BACKUP_DIR]) for (const [key, value] of Object.entries(catalog('zh-Hans', dir))) i18next.addResourceBundle('zh-Hans', 'translation', { [key]: value }, true, true);
+    showLanguage('zh-Hans');
+    try { return read(); } finally { showLanguage('en'); }
+  };
+  const removing = () => wholeSentences(t('moderation.remove.sub'), t('moderation.remove.body'));
+
+  it('have no space between them in Chinese, and one in English', () => {
+    expect(inChinese(removing)).toBe('机构中的所有人都将不再在记录中看到它。用于违反使用条款的内容。移除后会重新计算经段的状态。需要联网。');
+    expect(removing()).toMatch(/^It leaves the record for everyone in the organization\. Use this for/);
+    expect(wholeSentences('正在计算大小……', '请保持联网。')).toBe('正在计算大小……请保持联网。');
+    expect(wholeSentences('Checking…', null, '', false, 'Stay connected.')).toBe('Checking… Stay connected.');
+  });
+
+  it('have none where the app joins them for a person', () => {
+    const look = { title: '正在检查。', sub: '请保持联网。' } as GroupLook;
+    const lines = inChinese(() => ({
+      publishedOffline: goesWhenConnected(t('translate.versionPublished', { n: 2 }), true),
+      cloudReceiving: t('help.sync.withReceiving', { standing: t('help.sync.live') }),
+      cloudWaiting: t('help.sync.withWaiting', { standing: t('help.sync.live') }),
+      installFile: installBlock('ready', false, false).body,
+      installNewer: installBlock('ready', true, false, true).body,
+      templateSaved: savedToast({ isNew: false, name: 'x', n: 2, users: ['y'] }),
+      divide: divideSub({ wayName: 'x', book: 'y', waiting: 3, bookByBook: false }),
+      backupLeftOut: leftOutLine({ count: 2, why: 'no-room' }),
+      spoken: groupSpoken(look)
+    }));
+    for (const [where, line] of Object.entries(lines)) {
+      expect(line, where).toMatch(/。./);
+      expect(line, where).not.toMatch(GAP);
+    }
+  });
+
+  it('have none inside a line of a Chinese catalog, nor after a sentence the line is given', () => {
+    const gaps = [DIR, DISGUISE_DIR, NEARBY_DIR, BACKUP_DIR, OWN_CONTENT_DIR].flatMap((dir) => [...leaves(catalog('zh-Hans', dir))]
+      .filter(([, line]) => GAP.test(line) || /\{\{(message|standing)\}\} /.test(line)).map(([key]) => key));
+    expect(gaps).toEqual([]);
+  });
+
+  it('are never joined by a space written into the code', () => {
+    // `${t('a')} ${t('b')}` and {t('a')} {t('b')}: use wholeSentences (src/i18n/format.ts).
+    const joined = appFiles(ROOT).flatMap((path) => readFileSync(path, 'utf8').split('\n')
+      .flatMap((line, i) => (/(?<![\w.])t\('[^`]*\)\} \$?\{(?!\.\.\.)|\} \$?\{t\('/.test(line) ? [`${path.slice(ROOT.length + 1)}:${i + 1}`] : [])));
+    expect(joined).toEqual([]);
   });
 });
