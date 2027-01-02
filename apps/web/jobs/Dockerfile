@@ -12,7 +12,7 @@
 # image that tag named when it was pinned: a tag its publisher moves cannot
 # reach a container that holds the database key. Dependabot (docker, weekly)
 # moves the tag and the digest together.
-FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+FROM node:24.24.0-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 # In five steps, though one would install the same: each step is a layer that
 # goes to Cloudflare's registry by itself. As one layer of 189 MB it met
 # Docker's 30 s limit on the registry's answer, and four builds in a row
