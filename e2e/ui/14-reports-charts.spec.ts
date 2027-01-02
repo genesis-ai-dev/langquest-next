@@ -76,6 +76,35 @@ const chartFaults = (page: Page) => page.evaluate(async () => {
   return words ? out : ['no words in a chart'];
 });
 
+// 1 January 2027 is a Friday: the year's first recordings are in a week that starts in the year before, which the chart left out (LAN-772).
+test('RPT-004 Year to date shows the recordings of 1 January in its chart @wide', async ({ page }) => {
+  const jan1 = Date.parse('2027-01-01T12:00:00Z');
+  const day = (ago: number) => new Date(jan1 - ago * DAY).toISOString().slice(0, 10);
+  await page.route(`**/api/orgs/${world().orgId}/reports*`, async (route) => {
+    const response = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+    const body = await response.json() as OrgReportsResponse;
+    body.rows = body.rows.slice(0, 1);
+    const r = body.rows[0]!.report;
+    // 5 recordings on 31 December and 3 on 1 January, in the week of Monday 28 December.
+    r.activity = Array.from({ length: 53 }, (_, i) => ({ weekStart: day(4 + 7 * (52 - i)), cards: i === 52 ? 8 : 0, versions: 0, reviews: 0, requests: 0 }));
+    r.uploads.daily = Array.from({ length: 35 }, (_, i) => ({ day: day(34 - i), cards: i === 34 ? 3 : i === 33 ? 5 : 0, chapters: 0 }));
+    Object.assign(r.uploads, { cards: 8, lastAt: new Date(jan1).toISOString() });
+    await route.fulfill({ response, json: body });
+  });
+  await openAs(page, world(), 'COORD');
+  await page.clock.setFixedTime(jan1);
+  await tab(page, 'reports').click();
+  await chip(page, 'Field report').click({ timeout: 60_000 });
+  await chip(page, 'Year to date').click();
+  await expect(text(page, '2027 so far')).toBeVisible();
+  const chart = page.getByRole('img', { name: 'Recordings per week: 3', exact: true });
+  await expect(chart).toBeVisible();
+  // One bar stands, as high as the axis: the week of 28 December, the newest.
+  await expect.poll(() => chart.locator('svg rect').evaluateAll((bars) => bars.map((b) => Math.round(b.getBoundingClientRect().height)).filter((h) => h > 0).length)).toBe(1);
+  await expect(chart.locator('svg text', { hasText: 'Dec 28' })).toBeVisible();
+  await expect(text(page, 'No recordings this year.')).toHaveCount(0);
+});
+
 // The room for the axis numbers was fixed, dates came every 64 px however long, and a right-to-left page turned the labels' anchors round (LAN-672).
 for (const { code } of UI_LANGUAGES) {
   test(`RPT-013 In ${code} the words of each chart are whole @wide`, async ({ page }) => {

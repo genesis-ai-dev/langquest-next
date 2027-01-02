@@ -292,6 +292,18 @@ function cardsBetween(r: LanguageReport, from: string, to: string): number {
     .reduce((n, w) => n + w.cards, 0);
 }
 
+/**
+ * Cards per week from a day on, a week for each of `combinedActivity`. The week that holds `from` has the cards
+ * `cardsBetween` counts from that day, so the weeks add up to the field report's `cards` (LAN-772).
+ */
+export function weeklyCardsFrom(rows: LanguageRow[], from: string): { weekStart: string; cards: number }[] {
+  return combinedActivity(rows).map(({ weekStart, cards }) => {
+    if (weekStart >= from) return { weekStart, cards };
+    const weekEnd = isoDay(Date.parse(`${weekStart}T00:00:00Z`) + 6 * DAY_MS);
+    return { weekStart, cards: weekEnd < from ? 0 : rows.reduce((n, row) => n + cardsBetween(row.report, from, weekEnd), 0) };
+  });
+}
+
 export function fieldReport(rows: LanguageRow[], window: ReportWindow, now: number): FieldReport {
   const { from, to, days } = reportWindow(window, now);
   const prevFrom = isoDay(Date.parse(`${from}T00:00:00Z`) - days * DAY_MS);

@@ -2,7 +2,7 @@ import type { LanguageReport } from '../src/reports';
 import {
   activityWindow, alertsFor, attentionCount, combinedActivity, coverageAverage, coverageOn, csvCell, dayPercents, defaultLedgerMonth,
   fieldReport, isSettled, ledgerFor, logByDay, orgTotals, paceGroups, portfolioCounts,
-  sortLanguages, toCsv, watchList, workingScope,
+  sortLanguages, toCsv, watchList, weeklyCardsFrom, workingScope,
   type LanguageRow
 } from '../src/portfolio';
 
@@ -134,6 +134,34 @@ describe('field report', () => {
   it('year to date starts on 1 January and has no comparison', () => {
     const fr = fieldReport([], 'ytd', NOW);
     expect([fr.from, fr.to, fr.previousCards]).toEqual(['2026-01-01', '2026-09-30', null]);
+  });
+  // The chart left out the week that holds 1 January, so the year's first days showed no recordings (LAN-772).
+  it('the weeks of the year add up to its recordings, from 1 January on', () => {
+    const uploads: [day: string, cards: number][] = [['2026-12-22', 7], ['2026-12-31', 5], ['2027-01-01', 3], ['2027-01-05', 2], ['2027-02-04', 4]];
+    // Two languages with the same uploads.
+    const year = (today: string) => {
+      const now = Date.parse(`${today}T12:00:00Z`);
+      const between = (from: string, n: number) => uploads.reduce((k, [day, cards]) => {
+        const after = (Date.parse(day) - Date.parse(from)) / DAY;
+        return day <= today && after >= 0 && after < n ? k + cards : k;
+      }, 0);
+      const monday = Date.parse(today) - ((new Date(today).getUTCDay() + 6) % 7) * DAY;
+      const activity = Array.from({ length: 53 }, (_, i) => new Date(monday - (52 - i) * 7 * DAY).toISOString().slice(0, 10))
+        .map((weekStart) => ({ weekStart, cards: between(weekStart, 7), versions: 0, reviews: 0, requests: 0 }));
+      const first = new Date(Date.parse(today) - 34 * DAY).toISOString().slice(0, 10);
+      const daily = days(first, 35, (i) => between(new Date(Date.parse(first) + i * DAY).toISOString().slice(0, 10), 1));
+      const rows = ['Dinka', 'Nuer'].map((name) => row(report({ name, activity, uploads: { ...uploadedDaysAgo(0), daily } })));
+      const fr = fieldReport(rows, 'ytd', now);
+      const weeks = weeklyCardsFrom(rows, fr.from);
+      expect(weeks.map((w) => w.weekStart)).toEqual(activity.map((w) => w.weekStart));
+      expect(weeks.reduce((n, w) => n + w.cards, 0)).toBe(fr.cards);
+      return weeks.filter((w) => w.cards).map((w) => [w.weekStart, w.cards]);
+    };
+    expect(year('2026-12-31').slice(-2)).toEqual([['2026-12-21', 14], ['2026-12-28', 10]]);
+    expect(year('2027-01-01')).toEqual([['2026-12-28', 6]]);
+    expect(year('2027-02-04')).toEqual([['2026-12-28', 6], ['2027-01-04', 4], ['2027-02-01', 8]]);
+    // From 5 February the daily counts start after 1 January: that week counts whole, in the chart as in the total.
+    expect(year('2027-02-05')).toEqual([['2026-12-28', 16], ['2027-01-04', 4], ['2027-02-01', 8]]);
   });
 });
 
