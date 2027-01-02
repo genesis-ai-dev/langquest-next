@@ -549,7 +549,8 @@ before you change the order.
 - W comes from the job `truth` of `tutorial-review.yml`
   (`scripts/tutorial-truth.mjs`), in each of its runs, 10 films at a time: Claude
   sees 16 stills of the film on YouTube and 16 of the newest film. It hears
-  no voice. `ops.tutorial_truth` keeps each answer with its reason. A 3 holds
+  no voice. The script installs ffmpeg itself, only when a film waits.
+  `ops.tutorial_truth` keeps each answer with its reason. A 3 holds
   until the film is replaced; a 1 or a 0 is looked at again when a newer film
   comes in. When the question to
   Claude changes, a migration gives `ops.tutorial_truth_from()` a new time:

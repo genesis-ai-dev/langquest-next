@@ -102,10 +102,33 @@ async function planFull() {
   return !!fullOf(reading);
 }
 
+/**
+ * Installs ffmpeg when the machine has none; false when 3 tries of 5 minutes were not enough. Only once films wait:
+ * on some days its 66 MB take more than 9 minutes, and about half the runs have nothing to compare (LAN-591).
+ */
+function installFfmpeg() {
+  const install = 'command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg)';
+  for (let n = 1; n <= 3; n += 1) {
+    try {
+      // Without the Claude plan's token, which this step holds. What one try downloaded stays for the next.
+      execFileSync('timeout', ['300', 'bash', '-c', install], { stdio: 'inherit', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
+      return true;
+    } catch {
+      console.log(`::warning::Installing ffmpeg failed, or did not finish within 5 minutes (try ${n} of 3).`);
+    }
+  }
+  return false;
+}
+
 async function run() {
   const pairs = await call('GET');
   if (!pairs.length) return console.log('nothing to compare');
   if (await planFull()) return console.log(`the Claude plan is full: ${pairs.length} wait for the next run`);
+  if (!installFfmpeg()) {
+    console.log(`::error title=Tutorial comparison::ffmpeg did not install: ${pairs.length} wait for the next run`);
+    process.exitCode = 1;
+    return;
+  }
   const runUrl = `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
   let kept = 0, none = 0;
   const one = async (pair) => {
