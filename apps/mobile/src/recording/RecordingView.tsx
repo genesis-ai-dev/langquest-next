@@ -21,6 +21,7 @@ import { HelpInfo, Ico, IconBtn } from '../ui/kit';
 import { C, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
 import type { useRecorder } from './useRecorder';
 import { loopStatus, type LoopNoun, type LoopPhase } from './splitModel';
+import { totalMs } from './model';
 import { mmss } from './workspaceModel';
 import { LiveParts } from './LiveParts';
 import { MicRefused } from './micRefused';
@@ -86,11 +87,11 @@ export function RecordingView(props: {
   const session = rec.session;
   useEffect(() => { session?.setFirst(props.partNumber); }, [session, props.partNumber]);
   // Throwing a session away asks first, with what it holds; one with nothing kept just goes.
-  const [asking, setAsking] = useState<{ count: number; ms: number } | null>(null);
+  const [asking, setAsking] = useState<{ count: number; ms: number | undefined } | null>(null);
   const discard = () => {
     const kept = session ? liveKept(session.snapshot()) : [];
     if (kept.length === 0) { props.onDiscard(); return; }
-    setAsking({ count: kept.length, ms: kept.reduce((n, k) => n + (k.toMs - k.fromMs), 0) });
+    setAsking({ count: kept.length, ms: totalMs(kept.map((k) => k.toMs - k.fromMs)) });
     void props.onStop();
   };
   const resume = useHelpSpot(t('recording.resumeNow'), t('recording.vad.resumeHelp'), listening ? props.onResume : undefined);

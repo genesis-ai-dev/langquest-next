@@ -221,7 +221,7 @@ export interface Clip {
   /** Seconds into the whole recording, and its length (0 when unknown). */
   elapsed: number;
   total: number;
-  /** Each card's length in seconds (0 while unknown). */
+  /** Each card's length in seconds as the record has it, which every screen shows; its file's where the record has none (0 while unknown). */
   lengths: number[];
   toggle: () => void;
   /**
@@ -328,7 +328,8 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
   }, [signature, owner]);
 
   const count = uriProp ? 1 : hashes.length;
-  const lengths = uriProp ? [clipLength] : cardSeconds(language, hashes);
+  const recorded = uriProp ? [clipLength] : cardSeconds(language, hashes);
+  const lengths = [...recorded];
   // The clip playing knows its own length once loaded; the others come from the record.
   if (!uriProp && clipLength > 0 && index < lengths.length) lengths[index] = clipLength;
   const total = lengths.reduce((a, b) => a + b, 0);
@@ -478,7 +479,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
   }
 
   return {
-    playing: pb.playing, loading: pb.playing && !pb.sounding, available, error: pb.error, elapsed, total, lengths,
+    playing: pb.playing, loading: pb.playing && !pb.sounding, available, error: pb.error, elapsed, total, lengths: recorded.map((l, i) => l || lengths[i]!),
     toggle: () => void toggle(), playWaited: (w) => void toggle(w), stop: pb.halt, seekTo: (s) => void seekTo(s), back10: () => void seekTo(elapsed - 10),
     skip: (s) => void skip(s)
   };

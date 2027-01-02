@@ -21,7 +21,7 @@ import { C, radius, space, TINT, type as T } from '../ui/theme';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { a11yState } from '../ui/a11yModel';
 import { usePanResponder } from '../ui/usePanResponder';
-import { clock, lengthClock, UNKNOWN_LENGTH } from './clipTime';
+import { elapsedClock, lengthClock, UNKNOWN_LENGTH } from './clipTime';
 import { useClip } from './useClip';
 
 /** The timeline's press while help is on: it explains itself; it is moved by tapping and dragging when help is off. */
@@ -52,8 +52,9 @@ export function ClipPlayer(props: {
   });
   const { playing, available, elapsed, total } = clip;
   const totalText = lengthClock(clip.lengths);
+  const atText = elapsedClock(elapsed, clip.lengths);
   // Where it is, said for a screen reader: with the whole length once it is known.
-  const position = totalText ? t('recording.player.position', { at: clock(elapsed), total: totalText }) : clock(elapsed);
+  const position = totalText ? t('recording.player.position', { at: atText, total: totalText }) : atText;
 
   const back10 = useHelpSpot(t('common.backTenSeconds'), t('recording.player.back10Help'), clip.back10);
   const note = useHelpSpot(t('recording.player.note'), t('recording.player.noteHelp'), props.onNote ? () => { clip.stop(); props.onNote?.(elapsed); } : undefined);
@@ -131,7 +132,7 @@ export function ClipPlayer(props: {
       </View>
       {/* The times under the bar's two ends, so the buttons between have room for their words in every language. */}
       <View style={styles.times}>
-        <Text style={txt.xs}>{clock(elapsed)}</Text>
+        <Text style={txt.xs}>{atText}</Text>
         <Text style={txt.xs}>{totalText ?? UNKNOWN_LENGTH}</Text>
       </View>
       <View style={styles.controls}>
