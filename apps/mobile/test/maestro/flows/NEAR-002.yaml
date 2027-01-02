@@ -24,11 +24,12 @@ tags:
 - extendedWaitUntil:
     visible: ".*passages on this device.*"
     timeout: 300000
+# The page's last row here, so to the page's foot and not centred (LAN-744).
 - scrollUntilVisible:
     element:
       id: "sync-ready"
     direction: DOWN
-    centerElement: true
+- scroll
 - assertNotVisible:
     id: "header-nearby"
 - assertNotVisible:
