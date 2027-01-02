@@ -3,8 +3,9 @@
 // app language on an English phone it would sit at the left; the base
 // writing direction puts it where Arabic readers start (decision 81). Every
 // screen imports Text from here (apps/mobile/test/i18n.test.ts holds them to it).
+import { createContext, useContext } from 'react';
 import { Platform, StyleSheet, Text as NativeText, type TextInstance, type TextProps, type TextStyle } from 'react-native';
-import { factParts, isRtl, type FactPart } from '../i18n';
+import { factParts, hasRtl, isRtl, type FactPart } from '../i18n';
 
 /**
  * Arabic, Hindi, Nepali and Bengali join the letters of a word by a line, and
@@ -17,10 +18,40 @@ export function Text(props: TextProps & { ref?: React.Ref<TextInstance> }) {
   const joined = /[\u0600-\u0a7f]/.test(String(props.children)) && { letterSpacing: 0 };
   if (Platform.OS === 'android') return <NativeText {...props} style={[androidWeight(props.style), joined]} />;
   if (Platform.OS === 'web') {
-    const parts = isRtl() && factParts(props.children);
-    return <NativeText {...props} style={[props.style, joined]} {...(parts && { dir: 'rtl', children: parts.map(webPart) })} />;
+    const Web = isRtl() ? RtlWebText : NativeText;
+    return <Web {...props} style={[props.style, joined]} />;
   }
   return <NativeText {...props} style={[isRtl() && { writingDirection: 'rtl' }, props.style, joined]} />;
+}
+
+/** Whether this text is a piece of another text, which places it. */
+const InText = createContext(false);
+
+/**
+ * A browser also starts a line on the side of its first letter, so on an
+ * Arabic page a passage's Latin name sat at the far left of its row
+ * (LAN-674). Such words get a box only as wide as they are, at the start of
+ * the part that holds them: the right, or the left in an `alwaysLtr` part.
+ * Words that wrap fill the line, so an English paragraph reads as it did.
+ */
+function RtlWebText(props: TextProps & { ref?: React.Ref<TextInstance> }) {
+  const inText = useContext(InText);
+  const { children, numberOfLines: lines } = props;
+  const parts = factParts(children);
+  let text = <NativeText {...props} {...(parts && { dir: 'rtl', children: parts.map(webPart) })} />;
+  if (!inText && !hasRtl(String(children))) {
+    // A box of its own takes no underline from the text around it, so it asks for it.
+    const box = {
+      display: lines && lines > 1 ? '-webkit-inline-box' : 'inline-block', verticalAlign: 'top',
+      textDecorationLine: 'inherit', textDecorationStyle: 'inherit', textDecorationColor: 'inherit'
+    } as unknown as TextStyle;
+    text = (
+      <NativeText {...props} numberOfLines={lines === 1 ? 1 : undefined} style={[props.style, { writingDirection: 'inherit' } as unknown as TextStyle]}>
+        <NativeText {...{ dir: 'auto' }} numberOfLines={lines} style={box}>{children}</NativeText>
+      </NativeText>
+    );
+  }
+  return <InText.Provider value>{text}</InText.Provider>;
 }
 
 /**

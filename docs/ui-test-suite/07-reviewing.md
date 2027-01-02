@@ -359,6 +359,7 @@ Expected:
 - Step 4 opens "More Bibles" (STUDY-033); Back returns to Review it, still on Listen, with the sheet closed or open as it was.
 - Step 5 returns to Listen. The verse note is listed in Feedback, with any note at a moment.
 - When the review is saved, what Background offered and what was opened goes on the record with it (`v1.ReferencesUsed`).
+- On the web in Arabic, English verses that wrap keep their straight left edge, the player's time gone by stays at the left end of its bar, and the Bible's short name starts at the right.
 
 ### REV-012 Questions, one per screen
 Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto

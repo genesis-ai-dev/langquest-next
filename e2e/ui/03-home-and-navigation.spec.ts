@@ -7,6 +7,7 @@
 // (apps/mobile/test/maestro/flows/NAV-*.yaml).
 import type { Browser, Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
+import { catalog, roomBeside, say } from './account-helpers';
 import {
   askTeam, askToJoin, createEmptyOrg, headerTitle, labels, leaveBookWaiting, litTab, settled
 } from './nav-helpers';
@@ -349,6 +350,20 @@ test('NAV-012 Then: three rows, and the rest one tap on', async ({ page }) => {
   if (await text(page, label('P-DRAFT')).count() === 0) await button(page, '3 more for you').click();
   await text(page, label('P-DRAFT')).click();
   await expect(primary(page)).toHaveText('Continue recording');
+});
+
+test('NAV-012 In Arabic, each passage name starts at the right, as the line under it', async ({ page }) => {
+  const ar = catalog('ar');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, world(), 'TRANS');
+  await expect(text(page, say(ar, 'work.lead.nextForYou'))).toBeVisible({ timeout: 60_000 });
+  // The next card's name, then the rows' (LAN-674: a browser put a name in Latin letters at the far left of its row).
+  for (const k of ['P-Q4', 'P-Q3', 'P-Q2', 'P-Q1'] as const) {
+    const [line, ...more] = await roomBeside(text(page, label(k)).first());
+    expect(more, `${label(k)} is one line`).toEqual([]);
+    expect.soft(line!.right, `${label(k)} starts at the right`).toBeLessThanOrEqual(2);
+    expect.soft(line!.left, `${label(k)} leaves its room at the left`).toBeGreaterThan(20);
+  }
 });
 
 test('NAV-013 Next for you: a check, and a back translation @p0', async ({ page }) => {

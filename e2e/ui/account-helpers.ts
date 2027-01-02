@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { commands, type LanguageState } from '@langquest-next/core';
 import type { SyncClient } from '@langquest-next/sync';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { clientAs, localServer, send, signIn, type UiWorld } from './fixture';
 import { bookRow, button, byId, expect, field, openAs, openPassage, primary, text, waitForApp, type AccountKey, type PassageKey } from './support';
 
@@ -292,3 +292,24 @@ export async function saveName(world: UiWorld, key: AccountKey, name: string): P
 
 /** The main action, once it is enabled. */
 export const mainAction = (page: Page) => primary(page);
+
+/**
+ * How each line of a text is drawn in the text's box: its room at the left and at the right, top line first.
+ * Words in Latin letters on an Arabic page (LAN-674).
+ */
+export const roomBeside = (words: Locator): Promise<{ left: number; right: number }[]> => words.evaluate((el) => {
+  // The text itself: on an Arabic page its words may sit in a box of their own inside it.
+  const whole = el.parentElement!.closest('[dir]:not(html)') ?? el;
+  const box = whole.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const lines: { middle: number; left: number; right: number }[] = [];
+  for (const r of [...range.getClientRects()].sort((a, b) => a.top - b.top)) {
+    // A small verse number and the words after it are one line.
+    const line = lines.find((l) => l.middle > r.top && l.middle < r.bottom);
+    const [left, right] = [r.left - box.left, box.right - r.right];
+    if (line) Object.assign(line, { left: Math.min(line.left, left), right: Math.min(line.right, right) });
+    else lines.push({ middle: (r.top + r.bottom) / 2, left, right });
+  }
+  return lines.map(({ left, right }) => ({ left, right }));
+});

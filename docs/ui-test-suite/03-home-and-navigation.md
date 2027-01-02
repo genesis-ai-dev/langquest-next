@@ -245,6 +245,8 @@ Expected:
   goes back to three.
 - Tapping P-NEEDS opens its record, with "Hear the feedback" as its main
   button. Tapping P-DRAFT opens its record with "Continue recording".
+- On the web in Arabic, each passage's name ("Luke 13:31–35") starts at the
+  right, as the Arabic line under it, in the Next for you card and in each row.
 
 ### NAV-013 Next for you: a check, and a back translation
 Roles: REV · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto
