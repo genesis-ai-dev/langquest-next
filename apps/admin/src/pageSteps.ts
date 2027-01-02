@@ -206,7 +206,7 @@ function timelineHtml(entries, turn) {
   const cut = entries.length > STEPS_ALL ? entries.length - STEPS_SHOWN : 0, early = entries.slice(0, cut), late = entries.slice(cut);
   return '<section class="isteps"><div class="shead"><span class="rh">Steps</span>' +
     (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + '</div>' +
-    (early.length ? '<details><summary>Show ' + early.length + ' earlier step' + (early.length === 1 ? '' : 's') + '</summary>' + tlineHtml(early) + '</details>' : '') +
+    (early.length ? '<details><summary>Show ' + early.length + ' earlier step' + (early.length === 1 ? '' : 's') + '</summary>' + openList(tlineHtml(early)) + '</details>' : '') +
     tlineHtml(late) + '</section>';
 }
 `;

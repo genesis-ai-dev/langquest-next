@@ -43,10 +43,15 @@ export const SQLSTATE: Record<string, string> = {
 /** The groups each read returns at most. */
 const ERROR_GROUPS = 12;
 
-/** Postgres errors by SQLSTATE, role, client and the RPC a PostgREST call named. */
+/**
+ * Postgres errors by SQLSTATE, role, client and the RPC a PostgREST call
+ * named. The log store refuses a whole query when a text in it holds a
+ * backslash or two apostrophes in a row (LAN-596), so a pattern says `[.]`
+ * for a dot.
+ */
 export const pgErrorsSql = (column: 'source' | 'source_name') => `select log_attributes['parsed.sql_state_code'] as code,
   log_attributes['parsed.user_name'] as role, log_attributes['parsed.application_name'] as app,
-  extract(log_attributes['parsed.query'], 'public"\\\\."([a-z_0-9]+)') as fn,
+  extract(log_attributes['parsed.query'], 'public"[.]"([a-z_0-9]+)') as fn,
   count() as n, toUnixTimestamp64Milli(max(timestamp)) as last
 from logs where ${column} = 'postgres_logs' and log_attributes['parsed.error_severity'] in ('ERROR', 'FATAL', 'PANIC')
 group by code, role, app, fn order by n desc limit ${ERROR_GROUPS}`;

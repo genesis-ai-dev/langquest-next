@@ -23,6 +23,9 @@ tags:
 - runFlow: ../common/open-backup.yaml
 # Nothing waits, so there is nothing to save by hand; the kept copy can still be turned on.
 - assertVisible: "The server has all your work\\. Nothing to back up\\."
+- scrollUntilVisible:
+    element: ".*It helps if the phone breaks, but not if it is lost\\..*"
+    direction: DOWN
 - assertNotVisible: "Save a backup"
 - tapOn: "Keep a copy on this phone's memory card"
 - runFlow:
@@ -74,18 +77,33 @@ tags:
 - runFlow: ../common/open-sync.yaml
 - runFlow: ../common/open-backup.yaml
 - assertVisible: "Not on the server yet: 1 change\\."
+- scrollUntilVisible:
+    element: "Save a backup"
+    direction: DOWN
+# It says what the copy cannot do, and that a backup saved by hand is still wanted.
+- scrollUntilVisible:
+    element: ".*If the phone is lost or taken, this copy goes with it\\. Save a backup too, .*"
+    direction: DOWN
 - extendedWaitUntil:
     visible: ".*All of it is on the card\\..*"
     timeout: 120000
+- scrollUntilVisible:
+    element:
+      id: "sync-backup"
+    direction: UP
 - assertVisible: "Backup.*On the memory card · updated .*"
-# It says what the copy cannot do, and that a backup saved by hand is still wanted.
-- assertVisible: ".*If the phone is lost or taken, this copy goes with it\\. Save a backup too, .*"
-- assertVisible: "Save a backup"
+- scrollUntilVisible:
+    element: ".*If the phone is lost or taken, this copy goes with it\\..*"
+    direction: DOWN
 # Off at once, with one tap; the button to turn it on is back.
 - tapOn: "Keep a copy on this phone's memory card.*"
 - extendedWaitUntil:
     visible: ".*It helps if the phone breaks, but not if it is lost\\..*"
     timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "sync-backup"
+    direction: UP
 - setAirplaneMode: disabled
 - extendedWaitUntil:
     visible: "The server has all your work\\. Nothing to back up\\."

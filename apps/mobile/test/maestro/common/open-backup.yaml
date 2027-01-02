@@ -1,4 +1,8 @@
-# On Sync and offline, bring the Backup fold up and open it.
+# On Sync and offline, bring the Backup fold up and open it. Ends with the
+# fold's first line, what waits to upload, in view. The open fold can be as tall
+# as the screen, and a swipe can go past what it looks for. So a flow never
+# scrolls to the fold's foot and then looks at its top (LAN-679): it brings up
+# each part before it looks at it or taps it.
 appId: com.frontierrnd.langquestnext
 ---
 - scrollUntilVisible:
@@ -9,5 +13,5 @@ appId: com.frontierrnd.langquestnext
 - tapOn:
     id: "sync-backup"
 - scrollUntilVisible:
-    element: "Restore from a backup"
+    element: "Not on the server yet: .*|The server has all your work\\. Nothing to back up\\."
     direction: DOWN

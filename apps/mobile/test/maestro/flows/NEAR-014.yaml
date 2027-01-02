@@ -26,11 +26,12 @@ tags:
       id: "tab-me"
     timeout: 60000
 - runFlow: ../common/open-sync.yaml
+# The page's last row, so to the page's foot and not centred (LAN-744).
 - scrollUntilVisible:
     element:
       id: "sync-share-nearby"
     direction: DOWN
-    centerElement: true
+- scroll
 - tapOn:
     id: "sync-share-nearby"
 - tapOn:

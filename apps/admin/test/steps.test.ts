@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MORE_LOGIC } from '../src/pageMore';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
@@ -18,6 +19,7 @@ const logic = new Function(`${esc} const recordSaid = (r) => ({ who: r.who, said
 
 /** The drawing code with the page's helpers as plain stand-ins (as in issues.test.ts). */
 const draw = new Function(`
+  ${MORE_LOGIC}
   ${esc}
   const when = (iso) => iso ? 'then' : 'never', num = String, stat = () => '', NOW = '', LAST_WEEK = '';
   const safeLink = (l) => String(l || '').startsWith('https://') ? l : '';

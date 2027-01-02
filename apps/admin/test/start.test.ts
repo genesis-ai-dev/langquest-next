@@ -317,8 +317,8 @@ describe('a long page shows one list at a time (docs/decisions/2026-12-21-ops-da
   it('shows the first 20 rows of a long table and a button for the rest, and a short table whole', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     expect(html).toContain('const TABLE_ROWS = 20;');
-    expect(html).toContain('const all = rows.length <= TABLE_ROWS + 5 || tablesOpen.has(sig);');
-    expect(html).toContain('data-more-rows');
+    expect(html).toContain('const all = rows.length <= TABLE_ROWS + 5;');
+    expect(html).toContain("moreButton(sig, 'Show all ' + num(rows.length) + ' rows', 'morerows')");
   });
 
   it('starts every email to the contact address closed to its subject', () => {

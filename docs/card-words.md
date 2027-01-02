@@ -186,6 +186,25 @@ until a person taps Details:
   `apps/admin/src/pageFace.ts` hold the numbers; `apps/admin/test/face.test.ts`
   keeps the two the same.
 
+### Every card has words
+
+An issue can reach the dashboard before Claude writes its card. The card
+then takes its words from what is known, never an empty line or only the
+issue's number (LAN-756, 2027-01-01: Why was "(LAN-756)" and nothing else):
+
+- **A line whose issue the watch does not have** (a night of tests that
+  broke): the line's own two sentences, what happened and what it means for
+  people, and who acts next by the one rule (`lineRow` in
+  `apps/admin/src/pageCards.ts`, `suiteSaid` in
+  `apps/admin/src/sources/nightly.ts`). When nobody has it, What to do has
+  the button Start Claude.
+- **An issue that another agent filed**: the first paragraph of its text is
+  What you see (`wordsOfIssue` in `apps/admin/src/sources/ops.ts`), until the
+  fix team writes the card.
+
+A line's text never holds its issue's number: the card and the row show it
+beside the words.
+
 ## The picture on a card
 
 Caleb Koster, 2026-12-31, on a page of waiting fixes with one drawing each:

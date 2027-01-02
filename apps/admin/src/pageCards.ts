@@ -102,8 +102,7 @@ function lineWay(f, rule) {
 
 /**
  * What happens next on a line's card, in words: who acts, and what; '' when the pill and the steps
- * say it already. own: the line names its own Linear issue (a nightly test's: the nightly report
- * filed it, not the watch), so no agent writes a fix for it unless a person tells Claude to.
+ * say it already. own: the line names its own issue (a nightly test's: the nightly report filed it, not the watch).
  * asked: an instruction to Claude waits for its answer. issue: the line's Linear issue.
  */
 function nextSaid(state, own, asked, issue) {
@@ -113,8 +112,20 @@ function nextSaid(state, own, asked, issue) {
   if (state === 'stuck') return own
     ? 'The test failed again after the fix merged. The cause can be a new one. No agent works on it now. To get a fix, tell Claude what to do below.'
     : 'The problem is still here after the fix merged. To get a new fix, tell Claude what to do below.';
-  if (own && (state === 'issue' || state === 'part')) return 'The nightly report filed this failure as an issue. No agent writes a fix for it on its own. To get a fix, tell Claude what to do below.';
   return '';
+}
+
+/**
+ * The issue of a line, when the User issues part does not have it: a nightly suite that broke has an issue of its own
+ * that no run of the watch took (LAN-756, 2027-01-01: its card had no words, and no button to start Claude). Its words
+ * are the line's own: what happened, and what it means for people. ways: the one rule's answer for each open issue
+ * (server/issueWay.ts), or null before it is read; an issue that is not in it is closed.
+ */
+function lineRow(issue, t, f, ways) {
+  const l = (f && f.row) || {};
+  return { issue, issueUrl: l.issueUrl || null, title: t.title, problem: t.next || null, known: null, context: null, solution: null, state: l.state || null,
+    closedAt: l.closedAt || null, fixedBy: l.fixedBy || null, fixedAt: l.fixedAt || null, firstAt: null, people: 0, keys: [], ...(f && f.state === 'back' ? { back: true } : {}),
+    way: ways ? ways[issue] || { who: 'done', why: 'closed' } : null };
 }
 
 /**
@@ -159,7 +170,7 @@ function lineCard(a, group, opts) {
   // "User issues open" counts Linear issues itself: its own cards are the issues on this page.
   const f = unread || a.key === 'user-issues-open' || a.key === 'user-issues-waiting' ? null : fixOf(a);
   const issue = f && f.issues.length === 1 ? f.issues[0] : null;
-  const row = issue && ud ? ruled((ud.issues || []).find((x) => x.issue === issue) || null) : null;
+  const row = issue && ud ? ruled((ud.issues || []).find((x) => x.issue === issue) || null) || lineRow(issue, t, f, ud.ways || null) : issue ? lineRow(issue, t, f, null) : null;
   const recorded = issue && ud && ud.fixes ? ud.fixes[issue] || null : null;
   // The problem shows again after Linear closed the issue: what Claude found before the close is not what is true now (the card's Steps keep it).
   const record = recorded && f && f.state === 'back' && row && row.closedAt && Date.parse(recorded.at) < Date.parse(row.closedAt) ? null : recorded;
@@ -167,19 +178,21 @@ function lineCard(a, group, opts) {
   const pr = f && f.pr && f.pr.number ? f.pr : null;
   const shown = fixFor(record, pr);
   // Who acts on its issue is the one rule's answer (server/issueWay.ts), as on the issue's own card.
-  const rule = row ? issueWay(row, fixPrList(), notes, record) : issue ? issueWay({ issue, way: ruleOf(issue) }, fixPrList(), notes, record) : null;
+  const rule = row ? issueWay(row, fixPrList(), notes, record) : null;
   const asked = !!rule && rule.why === 'told';
   const way = f ? lineWay(f, rule)
     : { pill: unread ? ['Could not read', ''] : ['You', 'you'], at: 0, steps: LINE_STEPS };
   const where = 'Found in ' + esc(PART_TITLE[a.part] || titleOf(group)) + (row && row.firstAt ? ' · first seen ' + when(row.firstAt) : '') + (row && row.people ? ' · ' + num(row.people) + (Number(row.people) === 1 ? ' person' : ' people') : '');
   const link = safeLink(a.link);
+  // A nightly suite's line links to its issue, which is no other page: the button says so.
+  const toIssue = !!issue && !!link && ixLocal(link) === '#g/issues/' + issue;
   const why = f && f.issues.length > 1 ? 'count' : !issue ? (unread ? 'unreadable' : f ? f.state : 'person') : '';
   // A fix of Claude's that waits on a developer: one tap merges it, as on the issue's own card (pageIssues.ts mergeButton).
   const merge = way.pill[1] === 'you' && pr && f.state === 'open' && !pr.conflict ? mergeButton(issue, shown, notes) : '';
   const side = claimButton(issue, !!(row && row.closedAt)) + closeButton(issue, !!(row && row.closedAt)) + merge + (way.pill[1] === 'you' && pr && f.state === 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
     (pr && f.state !== 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
-    (link ? outLink(link, 'Open the page', 'button') : '') +
-    (issue && row && safeLink(row.issueUrl) ? outLink(row.issueUrl, 'Open ' + esc(issue), 'button') : '') +
+    (link ? outLink(link, toIssue ? 'Open ' + esc(issue) : 'Open the page', 'button') : '') +
+    (issue && !toIssue && row && safeLink(row.issueUrl) ? outLink(row.issueUrl, 'Open ' + esc(issue), 'button') : '') +
     (f && f.issues.length > 1 ? '<ul class="eachissue">' + f.issues.map((i) => '<li><a href="' + esc(cardHref('userissues', i)) + '">' + esc(i) + '</a>: tell Claude what to do</li>').join('') + '</ul>' : '') +
     (why && noBoxSaid(why, unread || !!ud) ? '<p class="nobox">' + esc(noBoxSaid(why, unread || !!ud)) + '</p>' : '') +
     (unread ? '' : resolveButton([a], a.part, 'button'));
@@ -244,10 +257,10 @@ function lineFace(o) {
     const ud = userIssuesData();
     const face = issueFace(row, way, record, shown, notes, ud && ud.steps ? ud.steps[issue] : [], o.merge);
     const own = !!(a.issues && a.issues.length);
-    // The line shows still after its fix merged, or a nightly test's own issue that no agent fixes alone: the reader acts.
-    // These lines ask for the admin's own words: no button.
+    // The line shows still after its fix merged: the reader acts, in the admin's own words, so there is no button.
     if (!o.asked && f && f.state === 'stuck') face.todo = esc('Tell Claude what to do, in the box below. The problem is still here after its fix merged.');
-    else if (!o.asked && own && f && (f.state === 'issue' || f.state === 'part')) face.todo = esc('Tell Claude what to do, in the box below. No agent fixes a nightly test failure on its own.');
+    // A nightly line whose fix merged is about the night before: the next night's tests check it.
+    else if (!o.asked && own && f && f.state === 'merged') face.todo = esc('Nothing. The fix merged, and the next night of tests checks it.');
     return face;
   }
   const todo = {
@@ -257,7 +270,9 @@ function lineFace(o) {
     unreadable: 'Nothing. A refresh reads this part again.',
     count: 'Open the card of each issue, below.'
   }[why] || (f && f.state === 'merged' ? 'Nothing. The line goes when its check runs.' : f && f.state === 'open' && pr ? 'Read pull request ' + pr.number + ', then merge it.' : '');
-  return { see: '', why: firstSaid(t.next), fix: pr ? prLink(pr) + (f.state === 'merged' ? ' merged.' : '.') : '', todo: esc(todo) };
+  // A line of several issues, as a night of failed tests: its second sentence says what it means for people, not the cause.
+  const several = why === 'count';
+  return { see: several ? firstSaid(t.next) : '', why: several ? '' : firstSaid(t.next), fix: pr ? prLink(pr) + (f.state === 'merged' ? ' merged.' : '.') : '', todo: esc(todo) };
 }
 
 /** A part's lines as cards, above its picture and its numbers. */

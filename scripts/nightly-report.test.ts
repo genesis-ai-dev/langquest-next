@@ -245,7 +245,7 @@ describe('the line on the run (decision 209)', () => {
     expect(uiBroke(ok, 'success')).toBeNull();
     expect(uiBroke(testsOf(report(spec('A-1 x', 'failed'))), 'failure')).toBeNull();
     expect(uiBroke(null, 'failure')).toMatch(/left no report/);
-    expect(uiBroke(many, 'failure')).toBe(`${MANY + 1} tests failed, which is one cause rather than ${MANY + 1}.`);
+    expect(uiBroke(many, 'failure')).toBe(`${MANY + 1} tests failed: one issue holds them all.`);
     expect(uiBroke(ok, 'failure')).toMatch(/a step around the tests broke/);
   });
 

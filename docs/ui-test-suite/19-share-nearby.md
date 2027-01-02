@@ -52,8 +52,10 @@ Expected:
 - 4: "This phone has internet". The button says it waits until there is none.
 - 5: the page names Bluetooth and Wi-Fi as what to turn on, not "Starting…".
   With the internet back, "This phone has internet" again.
-- 6: the row says "On. It shares only while this phone has no internet." Off,
-  the page and the button say so at once.
+- 6: the row says "On. It shares only while this phone has no internet."
+  Where sharing began before the internet was back, the row says "On. Looking
+  for teammates nearby." for up to a minute first. Off, the page and the
+  button say so at once.
 
 ### NEAR-002 Neither shows where the organization has them off
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Auto

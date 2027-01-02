@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { IX_LOGIC, IX_SCRIPT } from '../src/pageIssueList';
 import { IT_LOGIC, IT_SCRIPT } from '../src/pageIssueTable';
+import { MORE_LOGIC } from '../src/pageMore';
 import { WAITS_LOGIC } from '../src/pageWaits';
 import { ISSUE_FILE_PATH, issueFileType, issueNumber } from '../src/sources/issues';
 import { WAY_JS } from './ruled';
@@ -26,6 +27,7 @@ const draw = new Function(`
   const okData = (r, p) => r[p] || null, userIssuesData = () => ({ ways: { 'LAN-1': { why: 'read' }, 'LAN-3': { why: 'queued' } }, notes: {} }), notesWithSends = (n) => n;
   const yqNow = () => ({ rows: [] }), howLong = () => '2 days', ago = () => 'then';
   ${WAY_JS}
+  ${MORE_LOGIC}
   ${WAITS_LOGIC}
   ${IX_LOGIC}
   ${IX_SCRIPT}

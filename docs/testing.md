@@ -223,7 +223,9 @@ These keep the suite fast enough to run and stable enough to trust.
   (`scrollUntilVisible` with `centerElement: true`). A page's last row can
   never reach the middle, and a centring scroll gives up on it with the row
   in plain view (Sign out on the iPhone, 2026-12-10), so for that row a flow
-  scrolls to what is under it instead (`running-build`). A tap aimed at a screen that
+  scrolls to what is under it instead (`running-build`), or, with nothing
+  under it, scrolls until the row is in sight and then once more (`scroll`),
+  to the page's foot (`apps/mobile/test/lastRowFlow.test.ts`, LAN-744). A tap aimed at a screen that
   is still coming in can be lost, so after opening a screen a flow waits
   (`waitForAnimationToEnd`) before it taps there. A flow checks what lasts,
   not what shows for a moment: a tap can wait out a whole 9-second clip, so

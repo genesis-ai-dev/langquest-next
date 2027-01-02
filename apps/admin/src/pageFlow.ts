@@ -288,7 +288,7 @@ function flowSvg(m, fmt) {
 }
 /** The words over the drawing: the issue's tokens, and what the boxes without a count mean. */
 function flowSaid(m) {
-  if (!m.boxes.length) return 'No step of this issue is kept yet.';
+  if (!m.boxes.length) return 'This page has no record of an agent that worked on ' + esc(m.issue) + '.';
   const parts = [m.sessions
     ? '<b>About ' + esc(flNum(m.own)) + ' Claude tokens</b> for ' + esc(m.issue) + ', from ' + m.sessions + (m.sessions === 1 ? ' session' : ' sessions') + '.' +
       (m.all > m.own + 1 ? ' Some sessions also worked on other items: they used ' + esc(flNum(m.all)) + ' tokens in all, and this count has only this issue\'s part.' : '')

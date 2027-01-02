@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { nightNotice } from '../../../scripts/nightly-report.mjs';
+import { nightNotice, uiBroke } from '../../../scripts/nightly-report.mjs';
 import { phoneNights } from '../../../scripts/phone-tests.mjs';
 import { WORKFLOW_RECHECK } from '../src/alertKinds';
 import { NIGHTLIES, nightlyAlerts, nightlySection, parseLine, STALE_H, type Nightly } from '../src/sources/nightly';
@@ -89,16 +89,33 @@ describe('the Nightly tests part', () => {
   it('calls failed tests a watch, with their issues, linked to the first', () => {
     const failed = { ...suite, passed: 680, failed: true, issues: [{ id: 'LAN-260', url: 'https://linear.app/t/issue/LAN-260' }, { id: 'LAN-261', url: null }] };
     expect(nightlyAlerts({ repo: 'o/r', runs: [run({ suites: [failed] })] }, NOW))
-      .toEqual([{ level: 'watch', key: 'nightly-failed', subject: 'Web UI suite', issues: ['LAN-260', 'LAN-261'], recheck: WORKFLOW_RECHECK['guardrails.yml'], count: 2, text: 'Nightly Web UI suite: 2 of 682 failed (LAN-260, LAN-261).', link: 'https://linear.app/t/issue/LAN-260' }]);
+      .toEqual([{ level: 'watch', key: 'nightly-failed', subject: 'Web UI suite', issues: ['LAN-260', 'LAN-261'], recheck: WORKFLOW_RECHECK['guardrails.yml'], count: 2, text: 'Last night, 2 of 682 tests of the web app failed. Some of the work of translators and admins can fail in the web app.', link: 'https://linear.app/t/issue/LAN-260' }]);
   });
 
   it('calls a suite that broke, or a nightly that stopped running, a problem', () => {
     const broke = { ...suite, ran: null, passed: null, failed: true, broke: 'The job failed and left no report.' };
     const alerts = nightlyAlerts({ repo: 'o/r', runs: [run({ suites: [broke] }), run({ workflow: 'phone-tests.yml', title: 'Phone tests', run: { ...run().run!, at: hAgo(STALE_H + 1) } })] }, NOW);
     expect(alerts).toEqual([
-      { level: 'problem', key: 'nightly-broke', subject: 'Web UI suite', recheck: WORKFLOW_RECHECK['guardrails.yml'], text: 'Nightly Web UI suite broke: The job failed and left no report.', link: 'https://github.com/o/r/actions/runs/9' },
+      { level: 'problem', key: 'nightly-broke', subject: 'Web UI suite', recheck: WORKFLOW_RECHECK['guardrails.yml'], text: 'Last night, the tests of the web app broke: the job failed and left no report. Nobody knows yet if the newest web app works for translators and admins.', link: 'https://github.com/o/r/actions/runs/9' },
       { level: 'problem', key: 'nightly-stopped', subject: 'phone-tests.yml', recheck: WORKFLOW_RECHECK['phone-tests.yml'], text: `The Phone tests last ran on its schedule ${STALE_H + 1} h ago: the schedule may have stopped.`, link: 'https://github.com/o/r/actions/workflows/phone-tests.yml' }
     ]);
+  });
+
+  // LAN-756, 2027-01-01: its card said only "(LAN-756)" as the reason, and nothing about people.
+  it('says each suite in words for people, and never puts an issue\'s number in them', () => {
+    const many = { ...suite, ran: null, passed: null, failed: true, issues: [{ id: 'LAN-756', url: null }] };
+    const textOf = (s: object) => nightlyAlerts({ repo: 'o/r', runs: [run({ suites: [{ ...many, ...s }] })] }, NOW)[0]!.text;
+    for (const broke of ['20 tests failed, which is one cause rather than 20.', uiBroke(Array.from({ length: 20 }, () => ({ passed: false })) as never, 'failure')!]) {
+      expect(textOf({ broke })).toBe('Last night, 20 tests of the web app failed. Some of the work of translators and admins can fail in the web app.');
+    }
+    for (const name of ['Web UI suite', 'Fleet simulation', 'Mutation tests on core and sync', 'Android emulator flows', 'iPhone simulator flows', 'nightly-fleet job', 'A new suite']) {
+      for (const broke of [null, 'the job failed and left no line for this page.']) {
+        const text = textOf({ suite: name, broke });
+        expect(text, text).toMatch(/^Last night, .+[.] .+[.]$/);
+        expect(text).not.toMatch(/LAN-/);
+        for (const line of text.split(/(?<=[.]) /)) expect(line.split(' ').length, line).toBeLessThanOrEqual(25);
+      }
+    }
   });
 
   it("reads each nightly's latest scheduled run, its reporting jobs' lines, and a job that left none", async () => {

@@ -88,7 +88,7 @@ function agGroup(g, fresh) {
 function agOldRun(r) {
   const sessions = r.groups.flatMap((g) => g.sessions || []), found = r.groups.reduce((n, g) => n + (g.findings || []).length, 0), ended = agEnded(sessions);
   return '<details class="nfold agold"><summary>' + esc(agDay(r.at)) + ' · ' + agMany(sessions.length, 'session') + (ended ? ': ' + ended : '') + ' · ' + (found ? agMany(found, 'finding') : 'nothing found') + '</summary>' +
-    r.groups.map((g) => agGroup(g, false)).join('') + '</details>';
+    openList(r.groups.map((g) => agGroup(g, false)).join('')) + '</details>';
 }
 function agentSessionsHtml(list) {
   const runs = agRuns(list);

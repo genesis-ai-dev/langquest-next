@@ -13,6 +13,7 @@ import { START_HTML } from './pageStart';
 import { SHELL_HTML, TOP_HTML } from './pageShell';
 import { OVERVIEW_HTML } from './pageOverview';
 import { HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
+import { MORE_LOGIC, MORE_SCRIPT } from './pageMore';
 import { MINE_HTML } from './pageMine';
 import { ASK_HTML } from './pageAsk';
 import { SYSMAP_HTML } from './pageSysMap';
@@ -123,17 +124,18 @@ const oldest = (iso, none) => iso ? 'oldest ' + ago(iso) : (none || 'none waitin
 const reviewSpan = (r) => r && r.count ? num(r.count) + ' reviews ' + since(r.since) : '';
 /**
  * A table shows its first TABLE_ROWS rows; the rest wait behind one button, so a long list does not push the
- * page's other parts off the screen. A table a person opened stays open over a refresh (by its headings).
+ * page's other parts off the screen. A table a person opened scrolls in its own box under its headings, and stays open
+ * over a refresh, by its headings (pageMore.ts).
  */
 const TABLE_ROWS = 20;
-const tablesOpen = new Set();
+${MORE_LOGIC}
 function table(cols, rows) {
   if (!rows.length) return '<p class="muted">Nothing here.</p>';
   const sig = cols.map((c) => c.h).join('|');
-  const all = rows.length <= TABLE_ROWS + 5 || tablesOpen.has(sig);
-  return '<div class="scroll"><table><thead><tr>' + cols.map((c) => '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>').join('') + '</tr></thead><tbody>' +
-    rows.map((r, i) => '<tr' + (!all && i >= TABLE_ROWS ? ' hidden' : '') + '>' + cols.map((c) => '<td' + (c.n ? ' class="n"' : '') + (c.h ? ' data-h="' + esc(c.h) + '"' : '') + '>' + c.v(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
-    (all ? '' : '<button type="button" class="morerows" data-more-rows="' + esc(sig) + '">Show all ' + num(rows.length) + ' rows</button>');
+  const all = rows.length <= TABLE_ROWS + 5;
+  return (all ? '<div class="scroll">' : moreBox(sig, 'scroll')) + '<table><thead><tr>' + cols.map((c) => '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.map((r, i) => '<tr' + (!all && i >= TABLE_ROWS ? moreRest(sig) : '') + '>' + cols.map((c) => '<td' + (c.n ? ' class="n"' : '') + (c.h ? ' data-h="' + esc(c.h) + '"' : '') + '>' + c.v(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
+    (all ? '' : moreButton(sig, 'Show all ' + num(rows.length) + ' rows', 'morerows'));
 }
 const short = (id) => id ? '<code title="' + esc(id) + '">' + esc(String(id).slice(0, 8)) + '</code>' : '–';
 
@@ -342,16 +344,7 @@ document.addEventListener('toggle', (e) => {
   if (!d.matches || !d.matches('details.numbers')) return;
   if (d.open) openNumbers.add(d.dataset.part); else openNumbers.delete(d.dataset.part);
 }, true);
-// The rest of a long table (table): one tap shows every row, and the table stays open over a refresh.
-document.addEventListener('click', (e) => {
-  const b = e.target.closest && e.target.closest('[data-more-rows]');
-  if (!b) return;
-  tablesOpen.add(b.dataset.moreRows);
-  const box = b.previousElementSibling;
-  if (box) for (const tr of box.querySelectorAll('tr[hidden]')) tr.hidden = false;
-  b.remove();
-});
-
+${MORE_SCRIPT}
 /** A part the database counts every 10 minutes (docs/decisions/2026-11-17-ops-phone-counts-every-10-minutes.md): when, and late past 25 minutes. */
 function counted(d) {
   if (!d || !d.countedAt) return '';

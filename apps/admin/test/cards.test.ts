@@ -4,9 +4,12 @@ import { failureOf } from '../../../scripts/contact-emails.mjs';
 import { KINDS } from '../src/alertKinds';
 import { CARD_LOGIC, CARD_SCRIPT } from '../src/pageCards';
 import { FACE_LOGIC } from '../src/pageFace';
+import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
 import { START_LOGIC } from '../src/pageStart';
 import { WAY_WORDS } from '../src/wayWords';
 import type { Why } from '../../../server/issueWay';
+import { nightlyAlerts } from '../src/sources/nightly';
+import { WAY_JS } from './ruled';
 import { contactEmailAlerts, contactFailureSaid } from '../src/sources/ops';
 
 type Row = Record<string, unknown>;
@@ -93,9 +96,10 @@ describe('each Overview line opens its card', () => {
     expect(logic.viewOf('#systems', SECTIONS)).toMatchObject({ name: 'fold' });
   });
 
-  it('says who acts next on a nightly test\'s issue, which no agent fixes on its own', () => {
+  it('says who acts next on a nightly test\'s issue', () => {
     expect(logic.nextSaid('stuck', true, false)).toContain('No agent works on it now. To get a fix, tell Claude what to do below.');
-    expect(logic.nextSaid('issue', true, false)).toContain('No agent writes a fix for it on its own.');
+    // Who acts on an open one is the one rule's answer, on the card's face: some go to the fix team by themselves.
+    expect(logic.nextSaid('issue', true, false)).toBe('');
     expect(logic.nextSaid('stuck', false, false)).toContain('tell Claude what to do below');
     expect(logic.nextSaid('stuck', true, true)).toContain('Claude has your instruction.');
     expect(logic.nextSaid('open', false, false)).toBe('');
@@ -168,5 +172,48 @@ describe('a line that a person acts on says what that person does', () => {
     const said = card({ key: 'join-requests-waiting', level: 'problem', text: '2 join requests wait.' });
     expect(said.todo).toBe('Do this yourself, on this page.');
     expect(said.nobox).toBe('');
+  });
+});
+
+// LAN-756, 2027-01-01 (Caleb Koster: "Is this what it should look like?"): a night of tests broke, its issue is one that
+// the watch does not have, and the card said only "Why (LAN-756)", with no action.
+describe('a line whose issue the user issues do not have still has every line of a card', () => {
+  const draw = new Function('KINDS', `
+    ${WAY_JS}
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+    const document = { addEventListener() {} }, when = (iso) => (iso ? 'then' : 'never'), num = String, prLink = (p) => 'PR ' + p.number;
+    const fixPrList = () => prs, userIssuesData = () => null;
+    let prs = [], fixData = null;
+    ${START_LOGIC}
+    ${ISSUE_LOGIC}
+    ${ISSUE_SCRIPT}
+    ${CARD_LOGIC}
+    ${CARD_SCRIPT}
+    return (a, f, ways, list) => {
+      prs = list;
+      const t = splitAlert(a.text), row = lineRow(a.issues[0], t, f, ways);
+      return { title: t.title, ...lineFace({ a, t, f, row, record: null, shown: null, pr: f.pr || null, notes: [], why: '' }) };
+    };
+  `)(KINDS) as (a: object, f: object, ways: object | null, prs: object[]) => Record<'title' | 'see' | 'why' | 'fix' | 'soFar' | 'todo', string | string[]>;
+  const line = nightlyAlerts({ repo: 'o/r', runs: [{ workflow: 'guardrails.yml', title: 'Guardrails nightly', run: { number: 9, url: 'https://github.com/o/r/actions/runs/9', at: new Date().toISOString(), sha: 'abcdef12', conclusion: 'failure' },
+    suites: [{ suite: 'Web UI suite', ran: null, passed: null, failed: true, broke: '20 tests failed, which is one cause rather than 20.', issues: [{ id: 'LAN-756', url: null }] }] }] })[0]!;
+
+  it('says what people see, that the cause is not proven, and gives the button that starts Claude', () => {
+    const face = draw(line, { state: 'issue', issues: ['LAN-756'] }, { 'LAN-756': { stage: 'start', who: 'person', why: 'new' } }, []);
+    expect(face.title).toBe('Last night, 20 tests of the web app failed.');
+    expect(face.see).toBe('Some of the work of translators and admins can fail in the web app.');
+    expect(face.why).toEqual(['Not proven yet. ', 'Claude did not read the code and the records yet.', 'bad']);
+    expect(face.fix).toBe('No fix yet.');
+    expect(face.todo).toContain('No agent takes LAN-756 by itself. To start it, tap Start Claude.');
+    expect(face.todo).toContain('data-faceask="LAN-756"');
+  });
+
+  it('says that nobody has to act when its fix merged, and what the page does not know before the rule is read', () => {
+    const merged = { number: 12, state: 'merged', mergedAt: new Date().toISOString(), issues: ['LAN-756'] };
+    const face = draw(line, { state: 'merged', issues: ['LAN-756'], pr: merged }, {}, [merged]);
+    expect(face.fix[1]).toContain('PR 12 merged');
+    expect(face.todo).toBe('Nothing. The fix merged, and the next night of tests checks it.');
+    expect(face.why).toBe('');
+    expect(draw(line, { state: 'issue', issues: ['LAN-756'] }, null, []).todo).toContain('could not read who acts next');
   });
 });

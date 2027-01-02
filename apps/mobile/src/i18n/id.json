@@ -4178,7 +4178,7 @@
       "openLinks": "Tautan terbuka",
       "openLinksHelp": "Tautan ke perikop ini yang masih memutar rekaman.",
       "openLinksFailed": "Tidak dapat mengambil tautan terbuka. Periksa sambungan internet.",
-      "linkCloses": "Ditutup {{date}}",
+      "linkCloses": "Akan ditutup {{date}}",
       "closeLink": "Tutup tautan",
       "closeLinkAsk": "Tutup tautan ini?",
       "closeLinkSub": "Setelah itu, tidak ada yang dapat mendengarkan atau menjawab dengan tautan ini.",
