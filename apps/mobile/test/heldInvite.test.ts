@@ -1,6 +1,6 @@
 import { foldOrg, ORG_STREAM, type AnyEvent } from '@langquest-next/core';
 import { deriveSession } from '../src/shell/session';
-import { claim, deadMessage, functionRefusal, HOLD_MS, holdScanned, inviteCard, learnFromPreview, nextStep, outcomeOfError, scanVerdict, withExpiry, type HeldInvite } from '../src/invites/heldInvite';
+import { claim, deadMessage, functionRefusal, HOLD_MS, holdScanned, inviteCard, learnFromPreview, mayJoinAgain, nextStep, outcomeOfError, scanVerdict, withExpiry, type HeldInvite } from '../src/invites/heldInvite';
 import { inviteUri, parseKey, signInUri } from '../src/invites/inviteCode';
 import { isManagedEmail, makeSignInName, MANAGED_DOMAIN, signInAddress, signInName } from '../src/auth/accounts';
 
@@ -211,6 +211,17 @@ describe('what the scan screen says about a held invite (scanVerdict)', () => {
 
   it('already in: said, not dead', () => {
     expect(scanVerdict({ status: 'joined' }, { kind: 'idle' })).toEqual({ dead: null, alreadyIn: true, named: null });
+  });
+
+  it('used, perhaps by this phone\'s own join whose reply was lost: not dead, so Join is offered again', () => {
+    const held = scanned();
+    expect(mayJoinAgain({ ...held, joinId: 'j-1' }, { status: 'used' })).toBe(true);
+    // Never tapped Join here: someone else used it. Any other reason is the server's, whoever asked.
+    expect(mayJoinAgain(held, { status: 'used' })).toBe(false);
+    expect(mayJoinAgain({ ...held, joinId: 'j-1' }, { status: 'retired' })).toBe(false);
+    expect(mayJoinAgain({ ...held, joinId: 'j-1' }, null)).toBe(false);
+    expect(scanVerdict({ status: 'used', invitedBy: 'Mary' }, { kind: 'idle' }, true).dead).toBeNull();
+    expect(scanVerdict({ status: 'used' }, { kind: 'dead', message: 'Gone' }, true).dead).toBe('Gone');
   });
 });
 

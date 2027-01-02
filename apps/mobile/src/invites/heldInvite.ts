@@ -180,15 +180,26 @@ export function inviteCard(p: InvitePreview | null): { title: string; detail: st
 }
 
 /**
+ * Is the use the server counts perhaps this phone's own join, whose reply was
+ * lost? The phone asked to join with this invite (`joinId`) and the invite is
+ * now used up. Join is then offered again: the same id signs the same account
+ * in, or the server says why not (the `join` function).
+ */
+export function mayJoinAgain(held: HeldInvite | null | undefined, preview: InvitePreview | null): boolean {
+  return !!held?.joinId && preview?.status === 'used';
+}
+
+/**
  * What the scan screen says about a held invite: why it will never work
  * (the app found out using it, or the server said so before), whether this
  * person is already in, and the one person it names. A one-person invite
  * names who it is for, who then joins with one tap; any other (a group, or
- * no name on it) asks their name first.
+ * no name on it) asks their name first. `again`: a used invite this phone may
+ * have used itself (`mayJoinAgain`) is not dead.
  */
-export function scanVerdict(preview: InvitePreview | null, status: { kind: string; message?: string }): { dead: string | null; alreadyIn: boolean; named: string | null } {
+export function scanVerdict(preview: InvitePreview | null, status: { kind: string; message?: string }, again = false): { dead: string | null; alreadyIn: boolean; named: string | null } {
   const dead = status.kind === 'dead' ? status.message ?? null
-    : preview && ['expired', 'used', 'not_found', 'retired'].includes(preview.status)
+    : preview && !again && ['expired', 'used', 'not_found', 'retired'].includes(preview.status)
       ? deadMessage(preview.status as DeadReason, preview.invitedBy) : null;
   const named = preview?.status === 'ok' && preview.label && !preview.group ? preview.label : null;
   return { dead, alreadyIn: preview?.status === 'joined', named };

@@ -18,12 +18,20 @@ export function inviteFailureText(e: unknown): string {
   return t('common.tryWhenConnected');
 }
 
+/**
+ * The `join` function's answer to a repeat after its hour: this phone's own
+ * join went through, so the person has an account and needs a helper's code,
+ * not another invite.
+ */
+const JOINED_BEFORE = 'This join was already used. Ask whoever invited you for a code to sign back in.';
+export const joinedBefore = (message: string): boolean => message === JOINED_BEFORE;
+
 /** Why joining by invite failed, from the `join` function's English reply (supabase/functions/join). */
 export function joinErrorText(message: string): string {
   if (/fetch|network|failed to send|timed? ?out/i.test(message)) return t('entry.invite.needsConnection');
   switch (message) {
     case 'Unable to join right now. Please retry.': return t('entry.invite.joinBusy');
-    case 'This join was already used. Ask whoever invited you for a code to sign back in.': return t('entry.invite.alreadyJoined');
+    case JOINED_BEFORE: return t('entry.invite.alreadyJoined');
     case 'Type your name to join.': return t('entry.invite.typeName');
     case 'Unable to sign in right now. Please retry.': return t('entry.invite.signInBusy');
     default: return t('entry.invite.joinFailed');

@@ -163,7 +163,10 @@ Server functions:
   role only), and returns a session. A repeat of the same request id
   (`invite_join_requests`) signs the same account in again, for an hour and
   only while the account is still looked after with no password (75); after
-  that, getting back in is a helper's code.
+  that, getting back in is a helper's code. The app says so, and not that
+  someone else used the invite. A phone that asked to join with an invite
+  now used up offers Join again (`mayJoinAgain`), since the use may be its
+  own.
 
 Joining offline adds (docs/nearby-sync-plan.md 14.1, 5.12):
 

@@ -26,7 +26,7 @@ import { useGlobalViewer } from '../account/useGlobalViewer';
 import { licenseText } from '../i18n/coreText';
 import { t, Trans } from '../i18n';
 import { formatPercent } from '../i18n/format';
-import { inviteCard, scanVerdict } from '../invites/heldInvite';
+import { inviteCard, mayJoinAgain, scanVerdict } from '../invites/heldInvite';
 import { cameraOnOpen, cameraShows } from '../invites/scanCameraModel';
 import { parseKey } from '../invites/inviteCode';
 import { holdJoinCode } from '../invites/heldJoinCode';
@@ -758,7 +758,8 @@ export function ScanQr(ctx: Ctx) {
   }
 
   const card = inviteCard(preview);
-  const { dead, alreadyIn, named } = scanVerdict(preview, invite.status);
+  const again = guest && mayJoinAgain(held, preview);
+  const { dead, alreadyIn, named } = scanVerdict(preview, invite.status, again);
   const claimedHere = held?.claim.kind === 'next-account';
   const me = useDisplayNames(ctx.session.actorId)[ctx.session.actorId]
     ?? signInName(ctx.session.email) ?? ctx.session.email?.split('@')[0] ?? null;
@@ -786,8 +787,9 @@ export function ScanQr(ctx: Ctx) {
       <>
         {offline ? (
           <PrimaryBtn label={t('entry.scan.joinWhenConnected')} icon="cloud" disabled help={t('entry.scan.joinWhenConnectedHelp')} onPress={() => {}} />
-        ) : named ? (
-          <PrimaryBtn label={joining ? t('entry.shared.joining') : t('entry.shared.joinAs', { name: firstName(named) || named })} icon="check" busy={joining} disabled={joining}
+        ) : named || again ? (
+          // Again: the account has its name already, so nothing is asked.
+          <PrimaryBtn label={joining ? t('entry.shared.joining') : named ? t('entry.shared.joinAs', { name: firstName(named) || named }) : t('entry.shared.join')} icon="check" busy={joining} disabled={joining}
             help={t('entry.scan.joinAsHelp')} onPress={() => void joinNamed()} />
         ) : (
           <PrimaryBtn label={choosing ? t('entry.scan.someoneNew') : t('entry.shared.join')} icon={choosing ? 'plus' : 'check'} disabled={joining}
