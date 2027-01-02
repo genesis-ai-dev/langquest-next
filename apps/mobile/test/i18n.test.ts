@@ -495,6 +495,32 @@ describe('the app\'s own words in small letters inside a sentence', () => {
     expect(inLanguage('fr', () => nameInSentence('Vérifier x de Kabwa vers le français'))).toBe('vérification de x de Kabwa vers le français');
   });
 
+  it('puts the article before a back translation that a step makes, in French, Spanish and Portuguese', () => {
+    /** The step, its check, the check inside a sentence (named today, and saved before the article), and the name alone. */
+    const names = () => {
+      const given = { what: nameInSentence(t('core.kinds.bt.name')), from: 'Kabwa', into: english() };
+      const check = t('passage.path.checkIt', given);
+      const before = check.replace(/ (la|a) /, ' ');
+      return [t('passage.path.makeIt', given), check, nameInSentence(check), nameInSentence(before), t('passage.path.madeName', given)];
+    };
+    expect(inLanguage('fr', names)).toEqual([
+      'Enregistrer la rétrotraduction de Kabwa vers l’anglais', 'Vérifier la rétrotraduction de Kabwa vers l’anglais',
+      'vérification de la rétrotraduction de Kabwa vers l’anglais', 'vérification de la rétrotraduction de Kabwa vers l’anglais', 'rétrotraduction de Kabwa vers l’anglais'
+    ]);
+    expect(inLanguage('es', names)).toEqual([
+      'Grabar la retrotraducción de Kabwa a inglés', 'Revisar la retrotraducción de Kabwa a inglés',
+      'revisión de la retrotraducción de Kabwa a inglés', 'revisión de la retrotraducción de Kabwa a inglés', 'retrotraducción de Kabwa a inglés'
+    ]);
+    expect(inLanguage('pt', names)).toEqual([
+      'Gravar a retrotradução de Kabwa para inglês', 'Conferir a retrotradução de Kabwa para inglês',
+      'conferência da retrotradução de Kabwa para inglês', 'conferência da retrotradução de Kabwa para inglês', 'retrotradução de Kabwa para inglês'
+    ]);
+    // A step a team named: the app does not know its gender.
+    expect(inLanguage('fr', () => t('passage.path.makeIt', { what: 'résumé', from: 'Kabwa', into: english() }))).toBe('Enregistrer résumé de Kabwa vers l’anglais');
+    // A sentence of the catalog that has its article already.
+    expect(inLanguage('fr', () => t('reference.earlier.theirMade', { what: t('core.kinds.bt.produces.what'), name: 'Ruth', version: 'v1' }))).toBe('La rétrotraduction de Ruth (v1)');
+  });
+
   it('is done in Spanish', () => {
     expect(inLanguage('es', lines)).toEqual({
       records: 'Ruth lo graba en inglés: contenido nuevo, no un veredicto', make: 'Grabar x de Kabwa a inglés',

@@ -41,8 +41,8 @@ function renamed(saved: string): string[] {
 }
 
 describe('a back translation\'s own check, when its language changes in French', () => {
-  it.each(['Anglais', 'anglais', 'l’anglais'])('is named again when it was saved as "… vers %s"', (into) => {
-    expect(renamed(`Vérifier rétrotraduction de Kabwa vers ${into}`)).toEqual(['Vérifier rétrotraduction de Kabwa vers le français']);
+  it.each(['rétrotraduction de Kabwa vers Anglais', 'rétrotraduction de Kabwa vers anglais', 'rétrotraduction de Kabwa vers l’anglais', 'la rétrotraduction de Kabwa vers l’anglais'])('is named again when it was saved as "Vérifier %s"', (made) => {
+    expect(renamed(`Vérifier ${made}`)).toEqual(['Vérifier la rétrotraduction de Kabwa vers le français']);
   });
 
   it('keeps a name someone typed', () => {

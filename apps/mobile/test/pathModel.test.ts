@@ -318,7 +318,7 @@ describe("a passage row's small marks: one for each step after the recording's",
   });
 });
 
-describe('the back translation\'s rows in French (LAN-623)', () => {
+describe('the back translation\'s rows in French (LAN-623, LAN-703)', () => {
   /** The passage page's rows for the back translation and its check; `checkName` is the name of a check of its own, as saved. */
   const rows = (checkName?: string) => {
     const l = language();
@@ -332,13 +332,13 @@ describe('the back translation\'s rows in French (LAN-623)', () => {
     });
   };
 
-  it('writes the article before the language', () => {
-    expect(rows()).toEqual(['Enregistrer rétrotraduction de Dinka vers l’anglais', 'Vérifier rétrotraduction de Dinka vers l’anglais']);
+  it('writes the article before the back translation and before the language', () => {
+    expect(rows()).toEqual(['Enregistrer la rétrotraduction de Dinka vers l’anglais', 'Vérifier la rétrotraduction de Dinka vers l’anglais']);
   });
 
   it('shows a check of its own once, also when its name was saved before the article', () => {
-    for (const saved of ['Vérifier rétrotraduction de Dinka vers Anglais', 'Vérifier rétrotraduction de Dinka vers anglais', 'Vérifier rétrotraduction de Dinka vers l’anglais']) {
-      expect(rows(saved)).toEqual(['Enregistrer rétrotraduction de Dinka vers l’anglais', saved]);
+    for (const saved of ['Vérifier rétrotraduction de Dinka vers Anglais', 'Vérifier rétrotraduction de Dinka vers anglais', 'Vérifier rétrotraduction de Dinka vers l’anglais', 'Vérifier la rétrotraduction de Dinka vers l’anglais']) {
+      expect(rows(saved)).toEqual(['Enregistrer la rétrotraduction de Dinka vers l’anglais', saved]);
     }
   });
 });
