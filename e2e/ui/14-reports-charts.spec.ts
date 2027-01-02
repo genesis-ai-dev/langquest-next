@@ -2,8 +2,9 @@
 // RPT-004 and RPT-013): in each app language every number, date and name in a
 // chart is whole. The server's answer is filled in with figures as large as a
 // busy organization's, because the fixture world's own are too short to be cut.
+// Also what Monthly compares with, from uploads of weeks ago that no fixture has.
 import type { Page } from '@playwright/test';
-import { UI_LANGUAGES, type OrgReportsResponse } from '@langquest-next/core';
+import { emptyLanguageState, renderLanguageReport, reportInputs, UI_LANGUAGES, weekStartOf, type OrgReportsResponse } from '@langquest-next/core';
 import { expect, openAs, tab, test, text, useWorld } from './support';
 import { catalog, say } from './account-helpers';
 import { quietReloads } from './sync-helpers';
@@ -103,3 +104,32 @@ for (const { code } of UI_LANGUAGES) {
     await look('Alpha\'s page');
   });
 }
+
+// Recordings of the month's first days counted in the month before too, which said -20 (LAN-775).
+test('RPT-004 Monthly compares with the month before, each recording in one of them @wide', async ({ page }) => {
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  await page.route(`**/api/orgs/${world().orgId}/reports*`, async (route) => {
+    const response = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+    const body = await response.json() as OrgReportsResponse;
+    const now = Date.now();
+    // A day well inside the month before, and the month's first day.
+    const uploads: [number, number][] = [[now - 45 * DAY, 20], [now - 29 * DAY, 100]];
+    body.rows = body.rows.slice(0, 1).map(({ languageId, report: r }) => {
+      // The report as the Worker renders it, from a language with these uploads alone.
+      const inputs = reportInputs(emptyLanguageState(), now);
+      for (const [ms, cards] of uploads) {
+        inputs.uploadDays.push([iso(ms), cards, 1]);
+        (inputs.weeks[iso(weekStartOf(ms))] ??= [0, 0, 0, 0])[0] += cards;
+      }
+      const info = { languageId, name: r.name, code: r.code, languoidId: null, sourceCode: 'eng', country: r.country, target: null };
+      return { languageId, report: { ...r, ...renderLanguageReport(inputs, info, now) } };
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await openAs(page, world(), 'COORD');
+  await tab(page, 'reports').click();
+  await chip(page, 'Field report').click({ timeout: 60_000 });
+  await chip(page, 'Monthly').click();
+  await expect(text(page, '▲ +80 recordings')).toBeVisible();
+  await expect(text(page, '(+400%) against the period before')).toBeVisible();
+});
