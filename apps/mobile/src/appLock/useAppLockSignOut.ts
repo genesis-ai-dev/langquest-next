@@ -21,7 +21,7 @@ export function useAppLockSignOut(ctx: Ctx): void {
       const { orgId, languageId, blobs } = now.language;
       // A change shown a moment ago may still be on its way to disk: it is handed over too (LAN-540).
       const late = !handsOver && await unsentAfterSaves({ actorId: now.session.actorId, org: now.org, language: now.language });
-      await leaveThisDevice(now.session.actorId, handsOver || late, { orgId, languageId, unsent: blobs.unsent });
+      await leaveThisDevice(now.session.actorId, handsOver || late, { orgId, languageId, unsent: blobs.unsent, orgUnsent: now.org.unsentFiles });
     });
     return () => setSignOutForLock(null);
   }, []);

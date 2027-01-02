@@ -786,7 +786,7 @@ export function SignOutConfirm(ctx: Ctx) {
       actorId: ctx.session.actorId, org: ctx.org, language: ctx.language, ...(FORGETS_ON_SIGN_OUT ? { elsewhere: elsewhere.ask } : {})
     });
     if (late && !HANDS_OVER) return false;
-    await leaveThisDevice(ctx.session.actorId, handsOver || late, { orgId, languageId, unsent: blobs.unsent });
+    await leaveThisDevice(ctx.session.actorId, handsOver || late, { orgId, languageId, unsent: blobs.unsent, orgUnsent: ctx.org.unsentFiles });
     return true;
   }
   async function signOut() {

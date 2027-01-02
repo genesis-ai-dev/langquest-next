@@ -1,9 +1,10 @@
 import { OrgSession, ensureDeviceId, type OrgStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
-import { emptyOrgState, type EventPayloads, type OrgEventType, type OrgState } from '@langquest-next/core';
+import { emptyOrgState, type BlobRef, type EventPayloads, type OrgEventType, type OrgState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { getStore } from '../storage/store';
 import { countTap, keepSaves } from '../storage/savesBeforeRestart';
+import { getBlobStore } from './blobs';
 import { trackSync } from './syncActivity';
 import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
@@ -25,7 +26,7 @@ export interface OrgHandle {
    */
   state: OrgState | null;
   /**
-   * Events not yet sent tick during a sync, so they are not here: components
+   * Events and recordings not yet sent tick during a sync, so they are not here: components
    * that show them call `useSyncStatus().orgPending`; the app gives it this store.
    */
   syncStatus: OrgStatusStore;
@@ -33,6 +34,11 @@ export interface OrgHandle {
   sync: () => Promise<void>;
   live: boolean;
   inspect: () => Promise<SyncInspection | null>;
+  /** The shared words' recordings here still to send (`OrgSession.unsentFiles`); rejects when this device's files cannot be read. */
+  unsentFiles: () => Promise<BlobRef[]>;
+  /** Send those again now: Sync now asks. `uploadAsked` counts the asks, for what sends them (useSharedRecordingUploads.ts). */
+  triggerUpload: () => void;
+  uploadAsked: number;
   /** Read up to date from the server at least once this session. */
   pulled: boolean;
   /** The first sync attempt has finished, reached or not: the local fold is as good as it will get offline. */
@@ -61,6 +67,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
   const [state, setState] = useState<OrgState | null>(null);
   const [status, setStatus] = useState<OrgStatus>(NOTHING_YET);
   const syncStatus = useMemo<OrgStatusStore>(() => new StatusStore({ pending: 0, work: 0 }), []);
+  const [uploadAsked, triggerUpload] = useReducer((n: number) => n + 1, 0);
   // A stream that would not open (the store, the device id) goes to the error boundary with its id,
   // rather than "Opening the organization" for ever with nothing said.
   const [openFailed, setOpenFailed] = useState<Error | null>(null);
@@ -81,6 +88,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
     let opened: OrgSession | null = null;
     let stop = () => {};
     let stopSaves = () => {};
+    let stopFiles = () => {};
     watchLocalStore();
     (async () => {
       const store = await getStore();
@@ -106,6 +114,13 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
         syncStatus.set({ pending: now.pending, work: now.work });
       });
       session.start();
+      // The files open beside the log, which does not wait for them.
+      void getBlobStore().then((s) => {
+        if (cancelled) return;
+        const look = () => session.filesChanged((hash) => s.has(hash));
+        stopFiles = s.onChange(look);
+        look();
+      }, (e: unknown) => noteExpected('organization files', e));
     })().catch((e: unknown) => {
       // Left meanwhile (a sign-out closing the store, another organization): nothing waits on it.
       if (cancelled) { noteExpected('open organization stream', e); return; }
@@ -116,6 +131,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
       cancelled = true;
       stop();
       stopSaves();
+      stopFiles();
       opened?.close();
       sessionRef.current = null;
     };
@@ -126,11 +142,15 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
     await countTap(sessionRef.current?.append(type, payload));
   }, []);
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
+  const unsentFiles = useCallback(async () => {
+    await getBlobStore();
+    return sessionRef.current?.unsentFiles() ?? [];
+  }, []);
   const client = useCallback(() => sessionRef.current?.client ?? null, []);
   const { live, pulled, settled, membershipEpoch } = status;
   const handle = useMemo(
-    () => ({ state, syncStatus, append, sync, live, inspect, pulled, settled, membershipEpoch, client }),
-    [state, syncStatus, append, sync, live, inspect, pulled, settled, membershipEpoch, client]
+    () => ({ state, syncStatus, append, sync, live, inspect, unsentFiles, triggerUpload, uploadAsked, pulled, settled, membershipEpoch, client }),
+    [state, syncStatus, append, sync, live, inspect, unsentFiles, uploadAsked, pulled, settled, membershipEpoch, client]
   );
   // To the nearest error boundary, which says so with an id to read to support.
   if (openFailed) throw openFailed;

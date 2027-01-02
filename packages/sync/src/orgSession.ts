@@ -1,10 +1,12 @@
 import {
-  applyOrgEvent, emptyOrgState, foldOrg, ORG_STREAM, REDUCER_VERSION,
-  type EventPayloads, type OrgEventType, type OrgState
+  applyOrgEvent, emptyOrgState, foldOrg, mayWriteFiles, ORG_STREAM, REDUCER_VERSION, sharedRecordingsToSend,
+  type AnyEvent, type BlobRef, type EventPayloads, type OrgEventType, type OrgState
 } from '@langquest-next/core';
+import { filesWaitingKey } from './languageSession';
 import { SyncClient, type Materializer, type SyncClientOptions, type SyncResult } from './syncClient';
 import { schedulerTimers, type SessionTimers } from './sessionTimers';
 import { SyncScheduler } from './syncScheduler';
+import { unsentFilesKey, unsentFilesText } from './unsentFiles';
 import { waitingOrgWork } from './waitingWork';
 import type { EventStore, SyncInspection, Transport } from './types';
 
@@ -20,8 +22,9 @@ export const ORG_MATERIALIZER: Materializer<OrgState> = {
 };
 
 export interface OrgStatus {
+  /** Events not yet accepted, and the shared words' recordings here that the server lacks (`unsentFiles`): nothing may forget this device while there are any. */
   pending: number;
-  /** The same as things done, one for each (waitingWork.ts): what the sync icon and the upload bar count. */
+  /** Both as things done, one for each (waitingWork.ts): what the sync icon and the Uploads fold count. */
   work: number;
   /** The realtime channel is up. */
   live: boolean;
@@ -147,8 +150,9 @@ export class OrgSession {
     try {
       const r = await (this.o.aroundSync ? this.o.aroundSync(() => this.client.sync()) : this.client.sync());
       this.online = !r.offline;
+      const first = !this.current.pulled;
       if (!r.offline && !r.refused && !r.more) this.set({ pulled: true });
-      changed = r.pushed > 0 || r.pulled > 0 || r.rejected > 0;
+      changed = (first && this.current.pulled) || r.pushed > 0 || r.pulled > 0 || r.rejected > 0;
       const settled = this.o.onSettled;
       if (!r.offline && !r.more && settled) {
         if (r.refused !== null || r.tooOld) settled();
@@ -174,10 +178,56 @@ export class OrgSession {
     return this.client.inspect();
   }
 
+  /**
+   * The shared words' recordings on this device that the server has not said it keeps, and that this person may
+   * send. A change goes up before its file, so these wait on their own: signing out of a browser, or deleting the
+   * account, would lose them (LAN-779).
+   */
+  unsentFiles(): BlobRef[] {
+    return mayWriteFiles(this.state, this.o.actorId, ORG_STREAM) ? this.lacked().map((f) => ({ ...f, unitId: '' })) : [];
+  }
+
+  /** Every recording of the shared words here that the server lacks, whoever may send it. */
+  private lacked(): { hash: string; format: BlobRef['format'] }[] {
+    return this.hasFile ? sharedRecordingsToSend(this.state.sharedKeyTerms, this.state.files, this.hasFile) : [];
+  }
+
   private async counts(): Promise<void> {
     this.changed();
-    void this.client.pendingCount().then((pending) => this.set({ pending })).catch(() => {});
-    void this.client.ownPending().then((events) => this.set({ work: waitingOrgWork(events) })).catch(() => {});
+    this.filesChanged();
+    void this.client.pendingCount().then((n) => { this.events = n; this.filesChanged(); }).catch(() => {});
+    void this.client.ownPending().then((events) => { this.own = events; this.filesChanged(); }).catch(() => {});
+  }
+  /** How many events are not yet accepted, and this person's own, as last read. */
+  private events = 0;
+  private own: readonly AnyEvent[] = [];
+
+  /** Whether a file is on this device; null until its files are read (`filesChanged`). */
+  private hasFile: ((hash: string) => boolean) | null = null;
+
+  /** Count what waits again: the events changed, or the files on this device did, which `hasFile` looks up. */
+  filesChanged(hasFile = this.hasFile): void {
+    if (this.closed) return;
+    this.hasFile = hasFile;
+    const files = this.unsentFiles();
+    this.set({ pending: this.events + files.length, work: waitingOrgWork(this.own, files) });
+    if (hasFile && this.current.pulled) this.saving = this.saving.then(() => this.saveFiles()).catch(() => {});
+  }
+  private saving: Promise<void> = Promise.resolve();
+
+  /**
+   * Which recordings wait, kept in the store as a language's session keeps its own (unsentFiles.ts): a backup holds
+   * them, and another organization's sign-out waits for them. Written only once this organization is read up to date:
+   * until then a recording that a restore listed may have no word here that names it, and one said since has its
+   * unsent change, which names it in a backup.
+   */
+  private async saveFiles(): Promise<void> {
+    if (this.closed) return;
+    const { store, orgId } = this.o;
+    const key = unsentFilesKey(orgId, ORG_STREAM);
+    const files = this.lacked();
+    const text = unsentFilesText(files);
+    if (text !== ((await store.meta(key)) ?? '[]')) await store.commit({ meta: { [key]: text, [filesWaitingKey(orgId, ORG_STREAM)]: String(files.length) } });
   }
 
   /** The fold changed: subscribers read `state` again. */

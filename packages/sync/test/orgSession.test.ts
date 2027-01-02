@@ -1,4 +1,6 @@
-import { HlcClock, orgName } from '@langquest-next/core';
+import { HlcClock, ORG_STREAM, orgName, SEED_ROLES } from '@langquest-next/core';
+import { listRestoredFiles, unsentFilesHere } from '../src/backupContents';
+import { filesWaitingKey } from '../src/languageSession';
 import { MemoryStore } from '../src/memoryStore';
 import { ORG_LIVE_POLL_MS, OrgSession } from '../src/orgSession';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -119,9 +121,9 @@ describe('OrgSession: how often it polls', () => {
   });
 });
 
-async function until(ok: () => boolean, ms = 2000): Promise<void> {
+async function until(ok: () => boolean | Promise<boolean>, ms = 2000): Promise<void> {
   const end = Date.now() + ms;
-  while (!ok()) {
+  while (!(await ok())) {
     if (Date.now() > end) throw new Error('timed out');
     await new Promise((r) => setTimeout(r, 5));
   }
@@ -146,5 +148,91 @@ describe('OrgSession: a moment to send diagnostics', () => {
     await session.sync();
     expect(settled).toBe(2);
     session.close();
+  });
+});
+
+describe('OrgSession: a shared word\'s recording the server lacks (LAN-779)', () => {
+  const [SAID, OTHER] = ['a'.repeat(64), 'b'.repeat(64)];
+  /** A phone of `akol`'s with this role in the organization, holding `files`. */
+  async function holding(roleId: 'org_admin' | 'viewer', files: Set<string>) {
+    const server = new FakeServer();
+    const store = new MemoryStore();
+    const open = async () => {
+      const opened = await OrgSession.open({ orgId: 'org1', actorId: 'akol', deviceId: 'phone', store, transport: server.transportFor() });
+      opened.filesChanged((h) => files.has(h));
+      return opened;
+    };
+    const session = await open();
+    const role = SEED_ROLES.find((r) => r.roleId === roleId)!;
+    await session.append('v1.OrgCreated', { name: 'Kabwa' });
+    await session.append('v1.RoleDefined', { roleId, name: role.name, privileges: role.privileges });
+    await session.append('v1.MemberAdded', { profileId: 'akol', roleId, scope: { level: 'org' } });
+    await session.append('v1.OrgKeyTermRecordingSet', { termId: 't', blobHash: SAID, format: 'm4a', durationMs: 900 });
+    const listed = async () => (await unsentFilesHere(store, new Set(['org1']), files)).map((f) => f.hash);
+    return { server, store, session, open, listed };
+  }
+
+  it('waits after its change went up, until the server says it keeps the file', async () => {
+    const { server, store, session, listed } = await holding('org_admin', new Set([SAID]));
+    await session.sync();
+    expect((await session.inspect()).pending).toEqual([]);
+    await until(() => session.status.pending === 1 && session.status.work === 1);
+    expect(session.unsentFiles()).toEqual([{ hash: SAID, format: 'm4a', unitId: '' }]);
+    await until(async () => (await listed()).length === 1);
+    expect(await store.meta(filesWaitingKey('org1', ORG_STREAM))).toBe('1');
+    server.storeBlob('org1', ORG_STREAM, SAID, 4_000);
+    await session.sync();
+    await until(() => session.status.pending === 0 && session.status.work === 0);
+    await until(async () => (await listed()).length === 0);
+    expect(await store.meta(filesWaitingKey('org1', ORG_STREAM))).toBe('0');
+    session.close();
+  });
+
+  it('counts a file once it is here, and holds nobody back for one they may not send', async () => {
+    const files = new Set<string>();
+    const mine = await holding('org_admin', files);
+    await mine.session.sync();
+    await until(() => mine.session.status.pending === 0);
+    files.add(SAID);
+    mine.session.filesChanged();
+    expect(mine.session.status).toMatchObject({ pending: 1, work: 1 });
+    mine.session.close();
+    const theirs = await holding('viewer', new Set([SAID]));
+    await theirs.session.sync();
+    expect(theirs.session.unsentFiles()).toEqual([]);
+    // A backup holds it all the same: the server lacks it.
+    await until(async () => (await theirs.listed()).length === 1);
+    theirs.session.close();
+  });
+
+  it('leaves the saved list as it is until this device\'s files are read', async () => {
+    const { server, store, session, listed } = await holding('org_admin', new Set([SAID]));
+    await session.sync();
+    await until(async () => (await listed()).length === 1);
+    session.close();
+    const again = await OrgSession.open({ orgId: 'org1', actorId: 'akol', deviceId: 'phone', store, transport: server.transportFor() });
+    await again.sync();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await listed()).toEqual([SAID]);
+    again.close();
+  });
+
+  it('keeps one a restore listed until the organization is read up to date', async () => {
+    const { server, store, session, open, listed } = await holding('org_admin', new Set([SAID, OTHER]));
+    await session.sync();
+    await until(async () => (await listed()).length === 1);
+    session.close();
+    await listRestoredFiles(store, [{ orgId: 'org1', streamId: ORG_STREAM, hash: OTHER, format: 'm4a', size: 10 }]);
+    const again = await open();
+    server.offline = true;
+    await again.append('v1.OrgRenamed', { name: 'Village team' });
+    await again.sync();
+    expect((await listed()).sort()).toEqual([SAID, OTHER]);
+    // Read up to date, no word names it: it waits for nothing.
+    server.offline = false;
+    await again.sync();
+    await until(async () => (await listed()).length === 1);
+    expect(await listed()).toEqual([SAID]);
+    again.close();
   });
 });

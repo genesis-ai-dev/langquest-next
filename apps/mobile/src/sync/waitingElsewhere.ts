@@ -1,7 +1,7 @@
 // What of this person's work waits on this device outside the open language: the organization's other languages for the
 // sync icon and Sync (useWaitingElsewhere.ts), and every language of every organization for what may not go on while any
 // waits, a browser's sign-out and deleting the account (account/useUnsentElsewhere.ts; decisions.md 12, 46).
-import { languageName, languageRemoval, ORG_STREAM, orgLanguages, orgName, privilegesFor, type OrgState } from '@langquest-next/core';
+import { languageName, languageRemoval, mayWriteFiles, ORG_STREAM, orgLanguages, orgName, privilegesFor, type OrgState } from '@langquest-next/core';
 import { FILES_WAITING, filesWaitingKey, readWork, workWaitingKey, type EventStore, type WaitingWork } from '@langquest-next/sync';
 import { workCount } from './uploadsModel';
 
@@ -21,7 +21,7 @@ export async function waitingIn(store: Pick<EventStore, 'meta'>, orgId: string, 
 /** Work of this person's in a stream that is not open: it goes up once they open it. */
 export interface UnsentElsewhere {
   orgId: string;
-  /** Null for the organization's own changes. */
+  /** Null for the organization's own changes and recordings. */
   languageId: string | null;
   /** The language's name, or the organization's for its own changes. */
   name: string;
@@ -56,7 +56,10 @@ export async function unsentElsewhere(store: Pick<EventStore, 'meta' | 'metaUnde
     const org = orgs.get(orgId) ?? null;
     const changes = await store.pendingCountBy(orgId, streamId, at.actorId);
     if (streamId === ORG_STREAM) {
-      out.push({ orgId, languageId: null, name: orgName(org) || orgId, work: { passages: 0, teammates: 0, other: changes }, removed: false });
+      // Its shared words' recordings wait too, where this person may send them: a change goes up before its file (LAN-779).
+      const files = org?.org && !mayWriteFiles(org, at.actorId, ORG_STREAM) ? 0 : Number(await store.meta(filesWaitingKey(orgId, streamId))) || 0;
+      const other = Math.max(changes, files);
+      if (other > 0) out.push({ orgId, languageId: null, name: orgName(org) || orgId, work: { passages: 0, teammates: 0, other }, removed: false });
       continue;
     }
     // Only an organization this device has read can say so: until then the work holds.

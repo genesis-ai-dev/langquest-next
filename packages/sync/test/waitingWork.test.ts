@@ -66,6 +66,11 @@ describe('the work waiting to upload, as people count it', () => {
   it('counts the organization\'s waiting changes as things done', () => {
     expect(waitingOrgWork([ev('by:a:org:0', 'v1.OrgCreated', {}), ev('by:a:org:1', 'v1.LanguageAdded', {}), ev('by:a:role', 'v1.RoleSet', {})])).toBe(2);
     expect(waitingOrgWork([])).toBe(0);
+    // A shared word's recording is one thing done with its change, and waits on its own once the change went up (LAN-779).
+    const said = ev('said', 'v1.OrgKeyTermRecordingSet', { termId: 't', blobHash: 'h1', format: 'm4a', durationMs: 900 });
+    expect(waitingOrgWork([said], [{ hash: 'h1' }])).toBe(1);
+    expect(waitingOrgWork([], [{ hash: 'h1' }])).toBe(1);
+    expect(waitingOrgWork([said], [{ hash: 'h1' }, { hash: 'h2' }])).toBe(2);
   });
 });
 

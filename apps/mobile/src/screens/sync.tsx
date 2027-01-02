@@ -92,7 +92,7 @@ export function SyncStatus(ctx: Ctx) {
   const syncNow = async () => {
     setBusy(true);
     // Waits from failures end here, both ways: a person asking to sync means now.
-    try { await deliverNow(); await Promise.all([language.sync(), org.sync()]); language.triggerUpload(); language.triggerDownload(); }
+    try { await deliverNow(); await Promise.all([language.sync(), org.sync()]); language.triggerUpload(); org.triggerUpload(); language.triggerDownload(); }
     catch (e) { ctx.toast(failure('sync now', e), 'problem'); }
     finally { setBusy(false); }
   };

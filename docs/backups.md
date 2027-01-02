@@ -61,7 +61,8 @@ their own (The local stack's keys, there).
 has open, so the second kind matters: each language's session keeps its upload list in the
 store's meta (`packages/sync/src/unsentFiles.ts`), and a save, the count in the fold and the kept
 copy's update all read every language's from there. A long list is kept in parts, so that one
-file sent writes one small part. The list is all the server lacks, a teammate's
+file sent writes one small part. The organization's session keeps the same list for the shared
+words' recordings (`OrgSession.unsentFiles`, under `_org`). The list is all the server lacks, a teammate's
 file this person may not send among it. A restore adds the recordings it brought back to it, and
 those it found here already, since a restore the phone stopped may have brought them; else
 nothing would say they are here while their language is closed. One open on screen is read again
