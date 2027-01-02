@@ -41,3 +41,10 @@ Amended (2026-12-31, Caleb Koster): the watch and Turn into an issue no longer h
 addresses and phone numbers taken out (`masked.personal`). Every word we do not know is hidden first
 (`masked.words_out`), so the issue holds [hidden] in its place, and staff read the original on the User reports page
 ([2026-12-31-claude-gets-no-personal-data](./2026-12-31-claude-gets-no-personal-data.md)).
+
+Amended (2027-01-01, LAN-661 fix by the agent team): it merges only with a developer's yes. The words an issue quotes
+from a report or an email go when the original goes: with the person's account, or after a year. Until now the issue
+kept them for ever, while the privacy policy promises the opposite. The code changes and the policy stays, as in
+[2026-12-31-claude-gets-no-personal-data](./2026-12-31-claude-gets-no-personal-data.md). The issue itself, Claude's
+summary of the problem and the issue's history stay (`ops.copied_words_go`, docs/diagnostics.md "Copied words go with
+the original"). An open issue then loses the person's exact words before its fix is made; the summary must be enough.

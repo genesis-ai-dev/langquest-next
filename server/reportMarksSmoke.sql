@@ -23,6 +23,7 @@ do $$ declare
   fb uuid := '0f000000-0000-4000-8000-0000000000a1';
   mail bigint;
   other bigint;
+  made int;
 begin
   insert into diag.feedback (id, profile_id, kind, body, install_id) values (fb, 'marks-smoke-person', 'idea', 'Add a dark mode', 'inst-marks-1');
   insert into ops.contact_emails (mailbox, uid_validity, uid, received_at, sender_name, sender_email, subject, body)
@@ -93,6 +94,43 @@ begin
   update ops.contact_emails set received_at = now() - interval '2 years' where id = other;
   perform ops.contact_emails_expire();
   assert not exists (select 1 from ops.report_marks m where m.source = 'email' and m.item = other::text), 'the marks go with the email';
+
+  -- An issue made from an email loses its words, its subject and its title a year after the email arrived (LAN-661).
+  made := (public.ops_issue_new(jsonb_build_object('title', 'User issue: The app crashes', 'description',
+    E'A staff member turned this into an issue from the ops dashboard''s User reports page.\n\n**Sent to the contact address** on Dec 1, 10:00 AM PT, subject “The app crashes”. Who sent it is on the [ops dashboard](https://app.langquest.org), User reports, never here.\n\n> Every time I tap Record\n> it closes\n\nWith 1 attached file: [ops dashboard](https://app.langquest.org).\n\n+++ Agent notes\n\n- `email:'
+    || mail || E'`\n\n+++'))->>'number')::int;
+  update ops.user_issues set issue = 'LAN-' || made where key = 'email:' || mail;
+  perform ops.contact_emails_expire();
+  assert (select title = 'User issue: The app crashes' and description ~ 'it closes' from ops.issues where number = made), 'a kept email keeps its words in the issue';
+  update ops.contact_emails set received_at = now() - interval '2 years' where id = mail;
+  perform ops.contact_emails_expire();
+  assert (select title || description !~ 'crashes|Record|it closes' and description ~ 'With 1 attached file' from ops.issues where number = made), 'the words go with the email';
+  assert not exists (select 1 from ops.issue_events e where e.issue = made and concat(e.from_title, e.to_title) ~ 'crashes'), 'and from the issue''s history';
+  assert (select title !~ 'crashes' from ops.user_issues where key = 'email:' || mail), 'and from the watch''s row';
+
+  -- A comment from YouTube goes from its issue after its 30 days; a note of the team stays.
+  insert into ops.tutorial_inputs (kind, ref, channel_id, language, youtube_id, text, at)
+    values ('comment', 'UgxSmokeComment1', 'UC' || repeat('a', 22), 'en', 'abcdefghijk', 'too fast', now() - interval '29 days');
+  made := (public.ops_issue_new(jsonb_build_object('title', 'Slow the video', 'description',
+    E'Slow it.\n\nWhat it answers:\n\nA comment on the English channel, 2026-12-01 (https://www.youtube.com/watch?v=abcdefghijk&lc=UgxSmokeComment1):\n\n> too fast\n\nA note on the ops dashboard, 2026-12-02:\n\n> the team agrees\n'))->>'number')::int;
+  perform ops.copied_words_go();
+  assert (select description ~ '> too fast' from ops.issues where number = made), 'a kept comment stays in the issue';
+  update ops.tutorial_inputs set at = now() - interval '31 days' where ref = 'UgxSmokeComment1';
+  perform ops.tutorial_comments_expire();
+  assert (select description !~ 'too fast' and description ~ '> the team agrees' from ops.issues where number = made), 'the comment goes, the note stays';
+  assert ops.copied_words_go() = 0, 'a second look changes nothing';
+  -- A text somebody edited, so its quotes and kinds do not match: no quote stays when one original is gone.
+  assert ops.words_kept(E'**Sent from help mode** on x\n\n> one\n\n**Sent from help mode** on y\n\n> two\n\n- `feedback:' || fb || E'`\n') ~ '> one.*> two', 'kept while the original is';
+  assert ops.words_kept(E'**Sent from help mode** on x\n\n> one\n\n**Sent from help mode** on y\n\n> two\n\n- `feedback:0f000000-0000-4000-8000-0000000000ff`\n') !~ '> (one|two)', 'both go';
+
+  -- The words of the User reports page, kept with a question to Claude, go once it has its answer.
+  insert into ops.card_questions (card, page, title, context, text, by, answered_at, result) values
+    ('page:userreports', 'userreports', 'User reports', 'it closes, says Ana', 'Which is urgent?', fb, now(), 'none'),
+    ('page:userreports', 'userreports', 'User reports', 'it closes, says Ana', 'And now?', fb, null, null),
+    ('page:nightly', 'nightly', 'Nightly', 'all passed', 'Why?', fb, now(), 'none');
+  delete from diag.feedback where id = fb;
+  assert (select array_agg(q.context order by q.text) from ops.card_questions q where q.by = fb) = array['it closes, says Ana', '', 'all passed'],
+    'only an answered question about people''s words loses them';
 end $$;
 
 -- Nobody signed in reads the marks or marks anything.
