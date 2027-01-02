@@ -2974,6 +2974,8 @@ Preconditions (in addition to the global ones):
 - The assistant's answers are the test's own.
 - Two sound files of one story, one of them "first try", in a folder with the
   language's name, and a table that says the passage of each story.
+- The server has a snapshot of the language, which is open in the app and syncs
+  while the page reads it.
 
 Steps:
 1. "Recordings our teams made before". Choose the files. Write what the table is

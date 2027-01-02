@@ -15,7 +15,7 @@ import type { RecordingWork } from './assistantJobs';
 import { addGiven } from './ownContentModel';
 import { openPdf } from './pdfReader';
 import { publishRecordings, type PublishedRecordings } from './publishRecordings';
-import { clientFor, languagesOf, readPassages, type LanguagePassages } from './recordingLanguages';
+import { clientFor, languagesOf, passagesIn, type LanguagePassages } from './recordingLanguages';
 import { countOf, kept, setAllLanguage, toRead } from './recordingsModel';
 import { soundLength } from './soundFiles';
 import type { AssistantFor } from './useAssistant';
@@ -72,7 +72,7 @@ export function useOwnRecordings(ctx: Ctx, assistant: RecordingsAssistant) {
   /** The passages of these languages, each read once. */
   const passagesOf = useCallback(async (ids: readonly string[], had: ReadonlyMap<string, LanguagePassages>) => {
     const all = new Map(had);
-    for (const id of ids) all.set(id, await readPassages(await clientFor(orgId, id, actorId)));
+    for (const id of ids) all.set(id, passagesIn(await clientFor(orgId, id, actorId)));
     return all;
   }, [orgId, actorId]);
 

@@ -123,6 +123,9 @@ goes to the language, not to the library.
    puts each file in the smallest passage that holds its verses. Files with
    different verses are the parts of one version. A file that has more than one
    passage is refused: we do not cut sound. Every file that has no place says why.
+   The languages' passages are read from the server into memory
+   (`recordingLanguages.ts`), apart from the app's own store, where the same
+   language may be open.
 3. **The rules** (`ContentRules.recordings`) hold what a pattern of names or a
    folder means, what a word stands for, and the files that the admin placed by
    hand. The assistant answers with changes to them, as it does for content; it

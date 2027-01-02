@@ -7,6 +7,7 @@ import { startFakeSite } from '../fixtures/fakeSite';
 import { localServer } from './fixture';
 import { expect, openAs, primary, test, text, useWorld } from './support';
 import { createClient } from '@supabase/supabase-js';
+import { runSnapshotWorker } from '@langquest-next/sync/server';
 import type { Page } from '@playwright/test';
 import { emptyRules, type GivenFile } from '../../packages/own-content/src/index';
 import { excel, given, p, picture, table, word } from '../../packages/own-content/test/files';
@@ -374,6 +375,15 @@ test('SETUP-102 Recordings a team made before go to their passages: the page sho
   expect(added.filter((e) => e.type === 'v1.RecordingAdded')).toHaveLength(4);
 });
 
+/**
+ * The server's snapshot of the language, as its job makes it every few minutes: from then on a browser that opens the
+ * language keeps its passages on disk, and not every event.
+ */
+async function snapshotOf(languageId: string): Promise<void> {
+  const s = localServer();
+  await runSnapshotWorker(createClient(s.url, s.service, { auth: { persistSession: false, autoRefreshToken: false } }), 1000, undefined, (_org, stream) => stream === languageId);
+}
+
 test('SETUP-103 Recordings with names only the team knows: the assistant matches them by what the admin says and a table, and the admin corrects it @wide', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const again = new Date(Date.now() + 5 * 3600_000).toISOString();
@@ -391,10 +401,14 @@ test('SETUP-103 Recordings with names only the team knows: the assistant matches
     return route.fulfill({ headers, json: answers.shift()! });
   });
 
+  // The language is open in the app, which syncs it each time the tab is shown again. The page's own reading must not
+  // get between: it said "The language does not have this passage" of every recording (LAN-722).
+  await snapshotOf(world().languages.A.languageId);
   await openPage(page);
   await page.getByTestId('own-content-recordings').click();
   await choose(page, [given('Alpha/Story 1.wav', tone(1, 330)), given('Alpha/Story 1 first try.wav', tone(1.5, 440)), given('Stories.csv', 'Story,Passage\nStory 1,Luke 13:22-30\n')]);
   await page.getByTestId('recordings-words').fill('The table says which passage each story is.');
+  await page.evaluate(() => { setInterval(() => document.dispatchEvent(new Event('visibilitychange')), 20); });
   await primary(page).click();
 
   // It reads names, the table and the admin's words; two files with the same verses are what to look at.

@@ -16,6 +16,7 @@ export interface PublishRecordings {
   actorId: string;
   passages: readonly PassagePlan[];
   given: ReadonlyMap<string, GivenFile>;
+  /** The language as the server has it now: the version a passage has is what the new ones come after. */
   clientFor: (languageId: string) => Promise<SyncClient<LanguageState>>;
   onProgress: (done: number) => void;
   /** The admin asked to stop: what is on the record stays, and no passage is begun. */
@@ -25,6 +26,8 @@ export interface PublishedRecordings { passages: number; refused: string[] }
 
 /** Passages at once: each file is read, made and sent whole. */
 const AT_ONCE = 2;
+/** How often a passage's events are sent before publishing stops: each time sends up to 1,000. */
+const TRIES = 5;
 
 async function store(orgId: string, languageId: string, g: GivenFile): Promise<StoredSound> {
   const source = await hashOf(await g.read());
@@ -60,10 +63,12 @@ export async function publishRecordings(c: PublishRecordings): Promise<Published
     const to = await client(p.languageId);
     const parent = to.passageLines().get(p.unitId).latest?.takeId ?? null;
     await to.appendMany(recordingSpecs(p, sounds, parent, (key) => newCommandId(c.actorId, `bring:${key}`)));
-    for (let more = true; more;) {
+    // On the record only when the server has it all: the client is in memory alone, and keeps nothing for later. A computer
+    // whose clock runs ahead is told the time, and sends again.
+    for (let tries = 0; (await to.pendingCount()) > 0; tries++) {
+      if (tries === TRIES) throw new Error('recordings not confirmed'); // i18n-ignore: for diagnostics
       const r = await to.push();
       if (r.rejected) throw new Error('recordings refused'); // i18n-ignore: for diagnostics
-      more = r.more;
     }
     passages++;
   };
