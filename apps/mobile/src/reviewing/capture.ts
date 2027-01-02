@@ -10,7 +10,7 @@ import {
   type RequestView, type ReviewView, type SourcedQuestion, type Version
 } from '@langquest-next/core';
 import { currentLanguage, t } from '../i18n';
-import { formatClock, formatNumber, nameInSentence } from '../i18n/format';
+import { formatClock, formatNumber, formatStoredClock, nameInSentence } from '../i18n/format';
 import { partLabel } from '../recording/model';
 import type { Unheard } from '../audio/clipReachModel';
 
@@ -206,7 +206,7 @@ export function firstOpenAt(questions: SourcedQuestion[], answers: Answers, skip
   return questions.findIndex((q) => !canLeave(q, answers, skipped, voice));
 }
 
-/** "0:14", as the record writes it (stored answers and note anchors); screens show formatClock. Core holds it, for the server too. */
+/** "0:14", as the record writes it (stored answers and note anchors); screens show formatStoredClock. Core holds it, for the server too. */
 export { clockMs, partAt } from '@langquest-next/core';
 
 /** Typed words, a clip said aloud, or both, as the record keeps them: the clip is recording `n` of the review. */
@@ -349,13 +349,13 @@ export function noteAnchorText(anchor: NoteAnchor, look: AnchorLook): string {
   const part = notePart(anchor);
   if (part) {
     const n = look.partN?.(part.takeId, part.part);
-    return summaryLine([n ? partLabel(n - 1) : t('review.capture.anchor.aPart'), part.at, part.verse && verseText(part.verse, look)]);
+    return summaryLine([n ? partLabel(n - 1) : t('review.capture.anchor.aPart'), part.at && formatStoredClock(part.at), part.verse && verseText(part.verse, look)]);
   }
   const help = noteHelp(anchor);
   if (help) return t('review.capture.anchor.help', { help: look.help?.(help) ?? t('review.capture.anchor.aHelp') });
   switch (anchor.kind) {
     case 'passage': return t('review.capture.anchor.passage');
-    case 'verse': return summaryLine([t('review.capture.anchor.verse', { verse: anchor.verse }), anchor.translation, anchor.at]);
+    case 'verse': return summaryLine([t('review.capture.anchor.verse', { verse: anchor.verse }), anchor.translation, anchor.at && formatStoredClock(anchor.at)]);
     case 'term': return t('review.capture.anchor.term', { term: look.term(anchor.termId) ?? t('review.capture.anchor.someTerm') });
     case 'version': {
       const n = look.versionN(anchor.takeId);

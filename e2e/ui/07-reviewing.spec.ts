@@ -22,7 +22,7 @@
 import type { Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
 import {
-  back, button, byId, deviceEvents, expect, expectNothingRefused, expectSent, field, primary,
+  back, button, byId, deviceEvents, enterPassage, expect, expectNothingRefused, expectSent, field, primary,
   screenText, tab, test, text
 } from './support';
 import { deletePart, publishButton, recordButton, recordParts, undoButton } from './06-recording-helpers';
@@ -195,6 +195,24 @@ test('REV-004 A note at a moment while listening, kept with the review', async (
   await expect(byId(page, 'review-feedback').getByText(/^Part 1 · 0:00/)).toBeVisible();
   await expect(button(page, 'Play note')).toBeVisible();
   expect(await eventCount(page)).toBe(before);
+});
+
+test('REV-004 The time of a note is in the digits of the app\'s language', async ({ page }) => {
+  // Why: in Bangla the note's sheet and Feedback said "0:00" beside "অংশ ১" (LAN-705).
+  const bn = catalog('bn');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'bn'));
+  await open(page, world(), 'REV');
+  await enterPassage(page, world(), world().passages['P-Q1'].unitId);
+  await expect(primary(page)).toBeEnabled();
+  await primary(page).click();
+  await button(page, words(bn, 'recording.player.addNoteAtMoment')).click();
+  const at = `${words(bn, 'recording.parts.part', { n: '১' })} · ০:০০`;
+  await expect(text(page, new RegExp(` · ${at}( · |$)`))).toBeVisible();
+  await field(page, words(bn, 'common.orTypeIt')).fill('Starts too quietly');
+  await button(page, words(bn, 'common.addNote')).click();
+  const feedback = byId(page, 'review-feedback');
+  await feedback.getByRole('button').first().click();
+  await expect(feedback.getByText(new RegExp(`^${at}`))).toBeVisible();
 });
 
 test('REV-005 Needs changes, said and typed @p0', async ({ page, browser }) => {

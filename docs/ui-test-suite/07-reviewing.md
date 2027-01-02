@@ -133,6 +133,7 @@ Expected:
 - Step 3: Feedback opens on "Recording · 1" with "Part 1 · 0:00" and the words; the pencil opens "Your note"; Remove takes it out, and Feedback reads "Feedback · 0".
 - Step 4: Feedback lists "Part 1 · 0:00" with "Play note". Still nothing sent.
 - The note keeps the part its moment falls in and the time in that part (decision 149), for REV-005's translator view.
+- With the app in Bangla, the sheet and Feedback write the time in Bangla digits ("০:০০"); the note still keeps "0:00".
 
 Changed (2026-10-20, decision 149): the player's Note can be typed too; whatever is noted in the review is listed together as part of it and sent with the verdict.
 Changed (2026-12-03, docs/decisions/2026-12-03-a-note-says-what-it-is-on.md): the note opens on the part playing, and the review's notes wait in Feedback at the bottom of Listen and Decide.

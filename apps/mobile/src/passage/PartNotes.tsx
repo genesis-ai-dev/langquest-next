@@ -11,7 +11,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, formatStoredClock } from '../i18n/format';
 import { Ico, Sheet } from '../ui/kit';
 import { checkName } from '../flows/kindsModel';
 import { summaryLine } from '../reviewing/capture';
@@ -29,7 +29,10 @@ export function PartNotesProvider(props: { ctx: Ctx; v: PassageView; children: R
   const p = v.p;
   const value = useMemo<PartNotesValue>(() => ({ notes: (hash) => partNotesFor(p, hash), open: (hash, label) => setOpen({ hash, label }) }), [p]);
   // Which check said it, and where in the part.
-  const label = (n: PassageNote) => summaryLine([n.kindId ? checkName(n.kindId, v.kinds) : null, notePart(n.anchor)?.at]) || undefined;
+  const label = (n: PassageNote) => {
+    const at = notePart(n.anchor)?.at;
+    return summaryLine([n.kindId ? checkName(n.kindId, v.kinds) : null, at && formatStoredClock(at)]) || undefined;
+  };
   return (
     <PartNotesContext.Provider value={value}>
       {props.children}
