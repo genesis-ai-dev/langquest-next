@@ -33,6 +33,8 @@ export function useOpenOrganization(actorId: string, signedIn: boolean, localOrg
   // What to open once a newly opened organization is in (an Inbox row or a push from there).
   const [arrival, setArrival] = useState<Arrival | null>(null);
   const key = `selection:${actorId}`;
+  // The server's last answer here was "no organization": what a start that cannot read the list goes by.
+  const noneKey = `no-organizations:${actorId}`;
   // Set once an organization is opened here; a slower "my organizations"
   // reply from before must not overrule it (it once said "none" right
   // after an invite had been used, docs/invites-and-accounts.md section 1).
@@ -61,9 +63,11 @@ export function useOpenOrganization(actorId: string, signedIn: boolean, localOrg
       if (error) {
         noteExpected('restore organization', error);
         if (listFailures.shouldRecord(key, `${error.code}`, Date.now())) recordAuthFailure('org_list', error, { attempt: failures + 1, ms: since(started) });
+        const noneBefore = await AsyncStorage.getItem(noneKey).catch(() => null);
         if (!active || chosen.current) return;
+        if (noneBefore) setNoOrganizations(true);
         // Until it is read, which organization is theirs is unknown and the
-        // app cannot route on: ask again soon, then whenever the phone wakes.
+        // app cannot route on (Session.teamUnknown): ask again soon, then whenever the phone wakes.
         const ask = () => { if (active) setFailures((n) => n + 1); };
         const wait = orgListRetryMs(failures + 1);
         if (wait !== null) timer = setTimeout(ask, wait);
@@ -80,23 +84,27 @@ export function useOpenOrganization(actorId: string, signedIn: boolean, localOrg
       if (!active || chosen.current) return;
       // The server's own list is empty: a new account, in no organization yet.
       setNoOrganizations(!first);
+      await (first ? AsyncStorage.removeItem(noneKey) : AsyncStorage.setItem(noneKey, '1')).catch(() => {});
       if (!first) return;
       await AsyncStorage.setItem(key, JSON.stringify({ orgId: first.org_id }));
       setOrgId(first.org_id);
     })().catch((e: unknown) => { reportError('restore organization', e); })
       .finally(() => { if (active) setDecided(true); });
     return () => { active = false; if (timer) clearTimeout(timer); unwake(); };
-  }, [key, signedIn, failures, localOrg]);
+  }, [key, noneKey, signedIn, failures, localOrg]);
   // Help audio is the app's, not an organization's; its downloads are tallied under the one open here.
   useEffect(() => { setHelpAudioOrg(orgId); }, [orgId]);
   const openOrganization: Ctx['openOrganization'] = useCallback(async (next, open) => {
     chosen.current = true;
     setArrival(open ? { orgId: next, ...open } : null);
     await AsyncStorage.setItem(key, JSON.stringify({ orgId: next }));
+    await AsyncStorage.removeItem(noneKey).catch(() => {});
     setNoOrganizations(false);
     setOrgId(next);
     setDecided(true);
     setSelectionRevision((revision) => revision + 1);
-  }, [key]);
-  return { orgId, decided, selectionRevision, noOrganizations, arrival, openOrganization };
+  }, [key, noneKey]);
+  /** Ask for the list now, rather than at the next retry. */
+  const askAgain = useCallback(() => setFailures((n) => n + 1), []);
+  return { orgId, decided, selectionRevision, noOrganizations, askAgain, arrival, openOrganization };
 }

@@ -9,7 +9,7 @@
 // writes it (`projectListing`).
 import type { Browser, Page } from '@playwright/test';
 import {
-  issueInvite, newAccount, openFresh, openNew, paste, projectListing, quiet, settled, signInWithForm, type Fresh
+  issueInvite, newAccount, openFresh, openNew, paste, projectListing, quiet, redeemAs, settled, signInWithForm, type Fresh
 } from './auth-helpers';
 import { signIn } from './fixture';
 import { back, button, byId, expect, expectSyncIdle, expectToast, field, languageArrived, primary, screenText, tab, tabsShown, test, text, useWorld } from './support';
@@ -728,4 +728,89 @@ test('NOORG-026 An invite while asking', async ({ page }) => {
   const { data } = await fresh.sb.rpc('my_organizations');
   expect((data as { org_id: string }[]).filter((o) => o.org_id === world().orgId)).toHaveLength(1);
   await expect(text(page, 'Welcome, Iris')).toBeVisible();
+});
+
+// ---- Which team is theirs is not known (LAN-656) ---------------------------------------------
+
+/** The server's list of this account's organizations fails until `answer` is called. */
+async function teamListFails(page: Page): Promise<{ answer: () => void }> {
+  let failing = true;
+  await page.route('**/rest/v1/rpc/my_organizations_v2*', (route) =>
+    (failing ? route.fulfill({ status: 500, json: { code: 'XX000', message: 'no answer' } }) : route.continue()));
+  return { answer: () => { failing = false; } };
+}
+
+/** The wait that says it goes on, with its two ways out; the app never said "no team" on the way to it. */
+async function expectWaitWithWaysOut(page: Page) {
+  await expect(button(page, 'Try again').or(text(page, 'Join your team')).first()).toBeVisible({ timeout: 60_000 });
+  await expect(text(page, 'Join your team')).toBeHidden();
+  await expect(button(page, 'Try again')).toBeVisible();
+  await expect(button(page, 'Sign out')).toBeVisible();
+  expect(await tabsShown(page)).toEqual([]);
+}
+
+/** Someone in the test organization, whose new device has nothing of it. */
+async function memberOnNewDevice(name: string): Promise<Fresh> {
+  const who = await newAccount(world(), name);
+  await redeemAs(who.sb, (await issueInvite(world(), base())).token);
+  return who;
+}
+
+test('NOORG-029 A member whose team list fails waits, and is never asked to join a team', async ({ page }) => {
+  const list = await teamListFails(page);
+  await openNew(page, world(), await memberOnNewDevice('Mara Member'));
+  await expectWaitWithWaysOut(page);
+  list.answer();
+  await button(page, 'Try again').click();
+  await expect(button(page, 'Get started')).toBeVisible({ timeout: 60_000 });
+});
+
+test('NOORG-030 A new account whose team list fails can ask again or sign out', async ({ page }) => {
+  const list = await teamListFails(page);
+  await openNew(page, world(), await newAccount(world(), 'Wen Waiting'));
+  await expectWaitWithWaysOut(page);
+  await button(page, 'Sign out').click();
+  await expect(text(page, 'Sign out?')).toBeVisible({ timeout: 10_000 });
+  await button(page, 'Cancel').click();
+  await expectWaitWithWaysOut(page);
+  list.answer();
+  await button(page, 'Try again').click();
+  await expect(text(page, 'Join your team')).toBeVisible({ timeout: 60_000 });
+});
+
+test('NOORG-031 Signing out while the team list fails', async ({ page }) => {
+  await teamListFails(page);
+  await openNew(page, world(), await newAccount(world(), 'Lee Leaving'));
+  await expectWaitWithWaysOut(page);
+  await button(page, 'Sign out').click();
+  await button(page, 'Sign Out').click();
+  await expect(page.getByLabel('Email or sign-in name', { exact: true }).locator('visible=true').first()).toBeVisible({ timeout: 60_000 });
+});
+
+test('NOORG-032 "Not now" on an invite while the team list fails', async ({ page }) => {
+  await teamListFails(page);
+  const invite = await issueInvite(world(), base(), { issuer: 'OWNER2', org: 'org2', label: null });
+  await openNew(page, world(), await memberOnNewDevice('Nia Notnow'), new URL(invite.link).pathname + new URL(invite.link).hash);
+  await button(page, 'Not now').click({ timeout: 60_000 });
+  await expectWaitWithWaysOut(page);
+});
+
+test("NOORG-033 A member whose team's first sync fails waits, and is never asked to join a team", async ({ page }) => {
+  let failing = true;
+  await page.route('**/rest/v1/rpc/**', (route) =>
+    (failing && !route.request().url().includes('my_organizations') ? route.abort('internetdisconnected') : route.continue()));
+  await openNew(page, world(), await memberOnNewDevice('Sol Synced'));
+  await expectWaitWithWaysOut(page);
+  failing = false;
+  await button(page, 'Try again').click();
+  await expect(button(page, 'Get started')).toBeVisible({ timeout: 60_000 });
+});
+
+test('NOORG-034 Someone with no organization still opens on "Join your team" when the list fails later', async ({ page }) => {
+  await openNew(page, world(), await newAccount(world(), 'Kit Known'));
+  await onJoinYourTeam(page);
+  await teamListFails(page);
+  await page.reload();
+  await onJoinYourTeam(page);
+  await expect(button(page, 'Find your organization')).toBeVisible();
 });

@@ -30,6 +30,11 @@ export interface Session {
   isWorker: boolean;
   isViewer: boolean;
   hasNoOrg: boolean;
+  /**
+   * No role here, and the server has not yet said whether there is one: the list of this account's organizations, or
+   * the organization's first sync, failed. Never read as "no organization" (LAN-656): home is then the first wait.
+   */
+  teamUnknown: boolean;
   /** Has not been welcomed yet (ADR-022) on this account. */
   isFirstTime: boolean;
   /**
@@ -87,7 +92,9 @@ export function deriveSession(
   languageId?: string | null,
   fromV2 = false,
   globalViewer: GlobalViewerAccess | null = null,
-  isLocal = false
+  isLocal = false,
+  /** The server has said which organization and membership are theirs, or that there is none. */
+  teamAnswered = true
 ): Session {
   const own = org ? privilegesFor(org, actorId, languageId ?? undefined) : new Set<Privilege>();
   // A Global Viewer sees an organization they are not in as its admins do,
@@ -119,6 +126,7 @@ export function deriveSession(
     isWorker,
     isViewer,
     hasNoOrg: privileges.size === 0,
+    teamUnknown: !teamAnswered && privileges.size === 0 && actorId !== 'guest',
     // The welcome is for joining a team; a Global Viewer only looking in gets none.
     isFirstTime: !seenVision && !readOnly,
     fromV2,
@@ -167,9 +175,12 @@ export function edgeAllowed(edge: Edge, s: Session): boolean {
 /**
  * Demo `homeScreenFor` (ADR-017): everyone who does or asks for work lands
  * on My Work, admins included; viewers on the progress overview; someone
- * with no organization on "What brings you here?".
+ * with no organization on "What brings you here?". While it is not known
+ * whether they have one, on the screen the shell starts on, which the first
+ * wait covers (awaitingFirstScreen) until routing can send them on.
  */
 export function homeScreenFor(s: Session): ScreenId {
+  if (s.teamUnknown) return 'sign_in';
   if (s.hasNoOrg) return 'intent_chooser';
   // Looking in, read-only: the progress overview, not a My Work of nothing to do.
   if (s.readOnly) return 'status_home';

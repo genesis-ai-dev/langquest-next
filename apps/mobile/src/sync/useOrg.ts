@@ -37,6 +37,8 @@ export interface OrgHandle {
   pulled: boolean;
   /** The first sync attempt has finished, reached or not: the local fold is as good as it will get offline. */
   settled: boolean;
+  /** The server answered at least once this session, with the stream or a refusal: an empty fold then means no membership. */
+  answered: boolean;
   /**
    * Bumped when a pulled event changed a membership or a role. The open
    * language's client then re-queues work refused for want of one.
@@ -46,7 +48,7 @@ export interface OrgHandle {
   client: () => SyncClient<OrgState> | null;
 }
 
-const NOTHING_YET: OrgStatus = { pending: 0, work: 0, live: false, pulled: false, settled: false, membershipEpoch: 0 };
+const NOTHING_YET: OrgStatus = { pending: 0, work: 0, live: false, pulled: false, settled: false, answered: false, membershipEpoch: 0 };
 
 /**
  * The organization stream on this device (decision 63): roles,
@@ -102,7 +104,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
       stop = session.subscribe((what) => {
         if (what === 'state') setState({ ...session.state });
         const now = session.status;
-        setStatus((prev) => (prev.live === now.live && prev.pulled === now.pulled && prev.settled === now.settled && prev.membershipEpoch === now.membershipEpoch ? prev : now));
+        setStatus((prev) => (prev.live === now.live && prev.pulled === now.pulled && prev.settled === now.settled && prev.answered === now.answered && prev.membershipEpoch === now.membershipEpoch ? prev : now));
         syncStatus.set({ pending: now.pending, work: now.work });
       });
       session.start();
@@ -127,10 +129,10 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
   }, []);
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
   const client = useCallback(() => sessionRef.current?.client ?? null, []);
-  const { live, pulled, settled, membershipEpoch } = status;
+  const { live, pulled, settled, answered, membershipEpoch } = status;
   const handle = useMemo(
-    () => ({ state, syncStatus, append, sync, live, inspect, pulled, settled, membershipEpoch, client }),
-    [state, syncStatus, append, sync, live, inspect, pulled, settled, membershipEpoch, client]
+    () => ({ state, syncStatus, append, sync, live, inspect, pulled, settled, answered, membershipEpoch, client }),
+    [state, syncStatus, append, sync, live, inspect, pulled, settled, answered, membershipEpoch, client]
   );
   // To the nearest error boundary, which says so with an id to read to support.
   if (openFailed) throw openFailed;

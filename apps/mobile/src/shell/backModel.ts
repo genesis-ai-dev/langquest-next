@@ -14,7 +14,9 @@ import { homeScreenFor, type Session } from './session';
  */
 export function backAtRoot(screen: ScreenId, session: Session): { leave: true } | { leave: false; to: ScreenId } {
   const start: ScreenId = session.isGuest ? 'sign_in' : homeScreenFor(session);
-  if (screen === start || START_SCREENS.includes(screen)) return { leave: true };
+  // "Join your team", remembered from before, while the server cannot be asked again: still their first screen.
+  const remembered = session.teamUnknown && screen === 'intent_chooser';
+  if (screen === start || remembered || START_SCREENS.includes(screen)) return { leave: true };
   return { leave: false, to: start };
 }
 

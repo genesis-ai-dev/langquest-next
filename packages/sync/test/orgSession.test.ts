@@ -29,6 +29,20 @@ describe('OrgSession: the organization stream on a device (decisions.md 104)', (
     session.close();
   });
 
+  it('is answered by the stream or by a refusal, never by a sync that did not reach the server (LAN-656)', async () => {
+    // Why: an empty fold after a failed first sync was read as "in no team".
+    const { server, open } = phone();
+    const session = await open();
+    server.offline = true;
+    await session.sync();
+    expect(session.status).toMatchObject({ settled: true, answered: false });
+    server.offline = false;
+    server.refuse = 'not a member';
+    await session.sync();
+    expect(session.status).toMatchObject({ pulled: false, answered: true });
+    session.close();
+  });
+
   it('says whether the fold changed or only the status, so a screen copies the fold only when it must', async () => {
     const { open } = phone();
     const session = await open();
