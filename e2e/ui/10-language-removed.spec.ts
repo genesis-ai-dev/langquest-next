@@ -2,10 +2,12 @@
 // (docs/decisions/2026-12-03-an-admin-removes-a-language.md): the bin on the
 // language's page asks first; Manage lists it under Removed with Restore;
 // a translator in it sees who removed it at the top of the app, and no
-// Restore. Set SHOTS to a folder to keep a screenshot of each step.
+// Restore. In Arabic the cards say where to restore from the right (LAN-753).
+// Set SHOTS to a folder to keep a screenshot of each step.
 import type { Page } from '@playwright/test';
 import path from 'node:path';
 import { nestedControls } from './17-a11y-helpers';
+import { catalog, say } from './account-helpers';
 import { button, expect, openAs, tab, test, text, useWorld } from './support';
 
 const world = useWorld({ keptByInvite: true });
@@ -67,4 +69,21 @@ test('LANG-REMOVE-001 an admin removes a language, a translator sees who did, an
   await trans.reload();
   await expect(tab(trans, 'me')).toBeVisible({ timeout: 90_000 });
   await expect(trans.getByTestId('language-removed-banner').locator('visible=true')).toHaveCount(0, { timeout: 60_000 });
+});
+
+test('LANG-REMOVE-002 in Arabic the arrows on the remove cards point to the next step, on the left', async ({ page }) => {
+  const ar = catalog('ar');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'ar'));
+  await openAs(page, world(), 'ADMIN');
+  await expect(tab(page, 'manage')).toBeVisible({ timeout: 90_000 });
+  await tab(page, 'manage').click();
+  const [removed, restore] = [say(ar, 'orgRemove.removed'), say(ar, 'orgRemove.restore')];
+
+  // The organization's card, then the language's.
+  await page.getByTestId('org-remove').locator('visible=true').first().click();
+  await expect(text(page, `${say(ar, 'account.more.switchOrg')} ← ${removed} ← ${restore}`)).toBeVisible();
+  await button(page, say(ar, 'common.cancel')).click();
+  await text(page, world().languages.A.name).click();
+  await page.getByTestId('language-remove').locator('visible=true').first().click();
+  await expect(text(page, `${say(ar, 'account.tabs.manage')} ← ${removed} ← ${restore}`)).toBeVisible();
 });

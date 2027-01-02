@@ -534,3 +534,12 @@ describe('an Arabic line that starts with a name', () => {
     }
   });
 });
+
+describe('an Arabic line that joins steps with an arrow', () => {
+  // Arabic runs from the right, so the next step is on the left: a right arrow points back to the step before (LAN-753).
+  it('points to the next step, on the left', () => {
+    const back = [DIR, DISGUISE_DIR, NEARBY_DIR, BACKUP_DIR, OWN_CONTENT_DIR]
+      .flatMap((dir) => [...leaves(catalog('ar', dir))].filter(([, line]) => line.includes('→')).map(([key]) => key));
+    expect(back).toEqual([]);
+  });
+});
