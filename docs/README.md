@@ -55,6 +55,7 @@ People, organizations and outside apps
 Running it
 
 - [environments.md](./environments.md) — Development and production: where public settings and secrets live, `npm run secrets`, setup
+- [database-restore.md](./database-restore.md) — Bringing the database back from a backup: the trial in a new project, how to count that all the work is there, and what to do after a real loss
 - [cloudflare.md](./cloudflare.md) — Workers Builds: what merging to main deploys; builds hold no secrets
 - [admin.md](./admin.md) — The ops dashboard: what it shows staff, where each part comes from, who may open it, and what is not built yet
 - [dashboard-truth.md](./dashboard-truth.md) — How the ops dashboard knows what is true: the facts it keeps once, how GitHub's changes reach it, and the rule that reads them

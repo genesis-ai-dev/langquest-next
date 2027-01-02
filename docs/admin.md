@@ -1430,6 +1430,6 @@ Store downloads are not here: nothing the dashboard reads has them.
   certificates and token-expiry calls are written from each provider's
   documentation and tested with fakes. The first real answer should
   confirm each field.
-- A restore: nobody has restored a backup of the database yet, so there are
-  no written steps and no known time to restore (LAN-444). The page shows
-  only that a backup exists.
+- A restore: nobody has restored a backup of the database yet, so the time
+  it takes is not known (LAN-444). `docs/database-restore.md` has the steps to
+  try one. The page shows only that a backup exists.
