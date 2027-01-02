@@ -5,6 +5,7 @@ import { Text } from '../ui/text';
 import { SvgText } from '../ui/SvgText';
 import Svg, { Circle, G, Line, Path, Polyline, Rect } from 'react-native-svg';
 import { t } from '../i18n';
+import { signFirst } from '../i18n/format';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
@@ -344,7 +345,7 @@ export function PaceStrip(props: { items: { name: string; gap: number; band: Pac
             ))}
             {[-50, -25, 0, 25, 50].map((g) => (
               <SvgText key={g} x={x(g)} y={H - 6} textAnchor={g === -50 ? 'start' : g === 50 ? 'end' : 'middle'} {...AXIS}>
-                {g === 0 ? t('reports.charts.onPlan') : `${g > 0 ? '+' : '−'}${num(Math.abs(g))}`}
+                {g === 0 ? t('reports.charts.onPlan') : signFirst(`${g > 0 ? '+' : '−'}${num(Math.abs(g))}`)}
               </SvgText>
             ))}
           </>

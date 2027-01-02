@@ -5,7 +5,7 @@ import { Text } from '../ui/text';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t, Trans } from '../i18n';
-import { formatPercent } from '../i18n/format';
+import { formatPercent, signFirst } from '../i18n/format';
 import { Badge, Card, Ico, type IconName } from '../ui/kit';
 import { mirroredOnWeb } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
@@ -118,7 +118,7 @@ export function Delta(props: { now: number; before: number; unit?: 'recordings' 
   const change = signed(d);
   const amount = props.unit === 'recordings' ? t('reports.delta.recordings', { count: Math.abs(d), change })
     : props.unit === 'chapters' ? t('reports.delta.chapters', { count: Math.abs(d), change }) : change;
-  const rel = props.before > 0 ? `${d >= 0 ? '+' : ''}${formatPercent(Math.round((100 * d) / props.before))}` : null;
+  const rel = props.before > 0 ? signFirst(`${d >= 0 ? '+' : ''}${formatPercent(Math.round((100 * d) / props.before))}`) : null;
   return (
     <Text style={txt.sm}>
       <Text style={{ fontWeight: '700', color: d >= 0 ? TINT.greenText : TINT.redText }}>

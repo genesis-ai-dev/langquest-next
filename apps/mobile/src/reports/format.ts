@@ -1,7 +1,7 @@
 // How Reports writes numbers, dates and tones (reports/ui.tsx draws them).
 import { bookName } from '../i18n/coreText';
 import { t } from '../i18n';
-import { dateFormat, formatDay, formatDayYear, formatMonthShort, formatMonthYear, formatNumber, formatPercent } from '../i18n/format';
+import { dateFormat, formatDay, formatDayYear, formatMonthShort, formatMonthYear, formatNumber, formatPercent, signFirst } from '../i18n/format';
 import { C } from '../ui/theme';
 
 export type Tone = 'brand' | 'green' | 'amber' | 'red' | 'gray';
@@ -15,7 +15,7 @@ export const num = (n: number) => formatNumber(n);
 export const pctText = (n: number) => formatPercent(n);
 
 /** +12, -3: a change, with its sign. */
-export const signed = (n: number) => `${n >= 0 ? '+' : ''}${formatNumber(n)}`;
+export const signed = (n: number) => signFirst(`${n >= 0 ? '+' : ''}${formatNumber(n)}`);
 
 // Dates are UTC days (`YYYY-MM-DD`) or ISO times from the server, said in the language showing.
 export const utc = (day: string) => new Date(`${day.slice(0, 10)}T00:00:00Z`);

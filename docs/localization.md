@@ -132,7 +132,9 @@ to right in every language: a player's bar, its times and buttons, and a
 part's bars take `alwaysLtr` (`src/ui/alwaysLtr.ts`), so the touch on the bar
 agrees with what is drawn. New styles use `start`/`end`
 (`marginStart`, `paddingEnd`) rather than `left`/`right`, so the web mirrors
-too.
+too. A sign stays on the left of its number in Arabic: code that puts "+"
+before a number gives both to `signFirst` (`src/i18n/format.ts`), and
+`ar.json` writes `\u200e` before the "+".
 
 ## Languages
 

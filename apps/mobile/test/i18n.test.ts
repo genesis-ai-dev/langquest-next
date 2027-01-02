@@ -523,6 +523,16 @@ describe('the app\'s own words in small letters inside a sentence', () => {
   });
 });
 
+describe('a number with a sign in an Arabic line', () => {
+  // Why: a plain "+" before a number was drawn on its right, "2.1+" (LAN-770). A left-to-right mark keeps it on the left.
+  it('has the mark before each plus sign that the Arabic words put before a number', () => {
+    const signs = [DIR, DISGUISE_DIR, NEARBY_DIR, BACKUP_DIR, OWN_CONTENT_DIR]
+      .flatMap((dir) => [...leaves(catalog('ar', dir))].filter(([, line]) => /\+ ?\{\{/.test(line)));
+    expect(signs.length).toBeGreaterThan(0);
+    expect(signs.filter(([, line]) => /(?<!\u200e)\+ ?\{\{/.test(line)).map(([key]) => key)).toEqual([]);
+  });
+});
+
 describe('an Arabic line that starts with a name', () => {
   // Why: a browser runs a line in the direction of its first letter, so "UI Team (الحالية)" ran from the left (LAN-621).
   it("runs from the right under Switch Organization, whatever letters the organization's name has", () => {

@@ -111,6 +111,9 @@ Expected:
   of its range and of "Year to date"'s title is the year in "as of" (2569
   for 2026 in Thai, ২০২৬ in Bengali). The copied text keeps ISO days
   ("2026-12-25") and their year.
+- With the app in Arabic, each plus or minus sign is on the left of its
+  number in "Recent activity", "Field report", "Monthly ledger" and "Pace",
+  as in "+20".
 
 ### RPT-005 The figures match the fixture
 Roles: COORD · Priority: P1 · Platforms: Wide · Run: Manual
