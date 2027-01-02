@@ -1,5 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { STILLS, stillTimes, truthOf, truthPrompt } from './tutorial-truth.mjs';
 import { RATINGS_MAX, WRONG } from '../server/tutorialTruth';
 
@@ -43,5 +47,52 @@ describe('how untrue a film on YouTube is', () => {
     const sql = readFileSync('supabase/migrations/20261228193000_tutorial_upload_score.sql', 'utf8');
     expect(sql).toContain('docs/decisions/2026-12-28-the-upload-order-is-a-score.md');
     expect(sql).toMatch(/from ops\.tutorial_queue\(\) q\s+join ops\.tutorial_videos v/);
+  });
+});
+
+/** The job's command on a machine with no ffmpeg, with stand-ins for the Worker, apt and Claude Code. */
+describe('the run that compares the films', () => {
+  let dir: string;
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'truth-run-')); });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  function run(pairs: unknown[], installs = true) {
+    const [bin, store, apt] = [join(dir, 'bin'), join(dir, 'store'), join(dir, 'apt.txt')];
+    mkdirSync(bin);
+    mkdirSync(store);
+    const tool = (folder: string, name: string, line: string) => writeFileSync(join(folder, name), `#!/bin/bash\n${line}\n`, { mode: 0o755 });
+    tool(store, 'ffprobe', 'echo 60');
+    tool(store, 'ffmpeg', 'out="${@: -1}"; echo still > "${out/\\%d/1}"');
+    tool(bin, 'bash', 'exec /bin/bash "$@"');
+    tool(bin, 'timeout', 'shift; exec "$@"');
+    tool(bin, 'sudo', `echo "$2 token=$CLAUDE_CODE_OAUTH_TOKEN" >> '${apt}'; [ "$2" = update ] || ${installs ? `/bin/ln -s '${store}/ffmpeg' '${store}/ffprobe' '${bin}'` : 'exit 100'}`);
+    tool(bin, 'npx', `echo '{"type":"result","is_error":false,"structured_output":{"why":"Another button is lit.","wrong":1}}'`);
+    const worker = join(dir, 'worker.mjs');
+    writeFileSync(worker, `globalThis.fetch = async (url, init) => String(url).startsWith('https://oidc.test') ? Response.json({ value: 't' })
+      : String(url).endsWith('.mp4') ? new Response('film') : Response.json(init?.method === 'POST' ? { kept: 1 } : ${JSON.stringify(pairs)});`);
+    const got = spawnSync(process.execPath, ['--import', pathToFileURL(worker).href, 'scripts/tutorial-truth.mjs', 'run'], {
+      encoding: 'utf8',
+      env: { PATH: bin, HOME: dir, TMPDIR: dir, CLAUDE_CODE_OAUTH_TOKEN: 'made-up', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.test/?a=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'made-up' }
+    });
+    return { status: got.status, said: got.stdout + got.stderr, apt: existsSync(apt) ? readFileSync(apt, 'utf8').trim().split('\n') : [] };
+  }
+
+  it('installs nothing when no film waits', () => {
+    const got = run([]);
+    expect(got.said).toContain('nothing to compare');
+    expect(got).toMatchObject({ status: 0, apt: [] });
+  });
+
+  it('installs ffmpeg when a film waits, without the Claude token, and compares', () => {
+    const got = run([PAIR]);
+    expect(got.said).toContain('compared: 1 of 1 kept');
+    expect(got).toMatchObject({ status: 0, apt: ['update token=', 'install token='] });
+  });
+
+  it('fails after three tries when a film waits and ffmpeg does not install', () => {
+    const got = run([PAIR], false);
+    expect(got.said).toContain('ffmpeg did not install: 1 wait for the next run');
+    expect(got.status).toBe(1);
+    expect(got.apt.filter((l) => l.startsWith('install'))).toHaveLength(3);
   });
 });
