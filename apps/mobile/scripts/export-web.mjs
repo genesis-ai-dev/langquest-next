@@ -197,7 +197,7 @@ const entryBytes = entryScripts.reduce((n, src) => n + fs.statSync(path.join(dis
 const mb = (n) => (n / 1048576).toFixed(2);
 // NO_WEB_BUDGET=1 leaves the budget to another build: the guardrails ui-web shards build the development export
 // with it, since web-smoke's production export, the bigger one, holds the budget, so a bundle over it fails one job
-// and not five. Every other build, here and in CI, holds it.
+// and not five. So does e2e/ui-web.sh on GitHub, for the phone tests. Every other build, here and in CI, holds it.
 // Nor does the filming build, which starts with all of a phone's words.
 const budgeted = process.env.NO_WEB_BUDGET !== '1' && process.env.FILM_PHONE !== '1';
 for (const [what, bytes, budget] of [['a first visit', entryBytes, FIRST_VISIT_BUDGET_BYTES], ['all chunks', scriptBytes, TOTAL_BUDGET_BYTES]]) {

@@ -331,7 +331,8 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
   holds the JavaScript budget in CI; the `ui-web` shards build the smaller
   development export with `NO_WEB_BUDGET=1`, so a bundle over it fails one
   job, and the shards still say whether the tests pass (decision 150,
-  amended 2026-12-04).
+  amended 2026-12-04). `e2e/ui-web.sh` does the same on GitHub, so the phone
+  tests run with a fix that raises the budget; on your machine it holds it.
 - **Concurrency.** A pull request or push run is cancelled by a newer one for
   the same ref; the scheduled and manual runs are a group of their own and
   neither cancel nor are cancelled.
