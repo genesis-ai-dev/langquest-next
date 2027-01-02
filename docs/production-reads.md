@@ -250,7 +250,7 @@ Both logins get the same lines.
 | Source | What | Worker key | What is taken out |
 |---|---|---|---|
 | `worker-builds`, `worker-build-log` | Workers Builds: the build that deploys each Worker on a merge to main, and its log | `ADMIN_CLOUDFLARE_TOKEN` (Workers CI Read) | nothing: a build prints code and its own output |
-| `worker-logs` | a Worker's own log lines (Workers Logs), the last 24 hours at most | `ADMIN_CLOUDFLARE_LOGS_TOKEN` (Workers role Metadata Read-Only) | names of people, emails, IP addresses, phone numbers, tokens, long values and query strings (`redact`) |
+| `worker-logs` | a Worker's own log lines (Workers Logs), the last 24 hours at most; with no `worker`, those of all our Workers (`CLOUDFLARE_WORKERS`) and of the server jobs' container, never another project's on the same account | `ADMIN_CLOUDFLARE_LOGS_TOKEN` (Workers role Metadata Read-Only); `ADMIN_CLOUDFLARE_TOKEN` finds the container's id | names of people, emails, IP addresses, phone numbers, tokens, long values and query strings (`redact`) |
 | `supabase-logs` | Supabase's logs (Logs Explorer SQL): Postgres, sign-in, edge functions, API, storage; or `query=postgres-errors` and `http-errors` (the ops dashboard's groups) | `ADMIN_SUPABASE_TOKEN` (Logs Read) | the same, and the values of a query: a row the database refused, a parameter, a text in quotes in a statement |
 | `eas-builds`, `eas-build-log` | the phone app's EAS builds and a build's log | `ADMIN_EXPO_TOKEN` (robot, Viewer) | nothing |
 | `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | nothing: the repository is public |
