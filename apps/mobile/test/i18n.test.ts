@@ -258,6 +258,25 @@ describe('the catalogs', () => {
   }
 });
 
+describe('a count after a name', () => {
+  // The line is as long as the name before it, so it may wrap anywhere: "1 من" and "1" stood on two lines in Arabic (LAN-776).
+  const KEYS = ['org.newLanguage.material.count', 'org.newLanguage.material.named', 'work.readyCard.label', 'study.screen.stepDone'];
+
+  it('stays on one line, in every language', () => {
+    const breaks: string[] = [];
+    for (const { code } of UI_LANGUAGES) {
+      const words = leaves(catalog(code));
+      for (const key of KEYS) {
+        const said = words.get(key)!;
+        const count = said.split(' · ').at(-1)!.replace(/\{\{[^}]*\}\}/g, '1');
+        // A line may break at a space that is not a no-break space, and after a hyphen with no word joiner.
+        if (!/1.*1/.test(count) || /[^\S\u00a0]|-(?!\u2060)/.test(count) || /\{\{[^}]*\u00a0[^}]*\}\}/.test(said)) breaks.push(`${code} ${key}: ${count}`);
+      }
+    }
+    expect(breaks).toEqual([]);
+  });
+});
+
 describe('choosing the language', () => {
   it('maps the phone’s language tags to catalogs', () => {
     expect(catalogFor('pt-BR')).toBe('pt');

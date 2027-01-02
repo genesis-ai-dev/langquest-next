@@ -1063,8 +1063,8 @@
         "onHelp": "የ{{language}} ቡድን ይኖረዋል። ለመተው ይንኩ።",
         "offHelp": "ተትቷል። የ{{language}} ቡድን እንዲኖረው ይንኩ።",
         "nothing": "እስካሁን በ{{languages}} መጽሐፍ ቅዱስም ሆነ የጥናት መመሪያ የለም",
-        "count": "{{on, number}} ከ{{total, number}}",
-        "named": "{{names}} · {{on, number}} ከ{{total, number}}",
+        "count": "{{on, number}} ከ{{total, number}}",
+        "named": "{{names}} · {{on, number}} ከ{{total, number}}",
         "find": "በስም ይፈልጉ"
       },
       "teamLanguages": "የ{{language}} ተርጓሚዎች የትኞቹን ቋንቋዎች ይጠቀማሉ?",
@@ -3737,7 +3737,7 @@
         "notesHint": "ቡድኑ በዚህ ክፍል ላይ የያዛቸው ማስታወሻዎች።",
         "earlier": "ቀደም ብሎ"
       },
-      "stepDone": "{{step}} ተከናውኗል · {{done, number}} ከ{{total, number}}",
+      "stepDone": "{{step}} ተከናውኗል · {{done, number}} ከ{{total, number}}",
       "allDone": "ሁሉም ደረጃዎች ተከናውነዋል",
       "backToGuide": "ወደ መመሪያው ይመለሱ",
       "backTo": "ወደ {{chip}} ይመለሱ",
@@ -4385,7 +4385,7 @@
       "countHelp": "በላዩ ያለው ቁጥር ምን ያህሉ አዲስ እንደሆኑ ያሳያል።"
     },
     "readyCard": {
-      "label": "{{language}}ን ያዘጋጁ · {{done}} ከ{{total}}",
+      "label": "{{language}}ን ያዘጋጁ · {{done}} ከ{{total}}",
       "choose": "ይምረጡ",
       "progress_one": "{{done}} ከ{{count, number}} ጥያቄ ተመልሷል",
       "progress_other": "{{done}} ከ{{count, number}} ጥያቄዎች ተመልሰዋል",

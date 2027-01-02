@@ -444,7 +444,7 @@ for (const who of ['COORD', 'ADMIN'] as const) {
     await expect(text(page, 'No passages yet')).toBeVisible({ timeout: 60_000 });
     await tab(page, 'work').click();
     await expect(text(page, `Bravo · ${W().orgName}`)).toBeVisible();
-    await expect(text(page, /^Get Bravo ready · \d of 4$/)).toBeVisible();
+    await expect(text(page, /^Get Bravo ready · \d\sof\s4$/)).toBeVisible();
     await expect(page.getByRole('progressbar', { name: /^\d of 4 questions? answered$/ }).locator('visible=true')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'What will they record?' }).locator('visible=true')).toBeVisible();
     await expect(text(page, 'Next for you')).toHaveCount(0);

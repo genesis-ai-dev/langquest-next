@@ -260,7 +260,8 @@ function logToasts(): void {
   let last = '';
   const look = () => {
     for (const el of Array.from(document.querySelectorAll('[data-testid="toast"]'))) {
-      const s = (el as HTMLElement).innerText.trim();
+      // A count's no-break spaces ("1 of 6") read as plain ones, as Playwright reads a page's text.
+      const s = (el as HTMLElement).innerText.replace(/\s+/g, ' ').trim();
       if (s && s !== last) { last = s; seen.push(s); }
     }
   };

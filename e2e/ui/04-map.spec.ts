@@ -486,7 +486,7 @@ for (const who of ['COORD', 'ADMIN'] as const) {
     await expect.poll(() => headerTitle(page)).toBe('Progress');
     await expect(button(page, 'Bravo: 0 of 0 recorded. Open its map.')).toBeVisible();
     await tab(page, 'work').click();
-    await expect(text(page, /^Get Bravo ready · \d of 4$/)).toBeVisible();
+    await expect(text(page, /^Get Bravo ready · \d\sof\s4$/)).toBeVisible();
     await context.close();
   });
 }
