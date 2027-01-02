@@ -106,4 +106,25 @@ describe("a script's English in another language", () => {
     expect(finds(/^\d+\. Peer check/, `5. ${last}`)).toBe(false);
     expect(finds(/^\d+\. Final approval/, `5. ${last}`)).toBe(true);
   });
+
+  // The path writes its numbers in the digits of the app's language (LAN-677), and a film's script says "\\d+".
+  it.each(['bn', 'ne', 'my'])('finds a numbered row of the path by the digits of %s', async (language) => {
+    vi.stubEnv('TUTORIAL_LANGUAGE', language);
+    vi.resetModules();
+    const { inUi, uiText } = await import('./ui');
+    const finds = (english: string | RegExp, shown: string) => {
+      const r = inUi(english);
+      return typeof r === 'string' ? r === shown : r.test(shown);
+    };
+    const n = (value: number) => new Intl.NumberFormat(language).format(value);
+    const peer = uiText('admin.kinds.peer.step');
+    const last = uiText('admin.kinds.final.step');
+    expect(n(2), 'digits of its own').not.toBe('2');
+    expect(finds(/^\d+\. Peer check/, `${n(2)}. ${peer}`)).toBe(true);
+    expect(finds(/^\d+\. Peer check(, |$)/, `${n(2)}. ${peer}, ${uiText('passage.path.status.looksGood')}`)).toBe(true);
+    expect(finds(/^\d+\. Peer check, asked/, `${n(2)}. ${peer}, ${uiText('passage.path.status.askedWho', { who: 'Ana' })}`)).toBe(true);
+    expect(finds(/^\d+\. Final approval(, |$)/, `${n(12)}. ${last}`)).toBe(true);
+    expect(finds('1. Peer check', `${n(1)}. ${peer}`)).toBe(true);
+    expect(finds(/^\d+\. Peer check/, `${n(5)}. ${last}`)).toBe(false);
+  });
 });

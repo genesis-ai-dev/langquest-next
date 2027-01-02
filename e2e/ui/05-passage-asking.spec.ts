@@ -565,3 +565,19 @@ test('PASS-073 TRANS A check\'s team is named in the app\'s language', async ({ 
   await toast(page, say(fr, 'passage.page.sentToTeam', { target: team }));
   await expect(peer).toContainText(say(fr, 'passage.path.status.askedWho', { who: team }));
 });
+
+test('PASS-076 TRANS The path numbers its steps in the digits of the app\'s language', async ({ page }) => {
+  // Why: the Bangla app numbered the checks 2, 3 and 4, and read them out so, where its other numbers are ২, ৩, ৪ (LAN-677).
+  const bn = catalog('bn');
+  const [p] = await sparePassages(world(), 1, 52);
+  await recordOn(world(), 'TRANS', p!, { parts: 1, publish: true });
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'bn'));
+  await openAs(page, world(), 'TRANS');
+  await expect(tab(page, 'map')).toBeVisible({ timeout: 60_000 });
+  await enterPassage(page, world(), p!.unitId);
+  const peer = byId(page, 'team-row-peer');
+  await expect(peer).toHaveAttribute('aria-label', new RegExp(`^২\\. ${say(bn, 'admin.kinds.peer.step')}`), { timeout: 60_000 });
+  await expect(page.getByText('২', { exact: true }).locator('visible=true')).toHaveCount(1);
+  for (const row of await page.locator('[data-testid^="team-row-"][aria-label]').all()) expect(await row.getAttribute('aria-label')).toMatch(/^[২-৯]\. /);
+  await expect(page.getByText(/^[0-9]$/).locator('visible=true')).toHaveCount(0);
+});

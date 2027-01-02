@@ -14,7 +14,7 @@ import { t } from '../i18n';
 import { Chip, GhostBtn, HelpInfo, Ico, PrimaryBtn, Sheet, CheckRow, ChoiceCard, Pills } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { alsoUsedLine } from './templateNames';
-import { joinAnd } from '../i18n/format';
+import { formatNumber, joinAnd } from '../i18n/format';
 import type { BookChangeSheet } from './useBookChange';
 import { C, radius, space, TINT } from '../ui/theme';
 import {
@@ -122,7 +122,7 @@ export function PreviewSheet(props: {
         <View style={styles.list}>
           {pieces.map((p, i) => (
             <View key={i} style={[styles.listRow, i === pieces.length - 1 && { borderBottomWidth: 0 }]}>
-              <View style={styles.num}><Text style={styles.numText}>{i + 1}</Text></View>
+              <View style={styles.num}><Text style={styles.numText}>{formatNumber(i + 1)}</Text></View>
               <Text style={[txt.body, { flex: 1 }]}>{p.label}</Text>
             </View>
           ))}

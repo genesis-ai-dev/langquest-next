@@ -3,6 +3,7 @@
 // stands in front of the app. disguise.ts keeps the choice; faces.tsx draws it.
 // Its words come with it (disguiseWords.ts), and only Android's files import it.
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import './disguiseWords';
 
 /** A calculator opens with its keypad, a notepad with a line of its own. */
@@ -35,7 +36,7 @@ export function lookName(look: Look | null): string {
 /** One look among the five of its kind, for a screen reader: "Calculator 3". */
 export function tileLabel(look: Look): string {
   const n = Number(look.id.replace(/\D/g, ''));
-  return look.kind === 'calculator' ? t('disguise.calculatorN', { n }) : t('disguise.notesN', { n });
+  return look.kind === 'calculator' ? t('disguise.calculatorN', { n: formatNumber(n) }) : t('disguise.notesN', { n: formatNumber(n) });
 }
 
 /** A code is 4 to 12 digits: typed on a calculator's keys, or on a line of a note. */

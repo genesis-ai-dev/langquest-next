@@ -1710,3 +1710,18 @@ Expected:
   typed (unit test).
 
 Resets: none (a spare passage).
+
+### PASS-076 The path numbers its steps in the digits of the app's language
+Roles: TRANS · Priority: P2 · Platforms: Android, Web · Run: Auto
+
+Steps:
+1. With the app in Bangla, open a spare passage whose Version 1 is
+   published.
+
+Expected:
+- The Peer check's round mark shows ২, and a screen reader says "২." before
+  its name. The checks after it go on with ৩ and ৪, never 3 and 4.
+- On an Android phone the same, on a passage nobody recorded: Record is ১.
+- Not on an iPhone: Apple's own number formats write Bangla with 0 to 9.
+
+Resets: none (a spare passage).

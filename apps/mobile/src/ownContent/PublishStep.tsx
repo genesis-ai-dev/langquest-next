@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
 import { LanguageField } from '../reference/LanguageField';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { Badge, Card, Field, Group, Ico, PrimaryBtn, ProgressBar, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
@@ -38,7 +39,7 @@ export function PublishStep(props: { own: OwnContent; choices: PublishChoices })
             <View style={{ gap: space.md }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                 <Ico name={HOLDS_ICON[h]} size={20} color={C.primary} />
-                <Text style={[txt.h3, { flex: 1 }]}>{`${holdsName(h)} · ${c.counts[h]}`}</Text>
+                <Text style={[txt.h3, { flex: 1 }]}>{`${holdsName(h)} · ${formatNumber(c.counts[h])}`}</Text>
                 <Badge label={own.from?.items[h] ? t('ownContent.publish.newVersion') : t('ownContent.publish.new')} tone="green" />
               </View>
               {on ? <Field label={t('ownContent.publish.name')} help={t('help.stock.itsName')} value={c.nameOf(h)} onChangeText={(v) => c.setNames((was) => ({ ...was, [h]: v }))} /> : null}

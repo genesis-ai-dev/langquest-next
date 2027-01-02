@@ -7,6 +7,7 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import type { Ctx } from '../shell/ctx';
 import { guideFromDoc } from '../study/guideMatch';
 import { StepPreview } from '../study/ui';
@@ -121,7 +122,7 @@ function GuideCompare(props: { ctx: Ctx; own: OwnContent; assistant: Assistant; 
         <ScrollView style={styles.steps} contentContainerStyle={{ gap: space.xs }}>
           <SectionLabel label={t('ownContent.preview.steps')} />
           {guide.steps.map((s, i) => (
-            <HelpRow key={s.id} of="ownContent.step"><Chip label={`${i + 1}. ${s.title}`} on={i === step} help={t('ownContent.preview.stepHelp')} onPress={() => { setChosen(null); props.onStep(i); }} /></HelpRow>
+            <HelpRow key={s.id} of="ownContent.step"><Chip label={`${formatNumber(i + 1)}. ${s.title}`} on={i === step} help={t('ownContent.preview.stepHelp')} onPress={() => { setChosen(null); props.onStep(i); }} /></HelpRow>
           ))}
         </ScrollView>
       ) : null}

@@ -7,6 +7,7 @@ import { Text } from '../ui/text';
 import { stateLabel } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import { HelpInfo, Ico, ShowMore, StateMark } from '../ui/kit';
 import { kindIcon } from '../ui/kindIcon';
 import { txt } from '../ui/textStyles';
@@ -75,7 +76,7 @@ export function ReviewGrid(props: { ctx: Ctx; v: PassageView; kindIds: string[];
                               // Made content, not a verdict: its own mark, never a "looks good" tick.
                               ? <View style={[styles.producedMark]}><Ico name={kindIcon(cell.kindId)} size={14} color={C.primary} /></View>
                               : <StateMark state={reviewMark(shown.review)} size={24} />}
-                            {shown.count > 1 ? <View style={styles.countBadge}><Text style={[txt.xsStrong, { color: C.white }]}>{shown.count}</Text></View> : null}
+                            {shown.count > 1 ? <View style={styles.countBadge}><Text style={[txt.xsStrong, { color: C.white }]}>{formatNumber(shown.count)}</Text></View> : null}
                           </GridCell>
                         ) : shown.id === 'skipped' ? <HelpInfo label={stateLabel('skipped')} detail={markHelp('skipped')}><StateMark state="skipped" size={24} /></HelpInfo>
                           : shown.id === 'asked' ? <HelpInfo label={stateLabel('asked')} detail={markHelp('asked')}><StateMark state="asked" size={24} /></HelpInfo>

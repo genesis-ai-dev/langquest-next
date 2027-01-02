@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import type { Ctx } from '../shell/ctx';
 import { isOffline } from '../sync/uploadsModel';
 import { onlyHereOf } from './nearbyCarry.native';
@@ -32,5 +33,5 @@ export function useOnlyHereNote(ctx: Ctx): { line: string; help: string } | null
     return () => { live = false; };
   }, [asked, own, focusedAgain, nearby, orgId, languageId, unsent]);
   const shown = asked && onlyHereShown({ count, offline, refused: language.refused !== null, refusedEvents: language.refusedEvents });
-  return shown ? { line: t('nearby.carry.onlyHere', { n: count }), help: t('nearby.carry.onlyHereHelp') } : null;
+  return shown ? { line: t('nearby.carry.onlyHere', { n: formatNumber(count) }), help: t('nearby.carry.onlyHereHelp') } : null;
 }
