@@ -36,10 +36,11 @@ export interface LanguageSyncStatus {
   offlineSummary: OfflineSummary | null;
 }
 
-/** What the screens see: the open language's, and the organization's events not yet sent. */
+/** What the screens see: the open language's, and what the organization's stream has not sent. */
 export interface SyncStatus extends LanguageSyncStatus {
+  /** The organization's events not yet accepted, and the shared words' recordings here that the server lacks (OrgSession). */
   orgPending: number;
-  /** The organization's waiting changes as things done, one each. */
+  /** Both as things done, one each. */
   orgWork: number;
 }
 

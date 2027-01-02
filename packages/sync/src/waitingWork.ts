@@ -119,9 +119,14 @@ export function workOf(state: LanguageState | null, events: readonly AnyEvent[],
   return { own, held, other };
 }
 
-/** The organization's waiting work: about no passage, one for each thing done. */
-export function waitingOrgWork(events: readonly AnyEvent[]): number {
-  return new Set(commandsOf(events.map((e) => e.id)).values()).size;
+/**
+ * The organization's waiting work: about no passage, one for each thing done. `files` are the shared
+ * words' recordings here that the server lacks: one whose change waits too is that one thing done, and
+ * one whose change went up is a thing done on its own until its file is there (LAN-779).
+ */
+export function waitingOrgWork(events: readonly AnyEvent[], files: readonly { hash: string }[] = []): number {
+  const named = new Set(events.flatMap((e) => (e.type === 'v1.OrgKeyTermRecordingSet' ? [e.payload.blobHash] : [])));
+  return new Set(commandsOf(events.map((e) => e.id)).values()).size + files.filter((f) => !named.has(f.hash)).length;
 }
 
 /** Where a language's session keeps its waiting work for the organization's other languages' screens (decisions.md 166). */

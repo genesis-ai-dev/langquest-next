@@ -319,8 +319,8 @@ export function OrgWork(props: Who & {
     <View style={{ flex: 1 }}>
       <ReadOnlyContext.Provider value={readOnly}>
       <SyncStatusContext.Provider value={syncSources}>
-      <SyncEffects orgId={props.orgId} orgPulled={org.pulled} refused={language.refused}
-        actorId={props.actorId} signedIn={props.serverSession} org={liveOrg.state} languageId={languageId} online={liveLanguage.online} />
+      <SyncEffects orgId={props.orgId} refused={language.refused}
+        actorId={props.actorId} signedIn={props.serverSession} org={liveOrg} languageId={languageId} online={liveLanguage.online} />
       <PeopleContext.Provider value={people}>
       <HeaderExtraContext.Provider value={headerExtra}>
         <View style={{ flex: 1, flexDirection: 'row' }}>

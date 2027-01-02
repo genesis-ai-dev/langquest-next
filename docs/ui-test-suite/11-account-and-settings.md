@@ -1171,6 +1171,32 @@ Expected:
 - On a phone, signing out keeps the work of every language, so nothing waits
   (decision 60).
 
+### ACCT-068 On the web, sign-out waits for a shared key word's recording after its change went up
+Roles: ADMIN · Priority: P0 · Platforms: Web · Run: Auto
+
+Preconditions:
+- The connection is weak: changes reach the server, and uploads of the
+  organization's sounds fail.
+
+Steps:
+1. Org home → Setup → Reference material → "Shared key words". Tap "New",
+   type a word, say it, and tap "Save".
+2. Once the change is on the server, open Me → "Sync".
+3. Go back and tap "Sign out".
+4. Let uploads through. Tap "See what is waiting", then "Sync now".
+5. Go back.
+
+Expected:
+- Step 2: Uploads says "1 change waiting to upload", never "All uploaded":
+  the recording is in this browser alone.
+- Step 3: "Not yet" and "Waiting to upload: 1 organization change. Sign out
+  once they are uploaded, so they are not stranded here." "Sign Out" is
+  disabled.
+- Step 4: the recording goes up, and Uploads says "All uploaded".
+- Step 5: "Sign out?", and "Sign Out" is enabled (LAN-779).
+- On a phone, signing out hands the recording over, and it goes up as the
+  person who said it (decision 60).
+
 ### ACCT-041 A looked-after account is warned before signing out
 Roles: KEPT · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (Web added as for ACCT-006; the hand-over case below is phones only, as a browser waits for the work instead)
 

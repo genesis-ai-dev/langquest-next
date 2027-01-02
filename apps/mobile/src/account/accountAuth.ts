@@ -3,7 +3,7 @@ import { changeEmail, choosePassword, refreshSignIn, signOutHere } from '../serv
 import { LOCKS_ON_SIGN_OUT, lockAndSignOut, rememberAddress } from '../server/lock';
 import { tryUnregisterNotifications, unregisterNotifications } from '../notifications/notifications';
 import { HANDS_OVER, signOutHandingOver } from '../sync/handOver';
-import type { BlobRef } from '@langquest-next/core';
+import { ORG_STREAM, type BlobRef } from '@langquest-next/core';
 
 // The phone's sign-in lock (decisions.md 168), for the account screen's sign-out and password.
 export { LOCKS_ON_SIGN_OUT, lockAndSignOut, rememberPassword, setLockPattern } from '../server/lock';
@@ -46,12 +46,16 @@ async function signOutThisDevice(): Promise<void> {
  * sends it as you later (decisions.md 60), else locks the sign-in for your
  * return (168); a browser signs out of this device only (87). Sign Out and
  * the app lock's Forgot? (253) both leave this way. `unsent` lists the open
- * language's recordings still to upload.
+ * language's recordings still to upload, `orgUnsent` the organization's shared
+ * words' (LAN-779).
  */
-export async function leaveThisDevice(actorId: string, handsOver: boolean, language: { orgId: string; languageId: string; unsent: () => Promise<BlobRef[]> }): Promise<void> {
+export async function leaveThisDevice(actorId: string, handsOver: boolean, language: { orgId: string; languageId: string; unsent: () => Promise<BlobRef[]>; orgUnsent: () => Promise<BlobRef[]> }): Promise<void> {
   if (HANDS_OVER && handsOver) {
     const { orgId, languageId } = language;
-    await signOutHandingOver(actorId, (await language.unsent()).map((ref) => ({ orgId, languageId, ref })));
+    await signOutHandingOver(actorId, [
+      ...(await language.unsent()).map((ref) => ({ orgId, languageId, ref })),
+      ...(await language.orgUnsent()).map((ref) => ({ orgId, languageId: ORG_STREAM, ref }))
+    ]);
     return;
   }
   if (HANDS_OVER) {

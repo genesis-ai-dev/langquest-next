@@ -19,6 +19,7 @@ import {
 } from './support';
 import { FIXTURE_VIDEO, type UiWorld } from './fixture';
 import { psql } from './pass-helpers';
+import { expectOrgSent, orgHome, setup } from './setup-helpers';
 
 const world = useWorld();
 test.beforeEach(async ({ context }) => { await quietDevServer(context); });
@@ -948,6 +949,48 @@ test('ACCT-066 On the web, sign-out waits for work in every language, and names 
   await primary(page).click();
   await reloaded;
   await expect(text(page, 'Create Account')).toBeVisible({ timeout: 120_000 });
+  await context.close();
+});
+
+test('ACCT-068 On the web, sign-out waits for a shared key word\'s recording after its change went up (LAN-779) @p0', async ({ browser }) => {
+  const w = world();
+  const { context, page } = await ownBrowser(browser, w, 'ADMIN');
+  // A weak connection: the small change gets through, and the sound does not.
+  const sound = /\/api\/blobs\/[^/]+\/_org\//;
+  await page.route(sound, (route) => (route.request().method() === 'PUT' ? route.abort('connectionfailed') : route.fallback()));
+  await orgHome(page, w);
+  await setup(page);
+  await text(page, 'Reference material').click();
+  await text(page, 'Shared key words').click();
+  await button(page, 'New').click();
+  await field(page, 'Word').fill(`breath ${w.run.slice(-4)}`);
+  await button(page, 'Say the word').click();
+  await expect(text(page, /0:0[1-9]/)).toBeVisible();
+  await button(page, 'Stop recording').click();
+  await expect(button(page, 'Delete voice note')).toBeVisible();
+  await button(page, 'Save').click();
+  await expectToast(page, /is added\.$/);
+  await expectOrgSent(page, w);
+  // Every change is on the server; the sound is in this browser alone, and Sync says so.
+  await openMe(page);
+  await row(page, 'Sync').click();
+  await expect(text(page, /1 change waiting to upload/)).toBeVisible();
+  await expect(text(page, 'All uploaded')).toHaveCount(0);
+  await back(page).click();
+  await button(page, 'Sign out').click();
+  await expect(text(page, 'Not yet')).toBeVisible();
+  await expect(text(page, 'Waiting to upload: 1 organization change. Sign out once they are uploaded, so they are not stranded here.')).toBeVisible();
+  await expect(primary(page)).toBeDisabled();
+  // The connection is better: Sync now sends the sound, and then the person may go.
+  await page.unroute(sound);
+  const sent = page.waitForResponse((r) => sound.test(r.url()) && r.request().method() === 'PUT');
+  await button(page, 'See what is waiting').click();
+  await button(page, 'Sync now').click();
+  expect((await sent).status()).toBe(200);
+  await expect(text(page, 'All uploaded')).toBeVisible();
+  await back(page).click();
+  await expect(text(page, 'Sign out?')).toBeVisible();
+  await expect(primary(page)).toBeEnabled();
   await context.close();
 });
 

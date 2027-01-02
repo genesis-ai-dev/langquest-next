@@ -110,7 +110,7 @@ describe('openLanguage: the language session wired without React', () => {
     const session = opened!.session;
     session.start();
     const store = platform.store as MemoryStore;
-    const streams = { actorId: 'akol', org: { inspect: async () => null }, language: { refused: null as string | null, inspect: () => session.inspect() } };
+    const streams = { actorId: 'akol', org: { inspect: async () => null, unsentFiles: async () => [] }, language: { refused: null as string | null, inspect: () => session.inspect() } };
     expect(await unsentAfterSaves(streams)).toBe(false);
     const base = MemoryStore.prototype.commit;
     let release!: () => void;

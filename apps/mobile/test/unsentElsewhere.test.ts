@@ -69,6 +69,18 @@ describe('unsent work outside the open language', () => {
     expect(rows.map((r) => [r.orgId, r.languageId])).toEqual([['org2', 'cha'], ['org2', null]]);
   });
 
+  it('finds another organization\'s shared word whose change went up and whose recording did not, for whoever may send it (LAN-779)', async () => {
+    const store = new MemoryStore();
+    await store.setMeta(filesWaitingKey('org2', ORG_STREAM), '1');
+    const runs = { ...org('Mlima', { cha: 'Chagga' }), members: { [ME]: { org: { scope: { level: 'org' }, roleId: at('org_admin'), removed: at(false) } } },
+      roles: { org_admin: { roleId: 'org_admin', name: at('Admin'), privileges: at(SEED_ROLES.find((r) => r.roleId === 'org_admin')!.privileges), retired: false } } } as unknown as OrgState;
+    expect(unsentThings(await read(store, { org1: KABWA, org2: runs }))).toEqual(['Mlima · 1 organization change']);
+    // A translator may not write the organization's files: it can never go as them, so it holds nobody back.
+    expect(await read(store, { org1: KABWA, org2: org('Mlima', { cha: 'Chagga' }) })).toEqual([]);
+    await store.setMeta(filesWaitingKey('org2', ORG_STREAM), '0');
+    expect(await read(store, { org1: KABWA, org2: runs })).toEqual([]);
+  });
+
   it('holds nobody back for what the server would refuse, but does for an organization it cannot read', async () => {
     const store = new MemoryStore();
     await unsent(store, 'org1', 'yao'); // no role there any more
@@ -91,7 +103,7 @@ describe('unsent work outside the open language', () => {
   it('is asked again as the person confirms, after the writes on their way have landed', async () => {
     const store = new MemoryStore();
     const nothing = async () => null;
-    const streams = { actorId: ME, org: { inspect: nothing }, language: { refused: null, inspect: nothing } };
+    const streams = { actorId: ME, org: { inspect: nothing, unsentFiles: async () => [] }, language: { refused: null, inspect: nothing } };
     const elsewhere = async () => (await read(store)).length > 0;
     expect(await unsentAfterSaves({ ...streams, elsewhere })).toBe(false);
     await unsent(store, 'org1', 'swa');
