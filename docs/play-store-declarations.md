@@ -378,7 +378,9 @@ we do not know is hidden first
 (docs/decisions/2026-12-31-claude-gets-no-personal-data.md). The app collects
 and sends what it did, for the same purposes, and Anthropic stays a service
 provider, so no Play Console or App Store Connect answer changes. The privacy
-policy says it under What Claude gets.
+policy says it under What Claude gets. The feedback sheet names Claude too, and
+asks before an account's first report goes (LAN-642): no Play Console answer
+changes.
 
 The number on the app icon
 (docs/decisions/2026-12-16-the-app-icon-shows-the-bells-number.md): an

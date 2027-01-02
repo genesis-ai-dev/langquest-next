@@ -2929,7 +2929,7 @@
       "reporting": "Gusa bendera kwenye dokezo, rekodi au ukaguzi ili kuiripoti, au kumripoti au kumzuia mtu aliyeitengeneza. Kuzuia huficha anachoongeza, kwako tu, na haambiwi. Wasimamizi wa shirika lako na timu ya LangQuest wanaona ripoti. Tunazishughulikia ndani ya saa 24.",
       "enforcement": "Maudhui yanayovunja masharti haya yanaondolewa. Watu wanaoyavunja wanaweza kuondolewa kwenye shirika lao, na akaunti zao kusimamishwa au kufutwa. Maswali au ripoti kwa barua pepe: contact@langquest.org.",
       "privacyTitle": "Sera ya Faragha",
-      "privacy": "LangQuest huhifadhi barua pepe yako, jina lako na kazi unayofanya, ili timu yako ifanye kazi pamoja, hata nje ya mtandao. Wanachama wa shirika lako wanaona kazi yako; umma unaona tu kile ambacho shirika lako linachagua kushiriki. Hakuna matangazo na hakuna ufuatiliaji. Ripoti za kasi na hitilafu zinaweza kuzimwa kwenye ukurasa wa Mimi, na unaweza kufuta akaunti yako hapo. Rekodi ulizotengeneza zinabaki na shirika lako.",
+      "privacy": "LangQuest huhifadhi barua pepe yako, jina lako na kazi unayofanya, ili timu yako ifanye kazi pamoja, hata nje ya mtandao. Wanachama wa shirika lako wanaona kazi yako; umma unaona tu kile ambacho shirika lako linachagua kushiriki. Hakuna matangazo na hakuna ufuatiliaji. Ripoti za kasi na hitilafu zinaweza kuzimwa kwenye ukurasa wa Mimi, na unaweza kufuta akaunti yako hapo. Rekodi ulizotengeneza zinabaki na shirika lako. Claude, huduma ya AI kutoka Anthropic, husoma maneno ya maoni unayotuma na ripoti za kasi na hitilafu, ili kutusaidia kupata matatizo. Haipati jina wala barua pepe ya akaunti yako, picha zako wala ujumbe wako wa sauti.",
       "readFull": "Soma sera kamili ya faragha",
       "readFullHelp": "Hufungua sera nzima kwenye wavuti, katika kivinjari chako."
     },
@@ -8147,6 +8147,10 @@
     "open": "Tuma maoni",
     "title": "Maoni",
     "send": "Tuma",
+    "ai": {
+      "who": "Claude, huduma ya AI kutoka Anthropic, husoma maneno yako na ripoti za kasi na hitilafu za kifaa hiki, ili kusaidia timu ya LangQuest kupata matatizo. Haipati jina wala barua pepe ya akaunti yako, picha zako wala ujumbe wako wa sauti.",
+      "agree": "Kubali na utume"
+    },
     "kind": {
       "bug": "Kuna tatizo",
       "idea": "Wazo"

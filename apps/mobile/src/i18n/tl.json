@@ -2929,7 +2929,7 @@
       "reporting": "I-tap ang bandila sa isang tala, rekording o pagrepaso para iulat ito, o para iulat o i-block ang taong gumawa nito. Itinatago ng pagba-block ang idinadagdag niya, para sa iyo lang, at hindi siya sinasabihan. Nakikita ng mga admin ng iyong organisasyon at ng pangkat ng LangQuest ang mga ulat. Inaaksiyunan namin ang mga ito sa loob ng 24 na oras.",
       "enforcement": "Inaalis ang nilalamang lumalabag sa mga tuntuning ito. Maaaring alisin sa kanilang organisasyon ang mga lumalabag sa mga ito, at masuspinde o mabura ang kanilang account. Mga tanong o ulat sa email: contact@langquest.org.",
       "privacyTitle": "Patakaran sa Privacy",
-      "privacy": "Iniimbak ng LangQuest ang iyong email, ang iyong pangalan at ang gawaing ginagawa mo, para magkakasamang makapagtrabaho ang iyong pangkat, kahit offline. Nakikita ng mga miyembro ng iyong organisasyon ang iyong gawain; ang ipinasyang ibahagi lang ng iyong organisasyon ang nakikita ng publiko. Walang patalastas at walang pagsubaybay. Maaaring i-off sa pahinang Ako ang mga ulat ng bilis at error, at doon mo rin mabubura ang iyong account. Nananatili sa iyong organisasyon ang mga rekording na ginawa mo.",
+      "privacy": "Iniimbak ng LangQuest ang iyong email, ang iyong pangalan at ang gawaing ginagawa mo, para magkakasamang makapagtrabaho ang iyong pangkat, kahit offline. Nakikita ng mga miyembro ng iyong organisasyon ang iyong gawain; ang ipinasyang ibahagi lang ng iyong organisasyon ang nakikita ng publiko. Walang patalastas at walang pagsubaybay. Maaaring i-off sa pahinang Ako ang mga ulat ng bilis at error, at doon mo rin mabubura ang iyong account. Nananatili sa iyong organisasyon ang mga rekording na ginawa mo. Binabasa ni Claude, isang serbisyong AI ng Anthropic, ang mga salita ng punang ipinapadala mo at ang mga ulat ng bilis at error, para tulungan kaming mahanap ang mga problema. Hindi nito natatanggap ang pangalan o email ng iyong account, ang iyong mga larawan o ang iyong mga voice note.",
       "readFull": "Basahin ang buong patakaran sa privacy",
       "readFullHelp": "Binubuksan ang buong patakaran sa web, sa iyong browser."
     },
@@ -8147,6 +8147,10 @@
     "open": "Magpadala ng puna",
     "title": "Puna",
     "send": "Ipadala",
+    "ai": {
+      "who": "Binabasa ni Claude, isang serbisyong AI ng Anthropic, ang iyong mga salita at ang mga ulat ng bilis at error ng device na ito, para tulungan ang pangkat ng LangQuest na mahanap ang mga problema. Hindi nito natatanggap ang pangalan o email ng iyong account, ang iyong mga larawan o ang iyong voice note.",
+      "agree": "Sumang-ayon at ipadala"
+    },
     "kind": {
       "bug": "May mali",
       "idea": "Isang ideya"

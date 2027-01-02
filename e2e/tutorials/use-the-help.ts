@@ -137,6 +137,20 @@ export const useTheHelp: Tutorial = {
       part: (page) => id(page, 'primary-action'),
       say: 'Then tap Send.',
       tap: true,
+      until: (page) => id(page, 'feedback-ai').waitFor({ timeout: 10_000 }),
+      stay: 0.8
+    },
+    {
+      // Asked once for each account (feedback/aiAgreed.ts): a film's browser is new, so it is always the first time.
+      screen: 'my_work',
+      part: (page) => id(page, 'feedback-ai'),
+      say: 'The first time, the app tells you which AI service reads your words. Read it before you agree.'
+    },
+    {
+      screen: 'my_work',
+      part: (page) => id(page, 'primary-action'),
+      say: 'To agree, tap Agree and send.',
+      tap: true,
       until: (page) => id(page, 'toast').waitFor({ timeout: 30_000 }),
       stay: 1.5
     },

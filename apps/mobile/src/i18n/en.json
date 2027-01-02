@@ -2929,7 +2929,7 @@
       "reporting": "Tap the flag on a note, recording or review to report it, or to report or block the person who made it. Blocking hides what they add, for you only, and they are not told. Your organization's admins and the LangQuest team see reports. We act on them within 24 hours.",
       "enforcement": "Content that breaks these terms is removed. People who break them may be removed from their organization, and their account suspended or deleted. Questions or reports by email: contact@langquest.org.",
       "privacyTitle": "Privacy Policy",
-      "privacy": "LangQuest keeps your email, your name and the work you do, so your team can work together, even offline. Your organization's members see your work; the public sees only what your organization chooses to share. No ads and no tracking. Speed and error reports can be turned off under Me, and you can delete your account there. Recordings you made stay with your organization.",
+      "privacy": "LangQuest keeps your email, your name and the work you do, so your team can work together, even offline. Your organization's members see your work; the public sees only what your organization chooses to share. No ads and no tracking. Speed and error reports can be turned off under Me, and you can delete your account there. Recordings you made stay with your organization. Claude, an AI service from Anthropic, reads the words of feedback you send and the speed and error reports, to help us find problems. It does not get your account's name or email, your pictures or your voice notes.",
       "readFull": "Read the full privacy policy",
       "readFullHelp": "Opens the whole policy on the web, in your browser."
     },
@@ -8147,6 +8147,10 @@
     "open": "Send feedback",
     "title": "Feedback",
     "send": "Send",
+    "ai": {
+      "who": "Claude, an AI service from Anthropic, reads your words and this device’s speed and error reports, to help the LangQuest team find problems. It does not get your account’s name or email, your pictures or your voice note.",
+      "agree": "Agree and send"
+    },
     "kind": {
       "bug": "Something is wrong",
       "idea": "An idea"

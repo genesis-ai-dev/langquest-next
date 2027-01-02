@@ -1005,9 +1005,33 @@ Expected:
   system's own (Android lists the phone's photos; an iPhone opens Files) and
   the app asks for no permission.
 - Step 3: the picture goes and the row reads "Add a picture" again.
-- Step 4: "Sent. Thank you!" The report on the server (`diag.feedback`) has
+- Step 4: the first time, the sheet names the AI that reads feedback: tap
+  "Agree and send" (ACCT-068). "Sent. Thank you!" The report on the server (`diag.feedback`) has
   the words and a picture: a JPEG of at most 1 MB, no longer than 1600 px on
   either side (the ops dashboard's User reports page shows it).
+
+### ACCT-068 The first feedback names the AI that reads it, and waits for a yes
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions: the account has not agreed on this device yet.
+
+Steps:
+1. On Me, tap the "?" in the header, then "Send feedback". Type a few words
+   and tap "Send".
+2. Tap "Not now".
+3. Tap "Send" again, then "Agree and send".
+4. Send another report the same way.
+
+Expected:
+- Step 1: in place of the form the sheet says that Claude, an AI service from
+  Anthropic, reads the words and the device's speed and error reports, and
+  what it does not get, with a link to the privacy policy. The button reads
+  "Agree and send". Nothing has been sent (LAN-642).
+- Step 2: the sheet shows "Send" again, with the words still there. Nothing
+  has been sent.
+- Step 3: "Sent. Thank you!"
+- Step 4: "Sent. Thank you!" at once: an account is asked one time on a
+  device. Nobody signed in is asked each time.
 
 ### ACCT-062 Help mode's play button lists the screen's videos, and help opens again after
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
