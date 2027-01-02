@@ -3486,7 +3486,7 @@
       "emptyTitle": "Todavía no hay nada",
       "emptySub": "Aquí aparecen las solicitudes y los comentarios sobre tus pasajes.",
       "reportedPerson": "Alguien reportó a {{name}} por {{reasons}}. Puedes quitarle de la organización en Miembros.",
-      "reportedContent": "Alguien reportó esto por {{reasons}}. Lo hizo {{name}}. Revísalo y luego quítalo del registro o déjalo.",
+      "reportedContent": "Alguien reportó esto por {{reasons}}. Lo creó {{name}}. Revísalo y luego quítalo del registro o déjalo.",
       "reportsAnonymous": "Los reportes nunca dicen quién los envió. El equipo de LangQuest también ve todos los reportes.",
       "assignAccept": "Asignar rol y aceptar",
       "decline": "Rechazar",
