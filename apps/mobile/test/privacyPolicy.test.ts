@@ -306,3 +306,38 @@ describe('the privacy policy and what Claude gets', () => {
     for (const l of named) expect(l, l.slice(0, 80)).toContain('<a href="#claude">What Claude gets</a>');
   });
 });
+
+/**
+ * The outside sources of Bible audio and study files (LAN-666). A phone downloads a source's audio from the
+ * source's own link (decisions.md 201), so that site sees the phone's IP address and the chapter. The
+ * policy named none of these sites, and listed source audio under Cloudflare alone.
+ */
+describe('the privacy policy and the outside sources a device asks itself', () => {
+  const words = policy.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+  const part = words.split('The outside sources of Bible audio and study files. ')[1]?.split('The LangQuest team,')[0] ?? '';
+  const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+
+  it('names each site a phone downloads a Bible recording from', () => {
+    // The phone's own download, from the link itself; if it goes through our server one day, the policy changes too.
+    expect(read('apps/mobile/src/sources/offline.ts')).toContain('await File.downloadFileAsync(url, staged);');
+    const hosts = [...(/SOURCE_AUDIO_HOSTS: readonly string\[\] = \[([^\]]+)\]/.exec(read('packages/core/src/sourceBibles.ts'))?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]!);
+    expect(hosts.length).toBeGreaterThan(0);
+    for (const host of hosts) expect(part).toContain(host);
+    expect(part).toContain('Bible Brain, a service of Faith Comes By Hearing');
+  });
+
+  it('names where guide and verse pictures, recordings and films come from', () => {
+    for (const source of ["FIA's file store at Amazon", 'Bible Aquifer', 'Open Bible Media (api.bibletranslation.org)', 'another website that the guide names']) expect(part).toContain(source);
+  });
+
+  it('says what the source can see, and what we do not send it', () => {
+    expect(part).toMatch(/can see your IP address, which file you asked for \(for a Bible recording, the book and chapter\), when, and what kind of phone or browser asked/);
+    expect(part).toContain("We do not send it your name, your email address, your account or your team's work.");
+  });
+
+  it('says that only a browser gets the recordings it keeps through our server', () => {
+    expect(read('apps/mobile/src/sources/offline.ts')).toMatch(/if \(Platform\.OS === 'web'\) \{\s*const res = await fetchThroughWorker\(/);
+    expect(part).toContain('In a web browser, a Bible recording the app keeps for use offline comes through our server instead');
+    expect(words).not.toContain('downloads of source audio');
+  });
+});
