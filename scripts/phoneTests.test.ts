@@ -1,6 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { nightLine, PREFIX } from './nightly-report.mjs';
 import {
@@ -113,6 +115,63 @@ describe('shotFor', () => {
   });
   it('makes a name safe for a file', () => {
     expect(slug('P0 A viewer: Done (é)')).toBe('p0-a-viewer-done-e');
+  });
+});
+
+// The step "What each phone did" of phone-tests.yml, as GitHub runs it, on the files as actions/download-artifact leaves
+// them: a folder for each artifact, but with one artifact alone (a check on one phone) its files with no folder (LAN-759).
+describe('the report of a run', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const workflow = readFileSync(join(root, '.github/workflows/phone-tests.yml'), 'utf8');
+  const step = /- name: What each phone did\n\s+id: summary\n\s+run: \|\n((?: {10}.*\n)+)/.exec(workflow)?.[1] ?? '';
+  const PASSED = '<testsuites><testcase name="REC-020" time="5" status="SUCCESS"/></testsuites>';
+  type Phone = { platform: string; ran: number; passed: number; failed: number; broke: string | null };
+
+  function report(artifacts: Record<string, (dir: string) => void>, results: Record<string, string>): Phone[] {
+    const cwd = mkdtempSync(join(tmpdir(), 'phone-report-'));
+    const names = Object.keys(artifacts);
+    for (const name of names) {
+      const made = join(cwd, 'made', name);
+      mkdirSync(made, { recursive: true });
+      artifacts[name]!(made);
+      cpSync(made, names.length === 1 ? join(cwd, '.phone-results') : join(cwd, '.phone-results', name), { recursive: true });
+    }
+    const script = step.replaceAll('node scripts/', `node ${join(root, 'scripts')}/`)
+      .replace(/\$\{\{ needs\.(\w+)\.result \}\}/g, (_, phone: string) => results[phone] ?? 'skipped');
+    expect(script).toContain('phone-tests.mjs summary');
+    expect(script).not.toContain('${{');
+    execFileSync('bash', ['-e', '-c', script], { cwd, stdio: 'pipe', env: {
+      ...process.env, OUT: 'out', GITHUB_OUTPUT: '', GITHUB_SHA: SHA, GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '9', GITHUB_EVENT_NAME: 'workflow_dispatch'
+    } });
+    return (JSON.parse(readFileSync(join(cwd, 'out/summary.json'), 'utf8')) as { platforms: Phone[] }).platforms;
+  }
+  /** What a phone's job keeps: the flows' report, and what its step "Keep the logs" adds. */
+  const phone = (platform: string, junit = PASSED, steps = {}) => (dir: string) => {
+    if (junit) writeFileSync(join(dir, 'report.xml'), junit);
+    execFileSync('node', [join(root, 'scripts/phone-tests.mjs'), 'stopped', platform, dir], { stdio: 'pipe', env: { ...process.env, STEPS: JSON.stringify(steps) } });
+  };
+
+  it.each(['android', 'ios'])('reads the flows of a check on one phone alone (%s)', (platform) => {
+    expect(report({ [`phone-tests-${platform}`]: phone(platform) }, { [platform]: 'success' })).toMatchObject([{ platform, ran: 1, passed: 1, failed: 0, broke: null }]);
+  });
+
+  it('says what failed on one phone alone, and at which step its job stopped', () => {
+    expect(report({ 'phone-tests-android': phone('android', JUNIT) }, { android: 'failure' })).toMatchObject([{ platform: 'android', ran: 3, failed: 1, broke: null }]);
+    const [stopped] = report({ 'phone-tests-android': phone('android', '', { build: { outcome: 'failure' } }) }, { android: 'failure' });
+    expect(stopped!.broke).toContain('stopped at "Build the Android test app"');
+  });
+
+  it('never gives one phone the files of the other, or of the test server', () => {
+    const [android, ios] = report({ 'phone-tests-android': phone('android') }, { android: 'success', ios: 'failure' });
+    expect(android).toMatchObject({ platform: 'android', passed: 1, broke: null });
+    expect(ios).toMatchObject({ platform: 'ios', ran: 0, broke: expect.stringContaining('left no report') });
+    const server = report({ 'phone-tests-ios-server-1': (dir) => writeFileSync(join(dir, 'tunnel.json'), '{}') }, { ios: 'failure' });
+    expect(server).toMatchObject([{ platform: 'ios', ran: 0, broke: expect.stringContaining('left no report') }]);
+  });
+
+  it('reads both phones, each from its own folder', () => {
+    const both = report({ 'phone-tests-android': phone('android'), 'phone-tests-ios': phone('ios', JUNIT) }, { android: 'success', ios: 'failure' });
+    expect(both).toMatchObject([{ platform: 'android', passed: 1, failed: 0, broke: null }, { platform: 'ios', passed: 2, failed: 1, broke: null }]);
   });
 });
 

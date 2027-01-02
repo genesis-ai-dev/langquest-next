@@ -30,6 +30,8 @@
  *            <dir>/stopped.json: the first such step (from the STEPS env,
  *            the job's `toJSON(steps)`) and why, when the step wrote why.txt
  *            there. The summary gives it as the reason a phone left no report.
+ *            Always writes <dir>/phone.json: which phone the results are of
+ *            (phoneDir).
  *
  * The pictures go to the database with the issue and to the run's artifacts, which are public as
  * the repository is: they show the test server's made-up organization and
@@ -248,14 +250,24 @@ export function platformSummary(platform, dir, status, { day, files = new Map(),
   };
 }
 
+/**
+ * A phone's results folder. GitHub's download gives each artifact a folder of
+ * its name, but puts the files of a run's only artifact (a check on one phone)
+ * straight into `inDir`: then phone.json there says whose they are (LAN-759).
+ */
+function phoneDir(inDir, platform) {
+  const own = join(inDir, platform);
+  return !existsSync(own) && readJson(join(inDir, 'phone.json'), null)?.platform === platform ? inDir : own;
+}
+
 /** The night as a whole. */
 export function nightSummary({ inDir, sha, url, event, statuses, at = new Date(), shotsOut = null, flowsDir = FLOWS_DIR }) {
   const day = at.toISOString().slice(0, 10).replace(/-/g, '');
   const files = flowFiles(flowsDir);
   const platforms = Object.keys(PLATFORMS)
     // A phone a manual run left out is not in the night at all.
-    .filter((p) => existsSync(join(inDir, p)) || (statuses[p] !== undefined && statuses[p] !== 'skipped'))
-    .map((p) => platformSummary(p, join(inDir, p), statuses[p], { day, files, shotsOut }));
+    .filter((p) => existsSync(phoneDir(inDir, p)) || (statuses[p] !== undefined && statuses[p] !== 'skipped'))
+    .map((p) => platformSummary(p, phoneDir(inDir, p), statuses[p], { day, files, shotsOut }));
   return { version: 1, at: at.toISOString(), sha, url, event: event ?? null, platforms };
 }
 
@@ -468,6 +480,7 @@ async function main() {
     }
     const stopped = stoppedAt(platform, steps, why);
     mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'phone.json'), JSON.stringify({ platform }));
     if (stopped) writeFileSync(join(dir, 'stopped.json'), JSON.stringify(stopped, null, 2));
     console.log(stopped ? `Stopped at "${stopped.step}"${stopped.why ? `: ${stopped.why}` : ''}` : 'No step failed before the flows.');
     return;
