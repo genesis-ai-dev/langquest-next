@@ -1095,9 +1095,9 @@
       "doneHelp": "Termine la configuration de {{language}}. Vous pourrez inviter ses traducteurs depuis sa page plus tard."
     },
     "offers": {
-      "guides": "les guides d’étude de {{name}}",
+      "guides": "Guides d’étude de {{name}}",
       "theBible": "la {{name}}",
-      "guidesIn": "les guides d’étude de {{name}} en {{language}}",
+      "guidesIn": "Guides d’étude de {{name}} en {{language}}",
       "wordsIn": "{{name}} en {{language}}"
     },
     "languages": {
