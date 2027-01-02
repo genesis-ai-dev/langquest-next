@@ -107,6 +107,10 @@ Expected:
 - "Field report" has "Copy as text" on the web, "Share as text" on a
   tablet, and the periods "Weekly", "Monthly", "Year to date". On the web,
   copying says "Copied. Paste it into an email or a message."
+- "Weekly" and "Monthly" compare with the same number of days before, and
+  each recording counts in one of the two: 100 recordings on the month's
+  first day and 20 in the month before say "+80 recordings (+400%) against
+  the period before" (LAN-775).
 - With the app in Thai or Bengali, "Field report" writes one year: the year
   of its range and of "Year to date"'s title is the year in "as of" (2569
   for 2026 in Thai, ২০২৬ in Bengali). The copied text keeps ISO days

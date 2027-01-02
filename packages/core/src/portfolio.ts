@@ -282,8 +282,10 @@ function reportWindow(window: ReportWindow, now: number): { from: string; to: st
   return { from: isoDay(now - (days - 1) * DAY_MS), to, days };
 }
 
-/** Cards uploaded between two days inclusive: daily counts where they reach, weekly beyond. */
+/** Cards uploaded between two days inclusive, to the day; by whole weeks only past the daily counts of a report kept without `byDay`. */
 function cardsBetween(r: LanguageReport, from: string, to: string): number {
+  const { byDay } = r.uploads;
+  if (byDay && from >= byDay.from) return byDay.days.filter((d) => d.day >= from && d.day <= to).reduce((n, d) => n + d.cards, 0);
   const firstDaily = r.uploads.daily[0]?.day ?? to;
   if (from >= firstDaily) return r.uploads.daily.filter((d) => d.day >= from && d.day <= to).reduce((n, d) => n + d.cards, 0);
   // Beyond the daily counts: every week that overlaps the range, whole.

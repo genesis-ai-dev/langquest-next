@@ -9,8 +9,9 @@ import { foldOrg, languageInfo, SEED_ROLES, type LanguageInfo } from '../src/org
 import { flowTemplate, instantiateFlow } from '../src/record';
 import {
   languageReport, mayViewLanguage, paceOf, PROGRESS_DAYS, recencyOf, renderLanguageReport, REPORT_VERSION, REPORT_WEEKS, reportInputs,
-  summarizeReports, weekStartOf, type ReportInputs
+  summarizeReports, weekStartOf, type LanguageReport, type ReportInputs
 } from '../src/reports';
+import { fieldReport, type ReportWindow } from '../src/portfolio';
 import { SCOPE_VERSES } from '../src/coverage';
 import { buildFixture, buildRecordFixture, buildStep11Fixture, shuffle } from './fixtures';
 
@@ -210,6 +211,25 @@ describe('coverage, uploads and the ledger', () => {
     expect(r.ledger.at(-2)).toMatchObject({ month: '2026-08', chapters: 0 });
     expect(r.uploads.log.map((e) => [e.label, e.cards, e.verses])).toEqual([['John 3:22-36', 1, 15], ['John 3:1-21', 1, 21]]);
     expect(r.activity.at(-1)!.cards).toBe(2);
+  });
+
+  // Past the daily counts, whole weeks were added: the first days of a period counted in the period before too (LAN-775).
+  it('the field report counts each recording in one period only, to the day', () => {
+    const field = (uploads: string[], window: ReportWindow, now: number) => {
+      const p = language();
+      uploads.forEach((day, i) => { p.at(Date.parse(`${day}T09:00:00Z`)); record(p, 'john3', `h${i}`); stored(p, `h${i}`); });
+      // As the app's Worker sends it and the app reads it.
+      const r = JSON.parse(JSON.stringify(report(p.state(), now))) as LanguageReport;
+      const fr = fieldReport([{ orgId: 'o', languageId: 'din', updatedAt: new Date(now).toISOString(), report: r }], window, now);
+      return [fr.from, fr.cards, fr.previousCards];
+    };
+    const jan1 = Date.UTC(2027, 0, 1, 12);
+    expect(field(['2026-12-03', '2026-12-03'], 'month', jan1)).toEqual(['2026-12-03', 2, 0]);
+    // The period before is November 3 to December 2; November 2 is in the same week as its first day.
+    expect(field(['2026-11-02', '2026-11-03', '2026-12-02', '2026-12-03'], 'month', jan1)).toEqual(['2026-12-03', 1, 2]);
+    // A year's first days share a week with the last days of the year before, also once the daily counts start after them.
+    expect(field(['2026-12-31', '2027-01-01', '2027-02-10'], 'ytd', Date.UTC(2027, 5, 30, 12))).toEqual(['2027-01-01', 2, null]);
+    expect(field(['2026-12-31', '2027-01-01'], 'ytd', jan1)).toEqual(['2027-01-01', 1, null]);
   });
 
   it('raises audio recorded weeks ago that never reached the server', () => {

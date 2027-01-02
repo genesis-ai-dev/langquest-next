@@ -28,6 +28,12 @@ export const REPORT_VERSION = 6;
 export const REPORT_WEEKS = 53;
 /** Days of daily upload counts. */
 const REPORT_DAYS = 35;
+/**
+ * Days the counts of `uploads.byDay` reach back, when 1 January is nearer: the
+ * field report's Monthly compares 30 days with the 30 before, and two more
+ * for a device whose clock is behind the server's.
+ */
+const BY_DAY_DAYS = 62;
 /** Days of the progress line. */
 export const PROGRESS_DAYS = 90;
 /** Days of the chapter log. */
@@ -165,6 +171,13 @@ export interface LanguageReport {
     firstAt: string | null;
     lastAt: string | null;
     daily: UploadDay[];
+    /**
+     * Cards of each day that had any, from `from` on, days ascending: this
+     * year and BY_DAY_DAYS at least, so the field report counts its periods
+     * to the day. Absent from a report the Worker kept before it sent this;
+     * the Worker renders each report again when the UTC day turns.
+     */
+    byDay?: { from: string; days: { day: string; cards: number }[] };
     log: LogEntry[];
   };
   ledger: LedgerMonth[];
@@ -515,6 +528,13 @@ export function renderLanguageReport(inputs: ReportInputs, info: LanguageInfo, n
     const day = isoDay(firstDay + i * DAY_MS);
     return { day, ...(uploadsByDay.get(day) ?? { cards: 0, chapters: 0 }) };
   });
+  const yearStart = `${isoDay(now).slice(0, 4)}-01-01`;
+  const reach = isoDay(dayStart(now) - (BY_DAY_DAYS - 1) * DAY_MS);
+  const byDayFrom = yearStart < reach ? yearStart : reach;
+  const byDay = {
+    from: byDayFrom,
+    days: inputs.uploadDays.filter(([day]) => day >= byDayFrom).map(([day, cards]) => ({ day, cards }))
+  };
   const logStart = isoDay(dayStart(now) - (LOG_DAYS - 1) * DAY_MS);
   const log = inputs.log.filter((e) => e.day >= logStart)
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.unitId < b.unitId ? -1 : 1)).slice(0, LOG_LIMIT);
@@ -558,7 +578,7 @@ export function renderLanguageReport(inputs: ReportInputs, info: LanguageInfo, n
     coverage: { recorded: inputs.coverage.recorded, done: inputs.coverage.done, weekly },
     milestones: inputs.milestones,
     progressDaily,
-    uploads: { ...inputs.uploads, daily, log },
+    uploads: { ...inputs.uploads, daily, byDay, log },
     ledger,
     alerts: {
       stuckCards,
