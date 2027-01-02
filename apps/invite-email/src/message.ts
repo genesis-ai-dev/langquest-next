@@ -1,4 +1,4 @@
-import { emailDir, emailLanguage, emailText, fill, formatEmailDate } from './text';
+import { emailDir, emailLanguage, emailText, fill, formatEmailDate, formatEmailNumber } from './text';
 
 export interface InviteMessage {
   inviteId: string;
@@ -114,7 +114,7 @@ export function passwordResetContent(p: { email: string; link: string; minutes: 
   const lang = emailLanguage(p.locale);
   const w = emailText(lang).reset;
   const intro = fill(w.intro, { email: p.email });
-  const expires = fill(w.expires, { minutes: new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : lang).format(p.minutes) });
+  const expires = fill(w.expires, { minutes: formatEmailNumber(p.minutes, lang) });
   return {
     subject: w.subject,
     text: `${intro}\n\n${w.openButton}:\n${p.link}\n\n${expires}\n\n${w.ignore}`,
@@ -163,7 +163,7 @@ export function parseCodeMessage(input: unknown, now = Date.now()): CodeMessage 
 export function verificationCodeContent(p: CodeMessage, now = Date.now()) {
   const lang = p.locale ?? 'en';
   const w = emailText(lang).code;
-  const minutes = new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : lang).format(Math.max(1, Math.round((Date.parse(p.expiresAt) - now) / 60_000)));
+  const minutes = formatEmailNumber(Math.max(1, Math.round((Date.parse(p.expiresAt) - now) / 60_000)), lang);
   const intro = fill(w.intro, { org: p.orgName, domain: p.domain });
   const expires = fill(w.expires, { minutes });
   return {

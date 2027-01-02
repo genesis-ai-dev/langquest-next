@@ -1,9 +1,11 @@
-// Dates in Hausa, Burmese and Nepali for an engine that has no date words for
-// them. Chrome leaves these three out of its Intl data, and
-// Intl.DateTimeFormat then falls back to its own language without a word: a
-// Hausa report said "Dec 27" (LAN-669). The names and the order are CLDR's.
+// Dates in an app language, for the app, the Worker's pages and the emails.
+// Chrome and the Worker's engine leave Hausa, Burmese and Nepali out of their
+// Intl data, and Intl.DateTimeFormat then falls back to its own language
+// without a word: a Hausa report said "Dec 27" (LAN-669). The names and the
+// order below are CLDR's.
 // An engine that has the language (a phone, Node) formats the date itself;
 // apps/mobile/test/dateNames.test.ts holds this table to Node's own Intl.
+import { ownDigits } from './uiDigits';
 
 export interface DateFormatter { format: (d: Date) => string }
 
@@ -31,7 +33,7 @@ const WORDS: Record<string, DateWords> = {
       long: ['Lahadi', 'Litinin', 'Talata', 'Laraba', 'Alhamis', 'Jummaʼa', 'Asabar'],
       short: ['Lah', 'Lit', 'Tal', 'Lar', 'Alh', 'Jum', 'Asa']
     },
-    orders: { numeric: '{year}-{month2}-{day2}', day: '{month} {day}', dayYear: '{day} {month}, {year}', monthYear: '{month} {year}', weekdayDay: '{weekday}, {month} {day}' },
+    orders: { numeric: '{year}-{month2}-{day2}', day: '{month} {day}', dayYear: '{day} {month}, {year}', monthYear: '{month} {year}', weekdayDay: '{weekday}, {month} {day}', full: '{weekday} {day} {month}, {year}' },
     beforeTime: ', '
   },
   my: {
@@ -40,7 +42,7 @@ const WORDS: Record<string, DateWords> = {
       short: ['ဇန်', 'ဖေ', 'မတ်', 'ဧ', 'မေ', 'ဇွန်', 'ဇူ', 'ဩ', 'စက်', 'အောက်', 'နို', 'ဒီ']
     },
     weekdays: { long: MY_WEEKDAYS, short: MY_WEEKDAYS },
-    orders: { numeric: '{day}/{month}/{year}', day: '{month} {day}', dayYear: '{year} {month} {day}', monthYear: '{year} {month}', weekdayDay: '{month} {day} {weekday}' },
+    orders: { numeric: '{day}/{month}/{year}', day: '{month} {day}', dayYear: '{year} {month} {day}', monthYear: '{year} {month}', weekdayDay: '{month} {day} {weekday}', full: '{year} {month} {day} {weekday}' },
     beforeTime: ' '
   },
   ne: {
@@ -49,7 +51,7 @@ const WORDS: Record<string, DateWords> = {
       long: ['आइतबार', 'सोमबार', 'मङ्गलबार', 'बुधबार', 'बिहिबार', 'शुक्रबार', 'शनिबार'],
       short: ['आइत', 'सोम', 'मङ्गल', 'बुध', 'बिहि', 'शुक्र', 'शनि']
     },
-    orders: { numeric: '{year}-{month2}-{day2}', day: '{month} {day}', dayYear: '{year} {month} {day}', monthYear: '{year} {month}', weekdayDay: '{month} {day}, {weekday}' },
+    orders: { numeric: '{year}-{month2}-{day2}', day: '{month} {day}', dayYear: '{year} {month} {day}', monthYear: '{year} {month}', weekdayDay: '{month} {day}, {weekday}', full: '{year} {month} {day}, {weekday}' },
     beforeTime: ', '
   }
 };
@@ -66,12 +68,22 @@ function orderOf(o: Intl.DateTimeFormatOptions, orders: DateWords['orders']): st
     case 'month day year': return orders.dayYear;
     case 'month year': return orders.monthYear;
     case 'weekday month day': return orders.weekdayDay;
+    case 'weekday month day year': return orders.full;
     default: return undefined;
   }
 }
 
+/** The parts of Intl's two long date styles, which the emails use. */
+const STYLES: Partial<Record<string, Intl.DateTimeFormatOptions>> = {
+  full: { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' },
+  long: { month: 'long', day: 'numeric', year: 'numeric' }
+};
+
 /** A formatter from the table, or null when it has no words for the language or no order for the parts. */
-function fromTable(locale: string, o: Intl.DateTimeFormatOptions): DateFormatter | null {
+function fromTable(locale: string, asked: Intl.DateTimeFormatOptions): DateFormatter | null {
+  const style = asked.dateStyle && STYLES[asked.dateStyle];
+  if ((asked.dateStyle && !style) || asked.timeStyle) return null;
+  const o = { ...asked, ...style };
   const words = WORDS[locale];
   const order = words && orderOf(o, words.orders);
   if (!words || order === undefined) return null;
@@ -99,8 +111,9 @@ function fromTable(locale: string, o: Intl.DateTimeFormatOptions): DateFormatter
   };
 }
 
-/** Intl's formatter for a language, or one from the table above when the engine has no date words for it. */
+/** Intl's formatter for a language, or one from the table above when the engine has no date words for it; in the language's own digits. */
 export function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): DateFormatter {
   const known = Intl.DateTimeFormat.supportedLocalesOf([locale]).length > 0;
-  return (known ? null : fromTable(locale, options)) ?? new Intl.DateTimeFormat(locale, options);
+  const dates = (known ? null : fromTable(locale, options)) ?? new Intl.DateTimeFormat(locale, options);
+  return { format: (d) => ownDigits(dates.format(d), locale) };
 }

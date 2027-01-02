@@ -1,5 +1,5 @@
 import { DEFAULT_KINDS, type UiLanguage } from '@langquest-next/core';
-import { fill, languageChoices, pageWords } from '../i18n/pages';
+import { fill, languageChoices, ownDigitsScript, pageWords } from '../i18n/pages';
 
 /**
  * `/r/<code>`: the page someone opens from a shared review link
@@ -129,6 +129,7 @@ textarea { min-height: 110px; resize: vertical; }
 <script>
 const CODE = ${JSON.stringify(code)};
 const W = ${words};
+${ownDigitsScript(info.locale)}
 const T = (key, values) => String(W[key]).replace(/\\{\\{\\s*(\\w+)\\s*\\}\\}/g, (m, k) => (values && k in values ? values[k] : m));
 const API = '/api/v1/links/' + CODE;
 const MAX_CLIPS = 10;
@@ -142,7 +143,7 @@ let outcome = null, submissionId = rid(), player = null;
 let clips = [];
 
 function say(text, tone) { const o = $('out'); o.textContent = ''; if (!text) return; const p = document.createElement('p'); p.className = 'notice ' + (tone || ''); p.textContent = text; o.append(p); }
-const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return own(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); };
 
 async function load() {
   let res, data;
@@ -250,7 +251,7 @@ function drawClips() {
     const li = document.createElement('li');
     const head = document.createElement('div'); head.className = 'head';
     const at = document.createElement('button'); at.type = 'button'; at.className = 'at';
-    at.textContent = T('clipAt', { at: fmt(c.atMs), seconds: String(Math.max(1, Math.round(c.durationMs / 1000))) });
+    at.textContent = T('clipAt', { at: fmt(c.atMs), seconds: own(Math.max(1, Math.round(c.durationMs / 1000))) });
     at.addEventListener('click', () => { if (player) player.seek(c.atMs); new Audio(c.url).play().catch(() => {}); });
     const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', T('removeClip', { at: fmt(c.atMs) }));
     x.addEventListener('click', () => { URL.revokeObjectURL(c.url); clips.splice(n, 1); drawClips(); });
@@ -316,7 +317,7 @@ $('form').addEventListener('submit', async (e) => {
     // A clip on a verse or with words is a note on its part (decisions 2026-12-03); a bare clip stays a voice note at its moment.
     const voiceNotes = [], notes = [];
     for (let n = 0; n < clips.length; n++) {
-      say(T('sendingClip', { n: String(n + 1), total: String(clips.length) }));
+      say(T('sendingClip', { n: own(n + 1), total: own(clips.length) }));
       const c = clips[n];
       if (!c.uploaded) {
         const up = await fetch(API + '/voice-note', { method: 'PUT', body: c.blob, headers: { 'content-type': c.blob.type } });

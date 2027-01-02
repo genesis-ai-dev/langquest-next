@@ -1,4 +1,4 @@
-import type { UiLanguage } from '@langquest-next/core';
+import { ownDigits, type UiLanguage } from '@langquest-next/core';
 import { fill, languageChoices, pageWords } from './i18n/pages';
 import { tutorialFile } from './tutorialVideos';
 
@@ -48,12 +48,13 @@ export function videosPage(language: UiLanguage, videos: PageVideo[] | null): Re
   const h = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   const choices = languageChoices().map((l) => `<option value="${l.code}"${l.code === language ? ' selected' : ''}>${h(l.name)}</option>`).join('');
   const mb = new Intl.NumberFormat(info.locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-  const length = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+  const size = (bytes: number) => ownDigits(mb.format(bytes / 1024 / 1024), info.locale);
+  const length = (s: number) => ownDigits(`${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`, info.locale);
   // Play opens the file in the phone's own player, the right way up whether it was filmed on a phone or a window.
   const card = (v: PageVideo) => `<section class="card">
     <h3>${h(v.title)} <span class="muted">${length(v.seconds)}</span></h3>
     <p class="row">
-      <a class="button primary" href="${tutorialFile(language, v.tutorial, v.sha256, true)}" download>⬇ ${h(w.download)} · ${h(fill(w.size, { mb: mb.format(v.bytes / 1024 / 1024) }))}</a>
+      <a class="button primary" href="${tutorialFile(language, v.tutorial, v.sha256, true)}" download>⬇ ${h(w.download)} · ${h(fill(w.size, { mb: size(v.bytes) }))}</a>
       <a class="button${v.youtube ? '' : ' wide'}" href="${tutorialFile(language, v.tutorial, v.sha256)}">▶ ${h(w.play)}</a>
       ${v.youtube ? `<a class="button" href="/v/${language}/${v.tutorial}">${h(w.youtube)}</a>` : ''}
     </p>

@@ -3,7 +3,7 @@
 // on the page (`?lang=`), or their browser asks for a language whose app
 // catalog is approved (apps/mobile/src/i18n/languages.ts); else
 // English. A missing word falls back to English.
-import { pickLanguage, UI_LANGUAGES, type UiLanguage } from '@langquest-next/core';
+import { pickLanguage, UI_LANGUAGES, zeroDigit, type UiLanguage } from '@langquest-next/core';
 import am from './am.json';
 import ar from './ar.json';
 import bn from './bn.json';
@@ -41,6 +41,12 @@ export function pageWords<A extends Area>(code: UiLanguage, area: A): PageWords[
 
 export function fill(text: string, values: Record<string, string>): string {
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k: string) => values[k] ?? m);
+}
+
+/** `own(x)` for a page's script: a number or date in the language's own digits, as core's `ownDigits` writes it, whatever the browser does (LAN-771). */
+export function ownDigitsScript(locale: string): string {
+  const zero = zeroDigit(locale);
+  return zero === null ? 'const own = String;' : `const own = (x) => String(x).replace(/[0-9]/g, (d) => String.fromCharCode(${zero} + Number(d)));`;
 }
 
 /** The picker's choices: each language by its own name. */

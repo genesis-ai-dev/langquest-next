@@ -1342,6 +1342,24 @@ Expected:
 - Step 2: the note goes up, the banner goes, and the button is enabled
   (LAN-682).
 
+### ACCT-068 The app in Bangla writes its own digits
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Auto
+
+An iPhone's own number formats write Bangla with 0 to 9 since about iOS 18.4
+(LAN-771), so only a phone shows it.
+
+Steps:
+1. In Me → Language, choose বাংলা.
+2. Open the Map.
+3. Open a passage with a published version.
+
+Expected:
+- Step 2: Luke's row shows how many passages are recorded in ০ to ৯
+  ("৬/৯৭"), never 6/97.
+- Step 3: the version's number and the times on its player are in ০ to ৯.
+
+Resets: none (the next test starts the app fresh).
+
 ### ACCT-047 Deleting the account keeps the work without a name
 Roles: NEW, COORD · Priority: P0 · Platforms: iOS, Android, Web · Run: Device
 

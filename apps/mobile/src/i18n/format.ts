@@ -2,8 +2,9 @@
 // Hermes has Intl.NumberFormat and Intl.DateTimeFormat on both platforms; it
 // lacks RelativeTimeFormat, ListFormat and DisplayNames, so "5 min ago" and
 // lists are catalog strings and country names come from reports/countries.ts.
-// Chrome has no dates in Hausa, Burmese or Nepali: dateNames.ts holds those.
-import { dateFormatter, type DateFormatter } from './dateNames';
+// Core holds what an engine lacks: dates in Hausa, Burmese and Nepali
+// (uiDates.ts), and the digits of a language that has its own (uiDigits.ts).
+import { dateFormatter, ownDigits, type DateFormatter } from '@langquest-next/core';
 import { currentLocale, t } from './index';
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
@@ -26,14 +27,14 @@ export function dateFormat(options: Intl.DateTimeFormatOptions): DateFormatter {
   return f;
 }
 
-/** 1234 → "1,234" (English), "1.234" (Portuguese), "١٬٢٣٤" (Arabic). */
+/** 1234 → "1,234" (English), "1.234" (Portuguese), "১,২৩৪" (Bengali). */
 export function formatNumber(n: number, options?: Intl.NumberFormatOptions): string {
-  return numberFormat(options).format(n);
+  return ownDigits(numberFormat(options).format(n), currentLocale());
 }
 
 /** 42.5 (a percentage already) → "42.5%"; whole numbers keep no decimals. */
 export function formatPercent(percent: number): string {
-  return numberFormat({ style: 'percent', maximumFractionDigits: Number.isInteger(percent) ? 0 : 1 }).format(percent / 100);
+  return formatNumber(percent / 100, { style: 'percent', maximumFractionDigits: Number.isInteger(percent) ? 0 : 1 });
 }
 
 type DateLike = Date | number | string;
