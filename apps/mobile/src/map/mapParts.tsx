@@ -13,7 +13,7 @@ import type { ChapterStage } from '../reference/canon';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, wholeSentences } from '../i18n/format';
 import { Ico, type IconName } from '../ui/kit';
 import { C, onColor, pressedShade, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
 import { a11yState } from '../ui/a11yModel';
@@ -49,7 +49,7 @@ function nextIconLine(icon: IconName): string | null {
 /** "Next: Luke 15:1–7": this person's next passage, one tap from the map (demo Map). */
 export function NextLink(props: { title: string; icon: IconName; onPress: () => void }) {
   const label = t('map.parts.next', { title: props.title });
-  const spot = useHelpSpot(label, [t('map.parts.nextHelp'), nextIconLine(props.icon)].filter(Boolean).join(' '), props.onPress);
+  const spot = useHelpSpot(label, wholeSentences(t('map.parts.nextHelp'), nextIconLine(props.icon)), props.onPress);
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => [styles.next, pressed && styles.pressed]}>
@@ -87,10 +87,10 @@ function Pill(props: { label: string; on: boolean; onPress: () => void }) {
 
 /** What a book's row says in help mode: it opens its chapters, and what its bar and count mean (rule 3). */
 function bookLine(p: { total: number; recorded: number; count?: string }, shown: string): string {
-  if (p.count !== undefined) return [t('map.parts.bookHelp'), t('map.parts.barHelp'), t('map.parts.matchHelp')].join(' ');
-  if (p.recorded === 0) return [t('map.parts.bookHelp'), t('map.parts.notStartedHelp')].join(' ');
-  return [t('map.parts.bookHelp'), t('map.parts.barHelp'),
-    t('map.parts.countHelp', { shown, recorded: formatNumber(p.recorded), total: formatNumber(p.total) })].join(' ');
+  if (p.count !== undefined) return wholeSentences(t('map.parts.bookHelp'), t('map.parts.barHelp'), t('map.parts.matchHelp'));
+  if (p.recorded === 0) return wholeSentences(t('map.parts.bookHelp'), t('map.parts.notStartedHelp'));
+  return wholeSentences(t('map.parts.bookHelp'), t('map.parts.barHelp'),
+    t('map.parts.countHelp', { shown, recorded: formatNumber(p.recorded), total: formatNumber(p.total) }));
 }
 
 /** The book names' column of one list: as wide as its widest name, so every bar starts in one place. */
@@ -307,13 +307,13 @@ function rowHelp(s: PassageGlance, o: { study: HasStudy; mine: boolean; changed:
     : !s.recorded ? (s.drafting ? t('map.row.draftingHelp') : t('map.row.notRecordedHelp'))
     : s.awaitingResponse.length > 0 ? t('map.row.feedbackHelp')
     : count ? t('map.row.stepsHelp', { cleared: formatNumber(count.behind), steps: formatNumber(count.total) }) : null;
-  return [
+  return wholeSentences(
     t('map.row.openHelp'), disc,
     o.mine ? t('map.row.forYouHelp') : null,
     o.changed ? t('map.marks.changedHelp') : null,
     o.keyMark ? t('keyTerms.marks.rowHelp') : null,
     hasStepMarks(s) ? stepMarksHelp(s) : null
-  ].filter(Boolean).join(' ');
+  );
 }
 
 type Has = { has(unitId: string): boolean };
@@ -411,7 +411,7 @@ export function FilterSheet(props: {
         {/* help-each: each filter shows different passages */}
         {MAP_FILTERS.filter((f) => f.id === 'all' || f.id === props.filter || props.counts[f.id] > 0).map((f) => (
           <Chip key={f.id} label={filterLabel(f.id)} on={props.filter === f.id} onPress={() => { props.onFilter(f.id); props.onClose(); }}
-            help={f.id === 'all' ? filterHelp(f.id) : `${filterHelp(f.id)} ${t('map.filter.countHelp')}`}
+            help={f.id === 'all' ? filterHelp(f.id) : wholeSentences(filterHelp(f.id), t('map.filter.countHelp'))}
             {...(f.id === 'all' ? {} : { count: props.counts[f.id] })} {...(f.id === 'feedback' ? { icon: 'chat' as const } : {})} />
         ))}
       </View>

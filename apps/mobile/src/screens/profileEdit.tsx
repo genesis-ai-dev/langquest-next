@@ -16,6 +16,7 @@ import { useAccountActions, useDisplayNames } from '../account/useAccount';
 import { useHasPassword } from '../account/useHasPassword';
 import { failureMessage, noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 import type { Ctx } from '../shell/ctx';
 import { contractsFor } from '../shell/screenContracts';
 import { Banner, Field, Header, LinkBtn, PrimaryBtn, Screen } from '../ui/kit';
@@ -76,7 +77,7 @@ export function ProfileEdit(ctx: Ctx) {
         const { error } = await setAccountPassword(newPassword);
         if (error) {
           noteExpected('set password', error);
-          setError([...kept, authErrorText(error, t('account.profile.passwordFailed'), t('account.profile.passwordNeedsConnection'))].join(' '));
+          setError(wholeSentences(...kept, authErrorText(error, t('account.profile.passwordFailed'), t('account.profile.passwordNeedsConnection'))));
           return;
         }
         // The new password also signs them back in here offline (decisions.md 168); a new email moves it below.
@@ -90,7 +91,7 @@ export function ProfileEdit(ctx: Ctx) {
         const refused = await setAccountEmail(ctx.session.actorId, edit.address);
         if (refused) {
           noteExpected('change email', refused, refused.code);
-          setError([...kept, emailErrorText(refused.code)].join(' '));
+          setError(wholeSentences(...kept, emailErrorText(refused.code)));
           return;
         }
       }

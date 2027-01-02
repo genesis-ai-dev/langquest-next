@@ -3,7 +3,7 @@
 // themselves. No React, no I/O: test/syncScreenModel.test.ts. Me's line for the screen is in
 // account/meModel.ts, so that a first visit to the web app does not load these rules.
 import { t } from '../i18n';
-import { formatBytes } from '../i18n/format';
+import { formatBytes, wholeSentences } from '../i18n/format';
 import { offlineCount } from '../account/meModel';
 import type { InstallItem } from '../nearby/carriedApkModel';
 import type { SyncStanding } from './syncStanding';
@@ -93,9 +93,8 @@ export function installBlock(install: InstallItem, keeps: boolean, offline: bool
     // A kept copy behind this phone's app still works, but the newer app may hold fixes the newcomer
     // needs, so while online it is amber and says a newer file is there to download (keptBehind;
     // docs/decisions/2026-11-19-carried-build-refreshed-daily.md, amended 2026-11-19).
-    // Two whole sentences, joined as offlineText's `sentences` joins them (not imported: it brings React Native into this model).
-    if (behind && !offline) return { good: false, body: `${ready} ${t('nearby.installFile.newer')}`, way: 'newer' };
-    return { good: true, body: keeps ? ready : `${ready} ${t('nearby.letIn.fileHelp')}`, way: null };
+    if (behind && !offline) return { good: false, body: wholeSentences(ready, t('nearby.installFile.newer')), way: 'newer' };
+    return { good: true, body: keeps ? ready : wholeSentences(ready, t('nearby.letIn.fileHelp')), way: null };
   }
   if (install === 'downloaded') return { good: false, body: t('nearby.installFile.downloaded'), way: 'choose' };
   return { good: false, body: t(install === 'older' ? 'nearby.installFile.old' : 'nearby.installFile.lineHelp'), way: offline ? 'offline' : 'get' };

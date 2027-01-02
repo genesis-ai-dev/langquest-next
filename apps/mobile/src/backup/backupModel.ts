@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { formatAgo, formatBytes, formatNumber, joinAnd } from '../i18n/format';
+import { formatAgo, formatBytes, formatNumber, joinAnd, wholeSentences } from '../i18n/format';
 
 /**
  * Backups' words and names on a phone (docs/backups.md): a file's name, the Backup fold's line and
@@ -367,7 +367,7 @@ export function outcomeLine(o: Exclude<BackupOutcome, 'ok'>): string {
 
 /** Backups picked that are left out, and why: a restore that said nothing of them would look whole. */
 export function leftOutLine(left: { count: number; why: Exclude<BackupOutcome, 'ok'> }): string {
-  return `${t('backup.restoring.left', { count: left.count })} ${outcomeLine(left.why)}`;
+  return wholeSentences(t('backup.restoring.left', { count: left.count }), outcomeLine(left.why));
 }
 
 /** A restore's result, in a few lines; nothing for a zero. */

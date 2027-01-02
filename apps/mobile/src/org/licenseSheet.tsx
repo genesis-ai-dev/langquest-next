@@ -8,6 +8,7 @@ import { Linking, View } from 'react-native';
 import { Text } from '../ui/text';
 import { licenseText } from '../i18n/coreText';
 import { t } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 import { Banner, GhostBtn, Ico, LinkBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useFreshStart } from '../ui/useFreshStart';
@@ -66,7 +67,7 @@ export function LicenseSheet(props: {
       onBack={confirming ? () => setConfirming(false) : undefined}>
       {confirming ? (
         <Banner icon="flag" tone="amber" title={t('shell.license.cannotUndo')}
-          body={`${words.means} ${t('shell.license.cannotClose')}`} />
+          body={wholeSentences(words.means, t('shell.license.cannotClose'))} />
       ) : (
         <View>
           {/* What it allows is what people compare, so it is the label; the code stays in the line under it,

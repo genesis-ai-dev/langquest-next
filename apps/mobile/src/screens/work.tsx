@@ -24,7 +24,7 @@ import { Text } from '../ui/text';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { formatAgo } from '../i18n/format';
+import { formatAgo, wholeSentences } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { baseWay, LATER_ITEM } from '../breakup/model';
 import { useEarlierSections } from '../breakup/useEarlierSections';
@@ -135,7 +135,7 @@ function WorkRows(props: { ctx: Ctx; items: WorkItem[]; keyMarks: ReadonlyMap<st
       {props.items.map((it, i) => {
         // A key word here has a new word, said after the passage's newest version (docs/decisions/2026-12-02-key-word-change-flags.md).
         const marked = !!it.unitId && props.keyMarks.has(it.unitId);
-        const help = marked ? `${it.help ?? it.sub} ${t('keyTerms.marks.rowHelp')}` : it.help;
+        const help = marked ? wholeSentences(it.help ?? it.sub, t('keyTerms.marks.rowHelp')) : it.help;
         return (
         // A to-do of each kind (a join request, a passage to record) speaks for the rest of its kind.
         <HelpRow key={it.id} of={`work.todo.${it.icon}`}>
@@ -405,7 +405,7 @@ export function MyWork(ctx: Ctx) {
                 <Row icon="history" iconColor={C.muted} iconBg={C.bg} last={i === recent.length - 1}
                   label={unitTitle(state, r.unitId)}
                   sub={passageSummary(r.s, kinds, actorId, (id) => ctx.name(id, true))}
-                  help={hasStepMarks(r.s) ? `${t('work.recent.rowHelp')} ${stepMarksHelp(r.s)}` : t('work.recent.rowHelp')}
+                  help={hasStepMarks(r.s) ? wholeSentences(t('work.recent.rowHelp'), stepMarksHelp(r.s)) : t('work.recent.rowHelp')}
                   right={hasStepMarks(r.s) ? <PassageMarks s={r.s} /> : undefined}
                   onPress={() => ctx.openPassage(r.unitId, r.languageId)} />
               </HelpRow>

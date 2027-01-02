@@ -9,6 +9,7 @@ import { partWordCount, sharedTemplateShown } from '../breakup/model';
 import { choiceName, versionNumber, type LibraryChoice, type TemplateForm } from './contentTemplatesModel';
 import { lower } from './outlineModel';
 import { t } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 import { sourceLine, usesItem } from '../library/model';
 
 /** "Dinka", "Dinka and Nuer", "Dinka, Nuer and Shilluk". */
@@ -208,7 +209,7 @@ export function publishedVersion(item: LibraryItemView | null, docHash: string):
 
 /** The toast after saving: created, or saved as a version and who moves to it. */
 export function savedToast(p: { isNew: boolean; name: string; n: number; users: string[] }): string {
-  return p.isNew ? t('content.editor.created', { name: p.name }) : `${t('content.editor.savedAs', { name: p.name, n: p.n })} ${movesLine(p.users)}`.trim();
+  return p.isNew ? t('content.editor.created', { name: p.name }) : wholeSentences(t('content.editor.savedAs', { name: p.name, n: p.n }), movesLine(p.users));
 }
 
 /** Books the versification has that the template does not, to add. */

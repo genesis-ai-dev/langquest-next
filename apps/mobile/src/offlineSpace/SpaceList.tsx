@@ -8,7 +8,7 @@ import { useOrganizations } from '../account/useOrganizations';
 import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatBytes } from '../i18n/format';
+import { formatBytes, wholeSentences } from '../i18n/format';
 import type { Ctx } from '../shell/ctx';
 import { Group, IconBtn, Ico, Row, SectionLabel, ShowMore } from '../ui/kit';
 import { Text } from '../ui/text';
@@ -107,7 +107,7 @@ export function SpaceList(props: { ctx: Ctx; /** Free space when it is low (sync
           </HelpRow>
         )))}
       </Group>
-      <Text style={txt.xs}>{shares ? `${t('offline.kept.shared')} ${t('offline.space.notCounted')}` : t('offline.space.notCounted')}</Text>
+      <Text style={txt.xs}>{shares ? wholeSentences(t('offline.kept.shared'), t('offline.space.notCounted')) : t('offline.space.notCounted')}</Text>
       <RemoveSpaceSheet plan={plan} busy={busy} onClose={() => { if (!busy) setPlan(null); }} onRemove={() => { void remove(); }} />
     </>
   );

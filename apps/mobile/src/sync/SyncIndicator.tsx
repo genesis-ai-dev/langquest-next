@@ -14,7 +14,7 @@ import { atRest, IDLE, paceRing, ringOpacity, startPace, turning, type RingInput
 import { C, TINT, type as T } from '../ui/theme';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, wholeSentences } from '../i18n/format';
 import { Text } from '../ui/text';
 import { OFFERS_OFFLINE, syncTitle } from './offersOffline';
 import { useSignInBlocked } from './useSignInBlocked';
@@ -66,7 +66,7 @@ export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; onPr
   const label = [named, ...(low ? [t('offline.space.low')] : []), ...(counts.toUpload > 0 && preview === null ? [waitingWords(work)] : []), ...(down.moving ? [OFFERS_OFFLINE ? t('offline.downloading') : t('offline.downloadingWeb')] : [])].join(', ');
   const about = counts.toUpload > 0 ? t('help.sync.withWaiting', { standing: standingHelp(standing) })
     : down.moving ? t('help.sync.withReceiving', { standing: standingHelp(standing) }) : standingHelp(standing);
-  const help = low ? `${about} ${t('help.sync.lowStorage')}` : about;
+  const help = low ? wholeSentences(about, t('help.sync.lowStorage')) : about;
   const spot = useHelpSpot(label, help, props.onPress);
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={syncTitle()} testID="sync-indicator" hitSlop={4}

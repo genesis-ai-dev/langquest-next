@@ -5,7 +5,7 @@
 // React, so it is tested.
 import { testamentOf, type LibraryItemView } from '@langquest-next/core';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, wholeSentences } from '../i18n/format';
 import { list } from './biblesModel';
 import type { sourceFacts, timingsNeeded } from './model';
 import type { TimingJob } from './useReference';
@@ -65,11 +65,11 @@ export function jobView(j: TimingJob) {
 
 /** What publishing a finished job did: chapters placed, kept as they were, left to FCBH's live timings. */
 export function publicationLine(outcome: TimingPublication): string {
-  return [
+  return wholeSentences(
     outcome.placed.length ? t('reference.job.publishedChapters', { count: outcome.placed.length }) : t('reference.job.alreadyPublished'),
     outcome.kept.length ? t('reference.job.keptTimings', { count: outcome.kept.length }) : null,
     outcome.skipped.length ? t('reference.job.fcbhLive', { count: outcome.skipped.length }) : null
-  ].filter(Boolean).join(' ');
+  );
 }
 
 /**

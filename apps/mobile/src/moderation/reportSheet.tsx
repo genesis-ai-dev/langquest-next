@@ -10,6 +10,7 @@ import type { Ctx } from '../shell/ctx';
 import { Field, GhostBtn, Group, Ico, IconBtn, LinkBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
+import { wholeSentences } from '../i18n/format';
 import { personTarget, reasonLabel, reasonSub, removeThingTitle, reportedMessage, REPORT_REASON_IDS, reportThingLabel, thingByLine, type ReportReason, type ReportTarget } from './model';
 import { dismissReports, removeContent, reportsChanged, sendReport } from './moderationData';
 import { failureMessage, noteExpected } from '../diagnostics/report';
@@ -211,7 +212,7 @@ export function ReportActions(props: { ctx: Ctx; target: ReportTarget; onDone: (
   if (confirming && target.kind !== 'person') {
     return (
       <>
-        <Text style={txt.body}>{t('moderation.remove.sub')} {t('moderation.remove.body')}</Text>
+        <Text style={txt.body}>{wholeSentences(t('moderation.remove.sub'), t('moderation.remove.body'))}</Text>
         <PrimaryBtn help={t('help.stock.removeIt')} label={t('moderation.remove.confirm')} icon="trash" tone="red" disabled={busy} busy={busy} onPress={() => void run('remove')} />
         <GhostBtn label={t('common.cancel')} help={t('help.details.cancel')} disabled={busy} onPress={() => setConfirming(false)} />
       </>

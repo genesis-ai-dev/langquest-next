@@ -1,6 +1,6 @@
 // What a passage's download button and line say, from what this device knows (decisions.md 166). Pure.
 import { t } from '../i18n';
-import { formatBytes, formatNumber } from '../i18n/format';
+import { formatBytes, formatNumber, wholeSentences } from '../i18n/format';
 import { downloadPartsOf, partsTotal, type WaitReason } from './bookDownloadModel';
 import type { KeptOffline, Material } from './offlineText';
 
@@ -418,7 +418,7 @@ const joined = (a: string, b: string): string => t('account.sync.fold.join', { a
 
 /** A group's two lines, as one spoken label: a first line that already ends a sentence ("Checking this device…") takes no second stop. */
 export function groupSpoken(look: GroupLook): string {
-  return /[.…!?。]$/.test(look.title.trim()) ? [look.title, look.sub].join(' ') : t('map.joinSentences', { first: look.title, next: look.sub });
+  return /[.…!?。]$/.test(look.title.trim()) ? wholeSentences(look.title, look.sub) : t('map.joinSentences', { first: look.title, next: look.sub });
 }
 
 /**
