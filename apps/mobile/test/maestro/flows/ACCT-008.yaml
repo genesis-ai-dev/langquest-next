@@ -1,7 +1,8 @@
 # docs/ui-test-suite/11-account-and-settings.md, ACCT-008: notifications
-# refused. The system's answer is set to "deny" before the tap (Maestro's
-# setPermissions), which is what refusing in the prompt leaves behind; the
-# row then says so in the app's words, and the Inbox still opens.
+# refused. On an iPhone the flow refuses in the system's prompt. On Android the
+# answer is set to "deny" before the tap (Maestro's setPermissions), which is
+# what refusing in the prompt leaves behind. The row then says so in the app's
+# words, and the Inbox still opens.
 appId: com.frontierrnd.langquestnext
 name: "ACCT-008 Notifications refused in the system prompt"
 tags:
@@ -18,14 +19,25 @@ tags:
     visible:
       id: "tab-me"
     timeout: 60000
-- setPermissions:
-    permissions:
-      notifications: deny
+# One hand on the iPhone's prompt: told "allow" or "deny", Maestro's driver presses
+# that button by itself each time it reads the screen. With a press from the flow
+# too, the second one could land just after the prompt closed, on "Languages I
+# know", the row behind Don't Allow (LAN-640). Unset, the driver leaves it alone.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - setPermissions:
+          permissions:
+            notifications: unset
 # Android ends the app's process when a permission is revoked: open it again (still signed in).
 - runFlow:
     when:
       platform: Android
     commands:
+      - setPermissions:
+          permissions:
+            notifications: deny
       - launchApp:
           clearState: false
           permissions:
@@ -40,17 +52,29 @@ tags:
     visible: "Notifications.*"
     timeout: 20000
 - tapOn: "Notifications.*"
-# If the system still asks (the permission was never set), refuse it.
 - runFlow:
     when:
-      visible: "Don.t Allow|Don.t allow"
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Don.t Allow"
+          timeout: 20000
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - tapOn: "Don.t Allow"
+# If Android still asks (the permission was never set), refuse it.
+- runFlow:
+    when:
+      platform: Android
+      visible: "Don.t allow"
     commands:
       - tapOn:
-          text: "Don.t Allow|Don.t allow"
+          text: "Don.t allow"
           optional: true
 - extendedWaitUntil:
     visible: ".*Notifications are off\\. Your inbox still works\\..*"
     timeout: 20000
+- takeScreenshot: ACCT-008-refused
 - assertNotVisible: ".*Something went wrong.*"
 # Notifications is on Me itself (decision 71, amended 2026-12-01): straight to Work.
 - tapOn:

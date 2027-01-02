@@ -214,6 +214,13 @@ These keep the suite fast enough to run and stable enough to trust.
   stops at twice keeps "no result", so the flows after it get theirs. The
   flow the driver stopped at starts again on what its first run did on the
   test server, and its Linear issue says so when it then fails.
+- **One hand answers the iPhone's notifications prompt.** When a flow (or
+  Maestro's start of the app) sets notifications to `allow` or `deny`,
+  Maestro's driver presses that button by itself each time it reads the screen
+  with the prompt up. A press from the flow as well can land just after the
+  prompt closed, on the row behind it. So a flow that answers the prompt sets
+  `notifications: unset` first, and one that leaves it to the driver presses
+  nothing (`apps/mobile/test/notificationPromptFlow.test.ts`, LAN-640).
 - **A phone flow taps what is in the middle of the screen, once it is
   still.** While a page longer than the screen is at its top, the down arrow
   (`MoreBelow.tsx`) sits over the foot of it (off the choices, which are
