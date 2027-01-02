@@ -10,7 +10,7 @@ import { Ico } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { radius, space } from '../ui/theme';
-import { clock } from './text';
+import { shownClock } from './studyText';
 import { videoStyles } from './videoStyles';
 
 export function VideoTile(props: { title: string; poster?: string | undefined; seconds?: number | undefined; busy?: boolean; failed?: boolean; onPress: () => void }) {
@@ -23,7 +23,7 @@ export function VideoTile(props: { title: string; poster?: string | undefined; s
       <View style={styles.disc}>
         <Ico name={props.failed ? 'notOnPhone' : 'play'} size={30} color="#fff" fill={props.failed ? 'none' : '#fff'} />
       </View>
-      {props.seconds ? <View style={styles.time}><Text style={[txt.xs, styles.timeText]}>{clock(props.seconds)}</Text></View> : null}
+      {props.seconds ? <View style={styles.time}><Text style={[txt.xs, styles.timeText]}>{shownClock(props.seconds)}</Text></View> : null}
       {props.failed ? <View style={styles.why}><Text style={[txt.xs, styles.timeText]}>{t('study.video.cannotPlay')}</Text></View> : null}
       <HelpBadge spot={spot} />
     </Pressable>

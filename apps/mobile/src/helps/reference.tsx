@@ -14,7 +14,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatNumber, joinAnd } from '../i18n/format';
+import { formatNumber, formatStoredClock, joinAnd } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { Opened, RevealScroll } from '../ui/RevealScroll';
 import { Field, Group, Ico, LinkBtn, PrimaryBtn, Row, SectionLabel, Sheet, ShowMore } from '../ui/kit';
@@ -215,7 +215,7 @@ export function BiblePane(props: {
       {picking ? <BibleSheet ctx={ctx} bible={bible} onClose={() => setPicking(false)} {...(props.onMoreBibles ? { onMoreBibles: () => { setPicking(false); props.onMoreBibles!(); } } : {})} /> : null}
       {noting ? (
         <NoteSheet ctx={ctx} v={v} title={noting.verse ? t('reference.notes.noteOnRef', { verse: noting.verse }) : t('common.addNote')}
-          where={noting.verse ? [t('reference.notes.whereVerse', { passage: v.title, verse: noting.verse }), abbr, noting.at].filter(Boolean).join(' · ') : t('reference.notes.whereWhole', { passage: v.title })}
+          where={noting.verse ? [t('reference.notes.whereVerse', { passage: v.title, verse: noting.verse }), abbr, noting.at && formatStoredClock(noting.at)].filter(Boolean).join(' · ') : t('reference.notes.whereWhole', { passage: v.title })}
           anchor={noting.verse ? { kind: 'verse', verse: noting.verse, ...(abbr ? { translation: abbr } : {}), ...(noting.at ? { at: noting.at } : {}) } : { kind: 'passage' }}
           onClose={() => setNoting(null)} />
       ) : null}

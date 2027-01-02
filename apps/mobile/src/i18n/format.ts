@@ -100,6 +100,12 @@ export function formatClock(ms: number): string {
   return t('time.clock', { minutes: formatNumber(minutes), seconds: formatNumber(seconds, { minimumIntegerDigits: 2 }) });
 }
 
+/** A time the record holds ("0:14", core `clockMs`) as the language showing writes it ("০:১৪"); anything else as stored. */
+export function formatStoredClock(at: string): string {
+  const m = /^(\d+):(\d{2})$/.exec(at);
+  return m ? formatClock((Number(m[1]) * 60 + Number(m[2])) * 1000) : at;
+}
+
 /** Bytes as "512 KB", "3.4 MB", "1.2 GB" (Hermes has no unit style, so the units are catalog strings). */
 export function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 3) return t('units.gigabytes', { value: formatNumber(bytes / 1024 ** 3, { maximumFractionDigits: 1 }) });

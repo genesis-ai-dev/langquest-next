@@ -2,6 +2,7 @@
 import { keyTermView, notePart, noteHelp, replyOf, type PassageNote } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
+import { formatStoredClock } from '../i18n/format';
 import { firstName } from '../ui/people';
 import { versionTitle } from '../passage/passageView';
 import { keyLabel } from './helpsModel';
@@ -24,7 +25,7 @@ export function noteLabel(ctx: Ctx, n: PassageNote, versionN?: (takeId: string) 
     const part = notePart(n.anchor);
     if (part) {
       const at = state?.takes[part.takeId]?.cardHashes.indexOf(part.part) ?? -1;
-      const where = [at >= 0 ? partLabel(at) : t('review.capture.anchor.aPart'), part.at].filter(Boolean).join(' · ');
+      const where = [at >= 0 ? partLabel(at) : t('review.capture.anchor.aPart'), part.at && formatStoredClock(part.at)].filter(Boolean).join(' · ');
       return { on: t('reference.notes.onPart', { part: where }), note: t('review.notesOn.noteOn', { what: where }) };
     }
     const help = noteHelp(n.anchor);

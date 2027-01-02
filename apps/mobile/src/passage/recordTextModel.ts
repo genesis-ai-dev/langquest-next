@@ -12,6 +12,7 @@ import {
 } from '@langquest-next/core';
 import { stateLabel } from '../i18n/coreText';
 import { t } from '../i18n';
+import { formatStoredClock } from '../i18n/format';
 import { checkName, reviewTeamName } from '../flows/kindsModel';
 import type { IconName } from '../ui/kit';
 import { hiddenText } from '../moderation/model';
@@ -271,12 +272,12 @@ export function anchorLabel(note: Pick<PassageNote, 'anchor'>, o: { state: Langu
       const v = o.p.versions.find((x) => x.takeId === a.takeId);
       return v ? versionTitle(v.n) : t('passage.record.anchor.aVersion');
     }
-    case 'verse': return [t('passage.record.anchor.verse', { verse: a.verse }), a.translation ?? '', a.at ?? ''].filter(Boolean).join(' · ');
+    case 'verse': return [t('passage.record.anchor.verse', { verse: a.verse }), a.translation ?? '', a.at ? formatStoredClock(a.at) : ''].filter(Boolean).join(' · ');
     case 'term': return t('passage.record.anchor.term', { term: keyTermView(o.state, a.termId)?.term ?? t('passage.record.anchor.aTerm') });
     case 'study': {
       const step = o.guide?.id === a.guideId ? o.guide.steps.find((s) => s.id === a.stepId) : undefined;
       if (!step) return t('passage.record.anchor.study');
-      return a.at ? t('passage.record.anchor.studyAudioAt', { step: step.title, at: a.at }) : step.title;
+      return a.at ? t('passage.record.anchor.studyAudioAt', { step: step.title, at: formatStoredClock(a.at) }) : step.title;
     }
   }
 }

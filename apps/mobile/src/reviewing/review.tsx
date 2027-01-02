@@ -24,7 +24,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpSpot, useHelpHost } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpClip, HelpHost, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatClock, formatNumber } from '../i18n/format';
+import { formatClock, formatNumber, formatStoredClock } from '../i18n/format';
 import { Badge, Chip, ChipRow, Field, GhostBtn, Group, HelpInfo, HelpToggle, Ico, IconBtn, LinkBtn, PrimaryBtn, Row, type IconName } from '../ui/kit';
 import { firstName } from '../ui/people';
 import { alwaysLtr } from '../ui/alwaysLtr';
@@ -420,7 +420,7 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
                           <View style={{ flex: 1, gap: space.xs }}>
                             {n.text ? <Text style={txt.sm}>{n.text}</Text> : null}
                             {n.blobHash ? <AudioClip language={ctx.language} hashes={[n.blobHash]} label={t('review.parts.playNote')} /> : null}
-                            <Text style={txt.xs}>{ctx.name(n.by)} · {when(n.hlc)}{n.anchor.kind === 'verse' && n.anchor.at ? ` · ${t('review.simple.atTime', { time: n.anchor.at })}` : ''}</Text>
+                            <Text style={txt.xs}>{ctx.name(n.by)} · {when(n.hlc)}{n.anchor.kind === 'verse' && n.anchor.at ? ` · ${t('review.simple.atTime', { time: formatStoredClock(n.anchor.at) })}` : ''}</Text>
                           </View>
                           <ReportFlag ctx={ctx} target={recordTarget(ctx, 'note', n.id, n.by, n.unitId)} size={36} />
                         </View>
@@ -490,7 +490,7 @@ function VerseNote(props: { ctx: Ctx; v: PassageView; verse: string; at: string;
     <View style={styles.noteBox}>
       <View style={styles.noteHead}>
         <Text style={[txt.sm, { flex: 1, fontWeight: '800', color: TINT.amberText }]}>
-          {props.at ? t('review.simple.noteOnVerseAt', { verse: props.verse, time: props.at }) : t('review.simple.noteOnVerse', { verse: props.verse })}
+          {props.at ? t('review.simple.noteOnVerseAt', { verse: props.verse, time: formatStoredClock(props.at) }) : t('review.simple.noteOnVerse', { verse: props.verse })}
         </Text>
         <View style={styles.noteMark}><SavedMark status={draft.status} help={t('saved.draftHelp')} /></View>
       </View>
