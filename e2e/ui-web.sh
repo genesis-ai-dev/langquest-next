@@ -8,6 +8,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/e2e/env.sh" || { echo "local Supabase is not running (npm run db:start)" >&2; exit 1; }
 cd "$ROOT"
 PORT="${1:-${UI_PORT:-8787}}"
+# On GitHub the web app's size limit (apps/mobile/webBudget.json) is web-smoke's to hold (decision 150, docs/testing.md):
+# the phone tests leave a fix's raise of it out (scripts/phone-change.mjs), and stopped here before the first flow
+# (LAN-781). On any other machine this build holds it, so who writes the change sees that it needs a raise.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then export NO_WEB_BUDGET=1; fi
 bash e2e/export-web.sh
 # The port goes into the config copy: the job that opens an uploaded backup reads it from this Worker.
 WEB_PORT="$PORT" npx tsx scripts/web-dev-vars.ts
