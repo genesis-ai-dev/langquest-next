@@ -968,6 +968,27 @@ Expected:
   answer and waits 8 seconds (decision 166).
 - Step 2: "Offline" goes within half a minute, and sync carries on.
 
+### SYNC-040 A passage of another language opened from the Inbox as the connection drops
+Roles: COORD · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- TRANS has recorded P-SUBMITTED in Alpha and asked COORD to check it.
+- Bravo has the same passage, with nothing recorded. COORD has it open, on a
+  device that has never opened Alpha.
+
+Steps:
+1. Go back, open the Inbox from the bell and tap the row about P-SUBMITTED
+   ("In Alpha").
+2. Lose the connection before Alpha has finished downloading.
+3. Connect again.
+
+Expected:
+- Step 2: the passage's screen says "Not on this device yet" under what its
+  line knows. It never shows the passage as not started, with "Record".
+- Step 3: the same screen becomes the passage's record, with its version
+  under "Versions and history".
+- Added (2026-12-31).
+
 ### SYNC-037 A sync that spans a frozen hidden tab is not read as slow
 Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
 

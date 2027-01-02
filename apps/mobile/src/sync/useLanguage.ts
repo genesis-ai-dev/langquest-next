@@ -174,7 +174,10 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const languageId = openId ?? '';
   const sessionRef = useRef<LanguageSession | null>(null);
   const filesRef = useRef<BlobStore | null>(null);
-  const [state, setState] = useState<LanguageState | null>(null);
+  // Held with the language it is of: a draw that names another language comes before the effect below clears this,
+  // and two languages on one template have the same passage ids, so nothing else tells their states apart (LAN-657).
+  const [held, setHeld] = useState<{ of: string; state: LanguageState } | null>(null);
+  const state = held?.of === languageId ? held.state : null;
   // What changes rarely, as React state; what ticks goes to `syncStatus` (see LanguageHandle).
   const [status, setStatus] = useState<LanguageStatus>(NOTHING_YET);
   const syncStatus = useMemo<LanguageStatusStore>(() => new StatusStore<LanguageSyncStatus>(NO_LANGUAGE_STATUS), []);
@@ -217,7 +220,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     const copy = stateCopier();
     const publish = (session: LanguageSession) => {
       const next = copy(session.state, session.status.revision);
-      if (next) setState(next);
+      if (next) setHeld({ of: languageId, state: next });
       const now = session.status;
       // Only a change in what is shown redraws the shell; the ticking part goes to its own store.
       setStatus((prev) => (slowSame(prev, now) ? prev : now));
@@ -230,13 +233,13 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     };
     // Another language opened (docs/decisions.md 37): nothing from the last
     // language may show under this one while it loads.
-    setState(null);
+    setHeld(null);
     setStatus(NOTHING_YET);
     setFiles(null);
     syncStatus.set({ ...NO_LANGUAGE_STATUS });
     if (!openId) {
       const empty = emptyLanguageState();
-      setState(empty);
+      setHeld({ of: languageId, state: empty });
       setStatus({ ...NOTHING_YET, pulled: true, lines: languageLines(empty) });
       return;
     }

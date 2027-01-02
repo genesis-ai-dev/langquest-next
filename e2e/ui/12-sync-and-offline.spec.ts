@@ -9,12 +9,16 @@
 // it waits until the device has caught up with the server (`caughtUp`), as a
 // person's device would have before they set out.
 import type { Page, Route } from '@playwright/test';
+import { commands, unitAncestry } from '@langquest-next/core';
+import { randomUUID } from 'node:crypto';
 import { asPhone } from '../asPhone';
+import { send } from './fixture';
+import { projectionPass } from './pass-helpers';
 import {
-  button, byId, expect, expectNothingRefused, expectSent, expectSyncIdle, openAs, screenText, syncNow, tab, test, text, useWorld
+  button, byId, enterPassage, expect, expectNothingRefused, expectSent, expectSyncIdle, openAs, primary, screenText, syncNow, tab, test, text, useWorld
 } from './support';
 import {
-  addNote, caughtUp, deviceAs, keptHere, logHere, noteAs, openByLabel, openRecord, openSync, passageAs, quietReloads, recordAndPublish, serverHasAudio, setOffline, SYNC_CLEAR, syncChip, toTab
+  actAs, addNote, caughtUp, deviceAs, keptHere, languageAs, logHere, noteAs, openByLabel, openRecord, openSync, passageAs, quietReloads, recordAndPublish, serverHasAudio, setOffline, SYNC_CLEAR, syncChip, toTab
 } from './sync-helpers';
 
 const world = useWorld();
@@ -383,4 +387,46 @@ test('SYNC-034 Connected but the server does not answer: Offline, and back once 
   await context.unroute(server);
   for (const r of held.splice(0)) await r.continue().catch(() => undefined);
   await expect(text(page, OFFLINE)).toHaveCount(0, { timeout: 45_000 });
+});
+
+// LAN-657: the screen decided whether the passage was here before the other language had opened, and never again. Two
+// languages on one template have the same passage ids, so Bravo's passage in memory once stood for Alpha's.
+test('SYNC-040 A passage of another language opened from the Inbox as the connection drops', async ({ page, context }) => {
+  const w = world();
+  const { unitId, label } = w.passages['P-SUBMITTED'];
+  await actAs(w, 'TRANS', (s) => commands(s).ask({ commandId: randomUUID(), unitId, what: 'review', kindId: 'peer', profileId: w.accounts.COORD.id }), 'TRANS asks COORD for a check');
+  // Bravo has the same passage, with nothing recorded.
+  const alpha = (await languageAs(w, 'TRANS')).getState();
+  const bravo = await languageAs(w, 'COORD', 'B');
+  await bravo.appendMany([...unitAncestry(alpha, unitId)].reverse().map((u) => {
+    const { parentUnitId, kind, label: name, order } = alpha.units[u]!;
+    return { id: randomUUID(), type: 'v1.UnitAdded', payload: { unitId: u, parentUnitId, kind, label: name, order } };
+  }) as never);
+  await send(bravo as never, 'Bravo: the same passage');
+  // The pass writes the Inbox row and the server's snapshot, so Alpha comes as its passages' lines first and each one's rows after (decisions.md 147).
+  await projectionPass();
+  // The rows never come: the connection is slow, then gone.
+  const held: Route[] = [];
+  await context.route('**/rpc/get_snapshot_rows', (r) => { held.push(r); });
+  // Bravo is the open language, with the passage in memory; this device has never opened Alpha.
+  await openAs(page, w, 'COORD', { language: 'B' });
+  expect(await enterPassage(page, w, unitId, 'B')).toBe(true);
+  await expect(page.getByRole('heading', { name: label }).locator('visible=true').first()).toBeVisible();
+  await expect(primary(page)).toBeVisible();
+  await toTab(page, 'work');
+  await button(page, /^Updates/).click();
+  await button(page, new RegExp(`${label}.*Alpha`)).click();
+  await expect.poll(() => held.length, { timeout: 60_000, message: 'Alpha asks for its passages' }).toBeGreaterThan(0);
+  await setOffline(context, true);
+  await expect(text(page, 'Not on this device yet')).toBeVisible();
+  // Nothing here offers to record a passage that has a version.
+  await expect(text(page, 'Versions and history')).toHaveCount(0);
+  await expect(primary(page)).toHaveCount(0);
+  // Back online the rows come, and the same screen is the passage's record.
+  await context.unroute('**/rpc/get_snapshot_rows');
+  await setOffline(context, false);
+  for (const r of held.splice(0)) await r.continue().catch(() => undefined);
+  await syncNow(page);
+  await expect(text(page, 'Versions and history')).toBeVisible({ timeout: 60_000 });
+  await expect(text(page, 'Not on this device yet')).toHaveCount(0);
 });
