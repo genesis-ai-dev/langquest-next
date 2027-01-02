@@ -12,11 +12,12 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Share, View } from 'react-native';
 import { Text } from '../ui/text';
-import { t, Trans } from '../i18n';
+import { lineStart, t, Trans } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { Chip, ChipRow, HelpInfo, IconBtn, LinkBtn, SearchField, SmallBtn } from '../ui/kit';
+import { atStartOnWeb } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
 import { CompareBars, DayBars, GroupedBars, PaceStrip, RecencyStrip, Sparkline, StackBar, WorkBar } from './charts';
@@ -65,7 +66,7 @@ function LanguageLink(props: { row: LanguageRow; open: (row: LanguageRow) => voi
   const spot = useHelpSpot(props.row.report.name, t('reports.openLanguageHelp'), () => props.open(props.row));
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="link" hitSlop={8} style={({ pressed }) => [{ minHeight: 32, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
-      <Text style={[txt.sm, { color: C.primary, fontWeight: props.strong === false ? '400' : '700' }]}>{props.row.report.name}</Text>
+      <Text style={[txt.sm, { color: C.primary, fontWeight: props.strong === false ? '400' : '700' }, atStartOnWeb()]}>{props.row.report.name}</Text>
       <HelpBadge spot={spot} />
     </Pressable>
   );
@@ -77,7 +78,7 @@ function ClusterLink(props: { name: string; onPick: () => void }) {
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="link" hitSlop={8}
       style={({ pressed }) => [{ minHeight: 32, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
-      <Text style={[txt.sm, { color: C.primary, fontWeight: '700' }]}>{props.name}</Text>
+      <Text style={[txt.sm, { color: C.primary, fontWeight: '700' }, atStartOnWeb()]}>{props.name}</Text>
       <HelpBadge spot={spot} />
     </Pressable>
   );
@@ -142,7 +143,7 @@ export function Overview(p: SectionProps) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md }}>
           <View>
             <Text style={txt.label}>{t('reports.recordingsOnServer')}</Text>
-            <Text style={{ fontSize: 40, fontWeight: '800', color: C.dark }}>{num(totalCards)}</Text>
+            <Text style={[{ fontSize: 40, fontWeight: '800', color: C.dark }, atStartOnWeb()]}>{num(totalCards)}</Text>
             <Text style={txt.smMuted}>{t('reports.overview.across', { count: rows.length, recent: num(recent) })}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -174,7 +175,7 @@ export function Overview(p: SectionProps) {
               <ListLine key={`${e.row.languageId}-${e.day}-${e.unitId}`}
                 label={t('reports.overview.entrySpoken', { name: e.row.report.name, passage: e.label, count: e.cards, date: shortDate(e.day) })}
                 right={<><Rec count={e.cards} /><Text style={txt.xs}>{shortDate(e.day)}</Text></>}>
-                <Text style={txt.sm}><Text style={{ fontWeight: '700' }}>{e.row.report.name}</Text><Text style={{ color: C.muted }}> / {e.label}</Text></Text>
+                <Text style={[txt.sm, atStartOnWeb()]}><Text style={{ fontWeight: '700' }}>{e.row.report.name}</Text><Text style={{ color: C.muted }}> / {e.label}</Text></Text>
               </ListLine>
             ))
           )}
@@ -222,7 +223,7 @@ export function Activity(p: SectionProps & { days: 7 | 14; setDays: (d: 7 | 14) 
       </ChipRow>
       <Panel>
         <Text style={txt.label}>{t('reports.activity.uploadedLastDays', { count: days })}</Text>
-        <Text style={{ fontSize: 40, fontWeight: '800', color: C.dark }}>{num(w.cards)}</Text>
+        <Text style={[{ fontSize: 40, fontWeight: '800', color: C.dark }, atStartOnWeb()]}>{num(w.cards)}</Text>
         <Delta now={w.cards} before={w.previousCards} />
       </Panel>
       <Stats>
@@ -245,7 +246,7 @@ export function Activity(p: SectionProps & { days: 7 | 14; setDays: (d: 7 | 14) 
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xs }}>
                       <Text style={txt.xs}>{utcTime(e.at)}</Text>
                       <LanguageLink row={e.row} open={p.open} />
-                      <Text style={txt.smMuted}>/ {e.label}</Text>
+                      <Text style={txt.smMuted}>{lineStart()}/ {e.label}</Text>
                     </View>
                     <Text style={txt.xs}>{e.row.report.country ? countryName(e.row.report.country) : t('reports.noCountry')}</Text>
                   </ListLine>
@@ -261,7 +262,7 @@ export function Activity(p: SectionProps & { days: 7 | 14; setDays: (d: 7 | 14) 
               <HelpRow key={x.row.languageId} of="reports.topLanguage">
                 <ListLine right={<Text style={[txt.sm, { fontWeight: '700' }]}>{num(x.cards)}</Text>}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                    <Text style={[txt.xsStrong, { width: 20 }]}>{num(i + 1)}</Text>
+                    <Text style={[txt.xsStrong, { width: 20 }, atStartOnWeb()]}>{num(i + 1)}</Text>
                     <LanguageLink row={x.row} open={p.open} />
                   </View>
                   <RankBar value={x.cards} max={maxTop} />
@@ -400,7 +401,7 @@ function LanguageTable(props: { rows: LanguageRow[]; now: number; open: (row: La
                       <Trans i18nKey="reports.languages.perWeek" values={{ value: num(weeks.at(-1) ?? 0) }} components={{ b: <Text style={{ fontWeight: '700', color: C.dark }} /> }} />
                     </Text>
                   </View>)}
-                  {cell(0.8, attention > 0 ? <View style={{ alignSelf: 'flex-start' }}><ToneBadge tone="amber" label={num(attention)} /></View> : <Text style={txt.xs}>—</Text>)}
+                  {cell(0.8, attention > 0 ? <View style={{ alignSelf: 'flex-start' }}><ToneBadge tone="amber" label={num(attention)} /></View> : <Text style={[txt.xs, atStartOnWeb()]}>—</Text>)}
                 </View>
               </HelpRow>
             );
@@ -563,7 +564,7 @@ export function FieldReport(p: SectionProps) {
           <HelpRow key={a.row.languageId} of="reports.advanced">
             <View style={{ gap: 4, paddingVertical: space.xs }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
-                <Text style={txt.sm}><Text style={{ fontWeight: '700' }}>{a.row.report.name}</Text><Text style={{ color: C.muted }}> {a.row.report.country ? `${countryName(a.row.report.country)} · ` : ''}{scopeLabel(a.scope)}</Text></Text>
+                <Text style={txt.sm}>{lineStart()}<Text style={{ fontWeight: '700' }}>{a.row.report.name}</Text><Text style={{ color: C.muted }}> {a.row.report.country ? `${countryName(a.row.report.country)} · ` : ''}{scopeLabel(a.scope)}</Text></Text>
                 <Text style={[txt.sm, { fontWeight: '700', color: C.green }]}>
                   {t('reports.field.pointsGained', { gain: formatNumber(Math.round(10 * (a.after - a.before)) / 10, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
                 </Text>
@@ -593,7 +594,7 @@ export function FieldReport(p: SectionProps) {
         <FieldHeading>{t('reports.field.recordedMost')}</FieldHeading>
         {fr.mostRecorded.length === 0 ? <Text style={txt.smMuted}>{t('reports.charts.noRecordingsInPeriod')}</Text> : fr.mostRecorded.slice(0, 10).map((x, i) => (
           <ListLine key={x.row.languageId} right={<><ToneBadge tone="green" label={t('reports.field.ntShare', { share: pctText(x.row.report.coverage.recorded.nt) })} /><Text style={[txt.sm, { fontWeight: '700' }]}>+{num(x.cards)}</Text></>}>
-            <Text style={txt.sm}><Text style={{ fontWeight: '700' }}>{num(i + 1)}. {x.row.report.name}</Text><Text style={{ color: C.muted }}> {x.row.report.country ? countryName(x.row.report.country) : ''}</Text></Text>
+            <Text style={txt.sm}>{lineStart()}<Text style={{ fontWeight: '700' }}>{num(i + 1)}. {x.row.report.name}</Text><Text style={{ color: C.muted }}> {x.row.report.country ? countryName(x.row.report.country) : ''}</Text></Text>
             <RankBar value={x.cards} max={maxCards} />
           </ListLine>
         ))}
@@ -633,7 +634,7 @@ export function FieldReport(p: SectionProps) {
             ))}
             {fr.resumed.map((r) => (
               <ListLine key={`r-${r.languageId}`} right={<ToneBadge tone="green" label={t('reports.field.resumedBadge')} />}>
-                <Text style={txt.sm}><Trans i18nKey="reports.field.resumed" values={{ name: r.report.name }} components={{ b: bold }} /></Text>
+                <Text style={txt.sm}>{lineStart()}<Trans i18nKey="reports.field.resumed" values={{ name: r.report.name }} components={{ b: bold }} /></Text>
               </ListLine>
             ))}
           </>
@@ -723,7 +724,7 @@ export function Ledger(p: SectionProps) {
                       </Text>
                     </>}>
                     <LanguageLink row={line.row} open={p.open} />
-                    <Text style={txt.xs}>{summary}</Text>
+                    <Text style={[txt.xs, atStartOnWeb()]}>{summary}</Text>
                     <RankBar value={line.chapters} max={l.lines[0]!.chapters} />
                   </ListLine>
                 </HelpRow>

@@ -7,7 +7,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t, Trans } from '../i18n';
 import { formatPercent } from '../i18n/format';
 import { Badge, Card, Ico, type IconName } from '../ui/kit';
-import { mirroredOnWeb } from '../ui/alwaysLtr';
+import { atStartOnWeb, mirroredOnWeb } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT } from '../ui/theme';
 import { RECENCY_TONE, recencyLabel, scopeLabel, scopeShort } from './labels';
@@ -62,7 +62,7 @@ export function Stat(props: { label: string; value: string; sub?: string | undef
   const spoken = props.sub ? t('reports.stat.spokenWithSub', { label: props.label, value: props.value, sub: props.sub }) : t('reports.stat.spoken', { label: props.label, value: props.value });
   const body = (
     <>
-      <Text style={[styles.statValue, props.tone ? { color: TONE_TEXT[props.tone] } : null]}>{props.value}</Text>
+      <Text style={[styles.statValue, props.tone ? { color: TONE_TEXT[props.tone] } : null, atStartOnWeb()]}>{props.value}</Text>
       <Text style={[txt.sm, { fontWeight: '600' }]}>{props.label}</Text>
       {props.sub ? <Text style={txt.xs}>{props.sub}</Text> : null}
     </>

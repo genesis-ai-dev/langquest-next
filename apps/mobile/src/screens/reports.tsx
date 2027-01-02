@@ -18,6 +18,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t, Trans } from '../i18n';
 import { contractsFor } from '../shell/screenContracts';
 import { Chip, ChipRow, ChipWrap, EmptyState, Field, Header, IconBtn, Screen, SearchField, Sheet, SmallBtn } from '../ui/kit';
+import { atStartOnWeb } from '../ui/alwaysLtr';
 import { txt } from '../ui/textStyles';
 import { filterByCluster, type ClusterFilter } from '../clusters/model';
 import { C, measure, space } from '../ui/theme';
@@ -289,7 +290,7 @@ function LanguageBody(props: { ctx: Ctx; row: LanguageRow }) {
       <Panel title={t('reports.language.books')}>
         {r.books.length === 0 ? <Text style={txt.smMuted}>{t('reports.charts.noPassages')}</Text> : r.books.map((b) => (
           <ListLine key={b.bookId ?? b.label} right={<Text style={txt.xs}>{t('reports.counts.passages', { count: b.total })}</Text>}>
-            <Text style={[txt.sm, { fontWeight: '700' }]}>{bookOf(b)}</Text>
+            <Text style={[txt.sm, { fontWeight: '700' }, atStartOnWeb()]}>{bookOf(b)}</Text>
             <ProgressPair total={b.total} recorded={b.recorded} done={b.done} />
           </ListLine>
         ))}
@@ -312,7 +313,7 @@ function FlowPanel(props: { report: LanguageReport }) {
         return (
           <View key={s.stepId} style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
-              <Text style={[txt.sm, { fontWeight: '700' }]}>{name}</Text>
+              <Text style={[txt.sm, { fontWeight: '700' }, atStartOnWeb()]}>{name}</Text>
               {s.checkpoint ? <ToneBadge tone="amber" label={t('reports.flow.checkpoint')} /> : null}
               <Text style={[txt.xs, { marginStart: 'auto' }]}>
                 {[t('reports.flow.cleared', { count: cleared }), s.passages > 0 ? t('reports.flow.waiting', { count: s.passages }) : ''].filter(Boolean).join(' · ')}

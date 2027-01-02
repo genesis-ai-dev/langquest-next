@@ -26,14 +26,21 @@ export function dateFormat(options: Intl.DateTimeFormatOptions): DateFormatter {
   return f;
 }
 
+/**
+ * An Arabic number with a sign holds hidden left-to-right marks ("2.1\u200e%\u200e"). A browser took the first
+ * for the line's first letter, so "2.1% recorded" in Arabic ran from the left, and two percents beside each other
+ * joined into one run, "0% ← 2.1%" the wrong way round (LAN-673). A right-to-left mark on each side keeps them in.
+ */
+const inLine = (number: string) => (number.includes('\u200e') ? `\u200f${number}\u200f` : number);
+
 /** 1234 → "1,234" (English), "1.234" (Portuguese), "١٬٢٣٤" (Arabic). */
 export function formatNumber(n: number, options?: Intl.NumberFormatOptions): string {
-  return numberFormat(options).format(n);
+  return inLine(numberFormat(options).format(n));
 }
 
 /** 42.5 (a percentage already) → "42.5%"; whole numbers keep no decimals. */
 export function formatPercent(percent: number): string {
-  return numberFormat({ style: 'percent', maximumFractionDigits: Number.isInteger(percent) ? 0 : 1 }).format(percent / 100);
+  return formatNumber(percent / 100, { style: 'percent', maximumFractionDigits: Number.isInteger(percent) ? 0 : 1 });
 }
 
 type DateLike = Date | number | string;

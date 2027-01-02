@@ -1,4 +1,4 @@
-import { Platform, type ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 import { isRtl } from '../i18n';
 
 /**
@@ -17,3 +17,12 @@ export const alwaysLtr = (Platform.OS === 'web' ? { writingDirection: 'ltr' } : 
  * does not, and react-native-web reads `start` as `left` (LAN-649).
  */
 export const mirroredOnWeb = (): ViewStyle | undefined => (Platform.OS === 'web' && isRtl() ? { ...alwaysLtr, transform: [{ scaleX: -1 }] } : undefined);
+
+/**
+ * For Arabic on the web, a name or a figure that stands alone: it starts at
+ * the right, as the Arabic lines around it. A browser puts a line on the side
+ * of its own first letter, so a language's name sat at the far left of the
+ * page's header, away from Back (LAN-673). Its letters keep their own order.
+ * Phones start every line on the app's side.
+ */
+export const atStartOnWeb = (): TextStyle | undefined => (Platform.OS === 'web' && isRtl() ? { textAlign: 'right' } : undefined);
