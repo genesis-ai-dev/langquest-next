@@ -464,7 +464,7 @@ test('SETUP-028 The "Reference material" page and "Add more"', async ({ page }) 
   // Each kind opens to its list, and starts closed (decision 146, amended 2026-12-22).
   await expectNotOnScreen(page, 'Add more to offer some');
   for (const kind of ['source', 'guide', 'words', 'note'] as const) await openKind(page, kind);
-  await expectOnScreen(page, /\d+ words? · \d+ with a Alpha word/);
+  await expectOnScreen(page, /\d+ words? of your own · \d+ with a Alpha word/);
   // Last, the organization's whole shelf (decision 138), not a row in Add more.
   await expectOnScreen(page, 'No Bibles yet', 'No notes yet', 'Add more to offer some', /passages? covered/, 'All reference material');
   await text(page, 'Add more').click();
