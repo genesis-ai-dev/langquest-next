@@ -35,7 +35,7 @@ const LOG_SOURCES: Record<LogSource, string> = {
   ...API_SOURCES,
   'worker-builds': 'The latest Workers Builds (how a merge to main deploys a Worker): {worker?, limit?}',
   'worker-build-log': 'One Workers Build\'s log: {build}',
-  'worker-logs': 'A Worker\'s own logs (Workers Logs): {worker?, minutes?, level?, search?, limit?}',
+  'worker-logs': 'Our Workers\' and server jobs\' own logs (Workers Logs), or one Worker\'s: {worker?, minutes?, level?, search?, limit?}',
   'supabase-logs': 'Supabase\'s logs (Postgres, sign-in, edge functions, API, storage, realtime): {sql, minutes?} (Logs Explorer SQL on table logs; source names the log, e.g. function_logs, postgres_logs, auth_logs, edge_logs), or {query: postgres-errors | http-errors, minutes?}',
   'eas-builds': 'The latest EAS builds of the phone app: {limit?}',
   'eas-build-log': 'One EAS build\'s log: {build}',
@@ -129,6 +129,19 @@ interface CfEvent {
   $workers?: { scriptName?: string; outcome?: string; eventType?: string; scriptVersion?: { id?: string } };
 }
 
+/**
+ * The containers of our own Workers, by the name their log lines carry: the application's id, with dashes.
+ * Wrangler names an application `<worker>-<class>` (langquest-next-jobrunner, the server jobs).
+ */
+async function ourContainers(d: LogsDeps): Promise<Map<string, string>> {
+  const token = need(d.env.ADMIN_CLOUDFLARE_TOKEN, 'ADMIN_CLOUDFLARE_TOKEN', 'The container list');
+  const answer = await getJson<{ result?: { id: string; name: string }[] }>(d.fetcher, `https://api.cloudflare.com/client/v4/accounts/${d.env.CLOUDFLARE_ACCOUNT_ID}/containers/applications`, { headers: { authorization: `Bearer ${token}` } }, 'Container list');
+  const workers = list(d.env.CLOUDFLARE_WORKERS);
+  const ours = (Array.isArray(answer.result) ? answer.result : []).filter((a) => workers.some((w) => a.name.startsWith(`${w}-`)));
+  if (!ours.length) throw new Refused('Cloudflare lists no container of our Workers');
+  return new Map(ours.map((a) => [a.id.replace(/^(\w{8})(\w{4})(\w{4})(\w{4})(\w{12})$/, '$1-$2-$3-$4-$5'), a.name]));
+}
+
 async function workerLogs(d: LogsDeps, body: Record<string, unknown>): Promise<LogAnswer> {
   const token = need(d.env.ADMIN_CLOUDFLARE_LOGS_TOKEN, 'ADMIN_CLOUDFLARE_LOGS_TOKEN', 'Workers Logs');
   const worker = workerName(d, body.worker);
@@ -137,10 +150,26 @@ async function workerLogs(d: LogsDeps, body: Record<string, unknown>): Promise<L
   const asked = typeof body.level === 'string' ? body.level : undefined;
   if (asked && !['debug', 'info', 'log', 'warn', 'error'].includes(asked)) throw new Refused('level is one of debug, info, log, warn, error');
   const search = typeof body.search === 'string' ? body.search.slice(0, 200) : undefined;
+  // Other projects share the account, and people type into them: only our own Workers and containers are asked for.
+  const names = new Map((worker ? [worker] : list(d.env.CLOUDFLARE_WORKERS)).map((w) => [w, w]));
+  const is = (key: string, value: string) => ({ key, operation: 'eq', type: 'string', value });
   const filters: unknown[] = [];
-  if (worker) filters.push({ key: '$workers.scriptName', operation: 'eq', type: 'string', value: worker });
+  let leftOut = '';
+  if (worker) filters.push(is('$workers.scriptName', worker));
+  else {
+    const either = [...names.keys()].map((w) => is('$workers.scriptName', w));
+    try {
+      for (const [id, name] of await ourContainers(d)) {
+        names.set(id, name);
+        either.push(is('$metadata.service', id));
+      }
+    } catch (e) {
+      leftOut = ` The server jobs' own lines are left out: ${e instanceof Error ? e.message : String(e)}.`;
+    }
+    filters.push({ kind: 'group', filterCombination: 'or', filters: either });
+  }
   const levels = asked ? [asked] : null;
-  if (levels) filters.push({ kind: 'group', filterCombination: 'or', filters: levels.map((value) => ({ key: '$metadata.level', operation: 'eq', type: 'string', value })) });
+  if (levels) filters.push({ kind: 'group', filterCombination: 'or', filters: levels.map((value) => is('$metadata.level', value)) });
   const now = d.now();
   const answer = await getJson<{ result?: { events?: { events?: CfEvent[] } } }>(d.fetcher,
     `https://api.cloudflare.com/client/v4/accounts/${d.env.CLOUDFLARE_ACCOUNT_ID}/workers/observability/telemetry/query`, {
@@ -152,15 +181,17 @@ async function workerLogs(d: LogsDeps, body: Record<string, unknown>): Promise<L
         parameters: { limit, filters, ...(search ? { needle: { value: search } } : {}) }
       })
     }, 'Workers Logs');
-  const lines = (answer.result?.events?.events ?? []).map((e) => {
+  const lines = (answer.result?.events?.events ?? []).flatMap((e) => {
     const m = e.$metadata ?? {};
+    const name = names.get(e.$workers?.scriptName ?? m.service ?? '');
+    if (!name) return [];
     const text = [m.message, m.error].filter(Boolean).join(' | ') || (typeof e.source === 'string' ? e.source : JSON.stringify(e.source ?? ''));
     // A question in an address (?q=...) is what a person typed.
     const url = m.url?.replace(/\?.*$/, '');
-    const line = [e.timestamp ? ISO(e.timestamp) : '', e.$workers?.scriptName ?? m.service ?? '', m.level ?? '', e.$workers?.outcome ?? '', m.statusCode ?? '', url ?? m.trigger ?? '', text].join('\t');
+    const line = [e.timestamp ? ISO(e.timestamp) : '', name, m.level ?? '', e.$workers?.outcome ?? '', m.statusCode ?? '', url ?? m.trigger ?? '', text].join('\t');
     return redact(line);
   }).sort();
-  return tail(['time\tworker\tlevel\toutcome\tstatus\turl or trigger\tmessage', ...lines], `The last ${minutes} minutes, at most ${limit} events${levels ? `, level ${levels.join(' or ')}` : ''}.`);
+  return tail(['time\tworker\tlevel\toutcome\tstatus\turl or trigger\tmessage', ...lines], `The last ${minutes} minutes, at most ${limit} events${levels ? `, level ${levels.join(' or ')}` : ''}.${leftOut}`);
 }
 
 // ---- Supabase ----

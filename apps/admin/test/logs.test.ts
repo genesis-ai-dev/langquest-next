@@ -105,10 +105,11 @@ describe('Workers Logs', () => {
 
   it('gives the agent teams every level, with personal data and what could open something taken out', async () => {
     const d = await deps(() => events);
-    const answer = await (await handleLogs(post({ source: 'worker-logs', level: 'info', minutes: 99999 }, AGENT_JWT), d)).json<Answer>();
+    const answer = await (await handleLogs(post({ source: 'worker-logs', level: 'info', minutes: 99999, worker: 'langquest-next' }, AGENT_JWT), d)).json<Answer>();
     const sent = JSON.parse(String(d.calls[0]!.init!.body));
-    expect(sent.parameters.filters).toEqual([{ kind: 'group', filterCombination: 'or', filters: [
-      { key: '$metadata.level', operation: 'eq', type: 'string', value: 'info' }] }]);
+    expect(sent.parameters.filters).toEqual([
+      { key: '$workers.scriptName', operation: 'eq', type: 'string', value: 'langquest-next' },
+      { kind: 'group', filterCombination: 'or', filters: [{ key: '$metadata.level', operation: 'eq', type: 'string', value: 'info' }] }]);
     expect(sent.timeframe.to - sent.timeframe.from).toBe(24 * 3_600_000);
     expect(sent.view).toBe('events');
     expect(sent.parameters).not.toHaveProperty('view');
@@ -116,9 +117,60 @@ describe('Workers Logs', () => {
     expect(answer.lines[1]).toContain('[email]');
     expect(answer.lines[1]).toContain('token=[hidden]');
     expect(answer.lines[1]).not.toContain('code=9');
-    const all = await handleLogs(post({ source: 'worker-logs' }, AGENT_JWT), d);
-    expect(all.status).toBe(200);
-    expect(JSON.parse(String(d.calls[1]!.init!.body)).parameters.filters).toEqual([]);
+  });
+
+  describe('of an account that other projects share (LAN-774)', () => {
+    const APP = '11111111-2222-4333-8444-555555555555';
+    const OTHER_APP = '99999999-2222-4333-8444-555555555555';
+    const at = 1763812800000;
+    // A container's line names its application's id as the service, and no Worker.
+    const shared = [
+      { timestamp: at, $metadata: { level: 'error', message: 'our app failed', service: 'langquest-next' }, $workers: { scriptName: 'langquest-next' } },
+      { timestamp: at + 1, $metadata: { message: 'our dashboard read' }, $workers: { scriptName: 'langquest-next-admin' } },
+      { timestamp: at + 2, $metadata: { level: 'error', message: 'uncaught: our job crashed', service: APP } },
+      { timestamp: at + 3, $metadata: { level: 'error', message: 'typed in another project', service: 'garden-app' }, $workers: { scriptName: 'garden-app' } },
+      { timestamp: at + 4, $metadata: { level: 'error', message: 'typed near another container', service: OTHER_APP } },
+      { timestamp: at + 5, $metadata: { level: 'error', message: 'typed with no name' } }
+    ];
+    type Filter = { key: string; value: string; kind?: undefined } | { kind: 'group'; filterCombination: 'or'; filters: Filter[] };
+    /** Cloudflare's side: every top filter holds, a group when one of its own does, then the limit. */
+    const holds = (e: unknown, f: Filter): boolean => (f.kind === 'group' ? f.filters.some((g) => holds(e, g))
+      : f.key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], e) === f.value);
+    const cloudflare = (apps: unknown, filtering = true) => (url: string, init?: RequestInit) => {
+      if (url.endsWith('/containers/applications')) return apps;
+      const { filters, limit } = (JSON.parse(String(init!.body)) as { parameters: { filters: Filter[]; limit: number } }).parameters;
+      const found = filtering ? [...shared].reverse().filter((e) => filters.every((f) => holds(e, f))).slice(0, limit) : shared;
+      return { result: { events: { events: found } } };
+    };
+    const APPS = { result: [{ id: APP, name: 'langquest-next-jobrunner' }, { id: OTHER_APP, name: 'garden-app-runner' }] };
+    const read = async (d: LogsDeps, body: object = {}) => (await handleLogs(post({ source: 'worker-logs', ...body }, AGENT_JWT), d)).json<Answer>();
+    const said = (a: Answer) => a.lines.slice(1).map((l) => [l.split('\t')[1], l.split('\t').at(-1)]);
+    const OURS = [['langquest-next', 'our app failed'], ['langquest-next-admin', 'our dashboard read'], ['langquest-next-jobrunner', 'uncaught: our job crashed']];
+
+    it('gives our Workers and our job container with no Worker named, and no line of another project', async () => {
+      const answer = await read(await deps(cloudflare(APPS)));
+      expect(said(answer)).toEqual(OURS);
+      expect(answer.note).not.toContain('left out');
+      // The read the watch makes: another project's errors take none of its places.
+      expect(said(await read(await deps(cloudflare(APPS)), { level: 'error', limit: 2 }))).toEqual([OURS[0], OURS[2]]);
+    });
+
+    it('drops another project\'s lines itself when Cloudflare sends them all the same', async () => {
+      expect(said(await read(await deps(cloudflare(APPS, false))))).toEqual(OURS);
+      expect(said(await read(await deps(cloudflare(APPS, false)), { worker: 'langquest-next' }))).toEqual([OURS[0]]);
+    });
+
+    it('knows the container when Cloudflare lists its id with no dashes', async () => {
+      expect(said(await read(await deps(cloudflare({ result: [{ id: APP.replaceAll('-', ''), name: 'langquest-next-jobrunner' }] }))))).toEqual(OURS);
+    });
+
+    it('says so when it cannot tell which container is ours, and still gives the Workers\' lines', async () => {
+      for (const [apps, over] of [[{ result: [] }, {}], [{}, {}], [APPS, { ADMIN_CLOUDFLARE_TOKEN: undefined }]] as const) {
+        const answer = await read(await deps(cloudflare(apps), over));
+        expect(said(answer)).toEqual(OURS.slice(0, 2));
+        expect(answer.note).toContain('The server jobs\' own lines are left out');
+      }
+    });
   });
 
   it('gives claude_reader the level it asks, with the same taken out', async () => {
@@ -175,7 +227,7 @@ describe('a review link in a log', () => {
     for (const token of [AGENT_JWT, TOKEN]) {
       const worker = await deps(() => ({ result: { events: { events: [
         { timestamp: 1763812800000, $metadata: { level: 'error', message: said, url }, $workers: { scriptName: 'langquest-next', outcome: 'ok' } },
-        { timestamp: 1763812801000, source: { referer: url, next: `/connect?to=%2Fr%2F${CODE}` } }
+        { timestamp: 1763812801000, $workers: { scriptName: 'langquest-next' }, source: { referer: url, next: `/connect?to=%2Fr%2F${CODE}` } }
       ] } } }));
       const lines = (await (await handleLogs(post({ source: 'worker-logs' }, token), worker)).json<Answer>()).lines.join('\n');
       expect(lines).not.toContain(CODE);
