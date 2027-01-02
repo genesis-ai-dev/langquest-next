@@ -17,6 +17,24 @@ below is the contract they satisfy; a Workers front end can wrap them later.
   payload shape, assigns `serverSeq`, returns per-event accept or reject.
 - `GET /orgs/:org/streams/:stream/events?after=<serverSeq>&limit=<n>`
   (`pull_events`).
+- A pull also sees a database that was put back to a backup, since 2027-01-01
+  (LAN-755; `packages/sync/src/serverHistory.ts`). Such a database gives the
+  numbers after the backup out a second time, so "past my cursor" alone
+  skips new events, and what was sent after the backup is never sent again.
+  The first page of each pull therefore starts one event early, with the
+  event at the cursor, and the client compares its `received_at` with the one
+  it kept (meta `received:<org>/<stream>`). When that event is gone, or was
+  received at another time, the client finds the last event both hold (a
+  search by halves, one event a call), sets its cursor back to it, queues its
+  own later events again, and syncs. When its checkpoint is newer than that
+  event, it starts cold instead. What a phone pushed and did not read back
+  yet (`sentUnread:<org>/<stream>`) is checked against the next pull too. The
+  web server's copy of an organization (`apps/web/worker/orgFolder.ts`) makes
+  the same check and folds again from the start.
+  This does not bring back what no phone can send: accounts made after the
+  backup, events the server itself wrote (a stored file's mark comes back
+  with the nightly check, a join by invite does not), and events a phone
+  already moved into its checkpoint and no longer holds one by one.
 - `GET /orgs/:org/streams/:stream/snapshot?reducerVersion=<v>`
   (`get_snapshot`) returns the newest snapshot for exactly that version.
   `get_snapshot_meta` and `get_snapshot_chunk` serve the same snapshot in

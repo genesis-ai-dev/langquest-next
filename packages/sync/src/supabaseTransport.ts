@@ -1,6 +1,7 @@
 import { CLIENT_PROTOCOL_VERSION, type AnyEvent } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppendResult, KnownEvent, RowCursor, SnapshotHead, SnapshotMeta, SnapshotRowsPage, Transport, WatchHandlers } from './types';
+import { receivedAt } from './serverHistory';
 import { ClientTooOldError, MissingRpcError, NotAuthorizedError, OfflineError, ServerError, UNRENEWED_TEXT, UnrenewedError } from './types';
 
 interface EventRow {
@@ -14,6 +15,7 @@ interface EventRow {
   hlc: string;
   parent_event_id: string | null;
   payload: unknown;
+  received_at: string;
 }
 
 /**
@@ -198,21 +200,22 @@ export class SupabaseTransport implements Transport {
       p_client_version: CLIENT_PROTOCOL_VERSION
     });
     if (error) throw toError(error, status);
-    return (data as EventRow[]).map(
-      (r) =>
-        ({
-          id: r.id,
-          type: r.type,
-          orgId: r.org_id,
-          streamId: r.stream_id,
-          actorId: r.actor_id,
-          deviceId: r.device_id,
-          hlc: r.hlc,
-          payload: r.payload,
-          serverSeq: r.server_seq,
-          ...(r.parent_event_id ? { parentEventId: r.parent_event_id } : {})
-        }) as AnyEvent
-    );
+    return (data as EventRow[]).map((r) => {
+      const event = {
+        id: r.id,
+        type: r.type,
+        orgId: r.org_id,
+        streamId: r.stream_id,
+        actorId: r.actor_id,
+        deviceId: r.device_id,
+        hlc: r.hlc,
+        payload: r.payload,
+        serverSeq: r.server_seq,
+        ...(r.parent_event_id ? { parentEventId: r.parent_event_id } : {})
+      } as AnyEvent;
+      receivedAt.set(event, Date.parse(r.received_at));
+      return event;
+    });
   }
 }
 
