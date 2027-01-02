@@ -546,6 +546,37 @@ Expected:
 - Step 1: "Join" stays disabled.
 - Step 2: the scan screen shows again with the invite card. The invite is still held.
 
+### AUTH-069 Join again after an hour says to ask for a code
+Roles: GUEST · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- On "Join with your invite", from a group invite, with a name typed.
+- The reply to the first "Join" is lost after the server made the account (automation drops it), and that join is then more than an hour old (automation changes its time).
+
+Steps:
+1. Tap "Join".
+2. After more than an hour, tap "Join" again.
+
+Expected:
+- Step 1: "Joining needs a connection. Your invite is saved on this device."
+- Step 2: "This join was already used. Ask whoever invited you for a code to sign back in." Nothing says to ask for a new invite, which would make a second account.
+
+### AUTH-070 A one-person invite whose join lost its reply can be joined again
+Roles: GUEST · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions (in addition to the global ones):
+- On "Scan a code", with a one-person invite. The reply to the first "Join as Test" is lost, as in AUTH-069.
+
+Steps:
+1. Tap "Join as Test".
+2. Tap "Join".
+3. On another device, with another invite, do step 1, wait more than an hour, and tap "Join".
+
+Expected:
+- Step 1: "Joining needs a connection. Your invite is saved on this device." The invite is not called used, and "Join" shows.
+- Step 2 signs in to the account the first tap made: "Welcome, Test".
+- Step 3: "This join was already used. Ask whoever invited you for a code to sign back in."
+
 ### AUTH-030 "I already have an account" joins after signing in
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 

@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { joinErrorText } from './inviteText';
+import { joinedBefore, joinErrorText } from './inviteText';
 import { t } from '../i18n';
 import { claim, deadMessage, holdScanned, learnFromPreview, nextStep, outcomeOfError, type HeldInvite, type InvitePreview } from './heldInvite';
 import { writeHeld, } from './heldInviteStore';
@@ -158,9 +158,11 @@ export function useHeldInvite(actorId: string | null, joined: (orgId: string) =>
       const message = e instanceof Error ? e.message : String(e);
       const outcome = outcomeOfError(message);
       if (outcome.kind === 'dead') {
+        // "Already used" by this phone's own join is not "used by someone else": a new invite would make a second account.
+        const why = joinedBefore(message) ? joinErrorText(message) : deadMessage(outcome.reason);
         await writeHeld(null);
-        setStatus({ kind: 'dead', message: deadMessage(outcome.reason) });
-        return { message: deadMessage(outcome.reason) };
+        setStatus({ kind: 'dead', message: why });
+        return { message: why };
       }
       setStatus({ kind: 'idle' });
       // The function's reply is English: say it in the language showing.

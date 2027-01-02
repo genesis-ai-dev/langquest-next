@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   anon, expireInvite, expireResetCode, projectListing, unprojectListing, expireSignInCode, issueInvite, issueResetCode, issueSignInCode, memberOf, newAccount,
-  newAddress, openFresh, openNew, paste, quiet, randomHex, redeemAs, settled, signInLink, signInWithForm
+  newAddress, openFresh, openNew, paste, quiet, randomHex, redeemAs, service, settled, signInLink, signInWithForm
 } from './auth-helpers';
 import { clientAs, send, signIn } from './fixture';
 import { back, button, byId, expect, expectToast, field, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld } from './support';
@@ -558,6 +558,81 @@ test('AUTH-029 The name screen needs a name', async ({ page }) => {
   await expect(button(page, 'Join')).toBeDisabled();
   await back(page).click();
   await expect(text(page, 'UI Test workshop')).toBeVisible();
+});
+
+/**
+ * The first Join reaches the server and its reply never reaches the browser, as when the signal drops. Answers the ids
+ * of the requests to join, one for each tap.
+ */
+async function loseFirstJoinReply(page: Page): Promise<string[]> {
+  const ids: string[] = [];
+  await page.route('**/functions/v1/join', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    ids.push((route.request().postDataJSON() as { requestId: string }).requestId);
+    if (ids.length > 1) return route.continue();
+    await route.fetch();
+    return route.abort('internetdisconnected');
+  });
+  return ids;
+}
+
+/** As if the join was made two hours ago: a repeat signs in for one hour only. */
+async function ageJoin(requestId: string): Promise<void> {
+  const { data, error } = await service().from('invite_join_requests')
+    .update({ created_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }).eq('request_id', requestId).select('request_id');
+  if (error || data.length !== 1) throw new Error(`age join: ${error?.message ?? `${data?.length} rows`}`);
+}
+
+const LOST = 'Joining needs a connection. Your invite is saved on this device.';
+const SIGN_BACK_IN = 'This join was already used. Ask whoever invited you for a code to sign back in.';
+
+test('AUTH-069 Join again after an hour says to ask for a code, not for another invite', async ({ page }) => {
+  const invite = await issueInvite(world(), base(), { label: 'UI Test workshop', maxUses: 10 });
+  await openSignedOut(page);
+  await openScan(page);
+  await paste(page, PASTE, invite.link);
+  await primary(page).click();
+  await field(page, 'Your name').fill('Ana Again');
+  const ids = await loseFirstJoinReply(page);
+  await button(page, 'Join').click();
+  await expect(text(page, LOST)).toBeVisible();
+  await ageJoin(ids[0]!);
+  await button(page, 'Join').click();
+  await expect(text(page, SIGN_BACK_IN)).toBeVisible();
+  await expect(text(page, /Ask .*for a new one/)).toHaveCount(0);
+  expect(ids).toEqual([ids[0], ids[0]]);
+});
+
+test('AUTH-070 A one-person invite whose join lost its reply can be joined again', async ({ page, browser }) => {
+  const first = await issueInvite(world(), base());
+  await openSignedOut(page);
+  await openScan(page);
+  await paste(page, PASTE, first.link);
+  const ids = await loseFirstJoinReply(page);
+  await button(page, 'Join as Test').click();
+  await expect(text(page, LOST)).toBeVisible();
+  // The server counts the invite as used, by this person: the screen does not call it dead.
+  await button(page, 'Join').click();
+  await expect(text(page, 'Welcome, Test')).toBeVisible({ timeout: 60_000 });
+  expect(ids).toEqual([ids[0], ids[0]]);
+  // After an hour, a helper's code is the way back in.
+  const second = await issueInvite(world(), base());
+  const context = await newDevice(browser);
+  const other = await context.newPage();
+  try {
+    await openSignedOut(other);
+    await openScan(other);
+    await paste(other, PASTE, second.link);
+    const late = await loseFirstJoinReply(other);
+    await button(other, 'Join as Test').click();
+    await expect(text(other, LOST)).toBeVisible();
+    await ageJoin(late[0]!);
+    await button(other, 'Join').click();
+    await expect(text(other, SIGN_BACK_IN).first()).toBeVisible();
+    await expect(text(other, /Ask .*for a new one/)).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });
 
 // AUTH-030 to 032 join an organization the account is not in. The automation
