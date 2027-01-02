@@ -287,7 +287,9 @@ weeks ago, so a wait counted from the recording was over before it began.
   there too and names people.
   All three write the same progress and log. A pass that stops is finished
   by the next, and a whole read stopped within a day resumes, skipping the
-  projects read since it began (decisions.md 94). The job's logs name
+  projects read since it began (decisions.md 94). A project whose latest
+  transfer failed is read again by the next 15-minute pass, though v2 says
+  nothing changed in it. The job's logs name
   projects by id only, as CI's did.
 - **How much audio.** Measured on 2026-10-12 from v2's `storage.objects`
   (`metadata->>'size'`): the `assets` bucket holds 808,198 files, 232 GB

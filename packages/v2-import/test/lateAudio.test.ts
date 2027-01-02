@@ -58,6 +58,7 @@ function fakes() {
       placements: [{ project_id: 'kwa', org_id: 'org-kwa', languoid_id: null, code: 'kwa', confirmed_by: 'caleb', confirmed_at: recorded, language_id: null, moved_at: null }],
       roles: [], links: [], passes: [...passes]
     }),
+    status: async () => ({ passes: [] }),
     cursor: async (_name: string, value?: Date) => (value ? null : new Date(now - 15 * 60_000)),
     passStart: async () => 1,
     passProgress: async () => {},

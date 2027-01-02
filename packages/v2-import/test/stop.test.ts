@@ -18,6 +18,7 @@ function fakes() {
       passes: [],
       links: []
     }),
+    status: async () => ({ passes: [] }),
     cursor: async (_name: string, value?: Date) => {
       if (value) cursorWrites.push(value);
       return value ? undefined : new Date('2026-10-20T03:00:00Z');
