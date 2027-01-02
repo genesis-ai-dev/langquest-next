@@ -35,3 +35,10 @@ still sits over other parts, such as a row or a button as wide as the page.
 Considered: a strip of its own under the page (tried: it takes 48 points of
 each long page, and the page moves under a tap as the strip goes away, so taps
 near the foot were lost).
+
+Amended (2026-12-31, LAN-730 fix by the agent team): the arrow keeps off the
+play buttons of the players too (`ClipPlayer` with its Back 10 and Note,
+`AudioClip`, `PlayBtn`, `AudioBar`, and `PlayChip`, what a reviewer just said),
+by the same rule. On a small phone it lay
+on the play button of a reviewer's feedback: a tap there scrolled the page and
+played nothing. It still sits over rows and buttons as wide as the page.

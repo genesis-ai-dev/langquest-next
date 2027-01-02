@@ -22,6 +22,7 @@ import { txt } from '../ui/textStyles';
 import type { VoiceAnswer } from './capture';
 import { lift } from '../ui/shadow';
 import { C, onColor, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
+import { useClearOfArrow } from '../ui/useClearOfArrow';
 import type { NotePlace } from '../recording/notePlace';
 import { useNoteRecorder } from '../recording/useNoteRecorder';
 import { useRecordingSeconds } from '../recording/useRecordingSeconds';
@@ -118,9 +119,10 @@ export function PlayChip(props: { ctx: Ctx; clip: VoiceAnswer; label: string; to
     : props.tone === 'brand' ? [C.light, C.primary, C.primary] : [TINT.green, C.green, TINT.greenText];
   const spot = useHelpSpot(props.label, t('review.voice.playsRecorded'), clip.toggle);
   const length = formatClock(props.clip.durationMs);
+  const clear = useClearOfArrow();
   return (
     <View style={{ alignItems: 'center', gap: space.xs, flexShrink: 1, maxWidth: '100%' }}>
-      <Pressable onPress={spot.onPress} accessibilityRole="button"
+      <Pressable {...clear} onPress={spot.onPress} accessibilityRole="button"
         accessibilityLabel={clip.playing ? t('review.voice.pauseClip', { label: props.label, length }) : t('review.voice.playClip', { label: props.label, length })}
         style={({ pressed }) => [styles.chip, { backgroundColor: bg }, pressed && styles.pressed]}>
         <View style={[styles.chipPlay, { backgroundColor: fill }]}>

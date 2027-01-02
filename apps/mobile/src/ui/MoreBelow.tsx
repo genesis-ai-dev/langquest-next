@@ -19,8 +19,8 @@ const SIZE = 32;
  * scrolls the page most of a screen down (`useMoreBelow`'s `scrollDown`); the
  * tap never reaches what the arrow sits over (Caleb, 2026-12-02, on an
  * Android tablet). Its touch area is a 48-point square around the smaller circle drawn.
- * It sits in the middle, or at a side when a choice is there, and does not show
- * when a choice is at each of these places (`arrowShift`, LAN-479).
+ * It sits in the middle, or at a side when a choice or a play button is there, and
+ * does not show when one is at each of these places (`arrowShift`, LAN-479).
  * It fades out once the person scrolls down, and while hidden it takes no
  * touches and screen readers skip it; with reduce motion on, it comes and goes
  * at once. Put it after the scroll view, in the view that holds the scroll view.
@@ -45,7 +45,8 @@ export function MoreBelow(props: { show: boolean; onPress: () => void; /** The p
       accessibilityElementsHidden={!show} importantForAccessibility={show ? 'auto' : 'no-hide-descendants'} aria-hidden={!show}>
       <Pressable testID="more-below" onPress={spot.onPress} disabled={!show} accessibilityRole="button" accessibilityLabel={label} style={[styles.touch, { transform: [{ translateX: shift ?? 0 }] }]}>
         {({ pressed }) => (
-          <View style={[styles.arrow, pressed && styles.pressed]}>
+          // In a browser a disabled Pressable still lets its child take touches, so the hidden circle says for itself that it takes none.
+          <View style={[styles.arrow, pressed && styles.pressed, !show && touches.none]}>
             <ChevronDown size={18} color={C.muted} strokeWidth={2.4} />
             <HelpBadge spot={spot} />
           </View>

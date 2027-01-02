@@ -1,0 +1,53 @@
+# Android: make the phone's screen small, or put it back, in the phone's own
+# Settings (Display, Display size and text). SIZE is "small": the largest
+# display size, which leaves the nightly emulator (a Pixel 6) 320 points wide
+# and 711 high, a small phone's screen; or "own": the size the phone came with.
+# Each step draws every screen again, so it waits for the page between taps.
+appId: com.frontierrnd.langquestnext
+---
+- launchApp:
+    appId: com.android.settings
+    stopApp: true
+- scrollUntilVisible:
+    element: "Display( & touch)?"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: "Display( & touch)?"
+- scrollUntilVisible:
+    element: "Display size and text"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Display size and text"
+- runFlow:
+    when:
+      true: ${SIZE == 'small'}
+    commands:
+      # Three steps above the phone's own size is the largest there is.
+      - repeat:
+          times: 3
+          commands:
+            - scrollUntilVisible:
+                element: "Display size"
+                direction: DOWN
+                centerElement: true
+                timeout: 60000
+            # Font size has a button of the same name, above.
+            - tapOn:
+                text: "Make larger"
+                below: "Display size"
+            - waitForAnimationToEnd:
+                timeout: 5000
+- runFlow:
+    when:
+      true: ${SIZE == 'own'}
+    commands:
+      - scrollUntilVisible:
+          element: "Reset settings"
+          direction: DOWN
+          timeout: 60000
+      - tapOn: "Reset settings"
+      - tapOn: "Reset"
+      - waitForAnimationToEnd:
+          timeout: 5000
+- stopApp: com.android.settings

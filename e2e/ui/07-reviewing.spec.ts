@@ -23,7 +23,7 @@ import type { Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
 import {
   back, button, byId, deviceEvents, expect, expectNothingRefused, expectSent, field, primary,
-  screenText, tab, test, text
+  screenText, tab, tapLevelWithArrow, test, text
 } from './support';
 import { deletePart, publishButton, recordButton, recordParts, undoButton } from './06-recording-helpers';
 import {
@@ -218,6 +218,11 @@ test('REV-005 Needs changes, said and typed @p0', async ({ page, browser }) => {
   await speakInto(page, 'Tap and speak');
   await expect(button(page, /^Play Your feedback, \d+:\d\d$/)).toBeVisible();
   await expect(button(page, 'Record again')).toBeVisible();
+  // On a small phone the page's round down arrow keeps off what they just said, so a tap on it plays (LAN-730).
+  const phone = page.viewportSize()!;
+  await tapLevelWithArrow(page, button(page, /^Play Your feedback, /));
+  await expect(button(page, /^Pause Your feedback, /)).toBeVisible();
+  await page.setViewportSize(phone);
   await button(page, 'Or type it').click();
   await field(page, 'Or type it — what worked, what didn\'t').fill('Verse 12 is too fast');
   await expect(button(page, 'Record a listener retelling, optional')).toBeVisible();
@@ -1273,6 +1278,12 @@ test('REV-040 "Hear the feedback" opens what the reviewer said', async ({ page }
   await expect(button(page, 'Hear Version 1, the version they heard')).toBeVisible();
   await expect(button(page, 'Record a fix')).toBeVisible();
   await expect(button(page, 'Keep it, say why')).toBeVisible();
+  // On a small phone the page is longer than the screen. Its round down arrow lay on the play button and took the tap:
+  // the page scrolled, and nothing played. A tap on the button's middle plays, and the page stays where it is (LAN-730).
+  const at = await tapLevelWithArrow(page, button(page, `Play ${RITA}'s feedback`));
+  await expect(button(page, 'Pause')).toBeVisible();
+  expect((await button(page, 'Pause').boundingBox())!.y).toBeCloseTo(at.y, 0);
+  await expect(button(page, 'Scroll down')).toBeVisible();
 });
 
 /** Record one part in the workspace with the voice file, then stop. */

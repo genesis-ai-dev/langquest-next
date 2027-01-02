@@ -16,6 +16,7 @@ import { C, space, target, TINT, withAlpha } from '../ui/theme';
 import { styles } from './blockStyles';
 import { CHIP_ENDS, CHIP_GAP, CHIP_ICON, chipScale } from './chipRowModel';
 import { a11yState } from '../ui/a11yModel';
+import { useClearOfArrow } from '../ui/useClearOfArrow';
 
 // ---- the chips of what is attached ---------------------------------------------------
 
@@ -110,8 +111,9 @@ export function PlayBtn(props: { playing: boolean; available: boolean; label: st
   const size = props.size ?? target.min;
   const spot = useHelpSpot(props.playing ? t('common.pause') : props.label, t('recording.player.playHelp'), props.onPress);
   const off = !props.available || props.disabled;
+  const clear = useClearOfArrow();
   return (
-    <Pressable onPress={spot.onPress} disabled={off} accessibilityRole="button"
+    <Pressable {...clear} onPress={spot.onPress} disabled={off} accessibilityRole="button"
       accessibilityLabel={props.none ? t('recording.player.noAudio') : !props.available ? t('recording.player.notOnDevice') : props.playing ? t('common.pause') : props.label}
       style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, backgroundColor: off ? C.faint : C.primary, alignItems: 'center', justifyContent: 'center' },
         pressed && styles.pressed]}>

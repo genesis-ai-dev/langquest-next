@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef } from 'react';
 import type { ViewInstance } from 'react-native';
 import { ArrowClearContext } from './arrowClear';
 
-/** For a choice's own view: spread it there, and the page's down arrow keeps off it. */
+/** For the view of a choice or a player's button: spread it there, and the page's down arrow keeps off it. */
 export function useClearOfArrow() {
   const clear = useContext(ArrowClearContext);
   const ref = useRef<ViewInstance>(null);

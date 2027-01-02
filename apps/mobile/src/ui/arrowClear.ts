@@ -2,8 +2,8 @@ import { createContext, type RefObject } from 'react';
 import type { ViewInstance } from 'react-native';
 
 /**
- * The choices (a `Chip`) on a page that its down arrow keeps clear of
- * (`MoreBelow`, LAN-479): each one on the page is in `views`, and `moved`
+ * The choices (a `Chip`) and the players' play buttons (LAN-730) on a page
+ * that its down arrow keeps clear of (`MoreBelow`, LAN-479): each one on the page is in `views`, and `moved`
  * says that one came, went or changed its place, so the arrow looks again.
  */
 export type ArrowClear = {

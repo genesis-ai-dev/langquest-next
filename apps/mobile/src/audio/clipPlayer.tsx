@@ -20,6 +20,7 @@ import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { a11yState } from '../ui/a11yModel';
+import { useClearOfArrow } from '../ui/useClearOfArrow';
 import { usePanResponder } from '../ui/usePanResponder';
 import { clock, lengthClock, UNKNOWN_LENGTH } from './clipTime';
 import { useClip } from './useClip';
@@ -73,6 +74,10 @@ export function ClipPlayer(props: {
     clip.toggle();
   };
   const play = useHelpSpot(playing ? t('common.pause') : t('recording.player.playTitle', { title: props.title }), t('recording.player.playHelp'), onPlay);
+  // The page's down arrow keeps off the three buttons: it lay on Play and took its taps (LAN-730).
+  const backClear = useClearOfArrow();
+  const playClear = useClearOfArrow();
+  const noteClear = useClearOfArrow();
   // While help is on, a tap on the timeline explains it (and the times beside it) instead of moving.
   const timeline = useHelpSpot(t('recording.player.whereYouAre', { title: props.title }), t('recording.player.timelineHelp'), SEEK_ONLY);
 
@@ -135,13 +140,13 @@ export function ClipPlayer(props: {
         <Text style={txt.xs}>{totalText ?? UNKNOWN_LENGTH}</Text>
       </View>
       <View style={styles.controls}>
-        <Pressable onPress={back10.onPress} disabled={!available || props.disabled} accessibilityRole="button" accessibilityLabel={t('common.backTenSeconds')}
+        <Pressable {...backClear} onPress={back10.onPress} disabled={!available || props.disabled} accessibilityRole="button" accessibilityLabel={t('common.backTenSeconds')}
           style={({ pressed }) => [styles.side, pressed && styles.pressed, (!available || props.disabled) && styles.off]}>
           <Ico name="restart" size={20} color={C.dark} />
           <Text style={styles.sideLabel}>{formatNumber(10)}</Text>
           <HelpBadge spot={back10} />
         </Pressable>
-        <Pressable onPress={play.onPress} {...(Platform.OS === 'web' ? { onKeyDown: onPlayKey } : {})} disabled={!available || props.disabled} accessibilityRole="button"
+        <Pressable {...playClear} onPress={play.onPress} {...(Platform.OS === 'web' ? { onKeyDown: onPlayKey } : {})} disabled={!available || props.disabled} accessibilityRole="button"
           accessibilityLabel={available ? playing ? t('common.pause') : t('recording.player.playTitle', { title: props.title }) : t('recording.player.notOnDevice')}
           style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, backgroundColor: available ? tone : C.faint, alignItems: 'center', justifyContent: 'center' }, pressed && styles.pressed]}>
           {available ? <PlayGlyph playing={playing} loading={clip.loading}size={Math.round(size * 0.4)} color={C.white} />
@@ -150,7 +155,7 @@ export function ClipPlayer(props: {
         </Pressable>
         {props.onNote ? (
           // A note is at a moment heard: there is none in a recording that cannot play here (LAN-317).
-          <Pressable onPress={note.onPress} disabled={!available} accessibilityRole="button" accessibilityLabel={t('recording.player.addNoteAtMoment')}
+          <Pressable {...noteClear} onPress={note.onPress} disabled={!available} accessibilityRole="button" accessibilityLabel={t('recording.player.addNoteAtMoment')}
             {...a11yState({ disabled: !available }, 'button')}
             style={({ pressed }) => [styles.side, pressed && styles.pressed, !available && styles.off]}>
             <Ico name="note" size={18} color={TINT.amberText} />

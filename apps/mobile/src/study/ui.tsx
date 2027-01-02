@@ -39,6 +39,7 @@ import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
 import { useDraft } from '../drafts/useDraft';
 import { SavedMark } from '../ui/SavedMark';
 import { a11yState } from '../ui/a11yModel';
+import { useClearOfArrow } from '../ui/useClearOfArrow';
 import { styles as ps } from '../recording/blockStyles';
 import { touches } from '../ui/touches';
 
@@ -80,9 +81,10 @@ export function AudioBar(props: { audio: StudyAudio; label: string; sub?: string
   const a = props.audio;
   const play = useHelpSpot(a.playing ? t('study.audio.pause', { label: props.label }) : t('study.audio.play', { label: props.label }), t('recording.player.playHelp'), a.toggle);
   const back = useHelpSpot(t('common.backTenSeconds'), t('recording.player.back10Help'), () => a.seek(a.time - 10));
+  const clear = useClearOfArrow();
   return (
     <View style={styles.audioBar}>
-      <Pressable onPress={play.onPress} disabled={props.off} accessibilityRole="button" accessibilityLabel={a.playing ? t('study.audio.pause', { label: props.label }) : t('study.audio.play', { label: props.label })}
+      <Pressable {...clear} onPress={play.onPress} disabled={props.off} accessibilityRole="button" accessibilityLabel={a.playing ? t('study.audio.pause', { label: props.label }) : t('study.audio.play', { label: props.label })}
         {...a11yState({ disabled: !!props.off }, 'button')}
         style={({ pressed }) => [styles.playBtn, props.off && ps.off, pressed && styles.pressed]}>
         <Ico name={a.playing ? 'pause' : 'play'} size={26} color={C.white} />

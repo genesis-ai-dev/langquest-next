@@ -382,6 +382,25 @@ export async function screenChanged(page: Page, before: string, timeoutMs = 5_00
   return expect.poll(async () => (await screenText(page)) !== before, { timeout: timeoutMs }).toBe(true).then(() => true, () => false);
 }
 
+/**
+ * The round down arrow at the foot of a page longer than the screen keeps off `target` (LAN-730): makes the window a
+ * small phone's, as high as puts the page's foot level with the target, and taps the target's middle. The arrow lay there
+ * and took the tap, which scrolled the page. Returns where the target was.
+ */
+export async function tapLevelWithArrow(page: Page, target: Locator): Promise<{ y: number }> {
+  const arrow = visible(page.getByTestId('more-below')).last();
+  const small = { width: 360, height: 640 };
+  await page.setViewportSize(small);
+  await expect(arrow).toBeVisible();
+  const middle = async (of: Locator) => { const b = (await of.boundingBox())!; return b.y + b.height / 2; };
+  await page.setViewportSize({ ...small, height: Math.round(small.height + await middle(target) - await middle(arrow)) });
+  await expect.poll(async () => Math.abs(await middle(target) - await middle(arrow))).toBeLessThan(2);
+  await expectStill(arrow);
+  const at = (await target.boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  return at;
+}
+
 /** Wait until the element has stopped moving (same box on two looks in a row), e.g. a list settling after a row arrives. */
 export async function expectStill(target: Locator): Promise<void> {
   let last = '';
