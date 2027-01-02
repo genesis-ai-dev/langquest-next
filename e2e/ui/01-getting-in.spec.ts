@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   anon, expireInvite, expireResetCode, projectListing, unprojectListing, expireSignInCode, issueInvite, issueResetCode, issueSignInCode, memberOf, newAccount,
-  newAddress, openFresh, openNew, paste, quiet, randomHex, redeemAs, settled, signInLink, signInWithForm
+  newAddress, openFresh, openNew, paste, quiet, randomHex, redeemAs, service, settled, signInLink, signInWithForm
 } from './auth-helpers';
 import { clientAs, send, signIn } from './fixture';
 import { back, button, byId, expect, expectToast, field, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld } from './support';
@@ -546,6 +546,33 @@ test('AUTH-028 A group invite asks for the person\'s name @p0', async ({ page, b
   } finally {
     await context.close();
   }
+});
+
+test('AUTH-028 Join tapped again after its reply was lost signs in the same person', async ({ page }) => {
+  const invite = await issueInvite(world(), base(), { label: 'UI Test workshop', maxUses: 10 });
+  await openSignedOut(page);
+  await openScan(page);
+  await paste(page, PASTE, invite.link);
+  await primary(page).click();
+  await field(page, 'Your name').fill('Ana Workshop');
+  // The signal drops after the server made the account: the first reply never reaches the browser.
+  const sent: string[] = [];
+  await page.route('**/functions/v1/join', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    sent.push((route.request().postDataJSON() as { requestId: string }).requestId);
+    if (sent.length > 1) return route.continue();
+    expect((await route.fetch()).ok()).toBe(true);
+    return route.abort('internetdisconnected');
+  });
+  await button(page, 'Join').click();
+  await expect(text(page, 'Joining needs a connection. Your invite is saved on this device.')).toBeVisible({ timeout: 60_000 });
+  await button(page, 'Join').click();
+  await expectWelcome(page, { first: 'Ana', sentence: `You're a Translator on the Alpha team at ${world().orgName}.`, nothingToRemember: true });
+  // One account joined with this invite, not one for each tap.
+  const { data, error } = await service().from('invite_redemptions').select('profile_id').eq('invite_id', invite.inviteId);
+  expect(error).toBeNull();
+  expect(data).toHaveLength(1);
+  expect(sent).toEqual([sent[0], sent[0]]);
 });
 
 test('AUTH-029 The name screen needs a name', async ({ page }) => {

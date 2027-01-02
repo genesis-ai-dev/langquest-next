@@ -531,6 +531,7 @@ Expected:
   - "Joining accepts the Terms of Use and Privacy Policy".
 - While it works, the button reads "Joining…". Then the welcome opens with "Welcome, Ana" and "You're a Translator on the Alpha team at UI Test Org.", and the "Nothing to remember" banner.
 - A second person can join with the same group link on another fresh device.
+- When the reply to "Join" is lost (automation drops it after the server made the account), the screen says "Joining needs a connection. Your invite is saved on this device." "Join" again, within an hour, signs in the same person: one account joined, not two.
 
 ### AUTH-029 The name screen needs a name
 Roles: GUEST · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
