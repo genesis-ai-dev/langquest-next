@@ -362,15 +362,15 @@ function withVersion2(k: WorldPassage): LanguageState {
   return withMore(commands(w.state).publishVersion({ commandId: 'v2', unitId: unitOf(k), cardHashes: ['v2-card'], actorId: ID.TRANS, note: 'Slower' }));
 }
 
-describe('asking a check\'s team or a person in Portuguese (i18n/ownWords.ts, LAN-532)', () => {
-  /** What the passage page and My Work say, in Portuguese, when TRANS asks `to` for the Peer check. */
-  const asking = (to: 'team' | 'REV') => {
-    addCatalog('pt', JSON.parse(readFileSync(join(import.meta.dirname, '../src/i18n/pt.json'), 'utf8')) as object);
-    showLanguage('pt');
+describe('asking a check\'s team or a person in Portuguese (i18n/ownWords.ts, LAN-532) and Amharic (i18n/genitive.ts, LAN-676)', () => {
+  /** What the passage page and My Work say, in the app's language `code`, when TRANS asks `to` for the check named `check`. */
+  const asking = (to: 'team' | 'REV', code: 'pt' | 'am' = 'pt', check = 'Peer check') => {
+    addCatalog(code, JSON.parse(readFileSync(join(import.meta.dirname, `../src/i18n/${code}.json`), 'utf8')) as object);
+    showLanguage(code);
     try {
       const name = w.nameFor('TRANS');
       const before = record('TRANS', 'P-ASIDE');
-      const target = to === 'team' ? { teamId: 'check:peer', name: 'Peer check' } : { profileId: ID.REV };
+      const target = to === 'team' ? { teamId: 'check:peer', name: check } : { profileId: ID.REV };
       const button = (p?: typeof before.p) => askButtonLabel({ target, kindId: 'peer', kinds: before.kinds, name, ...(p ? { p } : {}) });
       const input = { commandId: 'asked', unitId: unitOf('P-ASIDE'), what: 'review' as const, kindId: 'peer', ...(to === 'team' ? { teamId: 'check:peer' } : { profileId: ID.REV }) };
       const after = record('TRANS', 'P-ASIDE', withMore(commands(w.state).ask(input)));
@@ -381,7 +381,7 @@ describe('asking a check\'s team or a person in Portuguese (i18n/ownWords.ts, LA
         row: teamSteps(recordPathInput({ p: after.p, kinds: after.kinds, me: after.me, name, teamName: teamNameIn(after.v.state, after.kinds) })).find((s) => s.kindId === 'peer')!.status,
         history: describeEntry(entry, { p: after.p, kinds: after.kinds, name, anchor: () => '' }).title,
         toRecord: t('passage.record.entry.askedToRecord', { who: sendTargetLabel(target, name) }),
-        waiting: waitingWho({ what: 'review', ...input }, { name, checkName: () => 'Peer check' })
+        waiting: waitingWho({ what: 'review', ...input }, { name, checkName: () => check })
       };
     } finally { showLanguage('en'); }
   };
@@ -404,6 +404,14 @@ describe('asking a check\'s team or a person in Portuguese (i18n/ownWords.ts, LA
       offline: `Pedido a ${NAMES.REV}. Chega quando este aparelho estiver conectado.`, toRecord: `Pediu a ${NAMES.REV} para gravar`
     });
     expect(said.history.startsWith(`Pediu a ${NAMES.REV}: `)).toBe(true);
+  });
+
+  it('writes one "የ" in Amharic before the team of a check whose name starts with it', () => {
+    const said = asking('team', 'am', 'የአቻ ፍተሻ');
+    for (const words of Object.values(said)) {
+      expect(words).toContain('የአቻ ፍተሻ ቡድን');
+      expect(words).not.toContain('የየ');
+    }
   });
 });
 

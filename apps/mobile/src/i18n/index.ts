@@ -25,6 +25,8 @@
 //   when the name starts with a vowel (`elision.ts`); write the whole article.
 // - In French, Spanish and Portuguese, "You" and a language's name lose their
 //   capital inside a sentence (`ownWords.ts`); write them as they stand alone.
+// - Amharic "የ", "በ", "ለ" and "ከ" before a name the sentence is given take the
+//   place of the "የ" such a name may start with (`genitive.ts`); write the prefix.
 //
 // This module reads nothing from the device, so tests and pure models can
 // import it; it starts in English. `start.ts` picks the language on a phone

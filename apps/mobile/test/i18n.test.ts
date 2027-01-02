@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { addCatalog, currentLanguage, showLanguage, t } from '../src/i18n';
 import { elide } from '../src/i18n/elision';
 import { formatClock, formatDay, formatNumber, joinAnd, nameInSentence } from '../src/i18n/format';
+import { genitiveNames, joinGenitive } from '../src/i18n/genitive';
 import { lowerOwnWords } from '../src/i18n/ownWords';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
@@ -388,6 +389,62 @@ describe('French elision before a name put into a sentence', () => {
       showLanguage('en');
     }
     expect(t('passage.page.main.doCheck', { check: 'approval' })).toBe('Do the approval');
+  });
+});
+
+describe('Amharic "የ" before a name that starts with its own (LAN-676)', () => {
+  /** What `t` returns with the app in Amharic. */
+  const amharic = <T>(read: () => T): T => {
+    addCatalog('am', catalog('am'));
+    showLanguage('am');
+    try { return read(); } finally { showLanguage('en'); }
+  };
+
+  it('is written once before a check\'s team, also one a team named', () => {
+    amharic(() => {
+      expect(t('passage.record.theTeam', { team: t('core.kinds.peer.name') })).toBe('የአቻ ፍተሻ ቡድን');
+      expect(t('passage.record.theTeam', { team: 'የሽማግሌዎች ፍተሻ' })).toBe('የሽማግሌዎች ፍተሻ ቡድን');
+      expect(t('passage.record.sub.askedYourTeam', { by: 'Ruth', team: t('core.kinds.peer.name') })).toBe('Ruth የእርስዎን የአቻ ፍተሻ ቡድን ጠይቀዋል');
+      expect(t('checks.forTeam', { check: t('core.kinds.peer.name') })).toBe('ለአቻ ፍተሻ ቡድን');
+      expect(t('checks.helpRemoved', { check: t('core.kinds.final.name') })).toBe('ከመጨረሻ ማጽደቂያ ተወግዷል');
+    });
+  });
+
+  it('is written once before the books Acts and Revelation, alone, with a chapter and in a list', () => {
+    amharic(() => {
+      expect(t('breakup.own.loadingText', { book: t('books.act') })).toBe('የሐዋርያት ሥራ ቃላት እየተጫኑ ነው…');
+      expect(t('breakup.own.fromSub', { book: t('books.rev') })).toMatch(/^የዮሐንስ ራእይን ምንባቦች /);
+      expect(t('keyTerms.search.linkedIn', { count: 3, book: t('books.act') })).toMatch(/^በሐዋርያት ሥራ ውስጥ /);
+      expect(t('breakup.own.helpsTitle', { book: t('books.rev') })).toBe('ለዮሐንስ ራእይ መርጃዎች');
+      expect(t('notes.onVerses.savedWhole', { passage: `${t('books.act')} 2:1-13` })).toBe('ማስታወሻው በሐዋርያት ሥራ 2:1-13 ላይ ተቀምጧል።');
+      expect(t('breakup.count.inBooks', { pieces: '3', books: `${t('books.act')} እና ${t('books.rom')}` })).toMatch(/^3 በሐዋርያት ሥራ እና /);
+    });
+  });
+
+  it('never doubles in any sentence of the catalog, whichever book or check it is given', () => {
+    const sentences = [...leaves(catalog('am'))].filter(([, text]) => /(^|[^\p{L}])[የበለከ]\{\{\w+\}\}/u.test(text));
+    expect(sentences.length).toBeGreaterThan(200);
+    amharic(() => {
+      const names = [t('books.act'), t('books.rev'), t('core.kinds.peer.name'), t('core.kinds.final.name'), t('admin.languageNames.apd')];
+      for (const [key, text] of sentences) for (const name of names) {
+        const given = Object.fromEntries([...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => [m[1]!, name]));
+        expect(t(key as 'common.done', given), key).not.toMatch(/(^|[^\p{L}])[የበለከ]የ(ሐዋርያት|ዮሐንስ|አቻ|መጨረሻ|ሱዳን)/u);
+      }
+    });
+  });
+
+  it('stays twice where it is a letter of the name, and the name alone stays whole', () => {
+    amharic(() => {
+      expect(t('passage.page.whoseNote', { name: 'የሺ በላይ' })).toBe('የየሺ በላይ ማስታወሻ');
+      expect(t('review.screen.feedbackSentTo', { name: 'የማነ' })).toBe('አስተያየቱ ለየማነ ተልኳል');
+      expect(t('config.reference.languageTeam', { language: 'የመን ምልክት ቋንቋ' })).toBe('የየመን ምልክት ቋንቋ ቡድን');
+      expect(t('passage.record.theTeam', { team: 'Kabwa' })).toBe('የKabwa ቡድን');
+      expect(t('checks.theTeam', { check: t('core.kinds.peer.name') })).toBe('የአቻ ፍተሻ ቡድን');
+    });
+    // The catalog's own "each" ("በየ"), and a word that only ends in a prefix's letter.
+    expect(joinGenitive('በየክፍሉ', { name: 'የአቻ ፍተሻ' }, () => [])).toBe('በየክፍሉ');
+    expect(joinGenitive('ቀለየአቻ ፍተሻ', { name: 'የአቻ ፍተሻ' }, () => [])).toBe('ቀለየአቻ ፍተሻ');
+    expect(genitiveNames({ a: 'የሐዋርያት ሥራ', b: { c: 'ሮሜ', d: 'የለም', e: 'የ{{team}} ቡድን' } })).toEqual(['የሐዋርያት ሥራ']);
   });
 });
 

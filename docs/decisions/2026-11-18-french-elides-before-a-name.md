@@ -65,3 +65,18 @@ hindi". A check's name is saved in the words of its day, so
 `checks/stepNames.ts` (`isReviewLabel`) still knows one saved as "… vers
 Anglais" or "… vers anglais" for the app's own. A first visit's budget rose by
 400 bytes. Rejected: "le {{into}}" in the catalog, which gives "vers le Kabwa".
+
+Amended (2027-01-01, LAN-676 fix by the agent team): Amharic joins a name too.
+Claude's nightly look at the tutorial films found "የየአቻ ፍተሻ ቡድን" where a
+translator asks the Peer Check team. Amharic writes "የ" (of), "በ" (in), "ለ"
+(for) and "ከ" (from) as one word with the name after them, and a name that
+starts with its own "የ" (of) loses it there: "የአቻ ፍተሻ ቡድን", and "በሐዋርያት ሥራ"
+for Acts. More than 400 sentences of the Amharic catalog put a prefix before a
+name. `apps/mobile/src/i18n/genitive.ts` takes the second "የ" out, called by
+the same post-processor. It acts only on the app's own names of two words or
+more, and on a name that ends as a check, an approval, a team or a language
+does ("የሽማግሌዎች ፍተሻ"): in a person's name ("የሺ") and in Yemen ("የመን") "የ" is a
+letter of the name, and stays. `checks/stepNames.ts` (`isReviewLabel`) still
+knows a check's name saved with both. Rejected: sentences with no prefix,
+which lose the "of"; taking "የ" off every name, which spells a person's name
+wrong.

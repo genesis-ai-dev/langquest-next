@@ -10,6 +10,7 @@
 // as written. It is in every visit's first JavaScript, so it is kept small.
 import i18next from 'i18next';
 import { elide } from './elision';
+import { genitiveNames, joinGenitive } from './genitive';
 
 /** What a sentence calls a language it is given: not `name`, which may be a team's own ("Renommé en {{name}}"). */
 const LANGUAGE_KEYS = ['language', 'languages', 'into', 'wanted', 'shown'];
@@ -77,6 +78,8 @@ function wordsAt(code: string, key: string): string[] {
 
 /** Each language's own words, read once: its catalog is there before it shows (start.ts). */
 const kept = new Map<string, OwnWords>();
+/** Amharic's own names that start with "የ" (genitive.ts), read once like them. */
+let genitives: readonly string[] | undefined;
 
 function ownWords(code: string, beforeLanguage: RegExp): OwnWords {
   const had = kept.get(code);
@@ -108,6 +111,7 @@ export const fitNames = {
   name: 'fitNames',
   process: (value: string, _key: unknown, options: Record<string, unknown>, translator: { language?: string }): string => {
     const code = translator.language ?? '';
+    if (code === 'am' && typeof value === 'string') return joinGenitive(value, options, () => (genitives ??= genitiveNames(i18next.getResourceBundle(code, 'translation'))));
     const before = BEFORE_LANGUAGE[code];
     if (!before || typeof value !== 'string') return value;
     const own = ownWords(code, before);
