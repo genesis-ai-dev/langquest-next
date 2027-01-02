@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import type { Ctx } from '../shell/ctx';
 import { Badge, Banner, Card, EmptyState, Field, GhostBtn, Group, Header, PrimaryBtn, ProgressBar, Row, Screen, SwitchRow } from '../ui/kit';
 import { Text } from '../ui/text';
@@ -127,7 +128,7 @@ function PublishStep(props: { rec: OwnRecordings; skip: ReadonlySet<string>; onS
       <View style={styles.bar}>{barShares(by).map((s) => <View key={s.status} style={{ flex: s.share, backgroundColor: COLOR[s.status] }} />)}</View>
       {outs.length ? (
         <Group>
-          {outs.map((g, i, all) => <HelpRow key={g.why} of="ownContent.recordingReason"><Row icon={g.why === 'left_out' ? 'close' : 'eye'} label={outReason(g.why)} last={i === all.length - 1} right={<Badge label={String(g.files.length)} tone={g.why === 'left_out' ? 'default' : 'amber'} />} help={t('ownContent.recordings.filterHelp')} onPress={props.onOut} /></HelpRow>)}
+          {outs.map((g, i, all) => <HelpRow key={g.why} of="ownContent.recordingReason"><Row icon={g.why === 'left_out' ? 'close' : 'eye'} label={outReason(g.why)} last={i === all.length - 1} right={<Badge label={formatNumber(g.files.length)} tone={g.why === 'left_out' ? 'default' : 'amber'} />} help={t('ownContent.recordings.filterHelp')} onPress={props.onOut} /></HelpRow>)}
         </Group>
       ) : null}
       <Text style={txt.body}>{t('ownContent.recordings.ask')}</Text>

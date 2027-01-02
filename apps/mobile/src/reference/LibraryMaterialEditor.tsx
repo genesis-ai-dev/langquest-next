@@ -6,6 +6,7 @@ import { Text } from '../ui/text';
 import { deriveKinds } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
+import { formatNumber } from '../i18n/format';
 import {
   Badge, Banner, Card, Chip, ChipRow, EmptyState, Field, GhostBtn, Group, Header, IconBtn, PrimaryBtn, Row, Screen, SearchField,
   SectionLabel, Sheet, SmallBtn
@@ -172,7 +173,7 @@ export function LibraryMaterialEditor({ ctx }: { ctx: Ctx }) {
           <SectionLabel label={withCount(t('config.libraryMaterial.books'), doc.books.length)} />
           <Capped items={doc.books} render={(b, last) => (
             // A book of pictures has a row for each run of verses a picture shows, so it counts none.
-            <Row key={`${b.book}-${b.chapters?.[0] ?? ''}`} icon={doc.kind === 'pictures' ? 'camera' : 'note'} label={b.chapters ? `${bookNameOf(b.book)} ${b.chapters[0]}–${b.chapters[1]}` : bookNameOf(b.book)}
+            <Row key={`${b.book}-${b.chapters?.[0] ?? ''}`} icon={doc.kind === 'pictures' ? 'camera' : 'note'} label={b.chapters ? `${bookNameOf(b.book)} ${formatNumber(b.chapters[0])}–${formatNumber(b.chapters[1])}` : bookNameOf(b.book)}
               {...(doc.kind === 'pictures' ? {} : { sub: helpsCount(doc.kind, b.rows) })} last={last} />
           )} />
         </>

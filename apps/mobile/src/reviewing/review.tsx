@@ -34,7 +34,7 @@ import type { PassageView } from '../passage/passageView';
 import { when } from '../passage/passageView';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
-import { clockMs, questionSource, YES_NO, yesNoLabel, type Stage, type StageId } from './capture';
+import { clockMs, questionSource, ratingLabel, RATINGS, YES_NO, yesNoLabel, type Stage, type StageId } from './capture';
 import { EarlierPane, VerseDot, VerseDots } from '../helps/reference';
 import { offersFor } from '../sources/model';
 import { creditText, optionCredit } from '../sources/licence';
@@ -534,7 +534,7 @@ export function BigChoices(props: { type: 'rating' | 'yesno'; value: string | un
       <View style={{ alignSelf: 'stretch', gap: space.sm }}>
         <View style={styles.choiceRow} accessibilityRole="radiogroup">
           {/* help-each: each score is a different answer */}
-          {['1', '2', '3', '4', '5'].map((n) => <BigChoice key={n} label={n} on={props.value === n} onPress={() => props.onChange(n)} />)}
+          {RATINGS.map((n) => <BigChoice key={n} label={ratingLabel(n)} on={props.value === n} onPress={() => props.onChange(n)} />)}
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs }}>
           <Text style={txt.xs}>{t('review.simple.ratingLow')}</Text>

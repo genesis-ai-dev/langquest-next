@@ -519,6 +519,12 @@ function bySample(english: RegExp, anchored: boolean, ended: boolean): string | 
 export function inUi<T extends string | RegExp>(english: T): string | RegExp {
   if (FILM_LANGUAGE === 'en') return english;
   if (typeof english !== 'string' && (keptAsIs.has(english) || made.has(english))) return forPlaywright(english);
+  // A number by itself (a rating's button, "4"), in the digits of the film's language.
+  if (typeof english === 'string' && /^\d+$/.test(english)) {
+    const r = new RegExp(`^${[...english].map(DIGIT_OF).join('')}$`);
+    made.add(r);
+    return r;
+  }
   const found = typeof english === 'string' ? inUiText(english, 0) : inUiPattern(english);
   if (found === english) {
     // No line of the app: a name the screen shows as written ("Lumari: "), its marks the film language's.

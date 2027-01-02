@@ -15,7 +15,7 @@ import { t } from '../i18n';
 import { checkName, reviewTeamName } from '../flows/kindsModel';
 import type { IconName } from '../ui/kit';
 import { hiddenText } from '../moderation/model';
-import { storedAnswerText } from '../reviewing/capture';
+import { ratingLabel, storedAnswerText } from '../reviewing/capture';
 import { commaList, feedbackSource, isJustNow, outcomeText, versionTitle, viaText, when } from './passageView';
 import type { StudyGuide } from '../study/guides';
 import { C, TINT } from '../ui/theme';
@@ -395,7 +395,7 @@ export function reviewMark(r: Pick<ReviewView, 'outcome' | 'response'>): 'approv
 // ---- review detail (REC-10) --------------------------------------------------------
 
 function formatAnswer(type: QuestionSpec['type'], value: string): string {
-  if (type === 'rating') return t('passage.record.answer.rating', { value });
+  if (type === 'rating') return t('passage.record.answer.rating', { value: ratingLabel(value) });
   if (type === 'yesno' && (value === 'yes' || value === 'no')) return value === 'yes' ? t('common.yes') : t('common.no');
   // What review capture stored ("Said aloud · 0:14 · recording 1", "Yes"), in the language showing; typed words as typed.
   return storedAnswerText(value);

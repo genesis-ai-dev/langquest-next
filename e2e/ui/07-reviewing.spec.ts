@@ -22,7 +22,7 @@
 import type { Page } from '@playwright/test';
 import { asPhone } from '../asPhone';
 import {
-  back, button, byId, deviceEvents, expect, expectNothingRefused, expectSent, field, primary,
+  back, button, byId, deviceEvents, enterPassage, expect, expectNothingRefused, expectSent, field, primary,
   screenText, tab, test, text
 } from './support';
 import { deletePart, publishButton, recordButton, recordParts, undoButton } from './06-recording-helpers';
@@ -534,6 +534,24 @@ test('REV-012 Questions, one per screen', async ({ page }) => {
   await expect(text(page, REQUIRED_Q)).toBeVisible();
   await expect(text(page, 'Language team')).toBeVisible();
   await expect(primary(page)).toHaveText('Next: decide');
+});
+
+test('REV-012 The rating\'s buttons are in the digits of the app\'s language', async ({ page }) => {
+  // Why: in Bangla the buttons said 1 to 5 over "১ · একেবারেই না" and "৫ · খুব ভালো" (LAN-701).
+  const bn = catalog('bn');
+  await page.addInitScript(() => localStorage.setItem('ui-language:v1', 'bn'));
+  await open(page, world(), 'REV');
+  await enterPassage(page, world(), world().passages['P-CHECK'].unitId);
+  await expect(byId(page, 'team-row-consultant')).toBeVisible();
+  await primary(page).click();
+  await expect(primary(page)).toHaveText(words(bn, 'review.capture.next.questions'));
+  await primary(page).click();
+  await expect(text(page, words(bn, 'review.simple.ratingLow'))).toBeVisible();
+  const ratings = page.getByRole('radio').locator('visible=true');
+  await expect(ratings).toHaveText(['১', '২', '৩', '৪', '৫']);
+  await radio(page, '৪').click();
+  await expect(radio(page, '৪')).toBeChecked();
+  await expect(primary(page)).toHaveText(words(bn, 'review.screen.nextQuestion'));
 });
 
 test('REV-013 A text answer said aloud, or typed', async ({ page }) => {

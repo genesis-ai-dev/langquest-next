@@ -378,6 +378,7 @@ Expected:
 - The strip shows "Listen", "Questions", "Decide". The Listen footer is "Next: questions".
 - Each question has its own screen with dots for the count (four dots, accessibility label "Question 1 of 4"), and the question text. The shipped questions come from the organization and show no source line; the language team's shows "Language team".
 - Question 1 is a 1 to 5 rating, with "1 · not at all" and "5 · very well" at the ends. An optional question never holds the way forward: "Next question" is enabled before a value is chosen (only a required question waits, REV-016).
+- With the app in Bangla, the five buttons read ১, ২, ৩, ৪ and ৫, as the words under them do.
 - Question 2 shows "Yes" and "No".
 - Question 3 (text) shows a big mic "Tap and record the answer" and "Or type it".
 - Question 4 is the required "Does it carry the meaning of the original?".

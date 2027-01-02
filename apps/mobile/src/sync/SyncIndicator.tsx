@@ -90,7 +90,7 @@ export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; onPr
         <View style={[styles.dot, { backgroundColor: color }]} />
         {low ? <View testID="sync-low" style={styles.low}><Ico name="warning" size={13} color={TINT.amberText} /></View> : null}
         {ring.count > 0 ? (
-          <View style={styles.count}><Text style={styles.countText} maxFontSizeMultiplier={1.5}>{ring.count > 99 ? '99+' : formatNumber(ring.count)}</Text></View>
+          <View style={styles.count}><Text style={styles.countText} maxFontSizeMultiplier={1.5}>{ring.count > 99 ? t('shell.nav.badgeMax', { max: 99 }) : formatNumber(ring.count)}</Text></View>
         ) : null}
       </View>
       <HelpBadge spot={spot} />
